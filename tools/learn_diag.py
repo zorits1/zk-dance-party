@@ -12,3 +12,5 @@ for k, q in [('mocap_idx', ''), ('moves', ''), ('movemeta', ''), ('moveban', '')
     except Exception as e: res[k] = {'_err': str(e)}
     print(k, len(res[k] or {}) if isinstance(res[k], dict) else res[k])
 json.dump(res, open(os.path.join(OUT, 'firebase.json'), 'w'), ensure_ascii=False)
+
+# (labor-futás újraindítása)

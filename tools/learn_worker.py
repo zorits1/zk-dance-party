@@ -425,6 +425,7 @@ def process(yt, style, title, dry=False, work=None, path=None, src=None):
     note(f'{yt}: zene: ' + (f'{bpm:.1f} BPM, első ütem {t0 if t0 is None else round(t0, 2)} mp' if bpm else 'nincs használható hang – a tempót a mozgásból mérem'))
     t = time.time()
     world, img, cut, fps, W, H = track(vid, get_model(work))
+    if len(world) < 30: raise RuntimeError('a videó nem olvasható (üres vagy sérült fájl) – töltsd fel / vedd fel újra')
     seen = float((~np.isnan(world[:, :17]).any(axis=(1, 2))).mean())
     note(f'{yt}: követés: {len(world)} kép ({fps:.0f} kép/mp, {W}x{H}), a táncos látszik: {seen*100:.0f}%, vágás: {int(cut.sum())}, {time.time()-t:.0f} mp')
     if seen < .25: raise RuntimeError('alig látszik táncos a videón (tetőtől talpig kell)')

@@ -16,10 +16,13 @@ for q in ['zumba', 'aerobic dance', 'hip hop dance', 'line dance', 'dance workou
         if t in seen or not (45 <= dur <= 360) or ii.get('size', 0) > 150e6: continue
         seen.add(t); cands.append((q, t, dur, ii.get('url')))
 print(f'{len(cands)} jelölt:'); [print(' ', c[:3]) for c in cands[:12]]
-ok = 0
-for q, t, dur, url in cands[:N]:
+ok = 0; done = 0
+for q, t, dur, url in cands[:N + 10]:
+    if done >= N: break
+    subprocess.run(['curl', '-sSL', '--retry', '2', '-A', UA['User-Agent'], '-o', '/tmp/v.bin', url])
+    if not os.path.exists('/tmp/v.bin') or os.path.getsize('/tmp/v.bin') < 200_000: print('nem töltődött le (kihagyva):', t); continue
+    done += 1
     print('::group::' + t)
-    subprocess.run(['curl', '-sSL', '-A', UA['User-Agent'], '-o', '/tmp/v.bin', url])
     r = subprocess.run([sys.executable, 'tools/learn_worker.py', '--file', '/tmp/v.bin', '--style', 'Pop'])
     print('::endgroup::'); ok += r.returncode == 0
-print('::notice::önteszt: %d / %d videóból lett lépés (ezek NEM táncvideók: a 0 a jó eredmény – a tanító nem talál ki lépést ott, ahol nincs tánc)' % (ok, min(N, len(cands))))
+print('::notice::önteszt: %d / %d videóból lett lépés (ezek NEM táncvideók: a 0 a jó eredmény – a tanító nem talál ki lépést ott, ahol nincs tánc)' % (ok, done))
