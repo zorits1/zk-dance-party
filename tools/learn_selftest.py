@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Felhős próba (csak a GitHub Actions push-futásában): szabad licencű táncvideók a Wikimedia Commonsról → learn_worker --file (mentés nélkül)."""
-import json, subprocess, sys, urllib.parse, urllib.request
+import json, os, subprocess, sys, urllib.parse, urllib.request
+N = int(os.environ.get('SELFTEST_N', '4'))
 UA = {'User-Agent': 'cutrug-selftest/1.0 (github.com/zorits1/zk-dance-party)'}
 def api(q):
     u = 'https://commons.wikimedia.org/w/api.php?' + urllib.parse.urlencode(dict(action='query', format='json', generator='search', gsrnamespace=6, gsrlimit=30,
@@ -16,9 +17,9 @@ for q in ['zumba', 'aerobic dance', 'hip hop dance', 'line dance', 'dance workou
         seen.add(t); cands.append((q, t, dur, ii.get('url')))
 print(f'{len(cands)} jelölt:'); [print(' ', c[:3]) for c in cands[:12]]
 ok = 0
-for q, t, dur, url in cands[:4]:
+for q, t, dur, url in cands[:N]:
     print('::group::' + t)
     subprocess.run(['curl', '-sSL', '-A', UA['User-Agent'], '-o', '/tmp/v.bin', url])
     r = subprocess.run([sys.executable, 'tools/learn_worker.py', '--file', '/tmp/v.bin', '--style', 'Pop'])
     print('::endgroup::'); ok += r.returncode == 0
-print('::notice::önteszt: %d / %d videóból lett lépés' % (ok, min(4, len(cands))))
+print('::notice::önteszt: %d / %d videóból lett lépés (ezek NEM táncvideók: a 0 a jó eredmény – a tanító nem talál ki lépést ott, ahol nincs tánc)' % (ok, min(N, len(cands))))
