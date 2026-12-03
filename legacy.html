@@ -517,6 +517,14 @@ body.ytl-on{overflow:hidden}
 @media (max-width:900px){
   #p-lobby .lobbyhero{flex-direction:column}.join{flex-direction:column;text-align:center}.nowq{max-width:none;min-width:0;width:100%}
   .ready{grid-template-columns:1fr;padding:18px}.rd-side{border-left:0;padding-left:0}.rd-title{font-size:1.8em}.tvfoot{flex-direction:column;align-items:stretch}
+  /* 2026-12-03: telefonon megnyitva a váró képernyő GÖRGETHETŐ, a dalcsempék elöl és teljes szélességben (a későbbi asztali szabályok eddig letiltották a görgetést) */
+  #p-lobby{overflow-y:auto;overflow-x:hidden;justify-content:flex-start;-webkit-overflow-scrolling:touch;touch-action:pan-y;gap:14px}
+  #p-lobby .lobbyhero{overflow:visible;flex:none;gap:14px;align-items:stretch}
+  .quick{max-width:none;width:100%;order:-1;flex:none;padding:1em}
+  .qgrid{grid-template-columns:1fr}.qgrid .song b{white-space:normal}
+  #p-lobby .join{padding:1.1em}.join .code{font-size:2.4em}.tvfoot .fact{max-width:none}
+  #p-lobby .tvtop{flex-wrap:wrap;gap:8px}.pills{flex-wrap:wrap}.pill{font-size:.75em}
+  .tv.split .ctl{bottom:1.2vh;right:2vw}
 }
 
 .nogap .seg>*{margin:calc(4px / 2) calc(4px / 2)}
@@ -588,6 +596,10 @@ body.ytl-on{overflow:hidden}
 .nogap .psync>*{margin:calc(10px / 2) calc(10px / 2)}
 .nogap .psync .bd>*{margin:calc(5px / 2) calc(5px / 2)}
 .nogap .avt-bar>*{margin:calc(10px / 2) calc(10px / 2)}
+.nogap /* 2026-12-03: telefonon megnyitva a váró képernyő GÖRGETHETŐ>*,.nogap a dalcsempék elöl és teljes szélességben (a későbbi asztali szabályok eddig letiltották a görgetést) */
+  #p-lobby>*{margin:calc(14px / 2) calc(14px / 2)}
+.nogap #p-lobby .lobbyhero>*{margin:calc(14px / 2) calc(14px / 2)}
+.nogap #p-lobby .tvtop>*{margin:calc(8px / 2) calc(8px / 2)}
 </style>
 </head>
 <body>
@@ -10041,8 +10053,19 @@ function initTV() {
   }
   let SPL = { vx: 0, vy: 0, vw: 0, vh: 0, sx: 0, sw: 0 }, SC = 0;
   function layoutSplit() {
-    const vw = Math.max(356, W2 * 0.25, Math.min(480, W2 * 0.34)), vh = vw * 9 / 16, vx = W2 * 0.02, vy = Math.max(H * 0.125, Math.min(H * 0.16, H * 0.5 - vh)), sx = vx + vw + W2 * 0.012, sw = Math.max(W2 * 0.2, W2 * 0.775 - sx);
-    SPL = { vx, vy, vw, vh, sx, sw };
+    const port = W2 < H * 0.8;
+    let vw = Math.max(356, W2 * 0.25, Math.min(480, W2 * 0.34)), vh = vw * 9 / 16, vx = W2 * 0.02, vy = Math.max(H * 0.125, Math.min(H * 0.16, H * 0.5 - vh)), sx = vx + vw + W2 * 0.012, sw = Math.max(W2 * 0.2, W2 * 0.775 - sx), sy = 0, sh = H;
+    if (port) {
+      vw = Math.max(Math.min(W2 * 0.96, 520), Math.min(356, W2));
+      vh = vw * 9 / 16;
+      vx = (W2 - vw) / 2;
+      vy = H * 0.13;
+      sx = 0;
+      sw = W2;
+      sy = vy + vh + H * 0.012;
+      sh = Math.max(H * 0.3, H - sy);
+    }
+    SPL = { vx, vy, vw, vh, sx, sw, sy, sh, port };
     SC = sx + sw / 2;
     const yw = $("#ytwrap"), s3 = $("#stage3d"), chip = $("#vidchip");
     if (tv.classList.contains("learnmode")) {
@@ -10050,11 +10073,15 @@ function initTV() {
       yw.style.cssText = `left:${(W2 - lw) / 2}px;top:${Math.max(H * 0.12, (H - lh) / 2 + H * 0.02)}px;width:${lw}px;height:${lh}px`;
       s3.style.left = "0";
       s3.style.width = "100%";
+      s3.style.top = "0";
+      s3.style.height = "100%";
       LRN = { x: (W2 - lw) / 2, y: Math.max(H * 0.12, (H - lh) / 2 + H * 0.02), w: lw, h: lh };
     } else {
       yw.style.cssText = `left:${vx}px;top:${vy}px;width:${vw}px;height:${vh}px`;
       s3.style.left = sx + "px";
       s3.style.width = sw + "px";
+      s3.style.top = sy + "px";
+      s3.style.height = sh + "px";
     }
     if (chip) {
       chip.style.left = vx + "px";
@@ -10360,8 +10387,8 @@ function initTV() {
     }
     if (r.kind === "song" && vidTitle) {
       cx.fillStyle = "#fff";
-      cx.font = `700 ${H * 0.036}px Inter,sans-serif`;
-      cx.fillText(prettyTitle(vidTitle) + (r.sync && !analysis.bpm ? "" : " • " + Math.round(ch.bpm) + " BPM"), W2 / 2, H * 0.035, W2 * 0.5);
+      cx.font = `700 ${SPL.port ? H * 0.022 : H * 0.036}px Inter,sans-serif`;
+      cx.fillText(prettyTitle(vidTitle) + (r.sync && !analysis.bpm ? "" : " • " + Math.round(ch.bpm) + " BPM"), SPL.port ? W2 * 0.52 : W2 / 2, SPL.port ? H * 0.045 : H * 0.035, SPL.port ? W2 * 0.42 : W2 * 0.5);
     }
     if (r.kind === "song" && ch.torna && !r.cd) {
       const i = segIndexAt(ch, tc), s = i >= 0 ? ch.segs[i] : null;
@@ -12336,7 +12363,7 @@ function initTV() {
       for (let k = 0; k < 4; k++) {
         const yy = (x) => H0 * (0.22 + 0.11 * k) + Math.sin(x * 0.012 + tt * (0.8 + k * 0.25) + k * 1.7) * H0 * (0.07 + 0.04 * HY) + Math.sin(x * 0.035 - tt * 1.6 + k) * H0 * 0.018;
         g.fillStyle = C(k, 1);
-        g.globalAlpha = a * (0.16 + 0.1 * B + 0.06 * HY);
+        g.globalAlpha = Math.min(0.16, a * (0.07 + 0.04 * B));
         g.beginPath();
         g.moveTo(0, HZ);
         for (let x = 0; x <= W0; x += 10) g.lineTo(x, yy(x));
@@ -12508,7 +12535,7 @@ function initTV() {
       }
       if (songing) ringsDraw(dt);
       if (flash > 0) {
-        g.globalAlpha = flash * 0.22;
+        g.globalAlpha = flash * 0.14;
         g.fillStyle = C(0, 1);
         g.fillRect(0, 0, W0, H0);
       }
@@ -12529,7 +12556,7 @@ function initTV() {
     side = side || "R";
     th = th || PTH[0];
     const st = CST[side];
-    const now = performance.now(), w = duo ? W2 * 0.17 : W2 < H ? W2 * 0.3 : W2 * 0.205, x = side === "R" ? W2 * 0.985 - w : W2 * 0.015, y0 = duo ? H * 0.38 : H * 0.175, hc = Math.min(duo ? H * 0.2 : H * 0.26, w * 0.78), hn = Math.min(duo ? H * 0.13 : H * 0.17, w * 0.6), gap = H * 0.06;
+    const now = performance.now(), w = duo ? W2 * 0.17 : W2 < H ? W2 * 0.3 : W2 * 0.205, x = side === "R" ? W2 * 0.985 - w : W2 * 0.015, y0 = SPL.port ? SPL.sy + H * 0.07 : duo ? H * 0.38 : H * 0.175, hc = Math.min(duo ? H * 0.2 : H * 0.26, w * 0.78), hn = Math.min(duo ? H * 0.13 : H * 0.17, w * 0.6), gap = H * 0.06;
     try {
       silTick(ch, G, gi);
     } catch (e) {
@@ -15081,7 +15108,7 @@ function initTV() {
       R3.show(false);
       V3D.show(true);
       V3D.stage = !!SPL.sw;
-      V3D.draw(raw, pulse, SPL.sw || W2, H, dpr, now, rawB, hypeS, idle ? null : ext3At(ch, tP + SMT));
+      V3D.draw(raw, pulse, SPL.sw || W2, SPL.sh || H, dpr, now, rawB, hypeS, idle ? null : ext3At(ch, tP + SMT));
     } else if (USE3D && R3.ok) {
       V3D.show(false);
       R3.show(true);

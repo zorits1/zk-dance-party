@@ -488,6 +488,14 @@ body.ytl-on{overflow:hidden}
 @media (max-width:900px){
   #p-lobby .lobbyhero{flex-direction:column}.join{flex-direction:column;text-align:center}.nowq{max-width:none;min-width:0;width:100%}
   .ready{grid-template-columns:1fr;padding:18px}.rd-side{border-left:0;padding-left:0}.rd-title{font-size:1.8em}.tvfoot{flex-direction:column;align-items:stretch}
+  /* 2026-12-03: telefonon megnyitva a váró képernyő GÖRGETHETŐ, a dalcsempék elöl és teljes szélességben (a későbbi asztali szabályok eddig letiltották a görgetést) */
+  #p-lobby{overflow-y:auto;overflow-x:hidden;justify-content:flex-start;-webkit-overflow-scrolling:touch;touch-action:pan-y;gap:14px}
+  #p-lobby .lobbyhero{overflow:visible;flex:none;gap:14px;align-items:stretch}
+  .quick{max-width:none;width:100%;order:-1;flex:none;padding:1em}
+  .qgrid{grid-template-columns:1fr}.qgrid .song b{white-space:normal}
+  #p-lobby .join{padding:1.1em}.join .code{font-size:2.4em}.tvfoot .fact{max-width:none}
+  #p-lobby .tvtop{flex-wrap:wrap;gap:8px}.pills{flex-wrap:wrap}.pill{font-size:.75em}
+  .tv.split .ctl{bottom:1.2vh;right:2vw}
 }
 </style>
 </head>
@@ -3319,10 +3327,13 @@ function initTV(){
   let SPL={vx:0,vy:0,vw:0,vh:0,sx:0,sw:0},SC=0;
   function layoutSplit(){/* 2026-12-03: a klip KISEBB (a képernyő negyede, bal felül), a táncos NAGYOBB. A YouTube előírása: a lejátszó legalább 200×200 képpont
        (ajánlott: 16:9-nél legalább 480×270), és semmi nem takarhatja – ezért a keret sosem megy 356×200 alá, és 1080p-n pontosan 480×270. */
-    const vw=Math.max(356,W*.25,Math.min(480,W*.34)),vh=vw*9/16,vx=W*.02,vy=Math.max(H*.125,Math.min(H*.16,H*.5-vh)),sx=vx+vw+W*.012,sw=Math.max(W*.2,W*.775-sx);
-    SPL={vx,vy,vw,vh,sx,sw};SC=sx+sw/2;const yw=$('#ytwrap'),s3=$('#stage3d'),chip=$('#vidchip');
-    if(tv.classList.contains('learnmode')){const lw=Math.min(W*.74,H*.76*16/9),lh=lw*9/16;yw.style.cssText=`left:${(W-lw)/2}px;top:${Math.max(H*.12,(H-lh)/2+H*.02)}px;width:${lw}px;height:${lh}px`;s3.style.left='0';s3.style.width='100%';LRN={x:(W-lw)/2,y:Math.max(H*.12,(H-lh)/2+H*.02),w:lw,h:lh}}
-    else{yw.style.cssText=`left:${vx}px;top:${vy}px;width:${vw}px;height:${vh}px`;s3.style.left=sx+'px';s3.style.width=sw+'px'}
+    /* ÁLLÓ KÉPERNYŐ (telefon, 2026-12-03): a klip felül, teljes szélességben (legalább 200 képpont magas), ALATTA a táncos a teljes szélességben –
+       eddig állóban a színpad pár tucat képpont széles maradt, a táncos keze-lába kilógott belőle. */
+    const port=W<H*.8;let vw=Math.max(356,W*.25,Math.min(480,W*.34)),vh=vw*9/16,vx=W*.02,vy=Math.max(H*.125,Math.min(H*.16,H*.5-vh)),sx=vx+vw+W*.012,sw=Math.max(W*.2,W*.775-sx),sy=0,sh=H;
+    if(port){vw=Math.max(Math.min(W*.96,520),Math.min(356,W));vh=vw*9/16;vx=(W-vw)/2;vy=H*.13;sx=0;sw=W;sy=vy+vh+H*.012;sh=Math.max(H*.3,H-sy)}
+    SPL={vx,vy,vw,vh,sx,sw,sy,sh,port};SC=sx+sw/2;const yw=$('#ytwrap'),s3=$('#stage3d'),chip=$('#vidchip');
+    if(tv.classList.contains('learnmode')){const lw=Math.min(W*.74,H*.76*16/9),lh=lw*9/16;yw.style.cssText=`left:${(W-lw)/2}px;top:${Math.max(H*.12,(H-lh)/2+H*.02)}px;width:${lw}px;height:${lh}px`;s3.style.left='0';s3.style.width='100%';s3.style.top='0';s3.style.height='100%';LRN={x:(W-lw)/2,y:Math.max(H*.12,(H-lh)/2+H*.02),w:lw,h:lh}}
+    else{yw.style.cssText=`left:${vx}px;top:${vy}px;width:${vw}px;height:${vh}px`;s3.style.left=sx+'px';s3.style.width=sw+'px';s3.style.top=sy+'px';s3.style.height=sh+'px'}
     if(chip){chip.style.left=vx+'px';chip.style.top=(vy+vh+H*.015)+'px'}tv.style.setProperty('--vr',(vx+vw+W*.01)+'px')}
   let LRN=null;
   function rr(x,y,w,h,r){cx.beginPath();cx.moveTo(x+r,y);cx.arcTo(x+w,y,x+w,y+h,r);cx.arcTo(x+w,y+h,x,y+h,r);cx.arcTo(x,y+h,x,y,r);cx.arcTo(x,y,x+w,y,r);cx.closePath()}
@@ -3407,7 +3418,7 @@ function initTV(){
     cx.textAlign='center';cx.textBaseline='top';
     if(!r.review){const ns=SKINS.filter(Boolean).length;cx.fillStyle='rgba(255,255,255,.55)';cx.font=`600 ${H*.018}px Inter,sans-serif`;cx.textAlign='center';cx.textBaseline='top';
       cx.fillText(USEVRM&&V3D.ready()&&(V3D.leadFile||'').startsWith('my:')?'🧑 A fő táncos a saját 3D avatarod':ns?(USEVRM&&V3D.ready()?(players[0]&&players[0].look?'📸 A fő táncos a fotód alapján öltözött':''):V3D.failed?'📸 A figurák a játékosok fotójából készültek':''):conn&&conn.open&&caps.cam?'📸 Tipp: telefon → ⚙ Beállítások → Profil → fotó vagy saját 3D avatar':'',SC||W/2,H*.15,SPL.sw||W)}
-    if(r.kind==='song'&&vidTitle){cx.fillStyle='#fff';cx.font=`700 ${H*.036}px Inter,sans-serif`;cx.fillText(prettyTitle(vidTitle)+(r.sync&&!analysis.bpm?'':' • '+Math.round(ch.bpm)+' BPM'),W/2,H*.035,W*.5)}
+    if(r.kind==='song'&&vidTitle){cx.fillStyle='#fff';cx.font=`700 ${SPL.port?H*.022:H*.036}px Inter,sans-serif`;cx.fillText(prettyTitle(vidTitle)+(r.sync&&!analysis.bpm?'':' • '+Math.round(ch.bpm)+' BPM'),SPL.port?W*.52:W/2,SPL.port?H*.045:H*.035,SPL.port?W*.42:W*.5)}
     if(r.kind==='song'&&ch.torna&&!r.cd){const i=segIndexAt(ch,tc),s=i>=0?ch.segs[i]:null;
       if(s&&s.block){const B=s.block,tot=B.cycles*B.rpc,done=clamp(Math.floor((tc-B.start)/(B.len*s.bd)*B.rpc)+1,1,tot);
         cx.fillStyle='#fff';cx.font=`700 ${H*.045}px ${FD}`;cx.fillText(s.m.name,SC||W/2,H*.105,SPL.sw||W*.55);
@@ -3955,7 +3966,7 @@ function initTV(){
     const bokeh=(a,dt,up)=>{for(const q of pts){q.y-=q.v*dt*up;if(q.y<-.1)q.y=1.1;const x=(q.x+Math.sin(tt*.6+q.r*90)*.02)*W0,y=q.y*H0,r=q.r*W0*(1+.35*B);g.globalAlpha=a*q.a*(.6+.5*B);g.drawImage(spr[q.c],x-r,y-r,r*2,r*2)}g.globalAlpha=1};
     const crowd=a=>{for(let r=0;r<4;r++){const y=HZ-H0*.015-r*H0*.034,n=40-r*5;for(let i=0;i<n;i++){const x=W0*((i+.5)/n)+Math.sin(tt*1.2+i*.9+r)*3,tw=R(i,r+Math.floor(tt*1.5+i*.37)%7);g.globalAlpha=a*(.25+.75*tw)*(1-r*.15);g.fillStyle=tw>.8?'#fff':C(i+r,1);g.fillRect(x,y-Math.abs(Math.sin(tt*2+i))*2.5*B,2.3,2.3)}}g.globalAlpha=1};
     const waves=a=>{for(let k=0;k<4;k++){const yy=x=>H0*(.22+.11*k)+Math.sin(x*.012+tt*(.8+k*.25)+k*1.7)*H0*(.07+.04*HY)+Math.sin(x*.035-tt*1.6+k)*H0*.018;
-        g.fillStyle=C(k,1);g.globalAlpha=a*(.16+.1*B+.06*HY);g.beginPath();g.moveTo(0,HZ);for(let x=0;x<=W0;x+=10)g.lineTo(x,yy(x));g.lineTo(W0,HZ);g.fill();
+        g.fillStyle=C(k,1);g.globalAlpha=Math.min(.16,a*(.07+.04*B));g.beginPath();g.moveTo(0,HZ);for(let x=0;x<=W0;x+=10)g.lineTo(x,yy(x));g.lineTo(W0,HZ);g.fill();
         g.strokeStyle=C(k,1);g.lineWidth=2.2;g.globalAlpha=Math.min(1,a*(.6+.4*B));g.beginPath();for(let x=0;x<=W0;x+=10)x?g.lineTo(x,yy(x)):g.moveTo(x,yy(x));g.stroke()}g.globalAlpha=1};
     const disco=a=>{const by=H0*.06;for(let i=0;i<14;i++){const ang=tt*.35+i*TAU/14,len=W0*.95;if(Math.sin(ang)<-.15)continue;g.save();g.translate(X0,by);g.rotate(ang);const lg=g.createLinearGradient(0,0,len,0);lg.addColorStop(0,C(i,.85));lg.addColorStop(1,'rgba(0,0,0,0)');
         g.fillStyle=lg;g.globalAlpha=Math.min(1,a*(.38+.4*(i%2?B:1-B)));g.beginPath();g.moveTo(0,0);g.lineTo(len,-len*.045);g.lineTo(len,len*.045);g.fill();g.restore()}
@@ -3982,13 +3993,13 @@ function initTV(){
       else if(th===6){wash(1,(.3+.2*B)*A);eq(22,HZ,H0*.2,.4*A);crowd(A);floor(0,(.4+.3*B)*A);truss(9);beams(8,8,(.32+.22*HY)*A,.6)}
       else{wash(1,.25*A);tunnel(.55*A);bokeh(.6*A,dt,songing?1.5:.6);floor(2,(.35+.3*B)*A);if(HY>.05)lasers(.7*HY*A)}
       if(songing)ringsDraw(dt);
-      if(flash>0){g.globalAlpha=flash*.22;g.fillStyle=C(0,1);g.fillRect(0,0,W0,H0)}
+      if(flash>0){g.globalAlpha=flash*.14;g.fillStyle=C(0,1);g.fillRect(0,0,W0,H0)}
       g.globalAlpha=1;g.globalCompositeOperation='source-over'}
     requestAnimationFrame(frame);return{set,force:n=>{forced=n<0?-1:n%NT;if(forced>=0)th=forced}}})();
   // kártyaoszlop: egy játékosnál jobbra; két játékosnál mindkét oldalon a saját színével (a pontszám és a kamera-doboz alatt)
   function drawFlashcards(ch,tc,side,th,duo){
     const G=cardGroups(ch);if(!G.length)return;let gi=G.findIndex(g=>tc<g.end);if(gi<0)return;side=side||'R';th=th||PTH[0];const st=CST[side];
-    const now=performance.now(),w=duo?W*.17:W<H?W*.3:W*.205,x=side==='R'?W*.985-w:W*.015,y0=duo?H*.38:H*.175,hc=Math.min(duo?H*.2:H*.26,w*.78),hn=Math.min(duo?H*.13:H*.17,w*.6),gap=H*.06;
+    const now=performance.now(),w=duo?W*.17:W<H?W*.3:W*.205,x=side==='R'?W*.985-w:W*.015,y0=SPL.port?SPL.sy+H*.07:duo?H*.38:H*.175,hc=Math.min(duo?H*.2:H*.26,w*.78),hn=Math.min(duo?H*.13:H*.17,w*.6),gap=H*.06;
     try{silTick(ch,G,gi)}catch(e){}
     const g=G[gi],intro=tc<g.start;if(st.lastG&&st.lastG!==g&&G.indexOf(st.lastG)===gi-1)st.out={g:st.lastG,t:now};st.lastG=g;
     drawCard(ch,g,x,y0,w,hc,!intro,tc,1,now,false,th);
@@ -4650,7 +4661,7 @@ function initTV(){
     const rawB=ch.back&&!idle?smoothPoseB(pos3dRaw(ch.back,tP+SMT),now):null;
     {const si=idle?-1:segIndexAt(ch,tc),sec=si>=0?ch.segs[si].sec:'';const tg=sec==='chorus'?1:0;hypeS+=(tg-hypeS)*(1-Math.exp(-(now-(hypeT||now))/600));hypeT=now;curSec=sec;curFree=si>=0&&!!ch.segs[si].free}
     {const si=idle?-1:segIndexAt(ch,tc);V3D.trav=!!(si>=0&&ch.segs[si].m.travel)}
-    if(USEVRM&&V3D.ready()){R3.show(false);V3D.show(true);V3D.stage=!!SPL.sw;V3D.draw(raw,pulse,SPL.sw||W,H,dpr,now,rawB,hypeS,idle?null:ext3At(ch,tP+SMT))}   /* osztott színpad: közelebbi, a táncos kitölti a középső sávot */             // 3D VRM táncosok
+    if(USEVRM&&V3D.ready()){R3.show(false);V3D.show(true);V3D.stage=!!SPL.sw;V3D.draw(raw,pulse,SPL.sw||W,SPL.sh||H,dpr,now,rawB,hypeS,idle?null:ext3At(ch,tP+SMT))}   /* osztott színpad: közelebbi, a táncos kitölti a középső sávot */             // 3D VRM táncosok
     else if(USE3D&&R3.ok){V3D.show(false);R3.show(true);updatePersona(now);R3.draw(retarget(raw),pulse,W,H,dpr)}           // 3D próbababa (csak ?coach3d)
     else{V3D.show(false);R3.show(false);updatePersona(now);cx.save();cx.translate((SC||W/2)-W/2,0);drawCoaches(raw,pulse);cx.restore()}                                   // rajzolt edző / karikatúra
     {// egy vagy két játékos: két játékosnál két vezető táncos elöl, mindkét oldalon a saját kártyaoszlopa (Dance Central)
