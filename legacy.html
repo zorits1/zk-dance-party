@@ -1956,7 +1956,7 @@ function smoothJ3(A, N) {
 }
 function smoothLearned(m) {
   if (m && m.j3 && m.j3n && !m._sm) {
-    m.j3 = smoothJ3(m.j3, m.j3n);
+    if (!m.x3) m.j3 = smoothJ3(m.j3, m.j3n);
     m._sm = 1;
   }
   return m;
@@ -1973,7 +1973,7 @@ function decodeJ3(b64) {
 }
 function j3Stand(m) {
   if (m._st != null) return m._st;
-  if (!m.j3 || !m.j3n) return m._st = 1;
+  if (!m.j3 || !m.j3n || m.x3) return m._st = 1;
   const A = m.j3, N = m.j3n, v = [];
   const g = (k, j, c) => A[k * 51 + j * 3 + c], d3 = (k, a, b) => Math.hypot(g(k, a, 0) - g(k, b, 0), g(k, a, 1) - g(k, b, 1), g(k, a, 2) - g(k, b, 2));
   const hh = [], kn = [], tl = [], to = [], th = [];
@@ -2474,11 +2474,13 @@ function cloudLearn(id, style, title) {
     return true;
   });
 }
-let cloudHelperTs = 0;
+let cloudHelperTs = 0, cloudAliveTs = 0;
+const cloudAlive = () => Date.now() - cloudAliveTs < 15e4;
 function cloudJobs() {
   return __async(this, null, function* () {
     const g = (yield fbGet("mocap_idx")) || {};
     cloudHelperTs = g.h_helper && +g.h_helper.ts || 0;
+    cloudAliveTs = g.h_cloud && +g.h_cloud.ts || 0;
     return Object.entries(g).filter(([k, v]) => k.startsWith("q_") && v && typeof v === "object").map(([k, v]) => Object.assign({ id: k.slice(2) }, v)).sort((a, b) => (b.ts || 0) - (a.ts || 0));
   });
 }
@@ -8746,6 +8748,22 @@ function initTV() {
         cloudSeen[j.id] = j.n;
       }
       {
+        const a = $("#st-alive"), wait = L.some((j) => j.n === 0 && j.bpm === -1), alive = cloudAlive() || L.some((j) => j.n === -1 && Date.now() - (j.ts || 0) < 45 * 6e4);
+        if (a) {
+          a.innerHTML = "";
+          a.append(alive ? "☁️ A felhő most figyel – a feltöltött videókat azonnal feldolgozza." : wait ? "☁️ A felhő most alszik – a feltöltött videókat a következő ébredésekor dolgozza fel (a GitHub időzítője ébreszti: ez lehet pár perc, de néha több óra). Azonnal: " : "☁️ A felhő pihen – feltöltés után magától ébred (a GitHub időzítőjével).");
+          if (!alive && wait) {
+            const l = document.createElement("a");
+            l.href = "https://github.com/zorits1/zk-dance-party/actions/workflows/learn-video.yml";
+            l.target = "_blank";
+            l.rel = "noopener";
+            l.textContent = "GitHub → „Run workflow”";
+            l.style.color = "#22d3ee";
+            a.append(l, " (a tulajdonos fiókjával).");
+          }
+        }
+      }
+      {
         const w = L.filter((j) => j.n === 0 && !j.bpm && !/^f[0-9a-z]{10}$/.test(j.id)).length, b = $("#st-all");
         if (b) {
           b.hidden = w < 1 || cloudCapBusy;
@@ -8887,7 +8905,7 @@ function initTV() {
         <div class="row"><button class="btn" id="st-go" style="flex:1">☁️ Tanítsd meg mindet</button><label class="btn alt" for="st-up">📁 Saját videó</label><input type="file" id="st-up" accept="video/*" hidden></div>
         <button class="btn alt" id="st-all" hidden></button>
         <div class="phint" id="st-msg">A gomb után a böngésző EGYSZER engedélyt kér a lap felvételére („Megosztás”) – utána a lista magától megy végig: lejátssza, felveszi, feltölti; a felhő megtanulja, és a jó lépések maguktól bekerülnek a játékba. Közben a gépet ne altasd el, a lap maradjon elöl.</div></div>
-      <div class="st-step"><b>2. Folyamatban és kész</b><div id="st-cj"><div class="phint">Betöltés…</div></div></div>
+      <div class="st-step"><b>2. Folyamatban és kész</b><div class="phint" id="st-alive"></div><div id="st-cj"><div class="phint">Betöltés…</div></div></div>
       <div class="st-step" id="st-rev"><b>3. Átnézés a 3D figurán</b> <small id="st-cnt"></small><div class="phint" id="st-src"></div><p class="phint">A figura egyenként, a saját tempójában táncolja a lépéseket (középen). ★ = osztályzat (1–2 csillag nem kerül a táncba, 4–5 gyakrabban jön), ⛔ = törlés a játékból, 💾 = név mentése.</p><div id="st-list"></div></div>
       <div class="st-step"><b>🔔 Értesítés a telefonodra, ha kész</b><p class="phint">Telepítsd az ingyenes <b>ntfy</b> appot, nyomd meg a <b>＋</b> gombot, és iratkozz fel erre a témára: <b id="st-topic"></b> – a felhő minden kész tanításról küld egy értesítést (rákoppintva ide jössz).</p>
         <div class="row" style="flex-wrap:wrap"><a class="btn alt" target="_blank" rel="noopener" href="https://apps.apple.com/app/ntfy/id1625396347">iPhone</a><a class="btn alt" target="_blank" rel="noopener" href="https://play.google.com/store/apps/details?id=io.heckel.ntfy">Android</a><button class="btn alt" id="st-ntest">🔔 Próba-értesítés</button></div></div>
@@ -13384,7 +13402,7 @@ function initTV() {
     masks: {},
     buildMask(root, img, file) {
       if (this.masks[file]) return this.masks[file];
-      const N = 256, reg = new Uint8Array(N * N), T2 = this.T;
+      const N = 256, reg = new Uint8Array(N * N), hgt = new Uint8Array(N * N), T2 = this.T;
       root.updateMatrixWorld(true);
       const meshes = [];
       root.traverse((o) => {
@@ -13434,12 +13452,16 @@ function initTV() {
           if (Math.abs(den) < 1e-9) continue;
           for (let y = yy0; y <= yy1; y++) for (let x = x0; x <= x1; x++) {
             const px = x + 0.5, py = y + 0.5, l1 = ((by - cy) * (px - cx2) + (cx2 - bx) * (py - cy)) / den, l2 = ((cy - ay) * (px - cx2) + (ax - cx2) * (py - cy)) / den;
-            if (l1 >= -0.02 && l2 >= -0.02 && l1 + l2 <= 1.02) reg[y * N + x] = code;
+            if (l1 >= -0.02 && l2 >= -0.02 && l1 + l2 <= 1.02) {
+              reg[y * N + x] = code;
+              hgt[y * N + x] = Math.max(0, Math.min(255, Math.round((l1 * hn(a) + l2 * hn(b) + (1 - l1 - l2) * hn(c)) * 255)));
+            }
           }
         }
       });
-      return this.masks[file] = { reg, N };
+      return this.masks[file] = { reg, hgt, N };
     },
+    // hgt: a képpont magassága a testen (0 = talp, 255 = fejtető) – a derék-sáv felső / alsó részének megkülönböztetéséhez
     // erős asztali gépen 2048 px, TV-n / telefonon / gyengébb gépen 1024 px (különben a TV memóriája elfogyhat, és az átszínezés másodpercekig megakaszt mindent)
     // régi / gyenge TV (pl. LG webOS 4.x, Tizen, régi Chrome): kevés a memória – a háttértáncosok kisebb textúrát kapnak, normal map nélkül
     weak() {
@@ -13514,11 +13536,14 @@ function initTV() {
             const i = (y * W3 + x) * 4, q = ycc(d[i], d[i + 1], d[i + 2]);
             if (isSkin(q)) continue;
             if (r === 5) {
-              if (dq(q, rc[2]) * 1.3 < dq(q, rc[3])) {
-                cls[y * W3 + x] = 12;
-                continue;
-              }
-              r = 3;
+              const d2 = dq(q, rc[2]), d3 = dq(q, rc[3]);
+              if (d2 * 1.3 < d3) {
+                if (M.hgt[Math.floor(y * sy) * M.N + Math.floor(x * sx)] > 128) r = 2;
+                else {
+                  cls[y * W3 + x] = d2 * 2 < d3 ? 14 : 12;
+                  continue;
+                }
+              } else r = 3;
             } else if (r === 6 || r === 7) {
               const k = r === 6 ? 2 : 3;
               if (!(dq(q, rc[k]) < 30)) continue;
@@ -13547,17 +13572,17 @@ function initTV() {
             for (let k = 0; k < NP; k++) if (cls[k] === 2) {
               let e = false;
               nb(k, (n) => {
-                if (cls[n] === 12) e = true;
+                if (cls[n] >= 12) e = true;
               });
               if (e) stk[sp++] = k;
             }
             {
               let fr = Array.from(stk.subarray(0, sp));
               sp = 0;
-              for (let dep = Math.max(4, Math.round(Hh * 0.03)); dep > 0 && fr.length; dep--) {
+              for (let dep = Math.max(2, Math.round(Hh * 8e-3)); fr.length; dep--) {
                 const nx = [];
                 for (const k of fr) nb(k, (n) => {
-                  if (cls[n] === 12) {
+                  if (cls[n] === 14 || cls[n] === 12 && dep > 0) {
                     put(n, 2);
                     nx.push(n);
                   }
@@ -13567,14 +13592,14 @@ function initTV() {
             }
             const big = NP * 4e-3;
             for (let k = 0; k < NP; k++) {
-              if (cls[k] !== 12) continue;
+              if (cls[k] !== 12 && cls[k] !== 14) continue;
               const comp = [k];
               cls[k] = 13;
               stk[sp++] = k;
               while (sp) {
                 const q2 = stk[--sp];
                 nb(q2, (n) => {
-                  if (cls[n] === 12) {
+                  if (cls[n] === 12 || cls[n] === 14) {
                     cls[n] = 13;
                     comp.push(n);
                     stk[sp++] = n;
