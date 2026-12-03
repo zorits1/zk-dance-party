@@ -10,14 +10,16 @@ Ez a program 5 percenként ránéz a sorra, és minden feltöltött videóra:
   2. a zenéből méri a tempót és az első ütemet (librosa);
   3. képkockánként megkeresi a táncost (MediaPipe Pose – „heavy” modell, 3D világkoordináták), követi, ha többen vannak,
      a vágásokat (jelenetváltás) felismeri és ott megszakítja a mozgást;
-  4. a csípő útját a képből és a test méretéből 3D-ben visszaszámolja (oldalra lépés, előre-hátra mozgás is megmarad);
+     2026-12-03: TÖBB PONT – a 17 testpont mellett a sarok, a lábujj és a kézfej is (23 pont), pontonkénti láthatóság-szűréssel
+     (a takart / képből kilógó végtagot nem „találja ki”), a csípő magassága a talajfogásból (a kamera mozgása nem számít);
+  4. a csípő útját a képből és a test méretéből 3D-ben visszaszámolja (oldalra lépés, ugrás megmarad; kameramozgás kiszűrve);
   5. ugyanazzal a nyolcas-kereső / minőség-szűrő eljárással bontja lépésekre, mint a profi (AIST++) lépéseket;
   6. a jó lépéseket EGYENESEN a közös stílus-könyvtárba menti (Firebase „moves”) – a játék azonnal használja őket.
 A sorbejegyzésen jelzi az állapotot (n = -1 dolgozik, n > 0 kész: ennyi lépés, n = -2 hiba – a címben az ok).
 
 Helyi próba:  python tools/learn_worker.py --yt <videóazonosító> --style House --dry
 """
-import argparse, json, math, os, re, subprocess, sys, tempfile, time, urllib.request, urllib.error
+import argparse, json, math, os, re, subprocess, sys, tempfile, time, urllib.request, urllib.error, urllib.parse
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -27,8 +29,18 @@ from mocap_to_moves import resample, smooth, extract, STYLE_CODE
 FB = os.environ.get('FB_URL', 'https://zk-dance-party-default-rtdb.europe-west1.firebasedatabase.app').rstrip('/')
 MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/latest/pose_landmarker_heavy.task'
 MAX_JOBS = 3
-# MediaPipe-33 → COCO-17
+# MediaPipe-33 → COCO-17 (+ 6 kiegészítő pont: 17/18 bal/jobb sarok, 19/20 bal/jobb lábujj, 21/22 bal/jobb kézfej = a mutató- és a kisujj töve közepe)
 MP2COCO = [0, 2, 5, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]
+NJ = 23
+VIS_MIN = np.array([.12] * 5 + [.3] * 2 + [.22] * 4 + [.3] * 2 + [.28] * 4 + [.3] * 4 + [.3] * 2)   # ez alatt a pontot NEM hisszük el (takarás / képen kívül)
+
+
+def to23(a33):
+    """(33,3) → (23,3): COCO-17 + sarok, lábujj, kézfej. A 3. oszlop lehet z (világ) vagy láthatóság (kép) – a kézfejnél átlag."""
+    o = np.empty((NJ, 3), dtype=np.float32)
+    o[:17] = a33[MP2COCO]; o[17] = a33[29]; o[18] = a33[30]; o[19] = a33[31]; o[20] = a33[32]
+    o[21] = (a33[19] + a33[17]) / 2; o[22] = (a33[20] + a33[18]) / 2
+    return o
 
 
 def note(msg):
@@ -40,6 +52,11 @@ def fb(method, path, data=None):
     req = urllib.request.Request(f'{FB}/{path}.json', method=method, data=None if data is None else json.dumps(data).encode(),
                                  headers={'Content-Type': 'application/json'})
     with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read() or b'null')
+
+
+def fb_q(path, query):
+    with urllib.request.urlopen(f'{FB}/{path}.json?{query}', timeout=60) as r:
         return json.loads(r.read() or b'null')
 
 
@@ -165,14 +182,14 @@ def track_raw(path, model):
     return cands, np.array(cut), fps, W, H
 
 
-LR = [(1, 2), (3, 4), (5, 6), (7, 8), (9, 10), (11, 12), (13, 14), (15, 16)]
+LR = [(1, 2), (3, 4), (5, 6), (7, 8), (9, 10), (11, 12), (13, 14), (15, 16), (17, 18), (19, 20), (21, 22)]
 
 
 def select_person(cands, cut, W, H):
     """EGY táncos követése végig (2026-11-27): a kiválasztott táncos helye és mérete alapján képkockáról képkockára ugyanazt keressük;
     ha elveszik, fél mp-ig várunk, utána új táncost választunk (a legnagyobb, legközépsőbb) – a váltás helyén megszakítjuk a mozgást,
     így két táncos mozdulata sosem keveredik. Utána a bal-jobb felcserélések javítása (a felismerő néha felcseréli az oldalakat)."""
-    L = len(cands); world = np.full((L, 17, 3), np.nan); img = np.full((L, 17, 3), np.nan); brk = np.array(cut, dtype=bool).copy()
+    L = len(cands); world = np.full((L, NJ, 3), np.nan); img = np.full((L, NJ, 3), np.nan); brk = np.array(cut, dtype=bool).copy()
     tgt, miss = None, 99
     for t, cs in enumerate(cands):
         info = []
@@ -197,14 +214,14 @@ def select_person(cands, cut, W, H):
         if pick is None: miss += 1; continue
         ctr, size, xs, ws = pick; miss = 0
         tgt = (ctr, size if tgt is None else .8 * tgt[1] + .2 * size)
-        world[t] = ws[MP2COCO]; img[t] = xs[MP2COCO]
+        world[t] = to23(ws); img[t] = to23(xs)
     # bal-jobb felcserélés javítása: ha a felcserélt változat sokkal közelebb van az előző képkockához, cseréljük
-    perm = np.arange(17)
+    perm = np.arange(NJ)
     for a, b in LR: perm[a], perm[b] = b, a
     for t in range(1, L):
         if np.isnan(img[t, 0, 0]) or np.isnan(img[t - 1, 0, 0]) or brk[t]: continue
-        keep = np.linalg.norm(img[t, 5:, :2] - img[t - 1, 5:, :2], axis=-1).sum()
-        swap = np.linalg.norm(img[t, perm][5:, :2] - img[t - 1, 5:, :2], axis=-1).sum()
+        keep = np.linalg.norm(img[t, 5:17, :2] - img[t - 1, 5:17, :2], axis=-1).sum()
+        swap = np.linalg.norm(img[t, perm][5:17, :2] - img[t - 1, 5:17, :2], axis=-1).sum()
         if swap < .6 * keep: img[t] = img[t, perm]; world[t] = world[t, perm]
     # rövid kiesések (≤ 0,5 mp, ugyanannál a táncosnál) pótlása – takarás, gyenge láthatóság miatt
     miss_ = np.isnan(img[:, 0, 0]); t = 0
@@ -225,56 +242,102 @@ def track(path, model):
     return world, img, brk, fps, W, H
 
 
-def to_kp(world, img, cut, W, H):
-    """MediaPipe világkoordináták (m, csípő-középpont, y lefelé) + képpontok → (L,17,3) cm, y = fel, a csípő valódi útjával."""
+def tracks_from_arrays(img4, world4, cut, W, H):
+    """A labor (learn_lab.py) nyers mentéséből (képkocka × ember × 33 pont) ugyanaz, mint track() – helyi finomításhoz."""
+    cands = []
+    for t in range(img4.shape[0]):
+        cs = []
+        for k in range(img4.shape[1]):
+            if not np.isnan(img4[t, k, 0, 0]): cs.append((img4[t, k].astype(np.float32), world4[t, k].astype(np.float32)))
+        cands.append(cs)
+    return select_person(cands, np.asarray(cut, dtype=bool), W, H)
+
+
+def fill_gaps(v, maxgap, stop=None):
+    """(L,) sor NaN-lyukainak lineáris pótlása, ha a lyuk ≤ maxgap és nem megy át vágáson."""
+    L = len(v); n = np.isnan(v); i = 0
+    while i < L:
+        if not n[i]: i += 1; continue
+        k = i
+        while k < L and n[k]: k += 1
+        if 0 < i and k < L and k - i <= maxgap and not (stop is not None and stop[i:k + 1].any()):
+            v[i:k] = np.interp(np.arange(i, k), [i - 1, k], [v[i - 1], v[k]])
+        i = k
+    return v
+
+
+def _filt(x, fps, fc, kind):
+    from scipy.signal import butter, filtfilt
+    if len(x) < 16: return x - x.mean() if kind == 'high' else x
+    b, a = butter(1, min(.95, fc / (fps / 2)), kind)
+    return filtfilt(b, a, x, padlen=min(3 * max(len(a), len(b)), len(x) - 1))
+
+
+def to_kp(world, img, cut, W, H, fps=30.0):
+    """MediaPipe világkoordináták (m, csípő-középpont, y lefelé) + képpontok → (L,23,3) cm, y = fel, a csípő valódi útjával.
+    2026-12-03 (újraírva):
+      * PONTONKÉNTI LÁTHATÓSÁG: amit a felismerő nem lát biztosan (takarás, képből kilógó láb), azt nem hisszük el – rövid kiesést (≤ 1/3 mp)
+        a szomszédokból pótolunk, hosszabbnál az a rész kimarad (eddig a „kitalált” végtagok adták a fura, esetlen mozdulatokat);
+      * A CSÍPŐ MAGASSÁGA A TALAJFOGÁSBÓL: a lejjebb lévő láb a padlón van → a rugózás pontos, és a kamera mozgása (svenk, ráközelítés) nem számít;
+        az ugrást a képbeli emelkedés gyors része adja hozzá;
+      * OLDALIRÁNY: a képből, de a lassú elmozdulás (kameramozgás, vándorlás) kiszűrve – a lépések megmaradnak.
+    Vissza: K (L,23,3) és V (L,) – a 12 fő testpont átlagos láthatósága képkockánként (minőségméréshez)."""
     L = world.shape[0]
-    J = world * 100.0
+    J = world.astype(np.float64) * 100.0
     J[..., 1] *= -1; J[..., 2] *= -1                               # y fel, z a néző felé (két tengely tükrözése: a kézirányítás marad)
-    # a csípő útja: lyukkamera-modell (fókusz ≈ képszélesség), a távolság a törzs látszó méretéből
-    f = float(max(W, H))
+    vis = img[..., 2].astype(np.float64)
+    V = np.nanmean(vis[:, 5:17], axis=1)
+    have = ~np.isnan(J[:, 11, 0])
+    # 1) láthatóság-szűrés pontonként, rövid lyukak pótlása
+    low = have[:, None] & (vis < VIS_MIN[None, :])
+    J[low] = np.nan
+    g = max(2, int(round(fps / 3)))
+    for j in range(NJ):
+        for a in range(3): fill_gaps(J[:, j, a], g, cut)
+    # arc (0–4): ha nem látszik (elfordított fej), a vállközéphez képest az utolsó ismert helyén marad
+    shc = (J[:, 5] + J[:, 6]) / 2
+    for j in range(5):
+        off = J[:, j] - shc; last = None
+        for t in range(L):
+            if np.isnan(shc[t, 0]): last = None; continue
+            if np.isnan(off[t, 0]):
+                if last is not None: J[t, j] = shc[t] + last
+            else: last = off[t]
+        m = np.isnan(J[:, j, 0]) & ~np.isnan(shc[:, 0])            # az elején sem látszott: alaphelyzet a váll fölött
+        base = np.array([0, 22.0, 6.0]) + (np.array([[0, 0, 5], [3, 3, 3], [-3, 3, 3], [7, 0, -3], [-7, 0, -3]])[j])
+        J[m, j] = shc[m] + base
+    # kiegészítő pontok (sarok, lábujj, kézfej): ha nem látszanak, a szülő ízületre esnek (irány = nincs → a játék számolja)
+    for j, par in ((17, 15), (18, 16), (19, 15), (20, 16), (21, 9), (22, 10)):
+        m = np.isnan(J[:, j, 0]); J[m, j] = J[m, par]
+    core_ok = ~np.isnan(J[:, 5:17]).any(axis=(1, 2))
+    # 2) a csípő útja
     shp = (img[:, 5, :2] + img[:, 6, :2]) / 2; hpp = (img[:, 11, :2] + img[:, 12, :2]) / 2
     tor_px = np.linalg.norm(shp - hpp, axis=-1)
     tor_w = np.linalg.norm((J[:, 5] + J[:, 6]) / 2 - (J[:, 11] + J[:, 12]) / 2, axis=-1)
     Lt = np.nanmedian(tor_w)
-    Z = f * Lt / np.maximum(tor_px, 1.0)
-    X = (hpp[:, 0] - W / 2) * Z / f
-    Y = -(hpp[:, 1] - H / 2) * Z / f
-    root = np.stack([X, Y, -Z], -1)
-    # szegmensek (vágás / kiesés között): a gyökér csak szegmensen belül folytonos; erős simítás a mélységre (zajos)
-    bad = np.isnan(J).any(axis=(1, 2)) | np.isnan(root).any(-1)
+    # túl kicsi alak (távoli totál: a törzs a képmagasság 7%-ánál kisebb) – ebből nem lehet pontos mozgást tanulni
+    bad = ~core_ok | np.isnan(hpp).any(-1) | np.isnan(tor_px) | (np.nan_to_num(tor_px) < .07 * H)
     seg = np.cumsum(np.r_[0, (cut[1:] | bad[1:] | bad[:-1]).astype(int)])
     out = np.full_like(J, np.nan)
-    for s in np.unique(seg):
-        idx = np.where((seg == s) & ~bad)[0]
-        if len(idx) < 60: continue                                   # 2 mp-nél rövidebb snitt: nem használható
-        # a távolság (mélység) a törzs látszó méretéből nagyon zajos (előrehajlás, hajdobás) → a snitten belül ÁLLANDÓ távolsággal számolunk:
-        # az oldalra lépés és az ugrás megmarad, az előre-hátra „ugrálás” nem (ez okozott nagy kiugrásokat)
-        Zm = float(np.nanmedian(Z[idx]))
-        r = np.stack([(hpp[idx, 0] - W / 2) * Zm / f, -(hpp[idx, 1] - H / 2) * Zm / f, np.zeros(len(idx))], -1)
-        for ax, win in ((0, 5), (1, 5)):
-            k = np.hanning(win + 2)[1:-1]; k /= k.sum(); pad = win // 2
-            r[:, ax] = np.convolve(np.pad(r[:, ax], pad, mode='edge'), k, mode='valid')
-        r -= r[0]
+    for s_ in np.unique(seg):
+        idx = np.where((seg == s_) & ~bad)[0]
+        if len(idx) < int(2 * fps): continue                          # 2 mp-nél rövidebb snitt: nem használható
+        sc = Lt / max(1.0, float(np.nanmedian(tor_px[idx])))           # cm / képpont (a snitten belül állandó távolság)
+        xi = (hpp[idx, 0] - W / 2) * sc; yi = -(hpp[idx, 1] - H / 2) * sc
+        feet = J[idx][:, [15, 16, 17, 18, 19, 20], 1]
+        hc = -np.nanmin(feet, axis=1)                                 # a csípő magassága a lejjebb lévő láb(fej) fölött
+        hc = _filt(hc, fps, 5.0, 'low')
+        jump = np.clip(_filt(yi, fps, .5, 'high') - _filt(hc, fps, .5, 'high') - 4.0, 0, 60)   # ami a rugózáson felül gyorsan emelkedik: ugrás
+        jump = _filt(jump, fps, 5.0, 'low') if jump.max() > 0 else jump
+        x = _filt(_filt(xi, fps, .12, 'high'), fps, 5.0, 'low')
+        r = np.stack([x, hc + np.clip(jump, 0, None), np.zeros(len(idx))], -1)
         out[idx] = J[idx] + r[:, None, :]
     for c in np.where(cut)[0]: out[max(0, c - 1):c + 2] = np.nan     # vágáson átnyúló nyolcas nem lehet
-    # rövid kiesések (≤ 6 kép) lineáris pótlása, ha ugyanabban a snittben vannak
-    for j in range(17):
-        for a in range(3):
-            v = out[:, j, a]; n = np.isnan(v)
-            if n.all(): continue
-            i = 0
-            while i < L:
-                if n[i]:
-                    k = i
-                    while k < L and n[k]: k += 1
-                    if 0 < i and k < L and k - i <= 6 and not cut[i:k + 1].any():
-                        v[i:k] = np.interp(np.arange(i, k), [i - 1, k], [v[i - 1], v[k]])
-                    i = k
-                else: i += 1
-    return out
+    return out, V
 
 
 BONES = [(5, 7), (7, 9), (6, 8), (8, 10), (11, 13), (13, 15), (12, 14), (14, 16)]
+XBONES = [(15, 17), (16, 18), (15, 19), (16, 20), (9, 21), (10, 22)]   # boka→sarok, boka→lábujj, csukló→kézfej
 
 
 def clean(K, fps):
@@ -295,21 +358,32 @@ def clean(K, fps):
             win = np.stack([pad[k:k + len(seg)] for k in range(7)])
             med = np.median(win, 0); mad = np.median(np.abs(win - med), 0) * 1.4826 + 1e-6
             seg = np.where(np.abs(seg - med) > 3 * mad, med, seg)
-            for ax, fc in ((0, 6.0), (1, 6.0), (2, 2.0)):
+            for ax, fc in ((0, 7.0), (1, 7.0), (2, 3.0)):
                 b, a = butter(2, min(.95, fc / (fps / 2)))
                 seg[..., ax] = filtfilt(b, a, seg[..., ax], axis=0, padlen=min(3 * max(len(a), len(b)), len(seg) - 1))
+            if seg.shape[1] > 17:                                  # a láb- és kézfej pontjai zajosabbak: erősebb simítás a szülőhöz képesti eltolásra
+                b, a = butter(2, min(.95, 3.0 / (fps / 2)))
+                for pa, ch in XBONES:
+                    seg[:, ch] = seg[:, pa] + filtfilt(b, a, seg[:, ch] - seg[:, pa], axis=0, padlen=min(3 * max(len(a), len(b)), len(seg) - 1))
             for pa, ch in BONES:                                   # végtaghossz: a snitt mediánja, az irány marad
                 d = seg[:, ch] - seg[:, pa]; l = np.linalg.norm(d, axis=-1, keepdims=True)
                 nb = seg[:, pa] + d / np.maximum(l, 1e-6) * np.median(l)
                 delta = nb - seg[:, ch]; seg[:, ch] = nb
-                if ch in (7, 8, 13, 14): seg[:, ch + 2] += delta
+                if ch in (7, 8, 13, 14):
+                    seg[:, ch + 2] += delta
+                    if seg.shape[1] > 17:                           # a végtag végén ülő pontok vele mozdulnak
+                        for pa2, ch2 in XBONES:
+                            if pa2 == ch + 2: seg[:, ch2] += delta
+                elif seg.shape[1] > 17:
+                    for pa2, ch2 in XBONES:
+                        if pa2 == ch: seg[:, ch2] += delta
             K[i:j] = seg
         i = j
     return K
 
 
 def jitter_stats(K):
-    ok = ~np.isnan(K).any(axis=(1, 2)); J = K[ok]
+    K = K[:, :17]; ok = ~np.isnan(K).any(axis=(1, 2)); J = K[ok]
     if len(J) < 10: return ''
     tor = np.nanmedian(np.linalg.norm((J[:, 5] + J[:, 6]) / 2 - (J[:, 11] + J[:, 12]) / 2, axis=-1)) or 1
     d2 = np.abs(J[2:] - 2 * J[1:-1] + J[:-2]) / tor
@@ -328,6 +402,18 @@ def ensure_style(style, title):
     return 'Pop'
 
 
+def learn_tracks(world, img, cut, fps, W, H, bpm, t0, style, title, src, log=lambda m: None):
+    """A követés eredményéből (23 pont / képkocka) lépések: 3D-visszaállítás → tisztítás → nyolcasok, minőségi osztályzattal."""
+    K0, V = to_kp(world, img, cut, W, H, fps)
+    log('nyers: ' + jitter_stats(K0))
+    K = resample(clean(K0, fps), fps)
+    Vr = resample(np.nan_to_num(V, nan=0.0)[:, None, None], fps)[:, 0, 0]
+    log('tisztítva: ' + jitter_stats(K) + f' · használható képkocka: {float((~np.isnan(K[:, :17]).any(axis=(1, 2))).mean())*100:.0f}%')
+    if not bpm: bpm = motion_bpm(K); log(f'tempó a mozgásból: {bpm:.1f} BPM')
+    out = extract(K, bpm, style, title, src, t0=t0, gap=4, vis=Vr, source='cutrug-felhő (MediaPipe, 23 pont)')   # fél nyolcasnyi átfedés megengedett: egy videóból több lépés
+    return out
+
+
 def process(yt, style, title, dry=False, work=None, path=None, src=None):
     work = work or tempfile.mkdtemp()
     vid = path or os.path.join(work, yt + '.mp4')
@@ -339,29 +425,45 @@ def process(yt, style, title, dry=False, work=None, path=None, src=None):
     note(f'{yt}: zene: ' + (f'{bpm:.1f} BPM, első ütem {t0 if t0 is None else round(t0, 2)} mp' if bpm else 'nincs használható hang – a tempót a mozgásból mérem'))
     t = time.time()
     world, img, cut, fps, W, H = track(vid, get_model(work))
-    seen = float((~np.isnan(world).any(axis=(1, 2))).mean())
+    seen = float((~np.isnan(world[:, :17]).any(axis=(1, 2))).mean())
     note(f'{yt}: követés: {len(world)} kép ({fps:.0f} kép/mp, {W}x{H}), a táncos látszik: {seen*100:.0f}%, vágás: {int(cut.sum())}, {time.time()-t:.0f} mp')
     if seen < .25: raise RuntimeError('alig látszik táncos a videón (tetőtől talpig kell)')
-    K0 = to_kp(world, img, cut, W, H)
-    note(f'{yt}: nyers: ' + jitter_stats(K0))
-    K = resample(clean(K0, fps), fps)
-    note(f'{yt}: tisztítva: ' + jitter_stats(K))
-    if not bpm: bpm = motion_bpm(K); note(f'{yt}: tempó a mozgásból: {bpm:.1f} BPM')
-    out = extract(K, bpm, style, title, yt if src is None else src, t0=t0, gap=4)   # fél nyolcasnyi átfedés megengedett: egy videóból több lépés
+    out = learn_tracks(world, img, cut, fps, W, H, bpm, t0, style, title, yt if src is None else src, log=lambda m: note(f'{yt}: {m}'))
     mv = out['moves']
-    note(f'{yt}: {len(mv)} lépés (jelölt: {out["candidates"]}), {out["bpm"]} BPM: ' + ' | '.join(m['n'] for m in mv[:12]))
-    if not mv: raise RuntimeError('nem találtam ütemes, ismételhető nyolcast (kell egy rész, ahol a táncos egy helyben, szemből táncol)')
+    note(f'{yt}: {len(mv)} lépés (jelölt: {out["candidates"]}, {"koreográfia" if out["choreo"] else "alaplépések"}), {out["bpm"]} BPM: ' + ' | '.join(f"{m['n']} ★{m['q']}" for m in mv[:12]))
+    if not mv: raise RuntimeError('nem találtam elég tiszta, ütemes nyolcast (jó videó: egy táncos, tetőtől talpig, szemből, álló kamera)')
     saved = 0
     if not dry:
+        # újrafeldolgozás: a videó KORÁBBI lépései (régi eljárással) 1 csillagot kapnak → a játék nem használja őket (kivéve, amit az admin 4–5 csillagra értékelt)
+        try:
+            kq = urllib.parse.quote(json.dumps('v' + yt.replace('-', '_')))
+            old = fb_q('moves', f'orderBy=%22%24key%22&startAt={kq}&endAt={urllib.parse.quote(json.dumps("v" + yt.replace("-", "_") + chr(0xf8ff)))}') or {}
+            for oid, om in old.items():
+                mm = None
+                try: mm = fb('GET', f'movemeta/{oid}')
+                except Exception: pass
+                if not (isinstance(mm, dict) and mm.get('q', 0) >= 4):
+                    try: fb('PUT', f'movemeta/{oid}', {'n': str((mm or {}).get('n') or (om or {}).get('n') or oid)[:80], 'q': 1})
+                    except Exception as e: print('régi lépés leminősítése sikertelen', oid, e)
+        except Exception as e: print('régi lépések lekérdezése sikertelen:', e)
         for i, m in enumerate(mv):
             mid = f'v{yt}{i:02d}'.replace('-', '_')
             pk = {'n': m['n'][:80], 'lv': 'jhsp', 'st': m['st'][:40], 'e': int(m['e']), 'src': yt[:11], 'b': max(40, min(240, int(round(m['bpm'])))),
                   'j3': m['j3'], 'k': [[round(a[0], 2)] + [int(round(x)) for x in a[1:]] for a in m['k']]}
             if len(pk['j3']) >= 20000: continue
-            try: fb('PUT', f'moves/{mid}', pk); saved += 1
+            try:
+                try: fb('PUT', f'moves/{mid}', pk)
+                except urllib.error.HTTPError as e:
+                    # a lépések csak létrehozhatók (nem írhatók felül): újrafeldolgozásnál új sorszámmal mentünk
+                    if e.code not in (401, 403): raise
+                    mid = f'v{yt}{i:02d}{int(time.time()) % 100000:05d}'.replace('-', '_'); fb('PUT', f'moves/{mid}', pk)
+                saved += 1
+                # automatikus osztályzat: ★4 = kiváló → a játék magától beteszi a táncokba; ★3 = jó (az admin arány-beállításánál jön)
+                try: fb('PUT', f'movemeta/{mid}', {'n': m['n'][:80], 'q': int(m['q'])})
+                except Exception as e: print('osztályzat mentése sikertelen', mid, e)
             except urllib.error.HTTPError as e:
                 print('mentés sikertelen', mid, e.code, e.read()[:200])
-    return dict(title=title, style=style, bpm=out['bpm'], n=saved if not dry else len(mv))
+    return dict(title=title, style=style, bpm=out['bpm'], n=saved if not dry else len(mv), top=sum(1 for m in mv if m['q'] >= 4))
 
 
 NTFY = os.environ.get('NTFY_TOPIC', 'cutrug-683683966fb7')   # értesítés a telefonra: ntfy app → feliratkozás erre a témára
@@ -403,7 +505,7 @@ def run_job(key, v):
         r = process(yt, v.get('style') or '', '' if t0 == yt else t0, work=work, path=path)
         set_status(key, n=max(r['n'], 0) or -2, title=r['title'][:150] if r['n'] else ('Nem lett mentett lépés – ' + r['title'])[:150],
                    style=r['style'][:30], bpm=float(r['bpm']), ts=int(time.time() * 1000))
-        if r['n']: notify('Cut The Rug – kész a tanulás', f'✓ {r["n"]} új lépés ({r["style"]}): {r["title"][:80]}. Nézd meg a Tanulás Managerben!', link)
+        if r['n']: notify('Cut The Rug – kész a tanulás', f'✓ {r["n"]} új lépés ({r["style"]}), ebből {r.get("top", 0)} kiváló – ezek maguktól bekerülnek a táncokba: {r["title"][:80]}', link)
         else: notify('Cut The Rug – tanulás', f'Nem lett jó lépés ebből: {r["title"][:80]}', link); return
     except Exception as e:
         note(f'{yt}: HIBA: {e}')
@@ -417,16 +519,23 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--yt'); ap.add_argument('--file'); ap.add_argument('--style', default=''); ap.add_argument('--dry', action='store_true')
     ap.add_argument('--linger', type=int, default=0, help='ennyi mp-ig vár még új videóra az utolsó feladat után (gyors válasz)')
+    ap.add_argument('--maxrun', type=int, default=0, help='ennyi mp után új videóba már nem kezd (a futás időkorlátja előtt szabályosan kilép; a munkafolyamat újraindítja magát)')
     a = ap.parse_args()
     if a.file:
         r = process('proba000000', a.style, os.path.basename(a.file), dry=True, path=a.file); note(f'kész: {r}'); sys.exit(0 if r['n'] else 1)
     if a.yt:
         r = process(a.yt, a.style, '', dry=a.dry); note(f'kész: {r}'); return
-    last = time.time(); done = 0
+    last = time.time(); done = 0; start = time.time()
     while True:
+        if a.maxrun and time.time() - start > a.maxrun: print('Időkeret vége – a következő futás folytatja.'); break
+        # „él a felhő” jelzés a Tanulás Managernek (mocap_idx/h_cloud): látszik, hogy most figyel-e, és mikor nézett rá utoljára a sorra
+        try: fb('PUT', 'mocap_idx/h_cloud', {'title': 'felhő: figyel' if not done else f'felhő: figyel ({done} videó kész)', 'ts': int(time.time() * 1000)})
+        except Exception: pass
         q = pending()
         if q:
-            for key, v in q[:MAX_JOBS]: run_job(key, v); done += 1
+            for key, v in q[:MAX_JOBS]:
+                if a.maxrun and time.time() - start > a.maxrun: break
+                run_job(key, v); done += 1
             last = time.time(); continue
         if time.time() - last > a.linger: break
         time.sleep(30)

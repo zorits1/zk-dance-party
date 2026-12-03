@@ -72,7 +72,7 @@ button{font:inherit;cursor:pointer}
 #ytwrap iframe{width:100%;height:100%;border:0}
 #dim{position:absolute;top:0;right:0;bottom:0;left:0;pointer-events:none;background:radial-gradient(ellipse at 50% 55%,rgba(5,5,5,.22),rgba(5,5,5,.88));transition:opacity .6s}
 #bgfx{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;pointer-events:none;background:#050508}
-.tv.split #dim{background:radial-gradient(ellipse at 55% 55%,rgba(5,5,5,0) 30%,rgba(5,5,5,.55))}
+.tv.split #dim{background:radial-gradient(ellipse at 53% 50%,rgba(5,5,5,0) 34%,rgba(5,5,5,.42))}
 .tv.learnmode #dim{background:rgba(5,5,5,.08)}
 .tv.idle #dim{background:radial-gradient(ellipse at 50% 50%,rgba(5,5,5,.35),rgba(5,5,5,.8))}
 #stage,#stage3d{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;pointer-events:none}
@@ -340,6 +340,16 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:12px}
 .rd-side{display:flex;flex-direction:column;gap:.8em;border-left:1.5px solid var(--line);padding-left:2.4vw}
 .small{font-size:.75em}
 #team{max-width:none}
+/* 2026-12-03 – GYORS INDÍTÁS A TV-N: telefon nélkül is egy kattintás a tánc (korábbi + népszerű dalok); a kattintás egyben a hangengedély is */
+.quick{flex:1;min-width:0;max-width:50vw;display:flex;flex-direction:column;justify-content:center;background:var(--panel);border:2px solid var(--pink);border-radius:18px;padding:1.2em 1.4em;box-shadow:0 0 22px rgba(236,72,153,.3)}
+.quick[hidden]{display:none}
+.qgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55em;grid-gap:.55em;margin:.2em 0}
+.qgrid .song{width:auto;min-width:0;padding:.65em .9em;font-size:1em;cursor:pointer;transition:transform .12s,border-color .12s}
+.qgrid .song b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qgrid .song small{color:var(--mut)}
+.qgrid .song:focus,.qgrid .song:hover{border-color:var(--cyan);background:rgba(6,182,212,.16);transform:scale(1.03)}
+#p-lobby.paired .quick{display:none}
+#p-lobby.hasquick:not(.paired) .camframe,#p-lobby.hasquick:not(.paired) .enterbar{display:none}
 /* ===== TELEFON ===== */
 .phone{padding-bottom:30px}
 .ph-head{position:sticky;top:0;z-index:5;background:#050505;padding:6px 0;margin:-6px 0 8px}
@@ -397,7 +407,7 @@ body.sheet-open{overflow:hidden}
 @media(max-width:760px){#studio{width:auto;right:1.5vw;top:auto;height:52vh}}
 #studio .st-pipe{display:flex;flex-wrap:wrap;gap:.3em;margin:.4em 0}#studio .st-pipe span{font-size:.82em;padding:.15em .55em;border-radius:999px;border:1px solid var(--line2);color:var(--mut)}
 #studio .st-pipe span.ok{border-color:#22c55e;color:#86efac}#studio .st-pipe span.now{border-color:#EC4899;color:#fff;background:rgba(236,72,153,.25);animation:stp 1.4s ease-in-out infinite}#studio .st-pipe span.bad{border-color:#ef4444;color:#fca5a5}
-@keyframes stp{50%{opacity:.55}}#studio .st-new input,#studio .st-new select{width:100%;margin:.25em 0}#studio .st-q button{background:none;border:0;font-size:1.25em;color:#3a3a46;cursor:pointer;padding:0 .05em}#studio .st-q button.on{color:#ffd23f}
+@keyframes stp{50%{opacity:.55}}#studio .st-new input,#studio .st-new select,#studio .st-new textarea{width:100%;margin:.25em 0}#studio .st-new textarea{background:rgba(255,255,255,.04);border:1.5px solid var(--line2);color:var(--txt);border-radius:10px;padding:.6em .8em;font:inherit;resize:vertical;min-height:4.2em}#studio .st-new textarea:focus{border-color:var(--cyan);outline:none}#studio #st-all{display:block;width:100%}#studio #st-all[hidden]{display:none}#studio .st-q button{background:none;border:0;font-size:1.25em;color:#3a3a46;cursor:pointer;padding:0 .05em}#studio .st-q button.on{color:#ffd23f}
 #studio .st-item.dropped{opacity:.5}#studio .st-item.okd{border-color:#22c55e}
 #lsheet{z-index:41}#ls-cam{width:100%;height:auto;border-radius:12px;background:#000;border:1.5px solid var(--line2)}
 .lsteps{margin:12px 0 0 18px;color:var(--mut);font-size:14px;line-height:1.45}.lsteps li{margin:4px 0}
@@ -584,7 +594,7 @@ body.ytl-on{overflow:hidden}
 
 <!-- ======================= TV (csak kijelző – minden vezérlés a telefonon) ======================= -->
 <div id="tv" class="tv idle" hidden>
-  <canvas id="bgfx" width="480" height="270"></canvas>
+  <canvas id="bgfx" width="640" height="360"></canvas>
   <div id="ytwrap"><div id="yt"></div></div><div id="vidchip"></div><div id="mutedfb">🔇 Nincs hang – egy kattintás vagy OK gomb a TV-n</div><img class="runlogo" src="logo-sm.jpg" alt="Cut The Rug">
   <div id="dim"></div>
   <canvas id="stage3d"></canvas>
@@ -617,6 +627,8 @@ body.ytl-on{overflow:hidden}
         </div>
       </div>
       <div class="camframe" id="camframe"><div class="kicker">Kamera-keret</div><canvas id="lobcam" width="360" height="460"></canvas><div class="camhint" id="camhint">Állj a kamera elé, tetőtől talpig</div></div>
+      <div class="quick" id="quick" hidden><div class="kicker">▶ Táncolj most – válassz dalt</div><div class="qgrid" id="quickgrid"></div>
+        <div class="hint">Egy kattintás / OK gomb – a dal magától indul. Telefon nélkül is megy; a telefon kamerája a pontozáshoz kell.</div></div>
       <div class="nowq" id="nowq">
         <div class="kicker">Lejátszási lista</div>
         <div id="songinfo" class="songinfo"></div>
@@ -1847,7 +1859,13 @@ function learnMoves(samples, grid, meta) {
   return out;
 }
 const packMove = (m) => __spreadProps(__spreadValues(__spreadValues({ n: m.name, lv: m.lv, st: m.st, e: m.e, src: m.src || "" }, m.srcBpm ? { b: Math.round(m.srcBpm) } : {}), m.j3b ? { j3: m.j3b } : {}), { k: m.k.map(([b, p]) => [b, ...LKEYS.map((f) => Math.round(p[f]))]) });
-const unpackMove = (id, o) => smoothLearned(Object.assign(__spreadProps(__spreadValues({ id, name: o.n, tip: "Más játékosok által videóból tanított mozdulat.", lv: o.lv, st: o.st, e: o.e, len: 8, learned: true, src: o.src }, o.b ? { srcBpm: +o.b } : {}), { k: (o.k || []).map((a) => [a[0], P(Object.fromEntries(LKEYS.map((f, i) => [f, a[i + 1]])))]) }), o.j3 ? Object.assign({ j3b: o.j3 }, decodeJ3(o.j3)) : {}));
+const x3FromK = (k) => {
+  if (!Array.isArray(k) || k.length < 8 || !Array.isArray(k[0]) || k[0].length < 22) return {};
+  const n = k.length, o = new Float32Array(n * 12);
+  for (let i = 0; i < n; i++) for (let c = 0; c < 12; c++) o[i * 12 + c] = (+(k[i] || [])[10 + c] || 0) / 100;
+  return { x3: o, x3n: n };
+};
+const unpackMove = (id, o) => smoothLearned(Object.assign(__spreadProps(__spreadValues({ id, name: o.n, tip: "Más játékosok által videóból tanított mozdulat.", lv: o.lv, st: o.st, e: o.e, len: 8, learned: true, src: o.src }, o.b ? { srcBpm: +o.b } : {}), { k: (o.k || []).map((a) => [a[0], P(Object.fromEntries(LKEYS.map((f, i) => [f, a[i + 1]])))]) }), o.j3 ? Object.assign({ j3b: o.j3 }, decodeJ3(o.j3), x3FromK(o.k)) : {}));
 let PRO = [], PRO_SRC = "";
 function loadPro() {
   return __async(this, null, function* () {
@@ -2536,57 +2554,82 @@ function ytTitleG(id) {
   });
 }
 let cloudCapBusy = false;
-function cloudCapture(id, meta) {
+function capStream() {
   return __async(this, null, function* () {
-    meta = meta || {};
-    if (cloudCapBusy) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia || !window.MediaRecorder) throw new Error("Ehhez a laptopon asztali Edge vagy Chrome kell.");
     const gdm = (au) => navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30, displaySurface: "browser" }, audio: au ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false } : false, preferCurrentTab: true, selfBrowserSurface: "include", surfaceSwitching: "exclude", systemAudio: "exclude", monitorTypeSurfaces: "exclude" });
-    let stream;
     try {
-      stream = yield gdm(true);
+      return yield gdm(true);
     } catch (e) {
       if (e && e.name === "NotAllowedError") throw new Error("Nem engedélyezted a lap megosztását – a felugró ablakban az „Ez a lap” / „Megosztás” kell.");
       try {
-        stream = yield gdm(false);
+        return yield gdm(false);
       } catch (e2) {
         throw new Error("A lap felvétele nem indult: " + (e2 && e2.message || e2));
       }
     }
+  });
+}
+function cloudCapture(id, meta, sh) {
+  return __async(this, null, function* () {
+    meta = meta || {};
+    if (cloudCapBusy && !sh) return;
+    const stream = sh ? sh.stream : yield capStream();
     cloudCapBusy = true;
-    const u = fbUrl(), vt = stream.getVideoTracks()[0], stopAll = () => stream.getTracks().forEach((t) => {
-      try {
-        t.stop();
-      } catch (e) {
-      }
-    });
-    const ov = document.createElement("div");
-    ov.className = "ytl";
-    ov.innerHTML = '<div class="ytl-v"><div></div></div><div class="ytl-s"><b></b><div class="phint"></div><div class="bar"><div></div></div><button class="btn">■ Elég – mehet a felhőbe</button><button class="btn alt">✕ Mégse</button><div class="phint">Maradj ezen a lapon, és ne takard el a videót. A lejátszóban előretekerhetsz a táncos részhez. A videó végén (vagy az „Elég” gombra) a felvétel a felhőbe megy, és ott 3D-ben megtanuljuk a lépéseket – az eredményt a telefonon / adminban látod.</div></div>';
-    document.body.appendChild(ov);
-    document.body.classList.add("ytl-on");
-    const vbox = ov.querySelector(".ytl-v"), pdiv = vbox.firstChild, hd = ov.querySelector("b"), st = ov.querySelector(".phint"), bi = ov.querySelector(".bar>div"), [bStop, bCan] = ov.querySelectorAll("button");
+    const u = fbUrl(), vt = stream.getVideoTracks()[0], stopAll = () => {
+      if (!sh) stream.getTracks().forEach((t) => {
+        try {
+          t.stop();
+        } catch (e) {
+        }
+      });
+    };
+    const ov = sh && sh.ov || document.createElement("div");
+    if (!(sh && sh.ov)) {
+      ov.className = "ytl";
+      ov.innerHTML = '<div class="ytl-v"><div></div></div><div class="ytl-s"><b></b><div class="phint"></div><div class="bar"><div></div></div><button class="btn">' + (sh ? "⏭ Elég ebből – jöhet a következő" : "■ Elég – mehet a felhőbe") + '</button><button class="btn alt">' + (sh ? "✕ Ezt hagyd ki" : "✕ Mégse") + "</button>" + (sh ? '<button class="btn alt">■ A lista leállítása</button>' : "") + '<div class="phint">Maradj ezen a lapon, és ne takard el a videót. ' + (sh ? "A lista magától megy végig: minden videót lejátszik, felvesz, és a háttérben feltölt – nem kell semmit nyomni." : "A lejátszóban előretekerhetsz a táncos részhez. A videó végén (vagy az „Elég” gombra) a felvétel a felhőbe megy, és ott 3D-ben megtanuljuk a lépéseket – az eredményt a telefonon / adminban látod.") + "</div></div>";
+      document.body.appendChild(ov);
+      document.body.classList.add("ytl-on");
+      if (sh) sh.ov = ov;
+    }
+    const vbox = ov.querySelector(".ytl-v");
+    vbox.innerHTML = "";
+    const pdiv = document.createElement("div");
+    vbox.appendChild(pdiv);
+    const hd = ov.querySelector("b"), st = ov.querySelector(".phint"), bi = ov.querySelector(".bar>div"), [bStop, bCan, bAll] = ov.querySelectorAll("button");
     const say = (t, pc) => {
       st.textContent = t;
       if (pc != null) bi.style.width = Math.round(pc) + "%";
     };
     let ended = false, cancel = false, player = null, timer = 0, rec = null;
     const parts = [];
+    const onEnd = () => {
+      ended = true;
+      if (sh) {
+        sh.abort = true;
+        cancel = true;
+      }
+    };
     const cleanup = () => {
-      clearInterval(timer);
       stopAll();
+      try {
+        vt.removeEventListener("ended", onEnd);
+      } catch (e) {
+      }
       try {
         player && player.destroy();
       } catch (e) {
       }
-      ov.remove();
-      document.body.classList.remove("ytl-on");
-      cloudCapBusy = false;
+      if (!sh) {
+        clearInterval(timer);
+        ov.remove();
+        document.body.classList.remove("ytl-on");
+        cloudCapBusy = false;
+      }
     };
     try {
-      vt.addEventListener("ended", () => {
-        ended = true;
-      });
+      vt.addEventListener("ended", onEnd);
+      if (vt.readyState === "ended") onEnd();
       bStop.onclick = () => {
         ended = true;
       };
@@ -2594,8 +2637,13 @@ function cloudCapture(id, meta) {
         cancel = true;
         ended = true;
       };
+      if (bAll) bAll.onclick = () => {
+        sh.abort = true;
+        cancel = true;
+        ended = true;
+      };
       meta.title = meta.title || id;
-      hd.textContent = "🎓 Tanítás: " + String(meta.title).slice(0, 80);
+      hd.textContent = "🎓 Tanítás" + (sh ? ` (${sh.i} / ${sh.n})` : "") + ": " + String(meta.title).slice(0, 80);
       try {
         yield fetch(`${u}/mocap_idx/q_${id}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: String(meta.title).slice(0, 150), style: String(meta.style || "").slice(0, 30), n: 0, bpm: -4, ts: Date.now() }) });
       } catch (e) {
@@ -2624,13 +2672,14 @@ function cloudCapture(id, meta) {
         player.playVideo();
       } catch (e) {
       }
-      let out = null;
+      let out = sh && sh.out || null;
+      const lim = (pr, ms) => Promise.race([pr, new Promise((_, rj) => setTimeout(() => rj(new Error("időtúllépés")), ms))]);
       try {
-        if (window.CropTarget && vt.cropTo) {
-          const ct = yield CropTarget.fromElement(vbox);
-          yield vt.cropTo(ct);
+        if (!out && window.CropTarget && vt.cropTo) {
+          const ct = yield lim(CropTarget.fromElement(vbox), 4e3);
+          yield lim(vt.cropTo(ct), 4e3);
           try {
-            yield vt.applyConstraints({ frameRate: { ideal: 30 }, width: { max: 1280 }, height: { max: 720 } });
+            yield lim(vt.applyConstraints({ frameRate: { ideal: 30 }, width: { max: 1280 }, height: { max: 720 } }), 3e3);
           } catch (e) {
           }
           out = new MediaStream([vt, ...stream.getAudioTracks()]);
@@ -2660,13 +2709,20 @@ function cloudCapture(id, meta) {
         }, 33);
         out = new MediaStream([...can.captureStream(30).getVideoTracks(), ...stream.getAudioTracks()]);
       }
+      if (sh) {
+        sh.out = out;
+        if (timer) {
+          sh.timer = timer;
+          timer = 0;
+        }
+      }
       const mime = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find((m) => MediaRecorder.isTypeSupported(m)) || "";
       rec = new MediaRecorder(out, mime ? { mimeType: mime, videoBitsPerSecond: 1e6, audioBitsPerSecond: 96e3 } : {});
       rec.ondataavailable = (e) => {
         if (e.data && e.data.size) parts.push(e.data);
       };
       let started = false, recT = 0, last = performance.now();
-      const MAXT = 30 * 60;
+      const MAXT = sh && sh.maxT || 30 * 60;
       yield new Promise((res) => {
         const iv = setInterval(() => {
           let ps = -1, dur = 0, cur = 0;
@@ -2713,21 +2769,148 @@ function cloudCapture(id, meta) {
         player.pauseVideo();
       } catch (e) {
       }
-      clearInterval(timer);
+      if (!sh) clearInterval(timer);
       stopAll();
       const blob = new Blob(parts, { type: "video/webm" });
-      yield cloudUpload(blob, meta.style || "", meta.title, (x) => say("Feltöltés a felhőbe: " + Math.round(x * 100) + "%", x * 100), id);
-      say("✓ Kész – a felhő 5–15 percen belül megtanulja. Az eredményt a telefonon / adminban látod.", 100);
-      yield new Promise((r) => setTimeout(r, 2500));
+      if (sh) {
+        sh.up(blob, { title: meta.title, style: meta.style || "" }, id);
+        say("✓ Felvéve – a feltöltés a háttérben megy, jön a következő…", 100);
+        yield new Promise((r) => setTimeout(r, 900));
+      } else {
+        yield cloudUpload(blob, meta.style || "", meta.title, (x) => say("Feltöltés a felhőbe: " + Math.round(x * 100) + "%", x * 100), id);
+        say("✓ Kész – a felhő 5–15 percen belül megtanulja. Az eredményt a telefonon / adminban látod.", 100);
+        yield new Promise((r) => setTimeout(r, 2500));
+      }
     } catch (e) {
+      const skip = sh && !sh.abort && !/Megszakítva/.test(String(e && e.message));
       try {
-        yield fetch(`${u}/mocap_idx/q_${id}.json`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bpm: 0, ts: Date.now() }) });
+        yield fetch(`${u}/mocap_idx/q_${id}.json`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(skip ? { n: -2, bpm: 0, title: ("Hiba: " + (e && e.message || e)).slice(0, 150), ts: Date.now() } : { bpm: 0, ts: Date.now() }) });
       } catch (x) {
       }
       cleanup();
       throw e;
     }
     cleanup();
+  });
+}
+function cloudCaptureList(jobs, onMsg) {
+  return __async(this, null, function* () {
+    if (cloudCapBusy) throw new Error("Már fut egy felvétel.");
+    const stream = yield capStream();
+    cloudCapBusy = true;
+    const sh = { stream, n: jobs.length, i: 0, abort: false, maxT: 6 * 60, ups: Promise.resolve(), ok: 0, fail: 0 };
+    sh.up = (blob, meta, id) => {
+      sh.ups = sh.ups.then(() => cloudUpload(blob, meta.style, meta.title, null, id)).then(() => {
+        sh.ok++;
+      }, () => {
+        sh.fail++;
+        return fbPatch("mocap_idx/q_" + id, { bpm: 0, ts: Date.now() }).catch(() => {
+        });
+      });
+    };
+    try {
+      for (const j of jobs) {
+        if (sh.abort) break;
+        sh.i++;
+        const m = { title: j.title && j.title !== j.id ? j.title : "", style: j.style || "" };
+        if (!m.title) {
+          const t = yield ytTitleG(j.id);
+          if (t) {
+            m.title = t;
+            if (!m.style) m.style = cloudStyle(t);
+          }
+        }
+        try {
+          yield cloudCapture(j.id, m, sh);
+        } catch (e) {
+          if (!sh.abort) {
+            sh.fail++;
+            if (onMsg) onMsg(`⚠️ ${m.title || j.id}: ${e && e.message || e} – megyek tovább (${sh.i} / ${sh.n})`);
+          }
+        }
+      }
+      if (onMsg) onMsg("Az utolsó feltöltések befejezése…");
+      yield sh.ups;
+    } finally {
+      clearInterval(sh.timer);
+      stream.getTracks().forEach((t) => {
+        try {
+          t.stop();
+        } catch (e) {
+        }
+      });
+      if (sh.ov) {
+        sh.ov.remove();
+        document.body.classList.remove("ytl-on");
+      }
+      cloudCapBusy = false;
+    }
+    return sh;
+  });
+}
+function ytPlaylistIds(list) {
+  return __async(this, null, function* () {
+    yield ensureYT();
+    return new Promise((res, rej) => {
+      const d = document.createElement("div");
+      d.style.cssText = "position:fixed;left:-9999px;top:0;width:320px;height:200px";
+      const pd = document.createElement("div");
+      d.appendChild(pd);
+      document.body.appendChild(d);
+      let p = null, done = false, iv = 0, tm = 0;
+      const fin = (ids) => {
+        if (done) return;
+        done = true;
+        clearInterval(iv);
+        clearTimeout(tm);
+        try {
+          p && p.destroy();
+        } catch (e) {
+        }
+        d.remove();
+        ids && ids.length ? res(ids) : rej(new Error("A lejátszási lista nem olvasható (privát vagy üres?) – illeszd be a videók linkjeit soronként."));
+      };
+      const chk = () => {
+        try {
+          const L = p && p.getPlaylist && p.getPlaylist();
+          if (Array.isArray(L) && L.length) fin(L.filter((x) => /^[\w-]{11}$/.test(x)));
+        } catch (e) {
+        }
+      };
+      iv = setInterval(chk, 400);
+      tm = setTimeout(() => fin(null), 12e3);
+      try {
+        p = new YT.Player(pd, { width: 320, height: 200, playerVars: { listType: "playlist", list, autoplay: 0, mute: 1, origin: location.origin }, events: { onReady: () => {
+          try {
+            p.cuePlaylist({ listType: "playlist", list });
+          } catch (e) {
+          }
+          chk();
+        }, onStateChange: chk, onError: () => fin(null) } });
+      } catch (e) {
+        fin(null);
+      }
+    });
+  });
+}
+function ytIdsFromText(raw, onMsg) {
+  return __async(this, null, function* () {
+    const ids = [];
+    for (const tok of String(raw || "").split(/[\s,;]+/).filter(Boolean)) {
+      const pl = (tok.match(/[?&]list=((?:PL|OL|UU|FL)[\w-]{8,})/) || [])[1], id = parseYT(tok);
+      if (pl) {
+        if (onMsg) onMsg("Lejátszási lista beolvasása…");
+        let L = [];
+        try {
+          L = yield ytPlaylistIds(pl);
+        } catch (e) {
+          if (!id) throw e;
+        }
+        for (const x of L) if (!ids.includes(x)) ids.push(x);
+        if (!L.length && id && !ids.includes(id)) ids.push(id);
+      } else if (id && !ids.includes(id)) ids.push(id);
+    }
+    return ids;
   });
 }
 function fbPatch(path, body) {
@@ -4865,7 +5048,7 @@ function suggestMoveName(m, style) {
 }
 const learnQ = (m) => {
   const o = MOVEMETA[String(m.id)];
-  return o && o.q >= 1 && o.q <= 5 ? o.q : 3;
+  return o && o.q >= 1 && o.q <= 5 ? o.q : /^v[\w]{11}\d\d/.test(String(m.id)) && !m.x3 ? 2 : 3;
 };
 function applyMeta() {
   for (const L of [PRO2, PRO2RAW, LEARNED]) for (const m of L) {
@@ -5250,9 +5433,9 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
   const FR = [];
   for (let i = 0; i < 6; i++) FR.push(pickFrom(free, eS, 0));
   const own = LEARNED.filter((m) => m.src === vid && m.lv.includes(tag) && j3Stand(m) === 1).slice(0, 2);
-  if (!RAW || LEARNMIX[mixCode(style)] != null) {
-    const mc = mixCode(style), mx = LEARNMIX[mc], pct = mx == null ? 0.35 : clamp(mx, 0, 100) / 100;
-    const okL = (m) => m.j3 && m.k && m.k.length >= 4 && m.src !== vid && String(m.st || "").split(",")[0] === mc && !adminBanned(m.id, code) && learnQ(m) > 2 && j3Stand(m) === 1;
+  {
+    const mc = mixCode(style), mx = LEARNMIX[mc], autoQ = RAW && mx == null, pct = mx == null ? RAW ? 0.25 : 0.35 : clamp(mx, 0, 100) / 100;
+    const okL = (m) => m.j3 && m.k && m.k.length >= 4 && m.src !== vid && String(m.st || "").split(",")[0] === mc && !adminBanned(m.id, code) && learnQ(m) > (autoQ ? 3 : 2) && j3Stand(m) === 1;
     let LP = LEARNED.filter((m) => okL(m) && String(m.lv || "").includes(tag));
     if (!LP.length && tag !== "k") LP = LEARNED.filter(okL);
     if (pct > 0 && LP.length) {
@@ -5279,7 +5462,7 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
       let n = 0;
       for (const [a, i] of slots) {
         if (!LP.length) break;
-        if (R() < pct || n === 0 && a === B) {
+        if (R() < pct || n === 0 && a === B && !autoQ) {
           const m = take();
           if (m) {
             a[i] = m;
@@ -6580,6 +6763,7 @@ function initTV() {
   function enterCore() {
     if (coreDone) return;
     coreDone = true;
+    loadPopTV();
     try {
       history.pushState({ zk: 1 }, "");
     } catch (e) {
@@ -7949,6 +8133,67 @@ function initTV() {
     setState("ready");
     setTimeout(() => $("#b-start").focus(), 50);
   }
+  let popTV = store.get("zk_pop", { t: 0, items: [] });
+  if (!popTV || !Array.isArray(popTV.items)) popTV = { t: 0, items: [] };
+  function loadPopTV() {
+    return __async(this, null, function* () {
+      if (!fbUrl() || Date.now() - (popTV.t || 0) < 864e5 && popTV.items.length) return;
+      try {
+        const g = (yield fbGet("songs", "orderBy=%22dancers%22&limitToLast=40")) || {};
+        const items = Object.entries(g).filter(([id, v]) => /^[\w-]{11}$/.test(id) && v && typeof v.title === "string" && v.bpm && v.t0 != null).map(([id, v]) => ({ id, title: String(v.title).slice(0, 120), style: v.style ? String(v.style).slice(0, 30) : "", d: +v.dancers || 0 })).sort((a, b) => b.d - a.d).slice(0, 24);
+        if (items.length) {
+          popTV = { t: Date.now(), items };
+          store.set("zk_pop", popTV);
+          if (state === "lobby") renderQuickTV();
+        }
+      } catch (e) {
+      }
+    });
+  }
+  function renderQuickTV() {
+    const box = $("#quickgrid"), wrap = $("#quick");
+    if (!box) return;
+    const seen = /* @__PURE__ */ new Set(), L = [];
+    for (const s of lib.list().sort((a, b) => (b.lastPlayed || b.analyzedAt || 0) - (a.lastPlayed || a.analyzedAt || 0)).slice(0, 4)) if (s.id && !seen.has(s.id)) {
+      seen.add(s.id);
+      L.push({ id: s.id, title: s.title || s.id, sub: (s.style ? normStyle(s.style) : "") + (s.best ? " · rekord " + s.best : s.plays ? " · " + s.plays + "× táncolva" : "") });
+    }
+    for (const s of popTV.items) if (L.length < 8 && !seen.has(s.id)) {
+      seen.add(s.id);
+      L.push({ id: s.id, title: s.title, sub: (s.style ? normStyle(s.style) : "") + (s.d > 1 ? " · " + s.d + " táncos" : "") });
+    }
+    box.innerHTML = "";
+    wrap.hidden = !L.length;
+    $("#p-lobby").classList.toggle("hasquick", !!L.length);
+    for (const s of L) {
+      const b = document.createElement("button");
+      b.className = "song";
+      b.innerHTML = "<b></b><small></small>";
+      b.querySelector("b").textContent = "▶ " + prettyTitle(s.title);
+      b.querySelector("small").textContent = s.sub.replace(/^ · /, "") || "YouTube-klip";
+      b.onclick = () => {
+        unlockAudio();
+        loadVideo(s.id, s.title);
+      };
+      b.onkeydown = (e) => {
+        const all = [...box.querySelectorAll("button")], i = all.indexOf(b), j = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : e.key === "ArrowDown" ? i + 2 : e.key === "ArrowUp" ? i - 2 : -9;
+        if (j >= 0 && j < all.length) {
+          e.preventDefault();
+          all[j].focus();
+        }
+      };
+      box.appendChild(b);
+    }
+    if (L.length && state === "lobby" && !(conn && conn.open) && !curVid) {
+      const f = document.activeElement;
+      if (!f || f === document.body || f.id === "b-enter2" || f.id === "b-enter") setTimeout(() => {
+        try {
+          box.querySelector("button").focus();
+        } catch (e) {
+        }
+      }, 80);
+    }
+  }
   function renderLib() {
     const items = lib.list().sort((a, b) => (b.lastPlayed || b.analyzedAt || 0) - (a.lastPlayed || a.analyzedAt || 0)).slice(0, 20);
     $("#libbox").hidden = !items.length;
@@ -7963,6 +8208,10 @@ function initTV() {
       b.querySelector("small").textContent = `${s.bpm ? Math.round(s.bpm) + " BPM" : "? BPM"} · ${s.style ? normStyle(s.style) : "–"} · ${s.plays || 0}× táncolva` + (s.best ? ` · rekord ${s.best}` : "");
       b.onclick = () => loadVideo(s.id);
       box.appendChild(b);
+    }
+    try {
+      renderQuickTV();
+    } catch (e) {
     }
     {
       const v = $("#libvis"), b2 = $("#lib2");
@@ -8496,6 +8745,13 @@ function initTV() {
         }
         cloudSeen[j.id] = j.n;
       }
+      {
+        const w = L.filter((j) => j.n === 0 && !j.bpm && !/^f[0-9a-z]{10}$/.test(j.id)).length, b = $("#st-all");
+        if (b) {
+          b.hidden = w < 1 || cloudCapBusy;
+          b.textContent = `▶ A sorban váró ${w} videó megtanítása (egy engedéllyel)`;
+        }
+      }
       box.innerHTML = "";
       if (!L.length) {
         box.innerHTML = '<div class="phint">Még nincs tanítás – fent add meg az első videót.</div>';
@@ -8505,7 +8761,7 @@ function initTV() {
         const m = Math.round((Date.now() - (t || 0)) / 6e4);
         return m < 1 ? "most" : m < 60 ? m + " perce" : m < 2880 ? Math.round(m / 60) + " órája" : Math.round(m / 1440) + " napja";
       };
-      for (const j of L.slice(0, 20)) {
+      for (const j of L.slice(0, 60)) {
         const stage = j.n > 0 ? 4 : j.n < -1 ? -1 : j.n === -1 ? 3 : j.bpm === -1 ? 2 : j.bpm === -4 || j.bpm === -3 ? 1 : 0;
         const r = document.createElement("div");
         r.className = "st-item" + (stJobC === j.id ? " cur" : "");
@@ -8627,9 +8883,10 @@ function initTV() {
       pn.id = "studio";
       pn.innerHTML = `<h2>🎓 Tanulás Manager</h2><div id="st-lock"><p class="phint">Csak adminnak: admin PIN-kód kell.</p><div class="row"><input id="st-pin" type="password" inputmode="numeric" placeholder="PIN"><button class="btn" id="st-pin-b">Belépés</button></div></div>
       <div id="st-main" hidden>
-      <div class="st-step st-new"><b>1. Új tanítás</b><input id="st-url" type="url" placeholder="YouTube-link (táncos / oktató videó)"><select id="st-sty"></select>
-        <div class="row"><button class="btn" id="st-go" style="flex:1">☁️ Tanítsd meg</button><label class="btn alt" for="st-up">📁 Saját videó</label><input type="file" id="st-up" accept="video/*" hidden></div>
-        <div class="phint" id="st-msg">A gomb után a böngésző egyszer engedélyt kér a lap felvételére („Megosztás”), lejátssza és felveszi a videót, a többi a felhőben megy.</div></div>
+      <div class="st-step st-new"><b>1. Új tanítás – egy videó vagy egy egész lista</b><textarea id="st-url" rows="3" placeholder="YouTube-linkek – soronként egy (akár 30–40), vagy egy lejátszási lista linkje"></textarea><select id="st-sty"></select>
+        <div class="row"><button class="btn" id="st-go" style="flex:1">☁️ Tanítsd meg mindet</button><label class="btn alt" for="st-up">📁 Saját videó</label><input type="file" id="st-up" accept="video/*" hidden></div>
+        <button class="btn alt" id="st-all" hidden></button>
+        <div class="phint" id="st-msg">A gomb után a böngésző EGYSZER engedélyt kér a lap felvételére („Megosztás”) – utána a lista magától megy végig: lejátssza, felveszi, feltölti; a felhő megtanulja, és a jó lépések maguktól bekerülnek a játékba. Közben a gépet ne altasd el, a lap maradjon elöl.</div></div>
       <div class="st-step"><b>2. Folyamatban és kész</b><div id="st-cj"><div class="phint">Betöltés…</div></div></div>
       <div class="st-step" id="st-rev"><b>3. Átnézés a 3D figurán</b> <small id="st-cnt"></small><div class="phint" id="st-src"></div><p class="phint">A figura egyenként, a saját tempójában táncolja a lépéseket (középen). ★ = osztályzat (1–2 csillag nem kerül a táncba, 4–5 gyakrabban jön), ⛔ = törlés a játékból, 💾 = név mentése.</p><div id="st-list"></div></div>
       <div class="st-step"><b>🔔 Értesítés a telefonodra, ha kész</b><p class="phint">Telepítsd az ingyenes <b>ntfy</b> appot, nyomd meg a <b>＋</b> gombot, és iratkozz fel erre a témára: <b id="st-topic"></b> – a felhő minden kész tanításról küld egy értesítést (rákoppintva ide jössz).</p>
@@ -8649,34 +8906,73 @@ function initTV() {
         for (const x of STYLES) ss.appendChild(new Option(x, x));
       }
       $("#st-topic").textContent = NTFY;
-      $("#st-go").onclick = () => __async(this, null, function* () {
-        const id = parseYT($("#st-url").value);
-        if (!id) {
-          $("#st-msg").textContent = "Ez nem YouTube-link.";
-          return;
-        }
-        const b = $("#st-go");
-        b.disabled = true;
+      const stMsg = (t) => {
+        $("#st-msg").textContent = t;
+      };
+      const stRun = (jobs) => __async(this, null, function* () {
+        const b = $("#st-go"), b2 = $("#st-all");
+        b.disabled = b2.disabled = true;
         try {
-          const m = { title: "", style: $("#st-sty").value };
-          const cap = cloudCapture(id, m);
-          ytTitleG(id).then((t) => {
-            if (t) {
-              m.title = t;
-              if (!m.style) m.style = cloudStyle(t);
-            }
-          }).catch(() => {
-          });
-          setTimeout(studioCloud, 1500);
-          yield cap;
-          $("#st-url").value = "";
-          $("#st-msg").textContent = "✓ Felvéve és feltöltve – lent követheted.";
+          stMsg(jobs.length > 1 ? `${jobs.length} videó a sorban – a böngésző most EGYSZER engedélyt kér („Megosztás”), utána sorban, magától megy.` : "A böngésző engedélyt kér a lap felvételére („Megosztás”)…");
+          const iv = setInterval(studioCloud, 8e3);
+          let r;
+          try {
+            r = yield cloudCaptureList(jobs, stMsg);
+          } finally {
+            clearInterval(iv);
+          }
+          stMsg(`✓ ${r.ok} videó felvéve és feltöltve${r.fail ? `, ${r.fail} kimaradt (lent látod, miért)` : ""}${r.abort ? " – a listát leállítottad, a többi a sorban vár" : ""}. A felhő sorban megtanulja – értesítést küld, ha kész.`);
+          return r;
         } catch (e) {
-          $("#st-msg").textContent = "⚠️ " + (e.message || e);
+          stMsg("⚠️ " + (e.message || e));
         } finally {
-          b.disabled = false;
+          b.disabled = b2.disabled = false;
           studioCloud();
         }
+      });
+      $("#st-go").onclick = () => __async(this, null, function* () {
+        const b = $("#st-go");
+        b.disabled = true;
+        let jobs = [];
+        try {
+          const ids = yield ytIdsFromText($("#st-url").value, stMsg);
+          if (!ids.length) {
+            stMsg("Nem találtam YouTube-linket – illeszd be a linkeket (soronként egyet) vagy egy lejátszási lista linkjét.");
+            return;
+          }
+          const sty = $("#st-sty").value, known = {};
+          try {
+            for (const j of yield cloudJobs()) known[j.id] = j;
+          } catch (e) {
+          }
+          for (const id of ids.slice(0, 40)) {
+            const k = known[id];
+            if (k && (k.n > 0 || k.n === -1 || k.n === 0 && (k.bpm === -1 || k.bpm === -4))) continue;
+            const t = k && k.title && !/^Hiba|^Nem lett/.test(k.title) ? k.title : id;
+            yield cloudLearn(id, sty || k && k.style || "", t).catch(() => {
+            });
+            jobs.push({ id, title: t, style: sty || k && k.style || "" });
+          }
+          if (!jobs.length) {
+            stMsg("Ezeket már mind megtanultam (vagy épp dolgozom rajtuk) – lent látod.");
+            return;
+          }
+          $("#st-url").value = "";
+        } catch (e) {
+          stMsg("⚠️ " + (e.message || e));
+          return;
+        } finally {
+          b.disabled = false;
+        }
+        yield stRun(jobs);
+      });
+      $("#st-all").onclick = () => __async(this, null, function* () {
+        let L = [];
+        try {
+          L = (yield cloudJobs()).filter((j) => j.n === 0 && !j.bpm && /^[\w-]{11}$/.test(j.id) && !/^f[0-9a-z]{10}$/.test(j.id)).reverse();
+        } catch (e) {
+        }
+        if (L.length) yield stRun(L.slice(0, 40).map((j) => ({ id: j.id, title: j.title, style: j.style })));
       });
       $("#st-up").onchange = (e) => __async(this, null, function* () {
         const f = e.target.files && e.target.files[0];
@@ -9429,7 +9725,7 @@ function initTV() {
     const N = m.j3n | 0;
     if (!m.j3 || N < 8) return null;
     const H2 = Math.floor(N / 2);
-    return m._half = Object.assign({}, m, { id: m.id + "_lassu", name: m.name + " (lassan)", len: m.len || 8, j3: m.j3.slice(0, H2 * 51), j3n: H2, k: (m.k || []).filter(([b]) => b < (m.len || 8) / 2).map(([b, p]) => [b * 2, p]), travel: false, calm: 1, _half: null });
+    return m._half = Object.assign({}, m, { x3: null, x3n: 0, id: m.id + "_lassu", name: m.name + " (lassan)", len: m.len || 8, j3: m.j3.slice(0, H2 * 51), j3n: H2, k: (m.k || []).filter(([b]) => b < (m.len || 8) / 2).map(([b, p]) => [b * 2, p]), travel: false, calm: 1, _half: null });
   }
   function calmSet(r, ch, i, tc) {
     const P2 = ch.pal, q = ch.segs[i];
@@ -9727,7 +10023,7 @@ function initTV() {
   }
   let SPL = { vx: 0, vy: 0, vw: 0, vh: 0, sx: 0, sw: 0 }, SC = 0;
   function layoutSplit() {
-    const vw = Math.max(Math.min(W2 * 0.37, H * 0.62 * 16 / 9), Math.min(480, W2 * 0.42)), vh = vw * 9 / 16, vx = W2 * 0.025, vy = Math.max(H * 0.15, (H - vh) / 2 - H * 0.1), sx = vx + vw + W2 * 0.012, sw = Math.max(W2 * 0.2, W2 * 0.775 - sx);
+    const vw = Math.max(356, W2 * 0.25, Math.min(480, W2 * 0.34)), vh = vw * 9 / 16, vx = W2 * 0.02, vy = Math.max(H * 0.125, Math.min(H * 0.16, H * 0.5 - vh)), sx = vx + vw + W2 * 0.012, sw = Math.max(W2 * 0.2, W2 * 0.775 - sx);
     SPL = { vx, vy, vw, vh, sx, sw };
     SC = sx + sw / 2;
     const yw = $("#ytwrap"), s3 = $("#stage3d"), chip = $("#vidchip");
@@ -10253,6 +10549,40 @@ function initTV() {
       o[f] = h00 * p1 + h10 * (p2 - p0) / d1 * span * 0.85 + h01 * p2 + h11 * (p3 - p1) / d2 * span * 0.85;
     }
     return o;
+  }
+  function xAt(m, lb) {
+    const N = m.x3n, L = m.len, f = (lb % L + L) % L * N / L, j = Math.floor(f), u = f - j, o = new Float32Array(12), A = m.x3, i0 = (j - 1 + N) % N * 12, i1 = j % N * 12, i2 = (j + 1) % N * 12, i3 = (j + 2) % N * 12, u2 = u * u, u3 = u2 * u;
+    for (let c = 0; c < 12; c++) {
+      const p0 = A[i0 + c], p1 = A[i1 + c], p2 = A[i2 + c], p3 = A[i3 + c];
+      o[c] = 0.5 * (2 * p1 + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u2 + (-p0 + 3 * p1 - 3 * p2 + p3) * u3);
+    }
+    for (let v = 0; v < 4; v++) {
+      const l = Math.hypot(o[v * 3], o[v * 3 + 1], o[v * 3 + 2]);
+      if (l > 0.4) {
+        o[v * 3] /= l;
+        o[v * 3 + 1] /= l;
+        o[v * 3 + 2] /= l;
+      } else o[v * 3] = o[v * 3 + 1] = o[v * 3 + 2] = 0;
+    }
+    return o;
+  }
+  function ext3At(ch, t) {
+    const S = ch && ch.segs;
+    if (!S || !S.length) return null;
+    const i = segIndexAt(ch, t);
+    if (i < 0) return null;
+    const s = S[i], m = s.m, lb = (t - s.start) / s.bd;
+    if (!m.x3 || !m.x3n || lb >= m.len) return null;
+    const o = xAt(m, lb + (s.off || 0));
+    if (!s.mir) return o;
+    const q = new Float32Array(12);
+    for (let v = 0; v < 4; v++) {
+      const w = v ^ 1;
+      q[v * 3] = -o[w * 3];
+      q[v * 3 + 1] = o[w * 3 + 1];
+      q[v * 3 + 2] = o[w * 3 + 2];
+    }
+    return q;
   }
   function segCyc3(ch, s, t) {
     const lb = (t - s.start) / s.bd;
@@ -11745,18 +12075,315 @@ function initTV() {
   const BGFX = (() => {
     const cv2 = $("#bgfx");
     if (!cv2) return {};
-    const g = cv2.getContext("2d"), W0 = cv2.width, H0 = cv2.height;
-    const PAL = [["#EC4899", "#06B6D4", "#7c3aed"], ["#f97316", "#ec4899", "#facc15"], ["#22d3ee", "#a855f7", "#3b82f6"], ["#10b981", "#06b6d4", "#e11d48"], ["#f43f5e", "#8b5cf6", "#f59e0b"], ["#e879f9", "#38bdf8", "#fde047"]];
-    let th = 2, pa = 0, key = "", lastSec = "", last = 0, tt = 0, flash = 0, pts = [];
-    const seedPts = (n) => {
-      pts = [];
-      for (let i = 0; i < n; i++) pts.push({ x: Math.random() * W0, y: Math.random() * H0, r: 4 + Math.random() * 18, v: 6 + Math.random() * 16, c: i % 3, a: 0.15 + Math.random() * 0.35 });
+    const g = cv2.getContext("2d"), W0 = cv2.width, H0 = cv2.height, TAU = Math.PI * 2;
+    const PAL = [["#EC4899", "#06B6D4", "#7c3aed"], ["#f97316", "#ec4899", "#facc15"], ["#22d3ee", "#a855f7", "#3b82f6"], ["#10b981", "#06b6d4", "#e11d48"], ["#f43f5e", "#8b5cf6", "#f59e0b"], ["#e879f9", "#38bdf8", "#fde047"]].map((p) => p.map((h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]));
+    const NT = 8;
+    let forced = -1, th = 1, pa = 0, key = "", lastSec = "", last = 0, tt = 0, flash = 0, bi = 0, lastBi = -1, rings = [], spr = [], city = [], sprPa = -1, X0 = W0 / 2, HZ = H0 * 0.6, B = 0, HY = 0, I = 1;
+    const R = (i, s) => {
+      const x = Math.sin(i * 127.1 + s * 311.7) * 43758.5453;
+      return x - Math.floor(x);
     };
-    seedPts(40);
+    const pts = [];
+    for (let i = 0; i < 44; i++) pts.push({ x: R(i, 1), y: R(i, 2), r: 0.012 + R(i, 3) * 0.034, v: 0.03 + R(i, 4) * 0.07, c: i % 3, a: 0.25 + R(i, 5) * 0.5 });
+    const bld = [];
+    {
+      let x = -0.01, i = 0;
+      while (x < 1.02) {
+        const w = 0.028 + R(i, 6) * 0.05;
+        bld.push({ x, w, h: 0.07 + R(i, 7) * 0.25, s: i });
+        x += w + 4e-3;
+        i++;
+      }
+    }
+    const C = (i, a) => {
+      const p = PAL[pa][(i % 3 + 3) % 3];
+      return `rgba(${p[0]},${p[1]},${p[2]},${a})`;
+    };
+    const mk = (w, h) => {
+      const c = document.createElement("canvas");
+      c.width = w;
+      c.height = h;
+      return c;
+    };
+    function prep() {
+      if (sprPa === pa) return;
+      sprPa = pa;
+      spr = PAL[pa].map((p) => {
+        const c = mk(64, 64), q = c.getContext("2d"), gr = q.createRadialGradient(32, 32, 0, 32, 32, 32);
+        gr.addColorStop(0, "rgba(255,255,255,.95)");
+        gr.addColorStop(0.22, `rgba(${p[0]},${p[1]},${p[2]},.8)`);
+        gr.addColorStop(1, `rgba(${p[0]},${p[1]},${p[2]},0)`);
+        q.fillStyle = gr;
+        q.fillRect(0, 0, 64, 64);
+        return c;
+      });
+      city = [0, 1].map((v) => {
+        const c = mk(W0, H0), q = c.getContext("2d");
+        for (const b of bld) {
+          const x = b.x * W0, w = b.w * W0, h = b.h * H0, y = H0 - h;
+          q.fillStyle = "#07050f";
+          q.fillRect(x, y, w, h);
+          q.fillStyle = C(b.s, 0.9);
+          q.fillRect(x, y, w, 1.2);
+          for (let r = 0; r < h / 7 - 1; r++) for (let k = 0; k < w / 5 - 1; k++) if (R(b.s * 31 + r * 7 + k, v + 1) > 0.58) {
+            q.fillStyle = R(r + k, b.s) > 0.82 ? "rgba(255,255,255,.9)" : C(b.s + r, 0.35 + 0.5 * R(r, k + b.s));
+            q.fillRect(x + 2 + k * 5, y + 4 + r * 7, 2.4, 3.4);
+          }
+        }
+        return c;
+      });
+    }
     const set = (k, variant) => {
       const h = hashStr(String(k) + (variant || ""));
-      th = h % 5;
+      let n = h % NT;
+      if (variant && n === th) n = (n + 1 + (h >>> 9) % (NT - 1)) % NT;
+      th = forced >= 0 ? forced : n;
       pa = (h >>> 4) % PAL.length;
+    };
+    const wash = (ci, a) => {
+      const sg = g.createRadialGradient(X0, HZ, 2, X0, HZ, W0 * 0.62);
+      sg.addColorStop(0, C(ci, a));
+      sg.addColorStop(0.5, C(ci + 1, a * 0.38));
+      sg.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = sg;
+      g.fillRect(0, 0, W0, H0);
+    };
+    const floor = (ci, a) => {
+      g.strokeStyle = C(ci, 1);
+      g.lineWidth = 1.1;
+      g.globalAlpha = a;
+      g.beginPath();
+      for (let i = -14; i <= 14; i++) {
+        g.moveTo(X0 + i * W0 * 0.012, HZ);
+        g.lineTo(X0 + i * W0 * 0.17, H0);
+      }
+      for (let j = 0; j < 10; j++) {
+        const z = (j + tt * 0.9) % 10 / 10, y = HZ + (H0 - HZ) * z * z;
+        g.moveTo(0, y);
+        g.lineTo(W0, y);
+      }
+      g.stroke();
+      const fg = g.createLinearGradient(0, HZ - 2, 0, HZ + H0 * 0.12);
+      fg.addColorStop(0, C(ci, 0.7));
+      fg.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = fg;
+      g.fillRect(0, HZ - 2, W0, H0 * 0.12);
+      g.globalAlpha = 1;
+    };
+    const beams = (n, y0, a, spread) => {
+      for (let i = 0; i < n; i++) {
+        const x = W0 * (0.05 + 0.9 * i / (n - 1)), ang = Math.sin(tt * (0.55 + 0.1 * (i % 3)) + i * 1.9) * spread - (X0 - x) / W0 * 0.55, len = H0 * 1.3, wd = W0 * (0.045 + 0.02 * HY);
+        g.save();
+        g.translate(x, y0);
+        g.rotate(ang);
+        const lg = g.createLinearGradient(0, 0, 0, len);
+        lg.addColorStop(0, C(i, 0.95));
+        lg.addColorStop(0.55, C(i, 0.28));
+        lg.addColorStop(1, "rgba(0,0,0,0)");
+        g.globalAlpha = a * (0.5 + 0.5 * ((i + bi) % 2 ? B : 1 - B * 0.6));
+        g.fillStyle = lg;
+        g.beginPath();
+        g.moveTo(-2, 0);
+        g.lineTo(2, 0);
+        g.lineTo(wd, len);
+        g.lineTo(-wd, len);
+        g.fill();
+        g.globalAlpha = Math.min(1, a * 2.4);
+        g.drawImage(spr[i % 3], -9, -9, 18, 18);
+        g.restore();
+      }
+      g.globalAlpha = 1;
+    };
+    const truss = (y) => {
+      g.globalCompositeOperation = "source-over";
+      g.fillStyle = "#0b0a16";
+      g.fillRect(0, y - 5, W0, 5);
+      g.strokeStyle = "rgba(255,255,255,.10)";
+      g.lineWidth = 1;
+      g.beginPath();
+      for (let x = 0; x < W0; x += 14) {
+        g.moveTo(x, y - 5);
+        g.lineTo(x + 7, y);
+        g.lineTo(x + 14, y - 5);
+      }
+      g.stroke();
+      g.globalCompositeOperation = "lighter";
+    };
+    const eq2 = (n, base, maxh, a) => {
+      const bw = W0 / n;
+      for (let i = 0; i < n; i++) {
+        const d = Math.abs((i + 0.5) / n - X0 / W0), v = (0.22 + 0.78 * Math.abs(Math.sin(i * 1.31 + tt * 1.7) * Math.cos(i * 0.47 - tt * 0.8))) * (0.5 + 0.55 * B + 0.25 * HY) * (1 - d * 0.55), h = maxh * v;
+        g.globalAlpha = a;
+        g.fillStyle = C(i % 2 ? 0 : 1, 1);
+        for (let y = base - 4; y > base - h; y -= 5.5) g.fillRect(i * bw + 1, y, bw - 2, 4);
+        g.globalAlpha = a * 0.3;
+        g.fillRect(i * bw + 1, base, bw - 2, h * 0.3);
+      }
+      g.globalAlpha = 1;
+    };
+    const sun = () => {
+      const r = H0 * (0.26 + 0.012 * B), cy = HZ - r * 0.36, sg = g.createLinearGradient(0, cy - r, 0, cy + r);
+      sg.addColorStop(0, C(2, 1));
+      sg.addColorStop(0.5, C(0, 1));
+      sg.addColorStop(1, C(1, 0.95));
+      g.globalAlpha = (0.4 + 0.3 * B) * I;
+      g.drawImage(spr[0], X0 - r * 2.3, cy - r * 2.3, r * 4.6, r * 4.6);
+      g.globalCompositeOperation = "source-over";
+      g.save();
+      g.beginPath();
+      g.rect(0, 0, W0, HZ);
+      g.clip();
+      g.globalAlpha = 0.92 * I;
+      g.fillStyle = sg;
+      g.beginPath();
+      g.arc(X0, cy, r, 0, TAU);
+      g.fill();
+      g.fillStyle = "#06030d";
+      g.globalAlpha = 1;
+      for (let k = 0; k < 6; k++) g.fillRect(X0 - r, cy + r * (0.08 + 0.155 * k), r * 2, 1.2 + k * 0.9);
+      g.restore();
+      g.globalCompositeOperation = "lighter";
+      g.globalAlpha = 1;
+    };
+    const skyline = (a) => {
+      g.globalCompositeOperation = "source-over";
+      g.globalAlpha = 1;
+      g.drawImage(city[0], 0, HZ - H0);
+      g.globalAlpha = a * (0.35 + 0.65 * B);
+      g.drawImage(city[1], 0, HZ - H0);
+      g.globalAlpha = 1;
+      g.globalCompositeOperation = "lighter";
+    };
+    const tunnel = (a) => {
+      const cy = HZ * 0.84;
+      g.lineWidth = 2.6;
+      for (let k = 0; k < 9; k++) {
+        const z = (k + tt * 0.6) % 9 / 9, s = 0.04 + z * z * 1.55, w = W0 * s, h = H0 * s * 0.92;
+        g.strokeStyle = C(k, 1);
+        g.globalAlpha = Math.min(1, a * (0.35 + 0.9 * z) * (k % 3 === bi % 3 ? 0.6 + 0.4 * B : 0.7));
+        g.strokeRect(X0 - w / 2, cy - h / 2, w, h);
+      }
+      g.globalAlpha = a * 0.45;
+      g.strokeStyle = C(1, 1);
+      g.lineWidth = 1;
+      g.beginPath();
+      for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        g.moveTo(X0 + sx * W0 * 0.02, cy + sy * H0 * 0.018);
+        g.lineTo(X0 + sx * W0 * 0.8, cy + sy * H0 * 0.74);
+      }
+      g.stroke();
+      g.globalAlpha = 1;
+    };
+    const lasers = (a) => {
+      g.lineWidth = 1.3;
+      for (let o = 0; o < 3; o++) {
+        const ox = o === 1 ? X0 : W0 * (o ? 0.9 : 0.1), oy = H0 * (o === 1 ? 0.03 : 0.1), n = 7;
+        g.strokeStyle = C(o, 1);
+        g.beginPath();
+        for (let i = 0; i < n; i++) {
+          const ang = Math.PI / 2 + (o === 1 ? 0 : o ? 0.5 : -0.5) + Math.sin(tt * (0.7 + 0.2 * o) + o * 2) * 0.45 + (i - (n - 1) / 2) * (0.07 + 0.045 * Math.sin(tt * 1.3 + o) + 0.05 * HY);
+          g.moveTo(ox, oy);
+          g.lineTo(ox + Math.cos(ang) * W0, oy + Math.sin(ang) * W0);
+        }
+        g.globalAlpha = a * (0.4 + 0.6 * (o === bi % 3 ? B : 0.35));
+        g.stroke();
+        g.globalAlpha = a;
+        g.drawImage(spr[o], ox - 8, oy - 8, 16, 16);
+      }
+      g.globalAlpha = 1;
+    };
+    const bokeh = (a, dt, up) => {
+      for (const q of pts) {
+        q.y -= q.v * dt * up;
+        if (q.y < -0.1) q.y = 1.1;
+        const x = (q.x + Math.sin(tt * 0.6 + q.r * 90) * 0.02) * W0, y = q.y * H0, r = q.r * W0 * (1 + 0.35 * B);
+        g.globalAlpha = a * q.a * (0.6 + 0.5 * B);
+        g.drawImage(spr[q.c], x - r, y - r, r * 2, r * 2);
+      }
+      g.globalAlpha = 1;
+    };
+    const crowd = (a) => {
+      for (let r = 0; r < 4; r++) {
+        const y = HZ - H0 * 0.015 - r * H0 * 0.034, n = 40 - r * 5;
+        for (let i = 0; i < n; i++) {
+          const x = W0 * ((i + 0.5) / n) + Math.sin(tt * 1.2 + i * 0.9 + r) * 3, tw = R(i, r + Math.floor(tt * 1.5 + i * 0.37) % 7);
+          g.globalAlpha = a * (0.25 + 0.75 * tw) * (1 - r * 0.15);
+          g.fillStyle = tw > 0.8 ? "#fff" : C(i + r, 1);
+          g.fillRect(x, y - Math.abs(Math.sin(tt * 2 + i)) * 2.5 * B, 2.3, 2.3);
+        }
+      }
+      g.globalAlpha = 1;
+    };
+    const waves = (a) => {
+      for (let k = 0; k < 4; k++) {
+        const yy = (x) => H0 * (0.22 + 0.11 * k) + Math.sin(x * 0.012 + tt * (0.8 + k * 0.25) + k * 1.7) * H0 * (0.07 + 0.04 * HY) + Math.sin(x * 0.035 - tt * 1.6 + k) * H0 * 0.018;
+        g.fillStyle = C(k, 1);
+        g.globalAlpha = a * (0.16 + 0.1 * B + 0.06 * HY);
+        g.beginPath();
+        g.moveTo(0, HZ);
+        for (let x = 0; x <= W0; x += 10) g.lineTo(x, yy(x));
+        g.lineTo(W0, HZ);
+        g.fill();
+        g.strokeStyle = C(k, 1);
+        g.lineWidth = 2.2;
+        g.globalAlpha = Math.min(1, a * (0.6 + 0.4 * B));
+        g.beginPath();
+        for (let x = 0; x <= W0; x += 10) x ? g.lineTo(x, yy(x)) : g.moveTo(x, yy(x));
+        g.stroke();
+      }
+      g.globalAlpha = 1;
+    };
+    const disco = (a) => {
+      const by = H0 * 0.06;
+      for (let i = 0; i < 14; i++) {
+        const ang = tt * 0.35 + i * TAU / 14, len = W0 * 0.95;
+        if (Math.sin(ang) < -0.15) continue;
+        g.save();
+        g.translate(X0, by);
+        g.rotate(ang);
+        const lg = g.createLinearGradient(0, 0, len, 0);
+        lg.addColorStop(0, C(i, 0.85));
+        lg.addColorStop(1, "rgba(0,0,0,0)");
+        g.fillStyle = lg;
+        g.globalAlpha = Math.min(1, a * (0.38 + 0.4 * (i % 2 ? B : 1 - B)));
+        g.beginPath();
+        g.moveTo(0, 0);
+        g.lineTo(len, -len * 0.045);
+        g.lineTo(len, len * 0.045);
+        g.fill();
+        g.restore();
+      }
+      for (let i = 0; i < 26; i++) {
+        const x = ((R(i, 9) + tt * 0.05 * (i % 2 ? 1 : -1)) % 1 + 1) % 1 * W0, y = H0 * (0.14 + 0.82 * R(i, 10)), s = 3 + R(i, 11) * 5;
+        g.globalAlpha = Math.min(1, a * 0.8 * (0.35 + 0.65 * R(i, Math.floor(tt * 2 + i) % 5)));
+        g.drawImage(spr[i % 3], x - s, y - s, s * 2, s * 2);
+      }
+      g.globalCompositeOperation = "source-over";
+      g.globalAlpha = 1;
+      g.fillStyle = "#bfc6d8";
+      g.beginPath();
+      g.arc(X0, by, 7, 0, TAU);
+      g.fill();
+      g.fillStyle = "#fff";
+      for (let i = 0; i < 5; i++) {
+        const q = tt * 0.9 + i * 1.3;
+        g.fillRect(X0 + Math.cos(q) * 4.5 - 0.8, by + Math.sin(q * 1.3) * 4.5 - 0.8, 1.6, 1.6);
+      }
+      g.globalCompositeOperation = "lighter";
+      g.drawImage(spr[1], X0 - 20, by - 20, 40, 40);
+    };
+    const ringsDraw = (dt) => {
+      for (const q of rings) q.k += dt * 1.5;
+      rings = rings.filter((q) => q.k < 1);
+      g.lineWidth = 2;
+      for (const q of rings) {
+        g.strokeStyle = C(q.c, 1);
+        g.globalAlpha = (1 - q.k) * 0.6 * I;
+        g.beginPath();
+        g.ellipse(X0, H0 * 0.87, W0 * (0.06 + 0.44 * q.k), H0 * (0.018 + 0.115 * q.k), 0, 0, TAU);
+        g.stroke();
+      }
+      g.globalAlpha = 1;
     };
     function frame2(now) {
       requestAnimationFrame(frame2);
@@ -11769,122 +12396,112 @@ function initTV() {
         key = k;
         lastSec = "";
         set(k);
-        seedPts(40);
       }
-      let hype = 0, beat = 0, bpm = 110;
+      let bpm = 110;
+      B = 0;
+      let hype = 0;
       if (songing) {
-        const tc = r.clock(), ch = r.ch;
+        const tc = r.clock(), ch = r.ch, bf = (tc - (ch.t0 || 0)) / (ch.p || 0.5);
         bpm = 60 / (ch.p || 0.5);
-        beat = Math.max(0, 1 - ((tc - (ch.t0 || 0)) / (ch.p || 0.5) % 1 + 1) % 1 * 3);
+        bi = Math.floor(bf);
+        B = Math.max(0, 1 - (bf % 1 + 1) % 1 * 3);
         const i = segIndexAt(ch, tc), sec = i >= 0 ? ch.segs[i].sec || "" : "";
         hype = sec === "chorus" ? 1 : 0;
         if (sec !== lastSec) {
           if (sec === "chorus" || lastSec === "chorus" && sec) set(key, sec + (ch.segs[i] ? Math.round(ch.segs[i].start) : 0)), flash = 1;
           lastSec = sec;
         }
+        if (bi !== lastBi) {
+          lastBi = bi;
+          if (bi % 2 === 0 || hype) rings.push({ k: 0, c: bi });
+          if (hype && bi % 4 === 0) flash = Math.max(flash, 0.45);
+        }
+      } else {
+        bi = Math.floor(now / 600);
+        B = 0.5 + 0.5 * Math.sin(now / 480);
       }
-      tt += dt * (songing ? bpm / 120 : 0.35);
-      flash = Math.max(0, flash - dt * 1.5);
-      const P2 = PAL[pa], B = beat * (songing ? 1 : 0), I = songing ? 1 : 0.55;
+      HY += (hype - HY) * Math.min(1, dt * 3);
+      tt += dt * (songing ? bpm / 120 : 0.4);
+      flash = Math.max(0, flash - dt * 1.6);
+      I = songing ? 1 : 0.62;
+      prep();
+      X0 = W2 ? clamp((SC || W2 / 2) / W2, 0.3, 0.7) * W0 : W0 / 2;
+      HZ = H0 * 0.6;
       g.globalCompositeOperation = "source-over";
+      g.globalAlpha = 1;
       const bg = g.createLinearGradient(0, 0, 0, H0);
-      bg.addColorStop(0, "#07040f");
-      bg.addColorStop(1, "#020208");
+      bg.addColorStop(0, "#06030e");
+      bg.addColorStop(0.6, C(2, 0.16));
+      bg.addColorStop(0.61, "#05030b");
+      bg.addColorStop(1, "#020207");
+      g.fillStyle = "#04030a";
+      g.fillRect(0, 0, W0, H0);
       g.fillStyle = bg;
       g.fillRect(0, 0, W0, H0);
       g.globalCompositeOperation = "lighter";
+      const A = I;
       if (th === 0) {
-        const hz = H0 * 0.58;
-        const sg = g.createRadialGradient(W0 / 2, hz, 4, W0 / 2, hz, W0 * 0.5);
-        sg.addColorStop(0, P2[0] + "aa");
-        sg.addColorStop(1, "rgba(0,0,0,0)");
-        g.globalAlpha = (0.35 + 0.35 * B) * I;
-        g.fillStyle = sg;
-        g.fillRect(0, 0, W0, H0);
-        g.strokeStyle = P2[1];
-        g.lineWidth = 1;
-        g.globalAlpha = (0.35 + 0.4 * B + 0.3 * hype) * I;
-        for (let i = -12; i <= 12; i++) {
-          g.beginPath();
-          g.moveTo(W0 / 2 + i * 8, hz);
-          g.lineTo(W0 / 2 + i * 70, H0);
-          g.stroke();
-        }
-        for (let j = 0; j < 12; j++) {
-          const z = (j + tt * 0.9) % 12 / 12, y = hz + (H0 - hz) * z * z;
-          g.beginPath();
-          g.moveTo(0, y);
-          g.lineTo(W0, y);
-          g.stroke();
-        }
+        wash(2, 0.12 * A);
+        sun();
+        floor(1, (0.5 + 0.3 * B + 0.2 * HY) * A);
+        bokeh(0.5 * A, dt, songing ? 1 : 0.5);
+        if (HY > 0.05) beams(5, -6, 0.22 * HY * A, 0.5);
       } else if (th === 1) {
-        for (let i = 0; i < 6; i++) {
-          const x = W0 * (0.1 + 0.16 * i), a = Math.sin(tt * 0.7 + i * 1.7) * 0.55;
-          g.save();
-          g.translate(x, -10);
-          g.rotate(a);
-          const lg = g.createLinearGradient(0, 0, 0, H0 * 1.2);
-          lg.addColorStop(0, P2[i % 3] + "cc");
-          lg.addColorStop(1, "rgba(0,0,0,0)");
-          g.globalAlpha = (0.18 + 0.25 * B + 0.15 * hype) * I;
-          g.fillStyle = lg;
-          g.beginPath();
-          g.moveTo(-6, 0);
-          g.lineTo(6, 0);
-          g.lineTo(55, H0 * 1.2);
-          g.lineTo(-55, H0 * 1.2);
-          g.fill();
-          g.restore();
-        }
+        wash(0, (0.3 + 0.25 * B) * A);
+        eq2(34, HZ, H0 * 0.36, 0.6 * A);
+        floor(1, (0.4 + 0.3 * B) * A);
+        truss(9);
+        beams(7, 8, (0.3 + 0.2 * HY) * A, 0.45 + 0.25 * HY);
       } else if (th === 2) {
-        for (const q of pts) {
-          q.y -= q.v * dt * (songing ? 1.4 : 0.6);
-          q.x += Math.sin(tt + q.r) * 0.3;
-          if (q.y < -q.r) {
-            q.y = H0 + q.r;
-            q.x = Math.random() * W0;
-          }
-          const rg = g.createRadialGradient(q.x, q.y, 0, q.x, q.y, q.r * (1 + 0.3 * B));
-          rg.addColorStop(0, P2[q.c] + "cc");
-          rg.addColorStop(1, "rgba(0,0,0,0)");
-          g.globalAlpha = q.a * (0.7 + 0.6 * B) * I;
-          g.fillStyle = rg;
-          g.fillRect(q.x - q.r * 1.4, q.y - q.r * 1.4, q.r * 2.8, q.r * 2.8);
-        }
+        wash(2, 0.3 * A);
+        tunnel((0.7 + 0.3 * HY) * A);
+        lasers((0.6 + 0.4 * HY) * A);
+        floor(0, (0.3 + 0.3 * B) * A);
       } else if (th === 3) {
-        const n = 40, bw = W0 / n;
-        for (let i = 0; i < n; i++) {
-          const h = H0 * (0.12 + 0.38 * Math.abs(Math.sin(i * 1.31 + tt * 1.3) * Math.cos(i * 0.47 - tt * 0.6))) * (0.6 + 0.6 * B + 0.3 * hype);
-          const lg = g.createLinearGradient(0, H0 - h, 0, H0);
-          lg.addColorStop(0, P2[i % 2 ? 0 : 1]);
-          lg.addColorStop(1, "rgba(0,0,0,0)");
-          g.globalAlpha = 0.45 * I;
-          g.fillStyle = lg;
-          g.fillRect(i * bw + 1, H0 - h, bw - 2, h);
-        }
+        wash(2, (0.22 + 0.16 * B) * A);
+        disco((0.9 + 0.3 * HY) * A);
+        bokeh(0.45 * A, dt, songing ? 0.8 : 0.4);
+        floor(2, (0.25 + 0.25 * B) * A);
+      } else if (th === 4) {
+        wash(1, (0.4 + 0.25 * B) * A);
+        skyline(A);
+        floor(0, (0.5 + 0.3 * B + 0.2 * HY) * A);
+        truss(9);
+        beams(5, 8, (0.2 + 0.25 * HY) * A, 0.55);
+      } else if (th === 5) {
+        wash(1, 0.14 * A);
+        waves((1 + 0.3 * HY) * A);
+        crowd(0.8 * A);
+        floor(1, (0.3 + 0.25 * B) * A);
+        bokeh(0.35 * A, dt, songing ? 0.7 : 0.3);
+      } else if (th === 6) {
+        wash(1, (0.3 + 0.2 * B) * A);
+        eq2(22, HZ, H0 * 0.2, 0.4 * A);
+        crowd(A);
+        floor(0, (0.4 + 0.3 * B) * A);
+        truss(9);
+        beams(8, 8, (0.32 + 0.22 * HY) * A, 0.6);
       } else {
-        g.lineWidth = 3;
-        for (let k2 = 0; k2 < 4; k2++) {
-          g.strokeStyle = P2[k2 % 3];
-          g.globalAlpha = (0.3 + 0.3 * B + 0.2 * hype) * I;
-          g.beginPath();
-          for (let x = 0; x <= W0; x += 8) {
-            const y = H0 * (0.35 + 0.12 * k2) + Math.sin(x * 0.018 + tt * (1 + k2 * 0.3) + k2) * H0 * (0.08 + 0.04 * hype) + Math.sin(x * 0.05 - tt * 2) * 4;
-            x ? g.lineTo(x, y) : g.moveTo(x, y);
-          }
-          g.stroke();
-        }
+        wash(1, 0.25 * A);
+        tunnel(0.55 * A);
+        bokeh(0.6 * A, dt, songing ? 1.5 : 0.6);
+        floor(2, (0.35 + 0.3 * B) * A);
+        if (HY > 0.05) lasers(0.7 * HY * A);
       }
+      if (songing) ringsDraw(dt);
       if (flash > 0) {
-        g.globalAlpha = flash * 0.25;
-        g.fillStyle = P2[0];
+        g.globalAlpha = flash * 0.22;
+        g.fillStyle = C(0, 1);
         g.fillRect(0, 0, W0, H0);
       }
       g.globalAlpha = 1;
       g.globalCompositeOperation = "source-over";
     }
     requestAnimationFrame(frame2);
-    return { set };
+    return { set, force: (n) => {
+      forced = n < 0 ? -1 : n % NT;
+      if (forced >= 0) th = forced;
+    } };
   })();
   function drawFlashcards(ch, tc, side, th, duo) {
     const G = cardGroups(ch);
@@ -12896,8 +13513,13 @@ function initTV() {
             if (r !== 2 && r !== 3 && r !== 5 && r !== 6 && r !== 7) continue;
             const i = (y * W3 + x) * 4, q = ycc(d[i], d[i + 1], d[i + 2]);
             if (isSkin(q)) continue;
-            if (r === 5) r = dq(q, rc[2]) * 1.3 < dq(q, rc[3]) ? 2 : 3;
-            else if (r === 6 || r === 7) {
+            if (r === 5) {
+              if (dq(q, rc[2]) * 1.3 < dq(q, rc[3])) {
+                cls[y * W3 + x] = 12;
+                continue;
+              }
+              r = 3;
+            } else if (r === 6 || r === 7) {
               const k = r === 6 ? 2 : 3;
               if (!(dq(q, rc[k]) < 30)) continue;
               r = k;
@@ -12905,6 +13527,63 @@ function initTV() {
             cls[y * W3 + x] = r;
             sum[r] += q[0];
             cnt[r]++;
+          }
+          {
+            const NP = W3 * Hh, stk = new Int32Array(NP);
+            let sp = 0;
+            const put = (k, r) => {
+              cls[k] = r;
+              const i = k * 4;
+              sum[r] += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+              cnt[r]++;
+            };
+            const nb = (k, f) => {
+              const x = k % W3;
+              if (x > 0) f(k - 1);
+              if (x < W3 - 1) f(k + 1);
+              if (k >= W3) f(k - W3);
+              if (k + W3 < NP) f(k + W3);
+            };
+            for (let k = 0; k < NP; k++) if (cls[k] === 2) {
+              let e = false;
+              nb(k, (n) => {
+                if (cls[n] === 12) e = true;
+              });
+              if (e) stk[sp++] = k;
+            }
+            {
+              let fr = Array.from(stk.subarray(0, sp));
+              sp = 0;
+              for (let dep = Math.max(4, Math.round(Hh * 0.03)); dep > 0 && fr.length; dep--) {
+                const nx = [];
+                for (const k of fr) nb(k, (n) => {
+                  if (cls[n] === 12) {
+                    put(n, 2);
+                    nx.push(n);
+                  }
+                });
+                fr = nx;
+              }
+            }
+            const big = NP * 4e-3;
+            for (let k = 0; k < NP; k++) {
+              if (cls[k] !== 12) continue;
+              const comp = [k];
+              cls[k] = 13;
+              stk[sp++] = k;
+              while (sp) {
+                const q2 = stk[--sp];
+                nb(q2, (n) => {
+                  if (cls[n] === 12) {
+                    cls[n] = 13;
+                    comp.push(n);
+                    stk[sp++] = n;
+                  }
+                });
+              }
+              const r = comp.length > big ? 2 : 3;
+              for (const q2 of comp) put(q2, r);
+            }
           }
           for (const r of [2, 3]) {
             const C = tgt[r];
@@ -13323,7 +14002,7 @@ function initTV() {
       });
     },
     // egy táncos pózolása a 3D ízületekből (COCO-17, közönség-keret, figura-egység)
-    pose(R, J, dt, tSec) {
+    pose(R, J, dt, tSec, X) {
       const hx = (J[33] + J[36]) / 2, hz = (J[35] + J[38]) / 2;
       if (R.ox == null) {
         R.ox = hx;
@@ -13445,18 +14124,59 @@ function initTV() {
       setW("rightHand", Qw.rightLowerArm.clone().multiply(qInv.copy(rest.rightLowerArm.q).invert()).multiply(rest.rightHand.q));
       limb2("leftUpperLeg", "leftLowerLeg", "leftFoot", 11, 13, 15, back);
       limb2("rightUpperLeg", "rightLowerLeg", "rightFoot", 12, 14, 16, back);
-      {
-        const f = hZ.clone();
-        f.y = 0;
-        if (f.length() < 1e-3) f.set(0, 0, 1);
-        f.normalize();
-        const yaw = new T2.Quaternion().setFromUnitVectors(new T2.Vector3(0, 0, 1), f);
-        setW("leftFoot", yaw.clone().multiply(rest.leftFoot.q));
-        setW("rightFoot", yaw.clone().multiply(rest.rightFoot.q));
-      }
       const ank = Math.min(J[15 * 3 + 1], J[16 * 3 + 1]);
       R.base = R.base == null ? ank : Math.min(R.base + dt * 0.06, ank);
       const lift = Math.max(0, ank - R.base) * R.k;
+      {
+        const f0 = hZ.clone();
+        f0.y = 0;
+        if (f0.length() < 1e-3) f0.set(0, 0, 1);
+        f0.normalize();
+        const sx = new T2.Vector3().crossVectors(up, f0).normalize();
+        R.ft = R.ft || {};
+        const aF = 1 - Math.exp(-dt / 0.09);
+        const foot = (n, hi, ki, ai, sgn, xo) => {
+          const th = V2(ki).sub(V2(hi)), tl = th.length() || 1, lat = th.dot(sx) / tl * sgn, lf = Math.max(0, J[ai * 3 + 1] - R.base) * R.k;
+          let yaw = sgn * Math.max(-0.25, Math.min(0.6, 0.12 + lat * 0.9)), pit = Math.max(0, Math.min(1, (lf - 0.03) / 0.22)) * 0.8;
+          if (X && xo >= 0) {
+            const dx = X[xo], dy = X[xo + 1], dz = X[xo + 2], hl = Math.hypot(dx, dz);
+            if (hl + Math.abs(dy) > 0.5) {
+              if (hl > 0.35) {
+                const d = new T2.Vector3(dx, 0, dz).normalize();
+                yaw = Math.max(-0.9, Math.min(0.9, Math.atan2(d.dot(sx), d.dot(f0))));
+              }
+              const mp = Math.max(-0.3, Math.min(1.1, Math.atan2(-dy, hl || 1e-3)));
+              pit = lf < 0.03 ? Math.max(-0.05, Math.min(0.2, mp)) : mp;
+            }
+          }
+          const st = R.ft[n] || (R.ft[n] = { y: yaw, p: pit });
+          st.y += (yaw - st.y) * aF;
+          st.p += (pit - st.p) * aF;
+          const f = f0.clone().multiplyScalar(Math.cos(st.y)).addScaledVector(sx, Math.sin(st.y)).normalize();
+          const q = new T2.Quaternion().setFromUnitVectors(new T2.Vector3(0, 0, 1), f).multiply(new T2.Quaternion().setFromAxisAngle(new T2.Vector3(1, 0, 0), st.p));
+          setW(n, q.multiply(rest[n].q));
+        };
+        foot("leftFoot", 11, 13, 15, 1, X ? 0 : -1);
+        foot("rightFoot", 12, 14, 16, -1, X ? 3 : -1);
+        if (X) {
+          const hand = (n, lo, ei, wi, xo) => {
+            const hx2 = X[xo], hy = X[xo + 1], hz2 = X[xo + 2];
+            if (Math.hypot(hx2, hy, hz2) < 0.5 || !Qw[lo]) return;
+            const l = nrm(V2(wi).sub(V2(ei))), h = new T2.Vector3(hx2, hy, hz2).normalize();
+            let a = l.angleTo(h);
+            if (a < 0.02) return;
+            const ax = new T2.Vector3().crossVectors(l, h);
+            if (ax.length() < 1e-4) return;
+            ax.normalize();
+            a = Math.min(a, 1.05);
+            const st = R.ft[n] || (R.ft[n] = { q: new T2.Quaternion() }), qt = new T2.Quaternion().setFromAxisAngle(ax, a);
+            st.q.slerp(qt, aF);
+            setW(n, st.q.clone().multiply(Qw[n]));
+          };
+          hand("leftHand", "leftLowerArm", 7, 9, 6);
+          hand("rightHand", "rightLowerArm", 8, 10, 9);
+        }
+      }
       {
         const lf = B.leftFoot.getWorldPosition(new T2.Vector3()), rf = B.rightFoot.getWorldPosition(new T2.Vector3());
         const gy = R.grp.position.y, sc = R.grp.scale.y;
@@ -13493,7 +14213,7 @@ function initTV() {
         R.shadow.scale.setScalar(1.1);
       }
     },
-    draw(J, pulse, W3, H2, dpr2, now, Jb, hype) {
+    draw(J, pulse, W3, H2, dpr2, now, Jb, hype, X) {
       hype = hype || 0;
       if (!this.ready()) return false;
       const T2 = this.T, dt = Math.min(0.1, (now - (this.last || now)) / 1e3);
@@ -13535,7 +14255,7 @@ function initTV() {
         this.chh = chh;
       }
       {
-        const n = this.narrow, solo = !this.duo && this.dancers.length === 1, cx0 = n || this.duo ? 0 : solo ? 0.2 : 0.3, dz = this.duo ? 0.7 : solo ? -0.3 : 0, F = this.stage ? this.duo ? [[0, 1.1, 5.6, 0, 0.95, -0.3, 40]] : solo ? [[0, 1, 4.1, 0, 0.93, -0.3, 40]] : [[0, 1.15, 6.2, 0, 0.95, -0.3, 40]] : n ? [[0, 1.2, 6.4, 0, 0.92, -0.3, 42]] : [[cx0, 1.2, 5.6 + dz, cx0, 0.92, -0.3, 30], [cx0 * 0.7, 1.3, 4.5 + dz * 1.4, cx0 * 0.7, 1.02, 0, 30], [cx0 - 1, 1.35, 5.3 + dz, cx0 + 0.15, 0.95, -0.3, 30], [cx0 + 1.1, 1.35, 5.3 + dz, cx0 - 0.05, 0.95, -0.3, 30], [cx0, 0.75, 5 + dz, cx0, 1.05, -0.3, 32]];
+        const n = this.narrow, solo = !this.duo && this.dancers.length === 1, cx0 = n || this.duo ? 0 : solo ? 0.2 : 0.3, dz = this.duo ? 0.7 : solo ? -0.3 : 0, F = this.stage ? this.duo ? [[0, 1.1, 5.2, 0, 0.98, -0.3, 38]] : solo ? [[0, 1.02, 4.3, 0, 0.94, -0.2, 32]] : [[0, 1.15, 5.5, 0, 0.98, -0.3, 38]] : n ? [[0, 1.2, 6.4, 0, 0.92, -0.3, 42]] : [[cx0, 1.2, 5.6 + dz, cx0, 0.92, -0.3, 30], [cx0 * 0.7, 1.3, 4.5 + dz * 1.4, cx0 * 0.7, 1.02, 0, 30], [cx0 - 1, 1.35, 5.3 + dz, cx0 + 0.15, 0.95, -0.3, 30], [cx0 + 1.1, 1.35, 5.3 + dz, cx0 - 0.05, 0.95, -0.3, 30], [cx0, 0.75, 5 + dz, cx0, 1.05, -0.3, 32]];
         const t = now / 1e3;
         const tgt = F[0];
         if (!this.camS) this.camS = tgt.slice();
@@ -13550,7 +14270,8 @@ function initTV() {
       const nLead = this.duo ? 2 : 1;
       for (const R of this.dancers) {
         try {
-          this.pose(R, R.slot < nLead || !Jb ? J : Jb, dt, now / 1e3);
+          const ld = R.slot < nLead || !Jb;
+          this.pose(R, ld ? J : Jb, dt, now / 1e3, ld ? X : null);
         } catch (e) {
           console.warn(e);
         }
@@ -14116,6 +14837,7 @@ function initTV() {
     });
   }
   window.__zk = {
+    bg: (n) => BGFX.force(n),
     review: (ms) => {
       LPEND = ms;
       startReview();
@@ -14334,7 +15056,7 @@ function initTV() {
       R3.show(false);
       V3D.show(true);
       V3D.stage = !!SPL.sw;
-      V3D.draw(raw, pulse, SPL.sw || W2, H, dpr, now, rawB, hypeS);
+      V3D.draw(raw, pulse, SPL.sw || W2, H, dpr, now, rawB, hypeS, idle ? null : ext3At(ch, tP + SMT));
     } else if (USE3D && R3.ok) {
       V3D.show(false);
       R3.show(true);

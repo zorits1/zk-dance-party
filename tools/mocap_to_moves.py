@@ -69,11 +69,46 @@ def smooth(K, win=5):
     return sum(P[i:i + K.shape[0]] * k[i] for i in range(win))
 
 
-def extract(K, bpm0, style='Pop', title='', yt='', stride=2, maxn=16, t0=None, gap=6):
-    F = PM.seq_frame(K)
+JERK_REF = np.array([.022, .033, .024])   # a profi (AIST++) nyolcasok medián „remegése” (2. különbség, x/y/z) – ehhez mérjük a videóból tanultakat
+
+
+def body_ok(J):
+    """Ép-e a test: a törzs és a comb aránya emberi-e, a váll a csípő fölött van-e (hibás felismerés kiszűrése).
+    A mély, rugózó alapállás (hip-hop, house) NEM hiba – a guggolást / padlómunkát a hívó a „stand” és „upright” jellemzőkkel szűri."""
+    g = J[:, :17]
+    d3 = lambda a, b: np.maximum(np.linalg.norm(g[:, a] - g[:, b], axis=-1), 1e-9)
+    sh = (g[:, 5] + g[:, 6]) / 2; hp = (g[:, 11] + g[:, 12]) / 2; tor = np.maximum(np.linalg.norm(sh - hp, axis=-1), 1e-9)
+    tl = (sh[:, 1] - hp[:, 1]) / tor; th = (d3(11, 13) + d3(12, 14)) / 2 / tor; shn = (d3(13, 15) + d3(14, 16)) / 2 / tor; shw = d3(5, 6) / tor
+    pc = lambda a, q: float(np.sort(a)[min(len(a) - 1, int(q * len(a)))])
+    return pc(tl, .05) >= .7 and 1.1 < pc(tor, .5) < 2.1 and .5 < pc(th, .5) < 1.2 and .5 < pc(shn, .5) < 1.25 and .3 < pc(shw, .5) < 1.1
+
+
+def quality(J, f, v):
+    """Automatikus osztályzat (a játék „csillagja”): 0 = nem mentjük, 3 = jó, 4 = kiváló (magától bekerül a táncokba).
+    Szempontok: láthatóság, simaság a profi felvételekhez képest, kiugrás, a kar mélységi csapkodása (a 3D-becslés tipikus hibája), ütemre ülés."""
+    g = J[:, :17]; d2 = np.abs(g[2:] - 2 * g[1:-1] + g[:-2]).mean(axis=(0, 1)); jr = float((d2 / JERK_REF).max())
+    sh = (g[:, 5] + g[:, 6]) / 2; wz = float((g[:, 9:11, 2] - sh[:, None, 2]).std())
+    info = dict(jerk=round(jr, 2), vis=round(float(v), 2), wz=round(wz, 2), glitch=round(f['glitch'], 2), onbeat=round(f['onbeat'], 2), per=round(max(f['armPer'], f['legPer']), 2), en=round(f['energy'], 2))
+    if v < .62 or jr > 2.6 or f['glitch'] > 1.5 or wz > 1.25 or f['energy'] < .55 or not body_ok(J): return 0, info
+    top = v >= .8 and jr <= 1.7 and f['glitch'] <= 1.0 and wz <= .95 and f['onbeat'] >= .5 and max(f['armPer'], f['legPer']) >= .35 and f['energy'] >= .8
+    return (4 if top else 3), info
+
+
+def xdirs(P):
+    """Egy póz (23 pont) → a lábfejek (sarok → lábujj) és a kézfejek (csukló → ujjak) iránya: 12 egész (4 egységvektor × 100); 0,0,0 = nincs adat."""
+    o = []
+    for a, b in ((17, 19), (18, 20), (9, 21), (10, 22)):
+        d = P[b] - P[a]; l = float(np.linalg.norm(d))
+        o += [0, 0, 0] if l < .05 else [int(round(x * 100)) for x in d / l]
+    return o
+
+
+def extract(K, bpm0, style='Pop', title='', yt='', stride=2, maxn=12, t0=None, gap=6, vis=None, source='cutrug-mocap (GVHMR)'):
+    """K: (L,17|23,3) cm, y fel, 30 kép/mp. vis: (L,) láthatóság képkockánként (ha van) – a gyengén látszó részek kimaradnak."""
+    F = PM.seq_frame(K[:, :17])
     bpm, period, t0h = PM.beat_grid(F, bpm0, K.shape[0])
     if t0 is not None: t0h = t0 % period
-    n = K.shape[0]; cands = []
+    n = K.shape[0]; cands = []; has_x = K.shape[1] >= 23
     b = 0
     while True:
         st0 = t0h + b * period
@@ -83,25 +118,30 @@ def extract(K, bpm0, style='Pop', title='', yt='', stride=2, maxn=16, t0=None, g
         if w is None: continue
         J, yaw = w
         if not PM.mirror_check(J): J[..., 0] *= -1
-        f = PM.features(J, yaw); y90 = float(np.percentile(yaw, 90))
+        J17 = J[:, :17]
+        f = PM.features(J17, yaw); y90 = float(np.percentile(yaw, 90))
+        v = 1.0 if vis is None else float(np.nanmean(vis[int(st0 * PM.FPS):int((st0 + 8 * period) * PM.FPS) + 1]))
         strict = f['stand'] > .7 and f['upright'] > .75 and f['yaw'] < 60 and f['glitch'] < 1.2 and f['travel'] < 3.2 and f['depth'] < 2.2
-        # KOREOGRÁFIA (2026-11-27): tánciskolai koreográfiában nincs ismétlődő alaplépés, van guggolás, hajdobás, fordulás – ezeket is
-        # átengedjük, ha a követés tiszta (kis ugrás a mintában, nincs nagy mélységi kiugrás); pontozás: mozgásgazdagság + ütemre ülés
-        loose = f['stand'] > .3 and f['upright'] > .35 and y90 < 150 and f['glitch'] < 1.6 and f['travel'] < 6 and f['depth'] < 5
+        # KOREOGRÁFIA: tánciskolai koreográfiában nincs ismétlődő alaplépés – ezeket is átengedjük, ha a követés tiszta, a táncos tényleg
+        # táncol (elég mozgás, ütemre érkező pózok) és szemből látszik; pontozás: mozgásgazdagság + ütemre ülés
+        loose = f['stand'] > .55 and f['upright'] > .6 and y90 < 75 and f['glitch'] < 1.5 and f['travel'] < 5 and f['depth'] < 4 and f['energy'] > .7 and f['onbeat'] >= .4
         if not loose: continue
-        sc_ch = 1.4 * min(1.0, f['armAmp'] / 1.1) + .8 * f['onbeat'] + .6 * min(1, f['legAct'] / .5) - .8 * max(0, f['glitch'] - .9) - .02 * max(0, y90 - 45)
-        cands.append(dict(st=st0, beat=b - stride, J=J, f=f, strict=strict, sc=PM.score_teach(f) if strict else sc_ch - 1.5, sc_ch=sc_ch))
+        q, qi = quality(J, f, v)
+        if not q: continue
+        sc_ch = 1.4 * min(1.0, f['armAmp'] / 1.1) + .8 * f['onbeat'] + .6 * min(1, f['legAct'] / .5) - .8 * max(0, f['glitch'] - .9) - .02 * max(0, y90 - 45) + .5 * (q - 3)
+        cands.append(dict(st=st0, beat=b - stride, J=J, f=f, strict=strict, q=q, qi=qi, sc=(PM.score_teach(f) + .5 * (q - 3)) if strict else sc_ch - 1.5, sc_ch=sc_ch))
     choreo = sum(c['strict'] for c in cands) < 3          # alig van ismétlődő alaplépés → koreográfia-mód
     if choreo:
         for c in cands: c['sc'] = c['sc_ch']
         gap = max(gap, 7.5)                                # egymás utáni, nem átfedő nyolcasok: a koreográfia sorban
+        maxn = min(maxn, 8)
     else:
         cands = [c for c in cands if c['strict']]
     cands.sort(key=lambda c: -c['sc'])
     picked = []
     for c in cands:                                   # különböző és nem átfedő nyolcasok
         if any(abs(c['st'] - p['st']) < gap * period for p in picked): continue
-        if not choreo and any(np.linalg.norm(PM.loopfix(c['J'])[::12] - PM.loopfix(p['J'])[::12], axis=-1).mean() < .35 for p in picked): continue
+        if any(np.linalg.norm(PM.loopfix(c['J'][:, :17])[::12] - PM.loopfix(p['J'][:, :17])[::12], axis=-1).mean() < (.25 if choreo else .35) for p in picked): continue
         picked.append(c)
         if len(picked) >= maxn: break
     picked.sort(key=lambda c: c['st'])
@@ -109,15 +149,15 @@ def extract(K, bpm0, style='Pop', title='', yt='', stride=2, maxn=16, t0=None, g
     h = hashlib.md5((title + yt + str(bpm)).encode()).hexdigest()[:6]
     res = []
     for i, c in enumerate(picked):
-        J = PM.loopfix(c['J']); f = c['f']
-        k = [[q / 4] + [PM.angles(J[q * PM.SPB // 4])[a] for a in ['rU', 'rF', 'lU', 'lF', 'lean', 'rT', 'lT', 'rS', 'lS']] for q in range(32)]
+        J = PM.loopfix(c['J']); f = c['f']; J17 = J[:, :17]
+        k = [[q / 4] + [PM.angles(J17[q * PM.SPB // 4])[a] for a in ['rU', 'rF', 'lU', 'lF', 'lean', 'rT', 'lT', 'rS', 'lS']] + (xdirs(J[q * PM.SPB // 4]) if has_x else []) for q in range(32)]
         e = 1 if f['energy'] < 2.2 else 2 if f['energy'] < 3.4 else 3
-        leg, arm = PM.describe(J, f, 'x')
+        leg, arm = PM.describe(J17, f, 'x')
         res.append(dict(id='M%s%02d' % (h, i), n=f'{stl} {leg.lower()} · {arm}', tip=f'{leg}, {arm} – videóból tanult profi lépés. Kövesd tükörként!',
-                        kind='m', st=code + ('' if code == 'pop' else ',pop'), e=e, bpm=round(bpm, 2), len=8, sc=round(c['sc'], 2),
+                        kind='m', st=code + ('' if code == 'pop' else ',pop'), e=e, bpm=round(bpm, 2), len=8, sc=round(c['sc'], 2), q=c['q'], qi=c['qi'],
                         per=round(f['armPer'], 2), amp=round(f['armAmp'], 2), jump=round(f['jump'], 2), trav=round(f['travel'], 2),
-                        t=round(c['st'], 2), src=yt[:11], k=k, j3=PM.enc(J), j3n=8 * PM.SPB))
-    return dict(source='cutrug-mocap (GVHMR)', title=title, yt=yt, style=style, bpm=round(bpm, 2), choreo=bool(choreo), keys=['b', 'rU', 'rF', 'lU', 'lF', 'lean', 'rT', 'lT', 'rS', 'lS'],
+                        t=round(c['st'], 2), src=yt[:11], k=k, j3=PM.enc(J17), j3n=8 * PM.SPB))
+    return dict(source=source, title=title, yt=yt, style=style, bpm=round(bpm, 2), choreo=bool(choreo), keys=['b', 'rU', 'rF', 'lU', 'lF', 'lean', 'rT', 'lT', 'rS', 'lS'],
                 spb=PM.SPB, candidates=len(cands), moves=res)
 
 

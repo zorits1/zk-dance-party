@@ -1,11 +1,14 @@
 name: Tanítás videóból (automatikus)
 
-# A telefonon / adminban beküldött videókat dolgozza fel: 5 percenként ránéz a sorra (Firebase mocap_idx/q_*, bpm = -1: feltöltve),
-# és a kész lépéseket egyenesen a stílus-könyvtárba menti. Ha nincs új videó, pár másodperc alatt leáll.
-# (A YouTube-videót a laptopon futó segéd tölti le és fel – a GitHub-gépekről a YouTube nem enged letölteni.)
+# A Tanulás Managerben / telefonon / adminban beküldött videókat dolgozza fel: ránéz a sorra (Firebase mocap_idx/q_*, bpm = -1: feltöltve),
+# és a jó lépéseket – automatikus osztályzattal – egyenesen a stílus-könyvtárba menti. Ha nincs új videó, pár másodperc alatt leáll.
+# FOLYAMATOS TANULÁS (2026-12-03): a GitHub az időzítőt erősen ritkítja (a 15 percesből napi 1–3 indulás lett), ezért
+#   * az időzítő 5 percenként próbálkozik (több esély), és
+#   * amíg van munka (feltöltés alatt álló / feldolgozásra váró videó, vagy az utóbbi órákban volt tanítás), a futás a végén ÚJRAINDÍTJA önmagát –
+#     így egy elkezdett tanítási sorozatot megszakítás nélkül végigvisz; ha 5 órán át nincs új videó, leáll, és az időzítő ébreszti újra.
 on:
   schedule:
-    - cron: '7,22,37,52 * * * *'
+    - cron: '3,8,13,18,23,28,33,38,43,48,53,58 * * * *'
   workflow_dispatch:
     inputs:
       yt:
@@ -24,6 +27,10 @@ on:
 concurrency:
   group: learn-video
   cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: write
 
 jobs:
   learn:
@@ -57,10 +64,25 @@ jobs:
           pip install -q -r tools/learn_requirements.txt
 
       - name: Feldolgozás
+        id: proc
         if: steps.q.outputs.go == '1'
         env:
           TEST_YT: ${{ github.event.inputs.yt }}
         run: |
+          python tools/learn_synth_test.py   # gyors önellenőrzés videó nélkül: ha a tanító kód elromlott, itt megáll (nem ment rossz lépést)
           if [ -n "$TEST_YT" ]; then python tools/learn_worker.py --yt "$TEST_YT" --dry
           elif [ "$TEST_YT" = "" ] && [ "${{ github.event.inputs.selftest }}" = "1" ]; then python tools/learn_selftest.py
-          else python tools/learn_worker.py --linger 18000; fi   # 5 óráig figyel (az időzítő nem mindig indul el megbízhatóan)
+          else python tools/learn_worker.py --linger 18000 --maxrun 18900; fi   # 5 óráig figyel az utolsó videó után; 5 és negyed óra után mindenképp átadja a következő futásnak
+
+      - name: Van még munka? Akkor folytatás (önindítás)
+        if: steps.proc.outcome == 'success' && github.ref == 'refs/heads/main' && github.event.inputs.yt == '' && github.event.inputs.selftest != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          J=$(curl -s -m 20 "https://zk-dance-party-default-rtdb.europe-west1.firebasedatabase.app/mocap_idx.json" || echo '{}')
+          if echo "$J" | python3 -c "import sys,json,time;d=json.load(sys.stdin) or {};now=time.time()*1000;print(any(k.startswith('q_') and isinstance(v,dict) and ((v.get('n')==0 and v.get('bpm')==-1) or (v.get('n')==0 and v.get('bpm') in (-3,-4) and now-v.get('ts',0)<3600e3) or (v.get('n')==-1 and now-v.get('ts',0)<4*3600e3)) for k,v in d.items()))" | grep -q True; then
+            echo "Van még váró videó – újraindítás."
+            gh workflow run learn-video.yml --repo "${{ github.repository }}" --ref main || true
+          else
+            echo "Nincs váró videó – az időzítő ébreszt újra."
+          fi
