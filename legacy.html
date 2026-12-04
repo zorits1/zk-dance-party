@@ -273,6 +273,10 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:12px}
 .tvtop{display:flex;justify-content:space-between;align-items:center}
 .tvlogo{width:210px}
 .pills{display:flex;gap:.6em}
+.langbtn{cursor:pointer;color:var(--txt);font:inherit;font-size:.85em}.langbtn:focus{outline:2px solid var(--cyan)}
+#langov{position:fixed;top:0;right:0;bottom:0;left:0;z-index:80;background:rgba(5,5,12,.9);display:flex;align-items:center;justify-content:center}#langov[hidden]{display:none}
+#langov .lgbox{max-width:92vw}#langov .lgt{font-size:1.1em;margin-bottom:.8em;text-align:center;color:#c9cbe8}#langov .lg{display:grid;grid-template-columns:repeat(4,minmax(10em,1fr));gap:.6em;grid-gap:.6em}#langov .lg button{font-size:1.05em;padding:.7em .9em}#langov .lg button.on{outline:2px solid var(--cyan)}
+.langsel{margin-left:8px;background:rgba(5,5,5,.6);color:var(--txt);border:1.5px solid var(--line);border-radius:8px;padding:.35em .3em;font:inherit;font-size:.8em;max-width:8.5em}.langsel+.gear{margin-left:8px}
 /* egyesített lobby (2026-11): QR + kód balra, élő kamera-keret jobbra, középen alul a BELÉPÉS (hangengedély) */
 .camframe{display:flex;flex-direction:column;align-items:center;background:rgba(12,14,40,.75);border:2px solid #06B6D4;border-radius:18px;padding:1em 1.4em;box-shadow:0 0 22px rgba(6,182,212,.35)}
 #lobcam{width:260px;height:auto;aspect-ratio:36/46;border-radius:12px;background:radial-gradient(ellipse at 50% 100%,rgba(236,72,153,.25),rgba(5,5,20,.9) 70%)}
@@ -620,6 +624,7 @@ body.ytl-on{overflow:hidden}
     <p>A böngésző csak egy érintés után enged hangot. Ezt oldalbetöltésenként <b>egyszer</b> kell – utána minden dal magától indul, a telefonról is.</p>
     <p class="sg-fix"><b>Hogy soha többé ne kelljen:</b> Edge-ben kattints a címsor bal szélén a 🔒 lakatra → <i>Engedélyek ehhez a webhelyhez</i> → <i>Média automatikus lejátszása</i>: <b>Engedélyezés</b>, aztán frissítsd az oldalt. (Vagy indítsd a TV-t a „Cut The Rug TV” parancsikonnal.)</p></div></div>
 
+  <div id="langov" hidden data-noi18n><div class="lgbox"><div class="lgt">🌐 Language · Nyelv · Sprache · Langue · Idioma</div><div class="lg"></div></div></div>
   <section id="p-splash" class="panel on"><div class="box center">
     <h1 class="logo"><img class="logoimg" src="logo.jpg" alt="Cut The Rug" width="1200" height="861"></h1>
     <p class="sub">Táncolj bármelyik klipre – a telefon kamerája figyeli a lépéseid.</p>
@@ -629,7 +634,7 @@ body.ytl-on{overflow:hidden}
 
   <section id="p-lobby" class="panel">
     <div class="tvtop"><img class="logoimg tvlogo" src="logo-sm.jpg" alt="Cut The Rug" width="560" height="402">
-      <div class="pills"><span class="pill"><span class="dot" id="dot-phone"></span><span id="t-phone">Nincs telefon</span></span><span class="pill"><span class="dot" id="dot-cam"></span><span id="t-cam">Kamera + mikrofon</span></span></div></div>
+      <div class="pills"><span class="pill"><span class="dot" id="dot-phone"></span><span id="t-phone">Nincs telefon</span></span><span class="pill"><span class="dot" id="dot-cam"></span><span id="t-cam">Kamera + mikrofon</span></span><button class="pill langbtn" id="t-lang" data-noi18n></button></div></div>
     <div class="lobbyhero">
       <div class="join" id="joinbox">
         <div id="qr"></div>
@@ -719,7 +724,7 @@ body.ytl-on{overflow:hidden}
 
 <!-- ======================= TELEFON (teljes távirányító) ======================= -->
 <div id="phone" class="phone" hidden>
-  <header class="ph-head"><span class="logo"><img class="logoimg" src="logo-sm.jpg" alt="Cut The Rug" width="560" height="402"></span><span class="pill"><span class="dot" id="pdot"></span><span id="pstat">Kapcsolódás…</span></span><button class="gear" id="b-gear" aria-label="Beállítások" title="Beállítások">⚙</button></header>
+  <header class="ph-head"><span class="logo"><img class="logoimg" src="logo-sm.jpg" alt="Cut The Rug" width="560" height="402"></span><span class="pill"><span class="dot" id="pdot"></span><span id="pstat">Kapcsolódás…</span></span><select class="langsel" id="ph-lang" aria-label="Language" data-noi18n></select><button class="gear" id="b-gear" aria-label="Beállítások" title="Beállítások">⚙</button></header>
   <button class="btn pastebar" id="b-pastebar" hidden style="width:100%;min-height:60px;font-size:17px">📋 Beillesztés és lejátszás a TV-n</button>
   <!-- BEÁLLÍTÁS EGY OLDALON: első indításkor (és a ✎ Profil gombbal) – a végén megerősítés, utána elmentjük -->
   <section class="setup" id="setup" hidden>
@@ -951,6 +956,539 @@ const store = { get(k, d) {
   } catch (e) {
   }
 } };
+const I18N = (() => {
+  const LANGS = { hu: "Magyar", en: "English", de: "Deutsch", fr: "Français", es: "Español", it: "Italiano", pl: "Polski", cs: "Čeština", sk: "Slovenčina", sl: "Slovenščina", hr: "Hrvatski", sr: "Srpski", ro: "Română", uk: "Українська" };
+  const LOC = { hu: "hu-HU", en: "en-GB", de: "de-DE", fr: "fr-FR", es: "es-ES", it: "it-IT", pl: "pl-PL", cs: "cs-CZ", sk: "sk-SK", sl: "sl-SI", hr: "hr-HR", sr: "sr-Latn-RS", ro: "ro-RO", uk: "uk-UA" };
+  const FLAG = { hu: "🇭🇺", en: "🇬🇧", de: "🇩🇪", fr: "🇫🇷", es: "🇪🇸", it: "🇮🇹", pl: "🇵🇱", cs: "🇨🇿", sk: "🇸🇰", sl: "🇸🇮", hr: "🇭🇷", sr: "🇷🇸", ro: "🇷🇴", uk: "🇺🇦" };
+  const ALIAS = { bs: "hr", sh: "sr", cnr: "sr", mo: "ro", rm: "de", lb: "de", gsw: "de", ca: "es", gl: "es", eu: "es" };
+  const TZ = {
+    "Europe/Budapest": "hu",
+    "Europe/Vienna": "de",
+    "Europe/Berlin": "de",
+    "Europe/Busingen": "de",
+    "Europe/Zurich": "de",
+    "Europe/Vaduz": "de",
+    "Europe/Luxembourg": "fr",
+    "Europe/Paris": "fr",
+    "Europe/Monaco": "fr",
+    "Europe/Brussels": "fr",
+    "Europe/Madrid": "es",
+    "Atlantic/Canary": "es",
+    "Africa/Ceuta": "es",
+    "Europe/Andorra": "es",
+    "Europe/Rome": "it",
+    "Europe/San_Marino": "it",
+    "Europe/Vatican": "it",
+    "Europe/Warsaw": "pl",
+    "Europe/Prague": "cs",
+    "Europe/Bratislava": "sk",
+    "Europe/Ljubljana": "sl",
+    "Europe/Zagreb": "hr",
+    "Europe/Sarajevo": "hr",
+    "Europe/Belgrade": "sr",
+    "Europe/Podgorica": "sr",
+    "Europe/Bucharest": "ro",
+    "Europe/Chisinau": "ro",
+    "Europe/Kyiv": "uk",
+    "Europe/Kiev": "uk",
+    "Europe/Uzhgorod": "uk",
+    "Europe/Zaporozhye": "uk",
+    "Europe/Simferopol": "uk",
+    "Europe/London": "en",
+    "Europe/Dublin": "en",
+    "Europe/Malta": "en"
+  };
+  for (const c of [
+    "Mexico_City",
+    "Cancun",
+    "Merida",
+    "Monterrey",
+    "Tijuana",
+    "Bogota",
+    "Lima",
+    "Santiago",
+    "Buenos_Aires",
+    "Argentina/Buenos_Aires",
+    "Caracas",
+    "Montevideo",
+    "Asuncion",
+    "La_Paz",
+    "Guayaquil",
+    "Havana",
+    "Panama",
+    "Costa_Rica",
+    "Guatemala",
+    "El_Salvador",
+    "Tegucigalpa",
+    "Managua",
+    "Santo_Domingo",
+    "Puerto_Rico"
+  ]) TZ["America/" + c] = "es";
+  const OFF = qs.has("admin") || qs.has("studio") || qs.has("lab");
+  const TVUA = /SMART-?TV|SmartTV|Web0S|webOS|Tizen|NetCast|BRAVIA|HbbTV|AFT[A-Z]|CrKey|GoogleTV|Android ?TV|Opera TV|VIDAA|NETTV|Roku/i.test(navigator.userAgent || "");
+  const norm = (c) => {
+    c = String(c || "").toLowerCase().split(/[-_]/)[0];
+    c = ALIAS[c] || c;
+    return LANGS[c] ? c : "";
+  };
+  const tzLang = () => {
+    try {
+      return TZ[Intl.DateTimeFormat().resolvedOptions().timeZone] || "";
+    } catch (e) {
+      return "";
+    }
+  };
+  const lsGet = (k) => {
+    try {
+      return localStorage.getItem(k);
+    } catch (e) {
+      return null;
+    }
+  }, lsSet = (k, v) => {
+    try {
+      if (v == null) localStorage.removeItem(k);
+      else localStorage.setItem(k, v);
+    } catch (e) {
+    }
+  };
+  function detect() {
+    const q = norm(qs.get("lang"));
+    if (q) return { l: q, m: 1 };
+    const s = norm(lsGet("zk_lang"));
+    if (s) return { l: s, m: 1 };
+    const nav = (navigator.languages && navigator.languages.length ? Array.from(navigator.languages) : [navigator.language || ""]).map(norm).filter(Boolean), tz = tzLang();
+    if (TVUA && tz) return { l: tz, m: 0 };
+    if (tz && nav.includes(tz)) return { l: tz, m: 0 };
+    return { l: nav[0] || tz || "en", m: 0 };
+  }
+  const st = OFF ? { l: "hu", m: 0 } : detect();
+  const COL = qs.has("i18ncollect") && !OFF ? /* @__PURE__ */ new Map() : null, LK = qs.has("i18nleak") && !OFF ? /* @__PURE__ */ new Map() : null;
+  const leak = (s) => {
+    if (LK && /[A-Za-zÀ-ž]{3}/.test(s) && !/^[\d\s.,:%×x/+-]*(pts|BPM|ms|kB)?$/.test(s)) LK.set(s, (LK.get(s) || 0) + 1);
+  };
+  let lang = COL ? "zz" : st.l, manual = st.m, dict = null, pats = [], cache = /* @__PURE__ */ new Map(), gen = 0, loadP = null;
+  const HAS = /[A-Za-zÀ-žЀ-ӿ]/;
+  const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  function compile(P2) {
+    const o = [];
+    for (const k in P2) {
+      const parts = k.split(/\{(\d+)\}/);
+      if (parts.length < 3) continue;
+      let re = "^", ch = "";
+      const idx = [];
+      for (let i = 0; i < parts.length; i++) {
+        if (i % 2) {
+          idx.push(+parts[i]);
+          re += "([\\s\\S]*?)";
+        } else {
+          re += esc(parts[i]);
+          if (parts[i].trim().length > ch.length) ch = parts[i].trim();
+        }
+      }
+      o.push({ re: new RegExp(re + "$"), ch, idx, out: P2[k], n: k.length });
+    }
+    o.sort((a, b) => b.ch.length - a.ch.length || b.n - a.n);
+    return o;
+  }
+  function pat2(c) {
+    for (const p of pats) {
+      if (p.ch && c.indexOf(p.ch) < 0) continue;
+      const m = p.re.exec(c);
+      if (!m) continue;
+      const v = [];
+      p.idx.forEach((k, i) => {
+        v[k] = m[i + 1];
+      });
+      return p.out.replace(/\{(\d+)\}/g, (_, i) => {
+        const x = v[+i];
+        return x == null ? "" : T2(x);
+      });
+    }
+    return null;
+  }
+  const look = (c) => {
+    const x = dict[c];
+    return x != null ? x : pat2(c);
+  };
+  function tr(s) {
+    const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(s), a = m[1], c = m[2], z = m[3];
+    if (!c) return s;
+    let x = look(c);
+    if (x != null) return a + x + z;
+    let q = /^([^A-Za-zÀ-žЀ-ӿ0-9„"'(<]+)([\s\S]+)$/.exec(c);
+    if (q) {
+      x = look(q[2]);
+      if (x != null) return a + q[1] + x + z;
+    }
+    q = /^([\s\S]*?\S)(\s*[:…!?.]*\s*(?:\d+|[A-F]|[×x]\d+|#\d+|\(\d+\)|\d+\/\d+)?[\s:…!?.]*)$/.exec(c);
+    if (q && q[2]) {
+      x = look(q[1]);
+      if (x != null) return a + x + q[2] + z;
+    }
+    if (/ · | – | — |\n| \| /.test(c)) {
+      let hit = 0;
+      const o = c.split(/( · | – | — |\n| \| )/).map((p, i) => {
+        if (i % 2 || !HAS.test(p)) return p;
+        const t = T2(p);
+        if (t !== p) hit++;
+        return t;
+      });
+      if (hit) return a + o.join("") + z;
+    }
+    return s;
+  }
+  let dep = 0;
+  function T2(s) {
+    if (COL && !dep && typeof s === "string" && HAS.test(s)) COL.set(s, (COL.get(s) || 0) + 1);
+    if (lang === "hu" || !dict || typeof s !== "string" || !HAS.test(s)) return s;
+    let r = cache.get(s);
+    if (r !== void 0) return r;
+    dep++;
+    try {
+      r = tr(s);
+    } finally {
+      dep--;
+    }
+    if (r === s && !dep) leak(s);
+    if (cache.size > 8e3) cache.clear();
+    cache.set(s, r);
+    return r;
+  }
+  const trH = (k) => {
+    dep++;
+    try {
+      const t = tr(k);
+      return t !== k ? t : null;
+    } finally {
+      dep--;
+    }
+  };
+  const SKIP = /* @__PURE__ */ new Set(["SCRIPT", "STYLE", "TEXTAREA", "INPUT", "CANVAS", "svg", "SVG", "VIDEO", "IFRAME", "NOSCRIPT"]);
+  const INL = /* @__PURE__ */ new Set(["B", "I", "EM", "STRONG", "SMALL", "U", "S", "SUP", "SUB", "KBD", "MARK", "BR", "A", "SPAN", "CODE", "WBR"]);
+  const tsrc = /* @__PURE__ */ new WeakMap(), hsrc = /* @__PURE__ */ new WeakMap(), asrc = /* @__PURE__ */ new WeakMap(), HD2 = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
+  const inlDeep = (el) => {
+    for (const n of el.children) if (!INL.has(n.tagName) || n.id || !inlDeep(n)) return false;
+    return true;
+  };
+  function mixed(el) {
+    let txt = false, elc = false;
+    for (const n of el.childNodes) {
+      if (n.nodeType === 3) {
+        if (HAS.test(n.data)) txt = true;
+      } else if (n.nodeType === 1) {
+        if (!INL.has(n.tagName) || n.id || !inlDeep(n)) return false;
+        if (n.tagName !== "BR") elc = true;
+      }
+    }
+    return txt && elc;
+  }
+  function trText(n) {
+    const cur = n.data, o = tsrc.get(n);
+    let s;
+    if (o && o.t === cur) {
+      if (o.g === gen) return;
+      s = o.s;
+    } else s = cur;
+    const t = T2(s);
+    tsrc.set(n, { s, t, g: gen });
+    if (t !== cur) n.data = t;
+  }
+  function trAttr(el) {
+    for (const a of ["title", "placeholder", "aria-label", "alt"]) {
+      const v = el.getAttribute(a);
+      if (!v) continue;
+      let m = asrc.get(el);
+      if (!m) asrc.set(el, m = {});
+      const o = m[a];
+      let s;
+      if (o && o.t === v) {
+        if (o.g === gen) continue;
+        s = o.s;
+      } else s = v;
+      const t = T2(s);
+      m[a] = { s, t, g: gen };
+      if (t !== v) el.setAttribute(a, t);
+    }
+  }
+  function trHtml(el) {
+    const cur = HD2.get.call(el), o = hsrc.get(el);
+    let s;
+    if (o && o.t === cur) {
+      if (o.g === gen) return;
+      s = o.s;
+    } else s = cur;
+    const k0 = s.replace(/\s+/g, " ").trim();
+    if (COL) {
+      COL.set("" + k0, (COL.get("" + k0) || 0) + 1);
+      hsrc.set(el, { s, t: cur, g: gen });
+      return;
+    }
+    const t = lang !== "hu" && dict ? trH(k0) : null;
+    if (t != null) {
+      HD2.set.call(el, t);
+      hsrc.set(el, { s, t: HD2.get.call(el), g: gen });
+      return;
+    }
+    if (t == null && LK && dict) leak("" + k0);
+    if (o && cur !== s) HD2.set.call(el, s);
+    hsrc.set(el, { s, t: HD2.get.call(el), g: gen });
+    for (const c of el.childNodes) walk(c);
+    hsrc.set(el, { s, t: HD2.get.call(el), g: gen });
+  }
+  function walk(n) {
+    if (n.nodeType === 3) {
+      const p = n.parentNode;
+      if (p && !SKIP.has(p.nodeName) && HAS.test(n.data)) trText(n);
+      return;
+    }
+    if (n.nodeType !== 1 || SKIP.has(n.nodeName) || n.hasAttribute("data-noi18n")) return;
+    if (n.attributes.length) trAttr(n);
+    if (mixed(n)) {
+      trHtml(n);
+      return;
+    }
+    for (const c of n.childNodes) walk(c);
+  }
+  const inNo = (n) => {
+    for (let e = n.nodeType === 1 ? n : n.parentNode; e && e.nodeType === 1; e = e.parentNode) if (e.hasAttribute("data-noi18n") || SKIP.has(e.nodeName)) return true;
+    return false;
+  };
+  let mo = null;
+  function observe() {
+    if (mo || OFF || typeof MutationObserver === "undefined") return;
+    mo = new MutationObserver((R) => {
+      if (!dict && lang !== "hu") return;
+      for (const r of R) {
+        const t = r.target;
+        if (inNo(t)) continue;
+        if (r.type === "characterData") {
+          if (t.nodeType === 3 && HAS.test(t.data)) {
+            const p = t.parentNode;
+            if (p && p.nodeType === 1 && mixed(p)) trHtml(p);
+            else trText(t);
+          }
+        } else if (r.type === "attributes") trAttr(t);
+        else {
+          if (t.nodeType === 1 && mixed(t)) trHtml(t);
+          else for (const n of r.addedNodes) walk(n);
+        }
+      }
+    });
+    mo.observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["title", "placeholder", "aria-label", "alt"] });
+  }
+  if (!OFF) {
+    try {
+      Object.defineProperty(Element.prototype, "innerHTML", {
+        configurable: true,
+        enumerable: HD2.enumerable,
+        get() {
+          return HD2.get.call(this);
+        },
+        set(v) {
+          if (lang !== "hu" && dict && typeof v === "string" && v.length < 6e3 && HAS.test(v) && !inNo(this)) {
+            const k = v.replace(/\s+/g, " ").trim();
+            if (COL) COL.set("" + k, (COL.get("" + k) || 0) + 1);
+            const t = COL ? null : trH(k);
+            if (t != null) {
+              HD2.set.call(this, t);
+              hsrc.set(this, { s: v, t: HD2.get.call(this), g: gen });
+              return;
+            }
+          }
+          HD2.set.call(this, v);
+        }
+      });
+    } catch (e) {
+    }
+    const C2 = window.CanvasRenderingContext2D && CanvasRenderingContext2D.prototype;
+    if (C2) for (const f of ["fillText", "strokeText", "measureText"]) {
+      const o = C2[f];
+      if (o) C2[f] = function(t) {
+        if (typeof t === "string" && lang !== "hu") {
+          const a = Array.prototype.slice.call(arguments);
+          a[0] = T2(t);
+          return o.apply(this, a);
+        }
+        return o.apply(this, arguments);
+      };
+    }
+    for (const f of ["alert", "confirm", "prompt"]) {
+      const o = window[f];
+      if (o) window[f] = function(m) {
+        const a = Array.prototype.slice.call(arguments);
+        if (typeof m === "string") a[0] = T2(m);
+        return o.apply(window, a);
+      };
+    }
+  }
+  const listeners = [];
+  function retranslate() {
+    gen++;
+    cache.clear();
+    if (document.documentElement) walk(document.documentElement);
+    for (const f of listeners) try {
+      f(lang);
+    } catch (e) {
+    }
+  }
+  function load(l) {
+    if (l === "hu") {
+      dict = null;
+      pats = [];
+      return Promise.resolve();
+    }
+    if (l === "zz") {
+      dict = /* @__PURE__ */ Object.create(null);
+      pats = [];
+      return Promise.resolve();
+    }
+    return fetch("data/i18n/" + l + ".json?v=1", { cache: "no-cache" }).then((r) => {
+      if (!r.ok) throw new Error(r.status);
+      return r.json();
+    }).then((j) => {
+      if (lang !== l) return;
+      dict = Object.assign(/* @__PURE__ */ Object.create(null), j.s || {});
+      pats = compile(j.p || {});
+      cache.clear();
+    });
+  }
+  function set(l, isManual) {
+    l = norm(l) || "en";
+    if (OFF) return Promise.resolve();
+    if (isManual) {
+      manual = 1;
+      lsSet("zk_lang", l);
+    }
+    const ch = l !== lang;
+    lang = l;
+    try {
+      document.documentElement.lang = l;
+    } catch (e) {
+    }
+    if (!ch && (dict || l === "hu")) return Promise.resolve();
+    loadP = load(l).catch((e) => {
+      console.warn("nyelv", l, e);
+      if (l !== "en" && !isManual) return set("en");
+    }).then(() => {
+      observe();
+      retranslate();
+    });
+    return loadP;
+  }
+  function start() {
+    if (OFF) return;
+    try {
+      document.documentElement.lang = lang;
+    } catch (e) {
+    }
+    if (lang === "hu") {
+      observe();
+      return;
+    }
+    const de = document.documentElement, hide = !!de;
+    if (hide) de.style.opacity = "0";
+    const show = () => {
+      if (hide) de.style.opacity = "";
+      try {
+        if (document.activeElement === document.body) {
+          const af = document.querySelector("[autofocus]");
+          if (af && af.offsetParent) af.focus();
+        }
+      } catch (e) {
+      }
+    };
+    const to = setTimeout(show, 1800);
+    loadP = load(lang).catch((e) => console.warn("nyelv", lang, e)).then(() => {
+      observe();
+      retranslate();
+      clearTimeout(to);
+      show();
+    });
+  }
+  return {
+    T: T2,
+    set,
+    start,
+    LANGS,
+    FLAG,
+    get lang() {
+      return lang;
+    },
+    get manual() {
+      return !!manual;
+    },
+    get loc() {
+      return LOC[lang] || "hu-HU";
+    },
+    get off() {
+      return OFF;
+    },
+    adopt(l, m) {
+      l = norm(l);
+      if (!l || OFF || l === lang) return;
+      if (m || !manual) set(l, !!m);
+    },
+    onChange(f) {
+      listeners.push(f);
+    },
+    ready: () => loadP || Promise.resolve(),
+    /* gyűjtő mód (?i18ncollect): a kimenetekre kerülő, le nem fordított magyar szövegek listája – a szótár bővítéséhez és a szivárgás-kereséshez */
+    collect: () => COL ? Array.from(COL.entries()) : null,
+    leaks: () => LK ? Array.from(LK.entries()) : null
+  };
+})();
+I18N.start();
+function langUI() {
+  if (I18N.off) {
+    const b2 = document.getElementById("t-lang"), sl = document.getElementById("ph-lang");
+    if (b2) b2.hidden = true;
+    if (sl) sl.hidden = true;
+    return;
+  }
+  const L = I18N.LANGS, F = I18N.FLAG, K = Object.keys(L), sel = document.getElementById("ph-lang"), b = document.getElementById("t-lang"), ov = document.getElementById("langov");
+  if (sel) {
+    sel.innerHTML = K.map((k) => '<option value="' + k + '">' + F[k] + " " + L[k] + "</option>").join("");
+    sel.value = I18N.lang;
+    sel.onchange = () => {
+      I18N.set(sel.value, true);
+      try {
+        window.__zkLangSend && window.__zkLangSend(sel.value);
+      } catch (e) {
+      }
+    };
+  }
+  if (b && ov) {
+    const g = ov.querySelector(".lg"), paint = () => {
+      b.textContent = "🌐 " + L[I18N.lang];
+      g.querySelectorAll("[data-l]").forEach((x) => x.classList.toggle("on", x.dataset.l === I18N.lang));
+    };
+    g.innerHTML = K.map((k) => '<button class="btn alt" data-l="' + k + '">' + F[k] + " " + L[k] + "</button>").join("");
+    paint();
+    b.onclick = (e) => {
+      e.stopPropagation();
+      ov.hidden = false;
+      const c = g.querySelector('[data-l="' + I18N.lang + '"]');
+      if (c) c.focus();
+    };
+    ov.onclick = (e) => {
+      e.stopPropagation();
+      const x = e.target.closest("[data-l]");
+      if (x) I18N.set(x.dataset.l, true);
+      ov.hidden = true;
+    };
+    ov.onkeydown = (e) => {
+      if (e.key === "Escape" || e.key === "Backspace" || e.keyCode === 461) {
+        ov.hidden = true;
+        e.preventDefault();
+      }
+    };
+    I18N.onChange(paint);
+  }
+  I18N.onChange((l) => {
+    if (sel) sel.value = l;
+  });
+}
+langUI();
 const IDB = {
   db: null,
   open() {
@@ -7771,6 +8309,7 @@ function initTV() {
     switch (d.t) {
       case "hello":
         caps = d.caps || caps;
+        if (d.lang) I18N.adopt(d.lang, d.lm);
         phoneUI();
         if (curVid && state === "lobby" && !choreo && !analyzing) analyze();
         break;
@@ -7900,6 +8439,10 @@ function initTV() {
             if (state === "ready") showReady();
           }
           toast({ dc: "Koreográfia: Dance Central (alaplépések, taps, forgás)", cur: "Koreográfia: jelenlegi", raw: "Koreográfia: eredeti profi felvétel (változtatás nélkül)", oct23: "Koreográfia: október 23-i motor" }[CMODE]);
+          sendState();
+        }
+        if (d.c === "lang" && d.v) {
+          I18N.set(d.v, true);
           sendState();
         }
         if (d.c === "rot") {
@@ -13382,7 +13925,7 @@ function initTV() {
     cx.lineJoin = "round";
     cx.lineWidth = H * 8e-3;
     cx.strokeStyle = "#050505";
-    const sx = side === "R" ? x + w : x, sTxt = pl.score.toLocaleString("hu-HU");
+    const sx = side === "R" ? x + w : x, sTxt = pl.score.toLocaleString(I18N.loc);
     cx.font = `italic 700 ${H * 0.05}px ${FD}`;
     cx.strokeText(sTxt, sx, by - H * 0.062);
     cx.fillStyle = col;
@@ -16969,7 +17512,7 @@ function initPhone() {
     if (pconn && pconn.open) pconn.send(o);
   };
   const hello = () => {
-    psend({ t: "hello", caps: { cam: !!(stream && lm), mic: !!micStream } });
+    psend({ t: "hello", caps: { cam: !!(stream && lm), mic: !!micStream }, lang: I18N.lang, lm: I18N.manual });
     if (store.get("zk_me", "")) setTimeout(() => whoSend(lastWho), 400);
   };
   function onPOpen() {
@@ -17086,6 +17629,7 @@ function initPhone() {
   const STATE_HU = { splash: "kezdőképernyő", lobby: "dalválasztás", analyzing: "elemzés…", ready: "kész az indulásra", song: "tánc közben", practice: "gyakorlás", demo: "demó", results: "eredmények", top: "toplista", learn: "tanuló mód" };
   let tvInfo = {}, queueN = 0;
   const cmd = (c, v) => psend({ t: "cmd", c, v });
+  window.__zkLangSend = (v) => cmd("lang", v);
   function renderNow() {
     const i = tvInfo, st = tvS, on = !!(pconn && pconn.open);
     $("#tvstate").textContent = on ? "TV · " + (STATE_HU[st] || st || "–") : "Nincs kapcsolat a TV-vel";
@@ -17699,7 +18243,7 @@ function initPhone() {
     }
     for (const h of U.hist.slice(0, 25)) {
       const d = new Date(h.ts), m = Math.max(0, ...h.sc);
-      qrow(Hh, { id: h.vid, title: prettyTitle(h.t) || h.vid, sub: `${h.sc.map((x) => x.toLocaleString("hu-HU")).join(" / ")} pont · ${h.pc.join(" / ")}%${h.stars ? " · " + "★".repeat(h.stars) : ""} · ${LV[h.lv] ? LV[h.lv].name : h.lv || ""} · ${d.toLocaleDateString("hu-HU", { month: "short", day: "numeric" })}${m && m === best[h.vid] ? " · 🏆 legjobb" : ""}`, btns: [["▶", () => addSong(h.vid, h.t, "now"), "go"]] });
+      qrow(Hh, { id: h.vid, title: prettyTitle(h.t) || h.vid, sub: `${h.sc.map((x) => x.toLocaleString(I18N.loc)).join(" / ")} pont · ${h.pc.join(" / ")}%${h.stars ? " · " + "★".repeat(h.stars) : ""} · ${LV[h.lv] ? LV[h.lv].name : h.lv || ""} · ${d.toLocaleDateString(I18N.loc, { month: "short", day: "numeric" })}${m && m === best[h.vid] ? " · 🏆 legjobb" : ""}`, btns: [["▶", () => addSong(h.vid, h.t, "now"), "go"]] });
     }
     const ls = Object.entries(U.lists).filter((x) => !x[1].off).sort((a, b) => b[1].ts - a[1].ts);
     if (!ls.length) Ls.innerHTML = '<div class="phint">A lejátszási listát a „💾 Mentés saját listaként” gombbal mentheted.</div>';
@@ -17725,7 +18269,7 @@ function initPhone() {
       toastP("A lista üres");
       return;
     }
-    const def = "Lista " + (/* @__PURE__ */ new Date()).toLocaleDateString("hu-HU", { month: "short", day: "numeric" });
+    const def = "Lista " + (/* @__PURE__ */ new Date()).toLocaleDateString(I18N.loc, { month: "short", day: "numeric" });
     let nm = prompt("A lista neve:", def);
     if (nm == null) return;
     nm = cut(nm.trim() || def, 40).replace(/[.#$\[\]\/]/g, "");
