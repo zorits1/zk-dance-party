@@ -35,6 +35,25 @@ Böngészős táncjáték TV-re (Android TV-n is), telefonkamerás pontozással 
 7. Indulhat a tánc, vagy előbb a **Lépések begyakorlása** fél tempóban.
 8. A telefon kamerája figyeli a mozgást (max. 2 játékos), a TV pontoz: Perfect / Szuper / Jó / Hoppá.
 
+## Élethű mozgás: a profi táncosok ízületi forgásai, talpzárral (2026. december 4.)
+- **Mi változott:** eddig a figura a profi táncos 17 pontjának helyzetéből „rakta össze” a mozgását – a felkar és az alkar csavarását becsülni kellett
+  (ettől csavarodott ki a kéz), és a karakter lába más hosszú, mint a táncosé (ettől csúszott a talp). Most mind a 237 profi mozdulathoz megvan a táncos
+  **valódi ízületi forgása** (AIST++ SMPL, 20 ízület, ütemenként 12 minta), és a figura ezt kapja: ugyanaz a nyolcas, ugyanaz az ütemrács, ugyanaz a tükrözés.
+- **Talpzár:** a láb kétcsontú inverz kinematikával a táncos (a karakter lábhosszára arányosított) bokahelyére kerül; ha a talp a talajon áll és alig mozog,
+  a helye rögzül, felemeléskor lágyan elenged; csúsztatott lépésnél (house, locking) nem fog meg. Ha a cél nem érhető el, a csípő ereszkedik egy kicsit.
+- **A pontozás azt kéri, amit a figura mutat:** a nyolcasok körbezárt végén (utolsó 2 ütem) a `j3` végtagjai is a forgásokból készülnek, a szögkulcsok (`k`) ebből –
+  így nincs eltérés a látott és a pontozott mozdulat között (és a régi úton sem „megy át” a kar a vállon).
+- Ahol nincs forgásadat (videóból tanult, kézzel tervezett, ikonikus mozdulatok; a „Profi + ikonikus” és a „Dance Central” motor simított kezű nyolcasai),
+  a régi út fut, és a kettő csontonként, lágyan úszik át.
+- **Kapcsoló:** telefon → Táncosok → *Mozgás: Új – élethű / Régi* (a TV megjegyzi). A címben `?rot=0` a régi, `?rot=1` az új. Alapból az új.
+- **Mérés** (a játékban, ugyanazon a koreográfián, régi → új; house, disco, pop, hip-hop, 20–20 mp): a felkar csavarása (p95) 54–111° → 20–24°;
+  csavarás-ugrás (> 600°/s) 0–63 → 0–8 (a maradék a fej fölé emelt karnál a mérés szingularitása); talpcsúszás talajon (medián) house 24 → 2 cm/s,
+  disco 30 → 11 cm/s, pop / hip-hop ~0; a kar iránya a forráshoz képest ugyanolyan pontos (medián 2–4°, p95 ≤ 9°). Gépidő: ~0,1 ms / táncos / képkocka (mint eddig).
+- **Adat:** `data/pro_rot.bin` (2,6 MB, 236 mozdulat) + `data/pro_rot.json`, készítője `tools/build_pro_rot.py` (az `aist-raw` és az `aist-smpl` ágból;
+  ugyanaz a parancs a `data/pro_moves.json` körbezárt végét is frissíti, és ellenőrzi, hogy a többi minta bitre egyezik). Az AIST++ hivatalos `motions.zip`-je
+  csak 411 / 1408 felvételt tartalmaz (google/aistplusplus_dataset#2); a hiányzókat az EDGE (Stanford) csomagjából pótoljuk – az átfedő 411 fájl bájtra azonos,
+  a pickle-t korlátozott betöltő olvassa (`.github/workflows/aist-smpl.yml`, `tools/proto/export_aist_smpl.py`).
+
 ## Táncos a kamerából + saját 3D avatar (2026. november 26. késő éjjel)
 - **Kamera alapján (fotó nélkül):** a telefon a ruha mellett a **bőr- és hajszínt** is leolvassa (orcák, fejtető). A vezető figura: a bőrszínhez legközelebbi, a ruha a látott színekre színeződik, a haj a látott hajszínt kapja. **38 év fölött** felnőtt (Rocketbox) figura, a ruhájához leginkább illő (ezeket nem színezzük át – az atlasz-textúrán elcsúszna).
 - **Telefon főoldal:** „🎨 Táncos a kamerámból” (azonnal újraöltözteti a vezető táncost a kamerakép alapján) és „🧑 Saját 3D avatar (fotókból)” (Avaturn, 3 szelfi) gomb.
