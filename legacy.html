@@ -2101,9 +2101,9 @@ function styleWeight(m, style) {
 const ALL_PATTERNS = [...DANCE, ...FIT];
 const LV = {
   kid: { name: "Kisgyerek", tol: 1.6, groove: 0.6, ht: 140, tag: "k", hold: 2, desc: "Vidám, könnyen követhető mozdulatok (repülő, békaugrás, Y-M-C-A…) – mindegyik kétszer" },
-  junior: { name: "Junior", tol: 1.3, groove: 0.9, ht: 130, tag: "j", hold: 2, desc: "Négy egyszerű mozdulat, részenként tanítva (mindegyik kétszer), lassabban, a kar is dolgozik – visszatérő refrénnel" },
-  halado: { name: "Haladó", tol: 1, groove: 1, ht: 148, tag: "h", hold: 2, desc: "Teljes koreográfia: versszak, refrén (4 mozdulat), híd – a refrén mindig ugyanaz" },
-  senior: { name: "Senior", tol: 1.35, groove: 0.5, ht: 118, tag: "s", hold: 2, desc: "Kíméletes változat: ugrás és forgás nélkül, kisebb lépésekkel" },
+  junior: { name: "Junior", tol: 1.3, groove: 0.9, ht: 130, tag: "j", hold: 2, desc: "Négy egyszerű mozdulat, felépítve: először csak a lépés egyszerű karral, aztán az egész – lassabban, visszatérő refrénnel" },
+  halado: { name: "Haladó", tol: 1, groove: 1, ht: 148, tag: "h", hold: 2, desc: "Teljes koreográfia, felépítve: minden új mozdulat először egyszerűsítve, aztán teljesen; refrén (4 mozdulat); a hídban egy profi táncos vágatlan koreográfiája" },
+  senior: { name: "Senior", tol: 1.35, groove: 0.5, ht: 118, tag: "s", hold: 2, desc: "Kíméletes változat: ugrás és forgás nélkül, kisebb lépésekkel – minden mozdulat először egyszerűsítve" },
   profi: { name: "Profi", tol: 0.95, groove: 1, ht: 160, tag: "p", hold: 1, desc: "Profi kombók: nagy mozgás, forgások és ugrások – mindegyik kétszer, hogy meg lehessen tanulni" },
   torna: { name: "Torna", tol: 1.15, groove: 0, ht: 135, tag: "t", hold: 0, desc: "Fitnesz edzés: bemelegítés, gyakorlatok, levezetés" }
 };
@@ -5274,6 +5274,153 @@ let ROT = (() => {
   return store.get("zk_rot", true) !== false;
 })(), PROROT = null;
 const RQ_SWAP = [0, 2, 1, 3, 5, 4, 6, 8, 7, 9, 10, 12, 11, 13, 15, 14, 17, 16, 19, 18];
+function decodeRQ(I, off, n, NJ) {
+  const Q = new Float32Array(n * NJ * 4);
+  for (let k = 0; k < n * NJ; k++) {
+    const x = I[off + k * 3] / 32767, y = I[off + k * 3 + 1] / 32767, z = I[off + k * 3 + 2] / 32767;
+    Q[k * 4] = x;
+    Q[k * 4 + 1] = y;
+    Q[k * 4 + 2] = z;
+    Q[k * 4 + 3] = Math.sqrt(Math.max(0, 1 - x * x - y * y - z * z));
+  }
+  for (let t = 1; t < n; t++) for (let q = 0; q < NJ; q++) {
+    const a = ((t - 1) * NJ + q) * 4, b = (t * NJ + q) * 4;
+    if (Q[a] * Q[b] + Q[a + 1] * Q[b + 1] + Q[a + 2] * Q[b + 2] + Q[a + 3] * Q[b + 3] < 0) for (let i = 0; i < 4; i++) Q[b + i] = -Q[b + i];
+  }
+  return Q;
+}
+let PROPH = [];
+function loadProPhrases() {
+  return __async(this, null, function* () {
+    try {
+      const [rj, rb] = yield Promise.all([fetch("data/pro_phrases.json", { cache: "no-cache" }), fetch("data/pro_phrases.bin", { cache: "no-cache" })]);
+      if (!rj.ok || !rb.ok) return 0;
+      const j = yield rj.json(), I = new Int16Array(yield rb.arrayBuffer()), n = j.n, NJ = (j.joints || []).length, sz = n * NJ * 3, K = j.keys || [];
+      if (NJ !== 20 || I.length < j.moves.length * sz) return 0;
+      const L = j.moves.map((o, i) => Object.assign({
+        id: o.id,
+        name: o.n,
+        tip: o.tip || "",
+        kind: "x",
+        g: o.g,
+        st: o.st,
+        e: o.e,
+        bpm: o.bpm,
+        len: o.len || 8,
+        sig: 1,
+        amp: o.amp,
+        per: o.per,
+        jump: o.jump || 0,
+        trav: o.trav || 0,
+        travel: (o.trav || 0) > 0.9,
+        ph: o.ph,
+        pi: o.pi,
+        nxId: o.nx,
+        legS: +o.legS || 2.1,
+        src: o.src,
+        lv: "jhsp",
+        fam: o.g + "_ph",
+        phrase: 1,
+        pro2: true,
+        rq: decodeRQ(I, i * sz, n, NJ),
+        rqn: n,
+        k: o.k.map((a) => [a[0], P(Object.fromEntries(K.slice(1).map((f, q) => [f, a[q + 1]])))])
+      }, decodeJ3(o.j3))).filter((m) => m.j3n === n);
+      const by = new Map(L.map((m) => [m.id, m]));
+      for (const m of L) {
+        const x = m.nxId && by.get(m.nxId);
+        if (x) {
+          m.nx = x;
+          x.pv = m;
+        }
+      }
+      PROPH = L;
+      console.info("vágatlan profi szakasz:", L.filter((m) => m.pi === 0).length);
+      return L.length;
+    } catch (e) {
+      console.warn("pro_phrases", e);
+      return 0;
+    }
+  });
+}
+function simpleOf(m, amp, label) {
+  const key = "_s" + Math.round(amp * 100);
+  if (Object.prototype.hasOwnProperty.call(m, key)) return m[key];
+  const J = m.j3, N = m.j3n;
+  if (!J || !N) return m[key] = m;
+  const J2 = new Float32Array(J), L = m.len || 8;
+  let Q2 = null;
+  if (m.rq && m.rqn === N && PROROT) {
+    Q2 = new Float32Array(m.rq);
+    const rd = PROROT.rd;
+    const qMean = (b) => {
+      const r = [0, 0, 0, 0], o0 = b * 4;
+      for (let i = 0; i < N; i++) {
+        const o = i * 80 + o0, sg = Q2[o] * Q2[o0] + Q2[o + 1] * Q2[o0 + 1] + Q2[o + 2] * Q2[o0 + 2] + Q2[o + 3] * Q2[o0 + 3] < 0 ? -1 : 1;
+        for (let c = 0; c < 4; c++) r[c] += Q2[o + c] * sg;
+      }
+      const l = Math.hypot(...r) || 1;
+      return r.map((x) => x / l);
+    };
+    const qSl = (a, o, t) => {
+      let b = [Q2[o], Q2[o + 1], Q2[o + 2], Q2[o + 3]], d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3], sg = 1;
+      if (d < 0) {
+        d = -d;
+        sg = -1;
+      }
+      let k0 = 1 - t, k1 = t * sg;
+      if (d < 0.9995) {
+        const th = Math.acos(d), si = Math.sin(th);
+        k0 = Math.sin((1 - t) * th) / si;
+        k1 = Math.sin(t * th) / si * sg;
+      }
+      const r = [a[0] * k0 + b[0] * k1, a[1] * k0 + b[1] * k1, a[2] * k0 + b[2] * k1, a[3] * k0 + b[3] * k1], l = Math.hypot(...r) || 1;
+      for (let c = 0; c < 4; c++) Q2[o + c] = r[c] / l;
+    };
+    const qRot = (o, v) => {
+      const x = Q2[o], y = Q2[o + 1], z = Q2[o + 2], w = Q2[o + 3], ix = w * v[0] + y * v[2] - z * v[1], iy = w * v[1] + z * v[0] - x * v[2], iz = w * v[2] + x * v[1] - y * v[0], iw = -x * v[0] - y * v[1] - z * v[2];
+      return [ix * w + iw * -x + iy * -z - iz * -y, iy * w + iw * -y + iz * -x - ix * -z, iz * w + iw * -z + ix * -y - iy * -x];
+    };
+    for (const [bu, bl, bh, S, E, W2, nu, nl] of [[14, 16, 18, 5, 7, 9, "leftUpperArm", "leftLowerArm"], [15, 17, 19, 6, 8, 10, "rightUpperArm", "rightLowerArm"]]) {
+      const mu = qMean(bu), ml = qMean(bl), mh = qMean(bh);
+      let lu = 0, ll = 0;
+      for (let i = 0; i < N; i++) {
+        const r = i * 51;
+        lu += Math.hypot(J[r + E * 3] - J[r + S * 3], J[r + E * 3 + 1] - J[r + S * 3 + 1], J[r + E * 3 + 2] - J[r + S * 3 + 2]);
+        ll += Math.hypot(J[r + W2 * 3] - J[r + E * 3], J[r + W2 * 3 + 1] - J[r + E * 3 + 1], J[r + W2 * 3 + 2] - J[r + E * 3 + 2]);
+      }
+      lu /= N;
+      ll /= N;
+      for (let i = 0; i < N; i++) {
+        const o = i * 80;
+        qSl(mu, o + bu * 4, amp);
+        qSl(ml, o + bl * 4, amp);
+        qSl(mh, o + bh * 4, amp);
+        const r = i * 51, du = qRot(o + bu * 4, rd[nu]), dl = qRot(o + bl * 4, rd[nl]);
+        for (let c = 0; c < 3; c++) {
+          J2[r + E * 3 + c] = J2[r + S * 3 + c] + du[c] * lu;
+          J2[r + W2 * 3 + c] = J2[r + E * 3 + c] + dl[c] * ll;
+        }
+      }
+    }
+  }
+  const s2 = Object.assign(Object.create(m), { id: m.id + "_a" + Math.round(amp * 100), name: m.name + (label || " – alap"), _nm2: (m._nm2 || m.name) + (label || " – alap"), j3: J2, rq: Q2, rqn: Q2 ? N : 0, simple: amp, _half: null, _st: null });
+  if (!Q2) {
+    s2.k = m.k.slice();
+    try {
+      calmArms(s2, amp, 1.3);
+    } catch (e) {
+    }
+  } else {
+    const k = [];
+    for (let q = 0; q < L * 4; q++) {
+      const i = Math.round(q * N / (L * 4)) % N;
+      k.push([q / 4, P(anglesFromJ(J2.subarray(i * 51, i * 51 + 51)))]);
+    }
+    s2.k = k;
+  }
+  return m[key] = s2;
+}
 function loadProRot() {
   return __async(this, null, function* () {
     try {
@@ -5286,19 +5433,7 @@ function loadProRot() {
       for (const m of PRO2RAW) {
         const e = by.get(m.id);
         if (!e || m.j3n !== n || e.o.err > 10) continue;
-        const Q = new Float32Array(n * NJ * 4);
-        for (let k = 0; k < n * NJ; k++) {
-          const x = I[e.off + k * 3] / 32767, y = I[e.off + k * 3 + 1] / 32767, z = I[e.off + k * 3 + 2] / 32767;
-          Q[k * 4] = x;
-          Q[k * 4 + 1] = y;
-          Q[k * 4 + 2] = z;
-          Q[k * 4 + 3] = Math.sqrt(Math.max(0, 1 - x * x - y * y - z * z));
-        }
-        for (let t = 1; t < n; t++) for (let q = 0; q < NJ; q++) {
-          const a = ((t - 1) * NJ + q) * 4, b = (t * NJ + q) * 4;
-          if (Q[a] * Q[b] + Q[a + 1] * Q[b + 1] + Q[a + 2] * Q[b + 2] + Q[a + 3] * Q[b + 3] < 0) for (let i = 0; i < 4; i++) Q[b + i] = -Q[b + i];
-        }
-        m.rq = Q;
+        m.rq = decodeRQ(I, e.off, n, NJ);
         m.rqn = n;
         m.legS = +e.o.legS || 2.1;
         c++;
@@ -5345,7 +5480,7 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
   const f = bpm >= Math.min(tag === "k" ? 118 : tag === "j" ? 130 : L.ht, 142) ? 2 : 1, bd = p * f, dbpm = 60 / bd;
   const tfit = (m) => {
     const r = Math.log(dbpm / m.bpm);
-    return Math.exp(-r * r / (2 * 0.09 * 0.09));
+    return Math.exp(-r * r / (2 * 0.07 * 0.07));
   };
   let teach = PRO2.filter((m) => m.kind === "m"), free = PRO2.filter((m) => m.kind === "f");
   {
@@ -5492,6 +5627,29 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
   }
   const FR = [];
   for (let i = 0; i < 6; i++) FR.push(pickFrom(free, eS, 0));
+  const gset = new Set(free.map((m) => m.g)), PH = RAW && tag !== "k" && PROPH.length ? PROPH.filter((m) => m.pi === 0 && gset.has(m.g)).map((m) => ({ m, w: Math.pow(r2StyleW(m, code) + 0.05, 2) * (0.05 + tfit(m)) * (0.7 + 0.6 * R()) })).sort((a, b) => b.w - a.w).map((x) => x.m) : [];
+  let phK = 0;
+  const phStream = () => {
+    let c = PH.length ? PH[phK++ % PH.length] : null;
+    return () => {
+      const r = c;
+      if (c) c = c.nx || (PH.length ? PH[phK++ % PH.length] : null);
+      return r;
+    };
+  };
+  const backPh = PH.length ? (() => {
+    let k = PH.length > 1 ? 1 : 0, c = PH[k];
+    return () => {
+      const r = c;
+      c = c.nx || PH[++k % PH.length];
+      return r;
+    };
+  })() : null;
+  const BU = RAW && (tag === "j" || tag === "h" || tag === "s"), shown = /* @__PURE__ */ new Set(), seen1 = /* @__PURE__ */ new Map(), cx = (m) => (m.amp || 1) * (0.6 + (m.per || 0)) + 0.5 * (m.e || 2) + (m.jump || 0) + 0.3 * (m.trav || 0);
+  if (BU) {
+    V2.sort((a, b) => cx(a) - cx(b));
+    if (V22 !== V2) V22.sort((a, b) => cx(a) - cx(b));
+  }
   const own = LEARNED.filter((m) => m.src === vid && m.lv.includes(tag) && j3Stand(m) === 1).slice(0, 2);
   {
     const mc = mixCode(style), mx = LEARNMIX[mc], autoQ = RAW && mx == null, pct = mx == null ? RAW ? 0.25 : 0.35 : clamp(mx, 0, 100) / 100;
@@ -5565,7 +5723,7 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
       if (t + 8 * bd > duration - 0.3) return;
       const sg = { start: t, m, mir: false, bd, sec: cur, free: !!free2, nm: m._nm2 };
       segs.push(sg);
-      const bm = back === "same" ? m : FR[bi++ % FR.length];
+      const bm = back === "same" ? m : backPh && backPh() || FR[bi++ % FR.length];
       bsegs.push({ start: t, m: bm, mir: false, bd, sec: cur });
       t += 8 * bd;
     }
@@ -5575,13 +5733,36 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
     let k = 0;
     while (n > 0) {
       const m = list[k % list.length], c = Math.min(n, pairs ? 2 : 1);
-      push(m, c, false, back);
+      if (BU && !shown.has(m.id) && m.j3 && !m.phrase) {
+        if (c >= 2) {
+          push(simpleOf(m, 0.3), 1, false, back);
+          push(m, c - 1, false, back);
+          shown.add(m.id);
+        } else {
+          const k1 = (seen1.get(m.id) || 0) + 1;
+          seen1.set(m.id, k1);
+          if (k1 === 1) push(simpleOf(m, 0.5, " – könnyítve"), c, false, back);
+          else {
+            push(m, c, false, back);
+            shown.add(m.id);
+          }
+        }
+      } else push(m, c, false, back);
       n -= c;
       k++;
     }
   };
+  const show = (n, back) => {
+    const nx = phStream();
+    for (let e = 0; e < n; e++) {
+      const m = nx();
+      push(m || FR[fi++ % FR.length], 1, true, back);
+    }
+  };
+  let nCh = 0;
   for (const [sec, n] of plan) {
     cur = sec;
+    if (sec === "chorus") nCh++;
     if (DC && sec === "intro" && CL2) {
       push(CL2, n, false, "same");
       continue;
@@ -5602,15 +5783,19 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
       continue;
     }
     if (sec === "intro") {
-      for (let e = 0; e < n; e++) push(FR[fi++ % FR.length], 1, true, "free");
+      if (PH.length) show(n, "free");
+      else for (let e = 0; e < n; e++) push(FR[fi++ % FR.length], 1, true, "free");
     } else if (sec === "verse" || sec === "verse2") {
       const lst = sec === "verse" && own.length ? own.concat(V2).slice(0, 2) : sec === "verse" ? V2 : V22;
       fill(lst, n, true, "free");
     } else if (sec === "pre") fill([Pm], n, true, "same");
     else if (sec === "chorus") fill(C, n, easy || DC, "same");
-    else if (sec === "bridge") fill(B, n, true, "free");
-    else if (sec === "outro") {
-      for (let e = 0; e < n; e++) push(FR[fi++ % FR.length], 1, true, "same");
+    else if (sec === "bridge") {
+      if (PH.length && n >= 2 && !DC) show(n, "same");
+      else fill(B, n, true, "free");
+    } else if (sec === "outro") {
+      if (PH.length) show(n, "same");
+      else for (let e = 0; e < n; e++) push(FR[fi++ % FR.length], 1, true, "same");
     }
   }
   const ch = finalizeChoreo({ segs, bd, p, t0, bpm, level, pro2: true, plan, chorusNames: C.map((m) => m._nm2 || m.name) });
@@ -6844,7 +7029,12 @@ function initTV() {
         rebuild();
         if (state === "ready") showReady();
       }
-      if (n) loadProRot();
+      if (n) Promise.all([loadProRot(), loadProPhrases()]).then(([a, b]) => {
+        if ((a || b) && choreo && analysis && !run) {
+          rebuild();
+          if (state === "ready") showReady();
+        }
+      });
     });
     loadPro().then((n) => {
       if (n) {
@@ -10614,6 +10804,15 @@ function initTV() {
     return o;
   }
   function j3At(m, lb) {
+    if (m.nx || m.pv) {
+      const N2 = m.j3n, L2 = m.len, f2 = (lb % L2 + L2) % L2 * N2 / L2, j2 = Math.floor(f2), u4 = f2 - j2, o2 = new Float32Array(51), u22 = u4 * u4, u32 = u22 * u4;
+      const [A0, i02] = rowOf(m, j2 - 1, "j3", "j3n", 51), [A1, i12] = rowOf(m, j2, "j3", "j3n", 51), [A22, i22] = rowOf(m, j2 + 1, "j3", "j3n", 51), [A3, i32] = rowOf(m, j2 + 2, "j3", "j3n", 51);
+      for (let c = 0; c < 51; c++) {
+        const p0 = A0[i02 + c], p1 = A1[i12 + c], p2 = A22[i22 + c], p3 = A3[i32 + c];
+        o2[c] = 0.5 * (2 * p1 + (-p0 + p2) * u4 + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u22 + (-p0 + 3 * p1 - 3 * p2 + p3) * u32);
+      }
+      return o2;
+    }
     const N = m.j3n, L = m.len, f = (lb % L + L) % L * N / L, j = Math.floor(f), u = f - j, o = new Float32Array(51), A = m.j3;
     const i0 = (j - 1 + N) % N * 51, i1 = j % N * 51, i2 = (j + 1) % N * 51, i3 = (j + 2) % N * 51, u2 = u * u, u3 = u2 * u;
     for (let c = 0; c < 51; c++) {
@@ -10683,10 +10882,23 @@ function initTV() {
     }
     return q;
   }
+  function phRes(m, lb) {
+    let g = 0;
+    while (lb >= m.len && m.nx && g++ < 8) {
+      lb -= m.len;
+      m = m.nx;
+    }
+    while (lb < 0 && m.pv && g++ < 16) {
+      lb += m.len;
+      m = m.pv;
+    }
+    return [m, lb];
+  }
   function segCyc3(ch, s, t) {
     const lb = (t - s.start) / s.bd;
     if (s.m.j3) {
-      const p = j3At(s.m, lb + (s.off || 0));
+      const [m, l] = s.m.nx || s.m.pv ? phRes(s.m, lb + (s.off || 0)) : [s.m, lb + (s.off || 0)];
+      const p = j3At(m, l);
       return s.mir ? mirror3(p) : p;
     }
     return fk3(addGroove(cycPose(s, lb), ch, t, s));
@@ -10725,7 +10937,7 @@ function initTV() {
     x = clamp(x, 0, 1);
     return x * x * x * (x * (6 * x - 15) + 10);
   };
-  const contig = (a, b) => Math.abs(a.start + a.m.len * a.bd - b.start) < 0.02;
+  const contig = (a, b) => Math.abs(a.start + a.m.len * a.bd - b.start) < 0.02 && !(a.m.nx === b.m && !!a.mir === !!b.mir);
   function pos3dAt(ch, t) {
     return retarget(pos3dRaw(ch, t));
   }
@@ -10750,15 +10962,21 @@ function initTV() {
     }
     return p;
   }
+  function rowOf(m, i, key, nk, W3) {
+    const N = m[nk];
+    if (i < 0 && m.pv && m.pv[nk] === N && m.pv[key]) return [m.pv[key], (N + i) * W3];
+    if (i >= N && m.nx && m.nx[nk] === N && m.nx[key]) return [m.nx[key], (i - N) * W3];
+    return [m[key], (i % N + N) % N * W3];
+  }
   function rqAt(m, lb) {
-    const N = m.rqn, L = m.len, f = (lb % L + L) % L * N / L, j = Math.floor(f), u = f - j, A = m.rq, o = new Float32Array(80);
-    const i0 = (j - 1 + N) % N * 80, i1 = j % N * 80, i2 = (j + 1) % N * 80, i3 = (j + 2) % N * 80, u2 = u * u, u3 = u2 * u;
+    const N = m.rqn, L = m.len, f = (lb % L + L) % L * N / L, j = Math.floor(f), u = f - j, o = new Float32Array(80);
+    const [A0, i0] = rowOf(m, j - 1, "rq", "rqn", 80), [A1, i1] = rowOf(m, j, "rq", "rqn", 80), [A22, i2] = rowOf(m, j + 1, "rq", "rqn", 80), [A3, i3] = rowOf(m, j + 2, "rq", "rqn", 80), u2 = u * u, u3 = u2 * u;
     for (let q = 0; q < 80; q += 4) {
-      const a = i0 + q, b = i1 + q, c = i2 + q, d = i3 + q, dt = (x, y) => A[x] * A[y] + A[x + 1] * A[y + 1] + A[x + 2] * A[y + 2] + A[x + 3] * A[y + 3];
-      const s0 = dt(a, b) < 0 ? -1 : 1, s2 = dt(c, b) < 0 ? -1 : 1, s3 = dt(d, c) * s2 < 0 ? -1 : 1;
+      const a = i0 + q, b = i1 + q, c = i2 + q, d = i3 + q, dt = (X, x, Y, y) => X[x] * Y[y] + X[x + 1] * Y[y + 1] + X[x + 2] * Y[y + 2] + X[x + 3] * Y[y + 3];
+      const s0 = dt(A0, a, A1, b) < 0 ? -1 : 1, s2 = dt(A22, c, A1, b) < 0 ? -1 : 1, s3 = dt(A3, d, A22, c) * s2 < 0 ? -1 : 1;
       let n = 0;
       for (let k = 0; k < 4; k++) {
-        const p0 = A[a + k] * s0, p1 = A[b + k], p2 = A[c + k] * s2, p3 = A[d + k] * s3, v = 0.5 * (2 * p1 + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u2 + (-p0 + 3 * p1 - 3 * p2 + p3) * u3);
+        const p0 = A0[a + k] * s0, p1 = A1[b + k], p2 = A22[c + k] * s2, p3 = A3[d + k] * s3, v = 0.5 * (2 * p1 + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u2 + (-p0 + 3 * p1 - 3 * p2 + p3) * u3);
         o[q + k] = v;
         n += v * v;
       }
@@ -10803,9 +11021,10 @@ function initTV() {
     return o;
   }
   function segRot(ch, s, t) {
-    const m = s.m;
+    let m = s.m, l = (t - s.start) / s.bd + (s.off || 0);
+    if (m.nx || m.pv) [m, l] = phRes(m, l);
     if (!m.rq || !m.rqn) return null;
-    const q = rqAt(m, (t - s.start) / s.bd + (s.off || 0));
+    const q = rqAt(m, l);
     return { q: s.mir ? mirQ(q) : q, w: 1, ls: m.legS || 2.1 };
   }
   const mixR = (a, b, w) => !a && !b ? null : !a ? { q: b.q, w: b.w * w, ls: b.ls } : !b ? { q: a.q, w: a.w * (1 - w), ls: a.ls } : { q: slerpQ(a.q, b.q, w), w: a.w + (b.w - a.w) * w, ls: a.ls + (b.ls - a.ls) * w };
@@ -14327,6 +14546,24 @@ function initTV() {
       const lim = R.slot < (this.duo ? 2 : 1) ? this.trav ? this.duo ? 1.1 : 1.7 : this.duo ? 0.8 : 1 : this.trav ? 0.6 : 0.3, ex = (v) => Math.sign(v) * Math.max(0, Math.abs(v) - lim);
       return R._off = [R.ox + ex(hx - R.ox), R.oz + ex(hz - R.oz) * 1.3];
     },
+    /* KULCSCSONT (2026-12-04): a váll a karral együtt mozog, mint az embernél – 45° karemelés fölött emelkedik (fent kb. 30°),
+       és előre jön, ha a kar előre vagy a test elé nyúl. Enélkül a fej fölé emelt karnál a deltaizom „összelapult”, a váll elvékonyodott,
+       a kar oldalról nőtt ki. base = a mellkas elfordulása a nyugalmi helyzethez képest, u = a felkar iránya (világ). */
+    clav(R, side, base, u, dt) {
+      const T2 = this.T, n = side + "Shoulder", B = R.B, rest = R.rest;
+      if (!B[n] || !rest[n]) return;
+      const ul = u.clone().applyQuaternion(base.clone().invert()), sx = side === "left" ? 1 : -1;
+      const abd = Math.acos(Math.max(-1, Math.min(1, -ul.y)));
+      const e = Math.max(0, Math.min(0.52, (abd - 0.75) * 0.26)), pr = Math.max(-0.08, Math.min(0.3, ul.z * 0.2 + Math.max(0, -ul.x * sx) * 0.18));
+      R.cl = R.cl || {};
+      const st = R.cl[side] || (R.cl[side] = { e, pr }), a = dt > 0 ? 1 - Math.exp(-dt / 0.05) : 1;
+      st.e += (e - st.e) * a;
+      st.pr += (pr - st.pr) * a;
+      const q = base.clone().multiply(new T2.Quaternion().setFromAxisAngle(new T2.Vector3(0, 0, 1), sx * st.e)).multiply(new T2.Quaternion().setFromAxisAngle(new T2.Vector3(0, 1, 0), -sx * st.pr)).multiply(rest[n].q);
+      const o = B[n], pq = o.parent.getWorldQuaternion(new T2.Quaternion());
+      o.quaternion.copy(pq.invert().multiply(q));
+      o.updateWorldMatrix(false, false);
+    },
     // arc (mosoly, pislogás), a szem a nézőre néz, a VRM frissítése (haj, ruha rugói) és az árnyék – minden úton ugyanaz
     tail(R, dt) {
       const T2 = this.T, B = R.B;
@@ -14398,7 +14635,8 @@ function initTV() {
       const dHd = dC.clone().slerp(basisQ(hdX, hdUp, fw), 0.5);
       setW("neck", W3("neck", dC.clone().slerp(dHd, 0.5)));
       setW("head", W3("head", dHd));
-      for (const s of ["leftShoulder", "rightShoulder"]) if (B[s] && rest[s]) setW(s, W3(s, dC));
+      this.clav(R, "left", dC, nrm(V2(7).sub(V2(5))), dt);
+      this.clav(R, "right", dC, nrm(V2(8).sub(V2(6))), dt);
       const limb2 = (up1, lo1, end1, a, b, c, front) => {
         const A = V2(a), Bp = V2(b), C = V2(c), u = nrm(Bp.clone().sub(A)), l = nrm(C.clone().sub(Bp)), isLeg = /Leg/.test(up1), base = isLeg ? dH : dC, r1 = rest[up1], r2 = rest[lo1];
         R.sw = R.sw || {};
@@ -14428,13 +14666,30 @@ function initTV() {
         }
         fo.normalize();
         const tn = ang(ns, new T2.Vector3().crossVectors(u, fo).normalize());
-        let tgt = near(tn, th0);
-        if (s > 0.06) {
-          const td = near(ang(ns, nm.clone().multiplyScalar(1 / s)), th0 == null ? tgt : th0), w = Math.min(1, (s - 0.06) / 0.3), ws = w * w * (3 - 2 * w);
-          tgt = near(tgt, td);
-          tgt = tgt + (td - tgt) * ws;
+        let tgt;
+        if (isLeg) {
+          tgt = near(tn, th0);
+          if (s > 0.06) {
+            const td = near(ang(ns, nm.clone().multiplyScalar(1 / s)), th0 == null ? tgt : th0), w = Math.min(1, (s - 0.06) / 0.3), ws = w * w * (3 - 2 * w);
+            tgt = near(tgt, td);
+            tgt = tgt + (td - tgt) * ws;
+          }
+          tgt = Math.max(-1.2, Math.min(1.2, tgt));
+        } else {
+          const wrap = (a2) => Math.atan2(Math.sin(a2), Math.cos(a2));
+          let rel = 0;
+          if (s > 0.1) {
+            const td = ang(ns, nm.clone().multiplyScalar(1 / s)), d = wrap(td - tn);
+            let w = Math.min(1, (s - 0.1) / 0.35);
+            w = w * w * (3 - 2 * w);
+            if (Math.abs(d) > 1.75) {
+              const v = Math.min(1, Math.max(0, (s - 0.5) / 0.35));
+              w *= v * v * (3 - 2 * v);
+            }
+            rel = d * w;
+          }
+          tgt = near(tn + Math.max(-1.9, Math.min(1.9, rel)), th0);
         }
-        if (isLeg) tgt = Math.max(-1.2, Math.min(1.2, tgt));
         let th;
         if (th0 == null) th = tgt;
         else {
@@ -14616,14 +14871,31 @@ function initTV() {
       } else W3("chest", G(6).slerp(G(9), 0.5));
       W3("neck", 10);
       W3("head", 13);
-      W3("leftShoulder", 11);
-      W3("rightShoulder", 12);
+      {
+        const cb = B.upperChest ? G(9) : G(6).slerp(G(9), 0.5), rd = PROROT.rd, du = (j, n) => new T2.Vector3(...rd[n]).applyQuaternion(G(j));
+        this.clav(R, "left", cb, du(14, "leftUpperArm"), dt);
+        this.clav(R, "right", cb, du(15, "rightUpperArm"), dt);
+      }
       W3("leftUpperArm", 14);
       W3("rightUpperArm", 15);
       W3("leftLowerArm", 16);
       W3("rightLowerArm", 17);
       W3("leftHand", 18);
       W3("rightHand", 19);
+      for (const sd of ["left", "right"]) {
+        const nu = sd + "UpperArm", nl = sd + "LowerArm", up = B[nu], lo = B[nl], hd = B[sd + "Hand"];
+        if (!up || !lo || !rest[nu] || !rest[nl] || !rest[nl].d) continue;
+        const qu = up.getWorldQuaternion(new T2.Quaternion()).multiply(rest[nu].q.clone().invert()), ql = lo.getWorldQuaternion(new T2.Quaternion()), dl = ql.clone().multiply(rest[nl].q.clone().invert());
+        const rel = dl.clone().multiply(qu.invert()), ax = rest[nl].d.clone().applyQuaternion(dl).normalize();
+        let tw = 2 * Math.atan2(rel.x * ax.x + rel.y * ax.y + rel.z * ax.z, rel.w);
+        tw = Math.atan2(Math.sin(tw), Math.cos(tw));
+        const ex = tw - Math.max(-0.8, Math.min(0.8, tw));
+        if (Math.abs(ex) > 1e-3) {
+          const qh = hd ? hd.getWorldQuaternion(new T2.Quaternion()) : null, fix = new T2.Quaternion().setFromAxisAngle(ax, -ex);
+          setW(nl, fix.clone().multiply(ql));
+          if (hd) setW(sd + "Hand", fix.multiply(qh));
+        }
+      }
       W3("leftUpperLeg", 1);
       W3("rightUpperLeg", 2);
       W3("leftLowerLeg", 4);
