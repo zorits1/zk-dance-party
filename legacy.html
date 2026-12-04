@@ -340,6 +340,7 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:12px}
 .rd-side{display:flex;flex-direction:column;gap:.8em;border-left:1.5px solid var(--line);padding-left:2.4vw}
 .small{font-size:.75em}
 #team{max-width:none}
+.tv.lab #ytwrap,.tv.lab .panel,.tv.lab #vidchip,.tv.lab .runlogo,.tv.lab #toast,.tv.lab #ctl,.tv.lab #sgate{display:none!important}
 /* 2026-12-03 – GYORS INDÍTÁS A TV-N: telefon nélkül is egy kattintás a tánc (korábbi + népszerű dalok); a kattintás egyben a hangengedély is */
 .quick{flex:1;min-width:0;max-width:50vw;display:flex;flex-direction:column;justify-content:center;background:var(--panel);border:2px solid var(--pink);border-radius:18px;padding:1.2em 1.4em;box-shadow:0 0 22px rgba(236,72,153,.3)}
 .quick[hidden]{display:none}
@@ -13369,6 +13370,8 @@ function initTV() {
       const legMid = wp("leftUpperLeg").add(wp("rightUpperLeg")).multiplyScalar(0.5), armMid = wp("leftUpperArm").add(wp("rightUpperArm")).multiplyScalar(0.5);
       R.k = legMid.distanceTo(armMid) / 1.55;
       R.hipsOff = wp("hips").sub(legMid);
+      R.legMid0 = legMid.clone();
+      R.legLen = (wp("leftUpperLeg").distanceTo(wp("leftLowerLeg")) + wp("leftLowerLeg").distanceTo(wp("leftFoot")) + wp("rightUpperLeg").distanceTo(wp("rightLowerLeg")) + wp("rightLowerLeg").distanceTo(wp("rightFoot"))) / 2;
       R.footY = Math.min(wp("leftFoot").y, wp("rightFoot").y);
       {
         const bb = new T2.Box3().setFromObject(vrm.scene, true);
@@ -14054,6 +14057,131 @@ function initTV() {
       });
     },
     // egy táncos pózolása a 3D ízületekből (COCO-17, közönség-keret, figura-egység)
+    /* PRÓBA (2026-12-04): FORGÁS-ALAPÚ LEJÁTSZÁS. A mozgás nem 17 pont helyzete, hanem az AIST++ SMPL-illesztéséből vett ízületi FORGÁSOK
+       (24 ízület globális kvaternióje a színpad koordinátáiban) + a csípő pályája. Nincs becsült csavarás: minden csont világ-forgása
+       = SMPL-forgás × (T-póz-igazítás) × a karakter saját nyugalmi forgása. F = {q: Float32Array(24*4), root: [x,y,z] m, lift: m, legS: m} */
+    poseRot(R, F, dt) {
+      const T2 = this.T, B = R.B, rest = R.rest;
+      if (!R.rotA || R.rotK !== F.rdKey) {
+        R.rotK = F.rdKey;
+        const sd = F.rd || { leftUpperArm: [1, 0, 0], leftLowerArm: [1, 0, 0], rightUpperArm: [-1, 0, 0], rightLowerArm: [-1, 0, 0], leftUpperLeg: [0, -1, 0], leftLowerLeg: [0, -1, 0], rightUpperLeg: [0, -1, 0], rightLowerLeg: [0, -1, 0] }, A3 = {};
+        for (const n in sd) if (rest[n] && rest[n].d) A3[n] = new T2.Quaternion().setFromUnitVectors(rest[n].d.clone().normalize(), new T2.Vector3(...sd[n]));
+        A3.leftHand = A3.leftLowerArm;
+        A3.rightHand = A3.rightLowerArm;
+        R.rotA = A3;
+      }
+      const A = R.rotA, G = (j) => new T2.Quaternion(F.q[j * 4], F.q[j * 4 + 1], F.q[j * 4 + 2], F.q[j * 4 + 3]), Qw = {};
+      const setW = (n, q) => {
+        const o = B[n];
+        if (!o) return;
+        Qw[n] = q;
+        const pq = o.parent.getWorldQuaternion(new T2.Quaternion());
+        o.quaternion.copy(pq.invert().multiply(q));
+        o.updateWorldMatrix(false, false);
+      };
+      const W3 = (n, j) => {
+        if (!B[n] || !rest[n]) return;
+        const g = typeof j === "number" ? G(j) : j;
+        const q = g.clone();
+        if (A[n]) q.multiply(A[n]);
+        q.multiply(rest[n].q);
+        setW(n, q);
+      };
+      const ratio = R.legLen / Math.max(0.3, F.legS), g0 = G(0);
+      W3("hips", g0);
+      {
+        const o = B.hips, lm = new T2.Vector3(F.root[0] * ratio, R.footY + F.root[1] * ratio, F.root[2] * ratio), pos = lm.add(R.hipsOff.clone().applyQuaternion(g0));
+        R.grp.updateWorldMatrix(true, false);
+        const wpos = R.grp.localToWorld(pos.clone());
+        o.parent.updateWorldMatrix(true, false);
+        o.position.copy(o.parent.worldToLocal(wpos));
+        o.updateWorldMatrix(false, false);
+      }
+      W3("spine", 3);
+      if (B.upperChest) {
+        W3("chest", 6);
+        W3("upperChest", 9);
+      } else W3("chest", G(6).slerp(G(9), 0.5));
+      W3("neck", 12);
+      W3("head", 15);
+      W3("leftShoulder", 13);
+      W3("rightShoulder", 14);
+      W3("leftUpperArm", 16);
+      W3("rightUpperArm", 17);
+      W3("leftLowerArm", 18);
+      W3("rightLowerArm", 19);
+      W3("leftHand", 20);
+      W3("rightHand", 21);
+      W3("leftUpperLeg", 1);
+      W3("rightUpperLeg", 2);
+      W3("leftLowerLeg", 4);
+      W3("rightLowerLeg", 5);
+      W3("leftFoot", 7);
+      W3("rightFoot", 8);
+      if (B.leftFoot && B.rightFoot) {
+        const lf = B.leftFoot.getWorldPosition(new T2.Vector3()), rf = B.rightFoot.getWorldPosition(new T2.Vector3()), gy = R.grp.position.y, sc = R.grp.scale.y;
+        const minF = (Math.min(lf.y, rf.y) - gy) / sc, dy = R.footY + (F.lift || 0) * ratio - minF;
+        const hw = B.hips.getWorldPosition(new T2.Vector3());
+        hw.y += dy * sc;
+        B.hips.parent.updateWorldMatrix(true, false);
+        B.hips.position.copy(B.hips.parent.worldToLocal(hw));
+        B.hips.updateWorldMatrix(false, false);
+        R.rotDy = dy;
+      }
+      const em = R.vrm.expressionManager;
+      if (em) {
+        try {
+          em.setValue("happy", 0.35);
+        } catch (e) {
+        }
+      }
+      if (R.vrm.lookAt) {
+        R.vrm.lookAt.target = this.cam;
+      }
+      R.vrm.update(dt);
+      if (R.shadow) {
+        const hp = B.hips.getWorldPosition(new T2.Vector3());
+        R.grp.worldToLocal(hp);
+        R.shadow.position.set(hp.x, 2e-3, hp.z);
+        R.shadow.scale.setScalar(1.1);
+      }
+    },
+    // PRÓBA: mérés a kirajzolás után – a láb, a kéz helye és az alkar / csukló csavarása (a mai és a forgásos út összevetéséhez)
+    probe() {
+      const R = this.dancers[0];
+      if (!R) return null;
+      const T2 = this.T, B = R.B, rest = R.rest, wp = (n) => B[n] ? B[n].getWorldPosition(new T2.Vector3()).toArray().map((v) => +v.toFixed(4)) : null;
+      const dq = (n) => B[n] && rest[n] ? B[n].getWorldQuaternion(new T2.Quaternion()).multiply(rest[n].q.clone().invert()) : null;
+      const tw = (a, b, axisN) => {
+        const qa = dq(a), qb = dq(b);
+        if (!qa || !qb || !rest[axisN] || !rest[axisN].d) return null;
+        const rel = qa.clone().invert().multiply(qb);
+        const ax = rest[axisN].d.clone().normalize();
+        const p = rel.x * ax.x + rel.y * ax.y + rel.z * ax.z;
+        let tq = Math.atan2(p, rel.w) * 2;
+        tq = ((tq + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+        const ang = 2 * Math.acos(Math.min(1, Math.abs(rel.w)));
+        return [+(tq * 180 / Math.PI).toFixed(1), +(ang * 180 / Math.PI).toFixed(1)];
+      };
+      return {
+        lf: wp("leftFoot"),
+        rf: wp("rightFoot"),
+        lh: wp("leftHand"),
+        rh: wp("rightHand"),
+        hip: wp("hips"),
+        head: wp("head"),
+        sc: R.grp.scale.y,
+        gy: R.grp.position.y,
+        foot0: R.footY,
+        elL: tw("leftUpperArm", "leftLowerArm", "leftLowerArm"),
+        elR: tw("rightUpperArm", "rightLowerArm", "rightLowerArm"),
+        wrL: tw("leftLowerArm", "leftHand", "leftLowerArm"),
+        wrR: tw("rightLowerArm", "rightHand", "rightLowerArm"),
+        shL: tw(B.upperChest ? "upperChest" : "chest", "leftUpperArm", "leftUpperArm"),
+        shR: tw(B.upperChest ? "upperChest" : "chest", "rightUpperArm", "rightUpperArm"),
+        pts: ["leftUpperArm", "leftLowerArm", "leftHand", "rightUpperArm", "rightLowerArm", "rightHand", "leftUpperLeg", "leftLowerLeg", "leftFoot", "rightUpperLeg", "rightLowerLeg", "rightFoot"].map(wp)
+      };
+    },
     pose(R, J, dt, tSec, X) {
       const hx = (J[33] + J[36]) / 2, hz = (J[35] + J[38]) / 2;
       if (R.ox == null) {
@@ -14320,7 +14448,15 @@ function initTV() {
         this.cam.updateProjectionMatrix();
       }
       const nLead = this.duo ? 2 : 1;
-      for (const R of this.dancers) {
+      if (this.rotF) {
+        for (const R of this.dancers) {
+          try {
+            this.poseRot(R, this.rotF, dt);
+          } catch (e) {
+            console.warn(e);
+          }
+        }
+      } else for (const R of this.dancers) {
         try {
           const ld = R.slot < nLead || !Jb;
           this.pose(R, ld ? J : Jb, dt, now / 1e3, ld ? X : null);
@@ -14888,6 +15024,140 @@ function initTV() {
       drawPuppet3(s, retargetTo(raw, s.sk), X, GY, u, PCOL[i]);
     });
   }
+  const LAB = { on: qs.has("lab"), d: null, mode: qs.get("mode") || "B", t: null, t0: 0, busy: false, label: "" };
+  const b64f = (s, k) => {
+    const bin = atob(s), n = bin.length >> 1, o = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      let v = bin.charCodeAt(2 * i) | bin.charCodeAt(2 * i + 1) << 8;
+      if (v > 32767) v -= 65536;
+      o[i] = v / k;
+    }
+    return o;
+  };
+  function labInit() {
+    return __async(this, null, function* () {
+      if (!LAB.on) return;
+      try {
+        tv.classList.add("lab");
+        const nm = qs.get("lab");
+        const r = yield fetch("proto/data/" + nm + ".json", { cache: "no-cache" });
+        const d = yield r.json();
+        d.J = b64f(d.jA, 100);
+        d.Q = b64f(d.qB, 32767);
+        d.Rt = b64f(d.rootB, 1e3);
+        d.Lf = b64f(d.liftB, 1e3);
+        LAB.d = d;
+        yield V3D.init();
+        for (let i = 0; i < 100 && !(V3D.ok && V3D.list.length); i++) yield sleep(100);
+        const av = qs.get("av") || "";
+        const a = V3D.list.find((x) => x.file === av) || V3D.list.find((x) => /Rose|Mikel|Hispanic_M_1/.test(x.file)) || V3D.list[0];
+        BACKD = false;
+        yield V3D.setTeam([{ a, key: a.file + "#lab" }]);
+        try {
+          BGFX.force(+(qs.get("bg") || 0));
+        } catch (e) {
+        }
+        LAB.ready = true;
+        LAB.t0 = performance.now();
+      } catch (e) {
+        console.error("labor", e);
+        LAB.err = String(e);
+      }
+    });
+  }
+  function labPoseAt(t) {
+    const d = LAB.d, f = Math.max(0, Math.min(d.n - 1.001, t * d.fps)), i = Math.floor(f), u = f - i, J = new Float32Array(51);
+    for (let c = 0; c < 51; c++) J[c] = d.J[i * 51 + c] * (1 - u) + d.J[(i + 1) * 51 + c] * u;
+    const q = new Float32Array(96), T2 = V3D.T;
+    for (let j = 0; j < 24; j++) {
+      const a = new T2.Quaternion(d.Q[i * 96 + j * 4], d.Q[i * 96 + j * 4 + 1], d.Q[i * 96 + j * 4 + 2], d.Q[i * 96 + j * 4 + 3]).normalize(), b = new T2.Quaternion(d.Q[(i + 1) * 96 + j * 4], d.Q[(i + 1) * 96 + j * 4 + 1], d.Q[(i + 1) * 96 + j * 4 + 2], d.Q[(i + 1) * 96 + j * 4 + 3]).normalize();
+      a.slerp(b, u);
+      q[j * 4] = a.x;
+      q[j * 4 + 1] = a.y;
+      q[j * 4 + 2] = a.z;
+      q[j * 4 + 3] = a.w;
+    }
+    const root = [0, 1, 2].map((c) => d.Rt[i * 3 + c] * (1 - u) + d.Rt[(i + 1) * 3 + c] * u), lift = d.Lf[i] * (1 - u) + d.Lf[i + 1] * u;
+    return { J, F: { q, root, lift, legS: d.legS, rd: d.rd, rdKey: d.name } };
+  }
+  let labSp = null, labSpT = 0;
+  function labRender(t, mode, nowMs) {
+    const d = LAB.d;
+    if (!d || !V3D.ready()) return false;
+    resize();
+    cx.clearRect(0, 0, W2, H);
+    const s3 = $("#stage3d");
+    s3.style.left = "0";
+    s3.style.width = "100%";
+    s3.style.top = "0";
+    s3.style.height = "100%";
+    V3D.show(true);
+    V3D.stage = true;
+    const P2 = labPoseAt(t);
+    let raw = P2.J;
+    if (mode === "A") {
+      if (!labSp || nowMs - labSpT > 250) {
+        labSp = new Float32Array(raw);
+      } else {
+        const a = 1 - Math.exp(-(nowMs - labSpT) / 1e3 / SMT);
+        for (let i = 0; i < 51; i++) labSp[i] += (raw[i] - labSp[i]) * a;
+      }
+      labSpT = nowMs;
+      raw = labSp;
+      V3D.rotF = null;
+    } else V3D.rotF = P2.F;
+    const ph = ((t - d.t0) / (60 / d.bpm) % 1 + 1) % 1;
+    V3D.draw(raw, Math.max(0, 1 - ph * 3), W2, H, dpr, nowMs, null, 0, null);
+    V3D.rotF = null;
+    cx.save();
+    cx.textAlign = "left";
+    cx.textBaseline = "top";
+    cx.font = `800 ${H * 0.04}px Inter,sans-serif`;
+    cx.fillStyle = mode === "A" ? "#ffd23f" : "#3dff9a";
+    cx.fillText(mode === "A" ? "MA: 17 pont helyzetéből" : "PRÓBA: ízületi forgásokból", W2 * 0.03, H * 0.04);
+    cx.font = `600 ${H * 0.026}px Inter,sans-serif`;
+    cx.fillStyle = "rgba(255,255,255,.8)";
+    cx.fillText(`${d.label} · ${Math.round(d.bpm)} BPM · ${t.toFixed(1)} mp`, W2 * 0.03, H * 0.1);
+    {
+      const b = Math.floor((t - d.t0) / (60 / d.bpm)), bi = (b % 4 + 4) % 4;
+      for (let i = 0; i < 4; i++) {
+        const on = i === bi && t >= d.t0, sz = H * (on ? 0.03 : 0.018);
+        cx.fillStyle = on ? i === 0 ? "#ff3ea5" : "#22e4ff" : "rgba(255,255,255,.25)";
+        cx.fillRect(W2 * 0.03 + i * H * 0.05, H * 0.16, sz, sz);
+      }
+    }
+    cx.restore();
+    return true;
+  }
+  function labTick() {
+    if (!LAB.on) return false;
+    if (!LAB.ready || LAB.busy) return true;
+    const now = performance.now(), t = LAB.t != null ? LAB.t : (now - LAB.t0) / 1e3 % (LAB.d.n / LAB.d.fps);
+    labRender(t, LAB.mode, now);
+    return true;
+  }
+  window.__zkLab = {
+    st: () => ({ ready: !!LAB.ready, err: LAB.err || "", n: LAB.d && LAB.d.n, fps: LAB.d && LAB.d.fps, bpm: LAB.d && LAB.d.bpm, t0: LAB.d && LAB.d.t0, dur: LAB.d && LAB.d.n / LAB.d.fps }),
+    hold: (on) => {
+      LAB.busy = !!on;
+    },
+    render: (t, mode, ms) => {
+      const ok = labRender(t, mode, ms);
+      return ok ? V3D.probe() : null;
+    },
+    reset: () => {
+      labSp = null;
+      for (const R of V3D.dancers) {
+        R.sw = {};
+        R.th = {};
+        R.bn = {};
+        R.ox = null;
+        R.base = null;
+        R.ft = {};
+      }
+    }
+  };
+  if (LAB.on) setTimeout(labInit, 300);
   window.__zk = {
     bg: (n) => BGFX.force(n),
     review: (ms) => {
@@ -14987,6 +15257,7 @@ function initTV() {
   }
   function frame() {
     requestAnimationFrame(frame);
+    if (labTick()) return;
     resize();
     cx.clearRect(0, 0, W2, H);
     if (!run) {
