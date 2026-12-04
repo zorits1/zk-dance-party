@@ -69,6 +69,7 @@ button{font:inherit;cursor:pointer}
 .tv.split.vidon .panel{left:var(--vr,0)}
 #vidchip{position:absolute;z-index:4;display:none;max-width:40vw;padding:.3em .8em;border-radius:8px;background:rgba(30,32,64,.85);color:#c9cbe8;font-size:.62em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tv.split.vidon #vidchip{display:block}
+.tv.split.running #vidchip{display:none!important}   /* tánc közben a dal címe fent már látszik – a videó alatti címke felesleges (2026-12-04) */
 #ytwrap iframe{width:100%;height:100%;border:0}
 #dim{position:absolute;top:0;right:0;bottom:0;left:0;pointer-events:none;background:radial-gradient(ellipse at 50% 55%,rgba(5,5,5,.22),rgba(5,5,5,.88));transition:opacity .6s}
 #bgfx{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;pointer-events:none;background:#050508}
@@ -3548,6 +3549,22 @@ function circKeys(b0, b1, step, fn) {
   for (let b = b0; b < b1 - 1e-6; b += step) o.push([b, fn(b)]);
   return o;
 }
+const kMir = (q) => {
+  const o = {};
+  for (const k in q) {
+    const v = q[k];
+    if (k === "fr" || k === "fl") {
+      const f = [-v[0], v[1], v[2]];
+      if (v.slide) f.slide = 1;
+      o[k === "fr" ? "fl" : "fr"] = f;
+    } else if (k === "ar" || k === "al") o[k === "ar" ? "al" : "ar"] = v;
+    else if (k === "kR" || k === "kL") o[k === "kR" ? "kL" : "kR"] = v;
+    else if (k === "shR" || k === "shL") o[k === "shR" ? "shL" : "shR"] = v;
+    else if (["w", "xo", "yaw", "hip", "sl", "tw", "cs", "hyaw", "htilt"].includes(k)) o[k] = -v;
+    else o[k] = v;
+  }
+  return o;
+};
 const MOVES2 = [
   // ===================== Pop / univerzális =====================
   {
@@ -4648,6 +4665,139 @@ const MOVES2 = [
       return o;
     })()
   },
+  /* ===================== Gyerekeknek – MESEJELENETEK (2026-12-04) =====================
+     Kis történet a zenére: oldalra lépünk a kiskutyához és megsimogatjuk, aztán a másik oldalra a cicához; felvesszük az ölünkbe és ringatjuk;
+     lufi száll le felülről – felugrunk és elkapjuk; végül a kutyus kerget, és körbefutunk. A kellékeket (kutya, cica, lufi) a 3D-s jelenet rajzolja (prop). */
+  ...(() => {
+    const near = { h: [1.08, -1.55, 0.66], p: [0.3, -1, -0.2] }, far = { h: [1.1, -1.42, 0.98], p: [0.3, -1, -0.2] }, knee = { h: [0.36, -1.36, 0.62], p: [0.5, -1, 0] }, wave1 = { h: [0.8, 0.5, 0.3], p: [1, -0.4, 0] }, wave2 = { h: [0.44, 0.58, 0.34], p: [1, -0.4, 0] };
+    const pet = [
+      kf(0, { fr: FT(0.3), fl: FT(-0.3), w: 0, dn: 0.06, fw: 0, nod: 0, hyaw: 18, ar: AR.out, al: AR.low }),
+      kf(0.75, { fr: FT(0.95), w: 0.6, dn: 0.12 }),
+      kf(1.25, { fl: FT(0.6), w: 0, dn: 0.05 }),
+      kf(1.75, { fr: FT(1.6), w: 0.6, dn: 0.12 }),
+      kf(2.25, { fl: FT(1.15), w: 0.3, dn: 0.08, ar: AR.out, al: AR.out }),
+      kf(3, { dn: 1, fw: 30, nod: 16, hyaw: 20, w: 0.35, kR: 28, kL: 20, ar: near, al: knee }),
+      kf(3.5, { ar: far }),
+      kf(4, { ar: near }),
+      kf(4.5, { ar: far }),
+      kf(5, { ar: near }),
+      kf(5.6, { dn: 0.08, fw: 0, nod: -6, hyaw: 12, w: 0.2, kR: 12, kL: 12, ar: wave1, al: AR.low }),
+      kf(6, { fl: FT(0.6), w: -0.4, dn: 0.12, ar: wave2 }),
+      kf(6.5, { fr: FT(0.95), w: 0, dn: 0.05, ar: wave1 }),
+      kf(7, { fl: FT(-0.3), w: -0.4, dn: 0.12, ar: wave2, hyaw: 0 }),
+      kf(7.5, { fr: FT(0.3), w: 0, dn: 0.06, ar: AR.out })
+    ];
+    const inv = { h: [0.72, -0.78, 0.62], p: [0, -1, 0] }, pick = { h: [0.2, -1.34, 1.02], p: [0.3, -1, 0] }, hold = { h: [0.14, -0.94, 0.62], p: [0.4, -1, -0.3] }, rkO = { h: [0.32, -0.9, 0.6], p: [0.4, -1, -0.3] }, rkI = { h: [-0.03, -0.98, 0.64], p: [0.4, -1, -0.3] };
+    const run = (R, o) => {
+      for (let q = 1; q <= 14; q++) {
+        const b = 0.5 * q, th = (b - 0.5) / 6.5 * 2 * Math.PI, cx2 = R * Math.sin(th), cz = R * (Math.cos(th) - 1), yw = 90 * Math.min(1, b / 1.25) + th * 180 / Math.PI, px = Math.cos(th), pz = -Math.sin(th), nx = pz, nz = -px, up = q % 2;
+        o.push(kf(b, { fr: FT(cx2 + nx * 0.14, up ? 0.22 : 0, cz + nz * 0.14), fl: FT(cx2 - nx * 0.14, up ? 0 : 0.22, cz - nz * 0.14), yaw: Math.min(yw, 405), ar: up ? HD.runF : HD.runB, al: up ? HD.runB : HD.runF, fw: 12, dn: 0.1, hyaw: q > 4 && q < 12 ? 35 : 0, nod: 0 }));
+      }
+      o.push(kf(7.5, { fr: FT(0.25), fl: FT(-0.25), yaw: 360, ar: AR.V, al: AR.V, fw: 0, dn: 0.06, hyaw: 0 }));
+      return o;
+    };
+    return [
+      {
+        id: "kidpetR",
+        role: "g",
+        name: "Kiskutya-simogatás",
+        tip: "Lépj kettőt jobbra a kiskutyához, guggolj le és simogasd meg – aztán integess neki, és lépj vissza!",
+        lv: "k",
+        e: 1,
+        sig: 3,
+        fam: "kidpet",
+        travel: 1,
+        prop: "petR",
+        story: 1,
+        st: "kids:6,pop:1",
+        k: pet
+      },
+      {
+        id: "kidpetL",
+        role: "g",
+        name: "Cica-simogatás",
+        tip: "Lépj kettőt balra a cicához, guggolj le és simogasd meg – aztán integess neki, és lépj vissza!",
+        lv: "k",
+        e: 1,
+        sig: 3,
+        fam: "kidpet2",
+        travel: 1,
+        prop: "petL",
+        story: 1,
+        st: "kids:6,pop:1",
+        k: pet.map(([b, q, e]) => [b, kMir(q), e])
+      },
+      {
+        id: "kidcradle",
+        role: "g",
+        name: "Ölbe vétel, ringatás",
+        tip: "Hívd oda a cicát, guggolj le, vedd fel az öledbe, és ringasd jobbra-balra – aztán tedd le óvatosan!",
+        lv: "k",
+        e: 1,
+        sig: 3,
+        fam: "kidcradle",
+        prop: "cradle",
+        story: 1,
+        st: "kids:6,pop:1",
+        k: [
+          kf(0, { fr: FT(0.3), fl: FT(-0.3), dn: 0.06, nod: 4, ar: AR.out, al: AR.out }),
+          kf(0.5, { ar: inv, al: inv, dn: 0.1 }),
+          kf(1.25, { fr: FT(0.38), fl: FT(-0.38), dn: 0.95, fw: 30, nod: 18, kR: 24, kL: 24, ar: pick, al: pick }),
+          kf(1.75, { dn: 0.95 }),
+          kf(2.5, { dn: 0.08, fw: 4, nod: 14, kR: 12, kL: 12, ar: hold, al: hold }),
+          kf(3, { w: 0.5, sl: 5, hyaw: 10, ar: rkO, al: rkI }),
+          kf(4, { w: -0.5, sl: -5, hyaw: -10, ar: rkI, al: rkO }),
+          kf(5, { w: 0.5, sl: 5, hyaw: 10, ar: rkO, al: rkI }),
+          kf(6, { w: -0.5, sl: -5, hyaw: -10, ar: rkI, al: rkO }),
+          kf(6.75, { w: 0, sl: 0, hyaw: 0, dn: 0.95, fw: 30, nod: 18, kR: 24, kL: 24, ar: pick, al: pick }),
+          kf(7.5, { dn: 0.06, fw: 0, nod: 4, kR: 12, kL: 12, ar: AR.out, al: AR.out })
+        ]
+      },
+      {
+        id: "kidballoon",
+        role: "g",
+        name: "Lufi-elkapás",
+        tip: "Nézz fel, mutasd a lufit! Nyújtózkodj, aztán ugorj fel és kapd el két kézzel – fogd meg a zsinórját, ringatózz, végül engedd el!",
+        lv: "k",
+        e: 2,
+        sig: 3,
+        fam: "kidballoon",
+        prop: "balloon",
+        story: 1,
+        st: "kids:6,pop:1",
+        k: [
+          kf(0, { fr: FT(0.3), fl: FT(-0.3), dn: 0.06, nod: -20, ar: { h: [0.62, 0.92, 0.42], p: [1, -0.3, 0] }, al: AR.low }),
+          kf(1, { ar: AR.V, al: AR.V, nod: -24, sl: 4, w: 0.4, dn: 0.1 }),
+          kf(2, { sl: -4, w: -0.4, dn: 0.1 }),
+          kf(2.75, { sl: 0, w: 0, dn: 0.3, fw: 6, ar: { h: [0.5, 0.62, 0.5], p: [1, -0.3, 0] }, al: { h: [0.5, 0.62, 0.5], p: [1, -0.3, 0] } }),
+          kf(3.5, { fr: FT(0.3, 0.3), fl: FT(-0.3, 0.3), dn: 0, fw: -4, nod: -26, ar: HD.clapHi, al: HD.clapHi }, "h"),
+          kf(4, { fr: FT(0.3), fl: FT(-0.3), dn: 0.2, fw: 0, ar: HD.clapHi, al: HD.clapHi }),
+          kf(4.75, { dn: 0.06, nod: -10, ar: { h: [0.32, -0.22, 0.56], p: [0.5, -1, 0] }, al: AR.low }),
+          kf(5.5, { w: 0.5, sl: 4, hyaw: 8 }),
+          kf(6.25, { w: -0.5, sl: -4, hyaw: -8 }),
+          kf(7, { w: 0, sl: 0, hyaw: 0, dn: 0.12, nod: -20, ar: AR.V, al: AR.out }),
+          kf(7.5, { dn: 0.06, nod: -22, ar: AR.up, al: AR.low })
+        ]
+      },
+      {
+        id: "kidchase",
+        nf: 1,
+        role: "g",
+        name: "Kerget a kutyus!",
+        tip: "Jön a kutyus! Fuss körbe egy nagy kört, a karod is fusson, nézz hátra rá – a végén szemből érkezz vissza.",
+        lv: "k",
+        e: 2,
+        sig: 3,
+        fam: "kidchase",
+        travel: 1,
+        prop: "chase",
+        story: 1,
+        cr: 1.15,
+        st: "kids:6,pop:1",
+        k: run(1.15, [kf(0, { fr: FT(0.25), fl: FT(-0.25), yaw: 0, ar: AR.out, al: AR.out, hyaw: -28, nod: -4, fw: 0, dn: 0.06 })])
+      }
+    ];
+  })(),
   {
     id: "chicken",
     role: "g",
@@ -4708,6 +4858,113 @@ for (const m of MOVES2) {
   m.designed = 1;
   m.pro = false;
 }
+const FIT3 = (() => {
+  const chin = { h: [0.18, 0.25, 0.5], p: [0.3, -1, -0.2] }, rep2 = (a, L) => a.concat(a.map(([b, q, e]) => [b + L, q, e])), sqA = { h: [0.3, 0.8, 1.35], p: [0, -1, 0] }, armsBack = { h: [0.62, -1.2, -0.55], p: [0, -0.2, -1] }, touch = { h: [0.3, -1.55, 0.75], p: [0, -1, 0] };
+  return {
+    w_march: { k: (() => {
+      const o = [];
+      for (let q = 0; q < 16; q++) {
+        const b = q / 4, th = b * 2 * Math.PI, ph = Math.floor(b) % 2, u = b % 1, lift = Math.sin(Math.PI * Math.min(1, u / 0.9)) * 0.62, a = [88 + 14 * Math.sin(th), 14 * Math.cos(th), 10, 0];
+        o.push(kf(b, { fr: FT(0.24, ph ? 0 : lift, ph ? 0 : lift * 0.7), fl: FT(-0.24, ph ? lift : 0, ph ? lift * 0.7 : 0), kR: 6, kL: 6, w: ph ? 0.6 : -0.6, dn: 0.06, z: -lift * 0.25, ar: a, al: a, fw: 2 }));
+      }
+      return o;
+    })() },
+    w_step: { k: [
+      kf(0, { fr: FT(0.68), fl: FT(-0.15), w: 0.8, dn: 0.1, ar: AR.T, al: AR.T, sl: 2 }),
+      kf(1, { fl: FT(0.38), w: 0.2, dn: 0.05, ar: AR.dn, al: AR.dn, sl: 0 }),
+      kf(2, { fl: FT(-0.15), w: -0.8, dn: 0.1, ar: AR.T, al: AR.T, sl: -2 }),
+      kf(3, { fr: FT(0.15), w: -0.2, dn: 0.05, ar: AR.dn, al: AR.dn, sl: 0 })
+    ] },
+    w_bend: { k: [
+      kf(0, { fr: FT(0.55), fl: FT(-0.55), sl: 22, xo: -0.12, dn: 0.06, al: { h: [-0.12, 1.55, 0.08], p: [1, 0.4, 0] }, ar: { h: [0.62, -1.55, 0.12], p: [0, -1, 0] }, htilt: 6 }),
+      kf(1, { sl: 0, xo: 0, al: AR.dn, ar: AR.dn, htilt: 0 }),
+      kf(2, { sl: -22, xo: 0.12, ar: { h: [-0.12, 1.55, 0.08], p: [1, 0.4, 0] }, al: { h: [0.62, -1.55, 0.12], p: [0, -1, 0] }, htilt: -6 }),
+      kf(3, { sl: 0, xo: 0, al: AR.dn, ar: AR.dn, htilt: 0 })
+    ] },
+    jacks: { k: rep2([
+      kf(0, { fr: FT(0.66), fl: FT(-0.66), dn: 0.12, ar: [162, 6, 8, 0], al: [162, 6, 8, 0], kR: 22, kL: 22 }, "h"),
+      kf(0.5, { fr: FT(0.4, 0.16), fl: FT(-0.4, 0.16), dn: 0.02, ar: [90, 4, 8, 0], al: [90, 4, 8, 0] }),
+      kf(1, { fr: FT(0.13), fl: FT(-0.13), dn: 0.1, ar: [14, 4, 10, 90], al: [14, 4, 10, 90], kR: 10, kL: 10 }, "h"),
+      kf(1.5, { fr: FT(0.4, 0.16), fl: FT(-0.4, 0.16), dn: 0.02, ar: [90, 4, 8, 0], al: [90, 4, 8, 0] })
+    ], 2) },
+    squat: { k: rep2([kf(0, { fr: FT(0.4), fl: FT(-0.4), dn: 0.04, z: 0, fw: 0, ar: AR.dn, al: AR.dn, kR: 14, kL: 14, nod: 0 }), kf(1, { dn: 0.95, z: -0.42, fw: 32, nod: -18, ar: sqA, al: sqA, kR: 16, kL: 16 })], 2) },
+    sumopress: { k: rep2([kf(0, { fr: FT(0.72), fl: FT(-0.72), dn: 0.85, z: -0.12, fw: 12, kR: 42, kL: 42, ar: [92, 10, 96, 0], al: [92, 10, 96, 0], nod: -6 }), kf(1, { dn: 0.05, z: 0, fw: 0, kR: 24, kL: 24, ar: [168, 6, 8, 0], al: [168, 6, 8, 0], nod: -4 })], 2) },
+    sidelunge: { travel: 1, k: [
+      kf(0, { fr: FT(1.55), fl: FT(-0.45), w: 0.92, dn: 0.85, z: -0.2, fw: 20, kR: 22, kL: 8, ar: HD.hip, al: HD.hip, nod: -8, sl: -4 }),
+      kf(1, { fr: FT(0.45), w: 0, dn: 0.05, z: 0, fw: 0, kR: 12, kL: 12, nod: 0, sl: 0 }),
+      kf(2, { fl: FT(-1.55), w: -0.92, dn: 0.85, z: -0.2, fw: 20, kL: 22, kR: 8, nod: -8, sl: 4 }),
+      kf(3, { fl: FT(-0.45), w: 0, dn: 0.05, z: 0, fw: 0, kR: 12, kL: 12, nod: 0, sl: 0 })
+    ] },
+    crunch: { k: [
+      kf(0, { fr: FT(0.5, 0.55, 0.12), fl: FT(-0.28), kR: 62, w: -0.85, sl: 16, fw: 6, dn: 0.1, ar: { h: [0.62, 0.32, -0.05], p: [1, -0.6, 0] }, al: AR.up, htilt: 6 }),
+      kf(1, { fr: FT(0.3), fl: FT(-0.3), kR: 12, w: 0, sl: 0, fw: 0, dn: 0.05, ar: [150, 8, 30, 0], al: [150, 8, 30, 0], htilt: 0 }),
+      kf(2, { fl: FT(-0.5, 0.55, 0.12), fr: FT(0.28), kL: 62, w: 0.85, sl: -16, fw: 6, dn: 0.1, al: { h: [0.62, 0.32, -0.05], p: [1, -0.6, 0] }, ar: AR.up, htilt: -6 }),
+      kf(3, { fl: FT(-0.3), fr: FT(0.3), kL: 12, w: 0, sl: 0, fw: 0, dn: 0.05, ar: [150, 8, 30, 0], al: [150, 8, 30, 0], htilt: 0 })
+    ] },
+    skater: { travel: 1, k: [
+      kf(0, { fr: FT(0.95), fl: FT(0.5, 0.14, -0.5), w: 1, dn: 0.55, z: -0.1, fw: 26, sl: 4, ar: { h: [0.6, -1.1, -0.55], p: [0, -0.3, -1] }, al: { h: [-0.15, -0.75, 0.75], p: [0, -1, 0] }, kR: 10, kL: -10, nod: -14 }, "h"),
+      kf(1, { dn: 0.42 }),
+      kf(1.5, { fr: FT(0.3, 0.2, 0), fl: FT(-0.3, 0.2, 0), w: 0, dn: 0.05, z: 0, fw: 10, sl: 0, ar: AR.low, al: AR.low, kL: 12, kR: 12 }),
+      kf(2, { fl: FT(-0.95), fr: FT(-0.5, 0.14, -0.5), w: -1, dn: 0.55, z: -0.1, fw: 26, sl: -4, al: { h: [0.6, -1.1, -0.55], p: [0, -0.3, -1] }, ar: { h: [-0.15, -0.75, 0.75], p: [0, -1, 0] }, kL: 10, kR: -10, nod: -14 }, "h"),
+      kf(3, { dn: 0.42 }),
+      kf(3.5, { fr: FT(0.3, 0.2, 0), fl: FT(-0.3, 0.2, 0), w: 0, dn: 0.05, z: 0, fw: 10, sl: 0, ar: AR.low, al: AR.low, kL: 12, kR: 12 })
+    ] },
+    starjump: { k: rep2([
+      kf(0, { fr: FT(0.38), fl: FT(-0.38), dn: 0.95, z: -0.32, fw: 30, nod: -16, kR: 18, kL: 18, ar: touch, al: touch }),
+      kf(0.6, { dn: 0.3, z: -0.1, fw: 10, ar: [90, 10, 10, 0], al: [90, 10, 10, 0] }),
+      kf(1, { fr: FT(0.78, 0.4), fl: FT(-0.78, 0.4), dn: 0, z: 0, fw: -4, nod: -6, ar: [150, 4, 6, 0], al: [150, 4, 6, 0], kR: 20, kL: 20 }, "p"),
+      kf(1.5, { fr: FT(0.4), fl: FT(-0.4), dn: 0.45, z: -0.15, fw: 14, nod: -8, ar: [60, 10, 20, 0], al: [60, 10, 20, 0] })
+    ], 2) },
+    squatjump: { k: rep2([
+      kf(0, { fr: FT(0.36), fl: FT(-0.36), dn: 0.9, z: -0.35, fw: 30, nod: -16, kR: 14, kL: 14, ar: armsBack, al: armsBack }),
+      kf(0.6, { dn: 0.25, z: -0.05, fw: 8, ar: [100, 80, 10, 0], al: [100, 80, 10, 0] }),
+      kf(1, { fr: FT(0.24, 0.4), fl: FT(-0.24, 0.4), dn: 0, z: 0, fw: -3, nod: -8, ar: AR.up, al: AR.up }, "p"),
+      kf(1.5, { fr: FT(0.36), fl: FT(-0.36), dn: 0.45, z: -0.15, fw: 14, nod: -6, ar: [70, 60, 20, 0], al: [70, 60, 20, 0] })
+    ], 2) },
+    punches: { k: [
+      kf(0, { fr: FT(0.62), fl: FT(-0.62), dn: 0.42, z: -0.06, fw: 6, kR: 30, kL: 30, ar: [90, 2, 4, 0], al: chin, hyaw: 22, tw: 6 }, "h"),
+      kf(1, { ar: chin, hyaw: 0, tw: 0 }, "h"),
+      kf(2, { al: [90, 2, 4, 0], hyaw: -22, tw: -6 }, "h"),
+      kf(3, { al: chin, hyaw: 0, tw: 0 }, "h")
+    ] },
+    kneedrive: { k: [
+      kf(0, { fr: FT(0.4, 0.6, 0.3), fl: FT(-0.3), kR: 30, w: -0.85, fw: 16, dn: 0.1, nod: 6, ar: { h: [0.45, -1.05, 0.75], p: [0.3, -1, 0] }, al: { h: [-0.05, -1.1, 0.7], p: [0.3, -1, 0] }, sl: 5 }, "h"),
+      kf(1, { fr: FT(0.3), kR: 12, w: 0, fw: -2, dn: 0.04, nod: -8, ar: [168, 8, 8, 0], al: [168, 8, 8, 0], sl: 0 }),
+      kf(2, { fl: FT(-0.4, 0.6, 0.3), fr: FT(0.3), kL: 30, w: 0.85, fw: 16, dn: 0.1, nod: 6, al: { h: [0.45, -1.05, 0.75], p: [0.3, -1, 0] }, ar: { h: [-0.05, -1.1, 0.7], p: [0.3, -1, 0] }, sl: -5 }, "h"),
+      kf(3, { fl: FT(-0.3), kL: 12, w: 0, fw: -2, dn: 0.04, nod: -8, ar: [168, 8, 8, 0], al: [168, 8, 8, 0], sl: 0 })
+    ] },
+    shuffle: { len: 8, sides: 1, travel: 1, rpc: 2, k: [
+      kf(0, { fr: FT(-0.1), fl: FT(-0.5), dn: 0.42, fw: 16, nod: -10, kR: 16, kL: 16, ar: chin, al: chin, w: 0 }),
+      kf(0.5, { fr: FT(0.2), w: 0.3, dn: 0.36 }),
+      kf(1, { fl: FT(-0.2), w: 0, dn: 0.44 }),
+      kf(1.5, { fr: FT(0.5), w: 0.3, dn: 0.36 }),
+      kf(2, { fl: FT(0.1), w: 0, dn: 0.44 }),
+      kf(2.5, { dn: 0.36 }),
+      kf(3, { dn: 0.44 }),
+      kf(3.5, { dn: 0.36 })
+    ] },
+    c_reach: { k: [kf(0, { fr: FT(0.32), fl: FT(-0.32), ar: [172, 6, 6, 0], al: [172, 6, 6, 0], dn: 0.02, nod: -8, cp: 0.04, sl: 0, xo: 0 }), kf(2, { sl: 15, xo: -0.1, htilt: 6 }), kf(4, { sl: 0, xo: 0, htilt: 0 }), kf(6, { sl: -15, xo: 0.1, htilt: -6 })] },
+    c_shoulder: { k: [
+      kf(0, { fr: FT(0.32), fl: FT(-0.32), ar: { h: [-0.55, -0.32, 0.42], p: [0, -1, 0.2] }, al: { h: [-0.08, -0.5, 0.5], p: [0.3, -1, 0] }, hyaw: -20, dn: 0.04, cp: 0 }),
+      kf(3.3, { hyaw: -24, cp: 0.02 }),
+      kf(4, { ar: { h: [-0.08, -0.5, 0.5], p: [0.3, -1, 0] }, al: { h: [-0.55, -0.32, 0.42], p: [0, -1, 0.2] }, hyaw: 20, cp: 0 }),
+      kf(7.3, { hyaw: 24, cp: 0.02 })
+    ] },
+    c_breath: { k: [kf(0, { fr: FT(0.32), fl: FT(-0.32), ar: AR.dn, al: AR.dn, cp: 0, nod: 4, dn: 0.04 }), kf(2, { ar: [120, 20, 8, 0], al: [120, 20, 8, 0], cp: 0.06, nod: -6 }), kf(4, { ar: [172, 8, 6, 0], al: [172, 8, 6, 0], cp: 0.08, nod: -10, dn: 0 }), kf(6, { ar: [88, 4, 8, 0], al: [88, 4, 8, 0], cp: 0.03, nod: -2, dn: 0.04 })] }
+  };
+})();
+if (!qs.has("oldtorna")) for (const m of FIT) {
+  const d = FIT3[m.id];
+  if (!d) continue;
+  try {
+    const mv = { id: m.id, len: d.len || m.len, k: d.k, gv: 0, sides: d.sides };
+    const B = r2Bake(mv, "pop", "t");
+    m.k2d = m.k;
+    Object.assign(m, { len: mv.len, j3: B.j3, j3n: B.j3n, k: B.k, rpc: d.rpc || m.rpc, travel: d.travel ? 1 : m.travel, asym: false, fit3: 1 });
+  } catch (e) {
+    console.warn("torna", m.id, e);
+  }
+}
 const STY2 = {
   "House": "house",
   "Deep House": "deephouse",
@@ -4759,7 +5016,7 @@ function r2StyleW(m, code) {
 }
 function r2Inst(m, code, tag) {
   const B = r2Bake(m, code, tag);
-  return { id: m.id, name: m.name, tip: m.tip, lv: m.lv, st: m.st, e: m.e, len: m.len, designed: 1, travel: m.travel, fam: m.fam, sig: m.sig, j3: B.j3, j3n: B.j3n, k: B.k };
+  return { id: m.id, name: m.name, tip: m.tip, lv: m.lv, st: m.st, e: m.e, len: m.len, designed: 1, travel: m.travel, fam: m.fam, sig: m.sig, j3: B.j3, j3n: B.j3n, k: B.k, prop: m.prop, story: m.story, cr: m.cr };
 }
 function r2Plan(nE) {
   let best = null;
@@ -4849,7 +5106,7 @@ function buildDesigned({ vid, bpm, t0, duration, energy, level, style, chz }) {
   const L = LV[level] || LV.halado, tag = L.tag, p = 60 / bpm, f = bpm >= L.ht ? 2 : 1, bd = p * f, code = level === "kid" ? "kids" : STY2[normStyle(style)] || "pop";
   const R = rng(hashStr(vid + "|" + Math.round(bpm) + "|" + level + "|" + (style || "") + "|v2"));
   const gcode = STY2[normStyle(style)] || "pop";
-  let pool = MOVES2.filter((m) => m.lv.includes(tag) && !m.fin);
+  let pool = MOVES2.filter((m) => m.lv.includes(tag) && !m.fin && !m.story);
   {
     const cd = tag === "k" ? "kids" : STY2[normStyle(style)] || "pop", p2 = pool.filter((m) => !adminBanned(m.id, cd));
     if (p2.length >= 6) pool = p2;
@@ -5343,8 +5600,20 @@ function loadProPhrases() {
     }
   });
 }
-function simpleOf(m, amp, label) {
-  const key = "_s" + Math.round(amp * 100);
+function paceOf(m) {
+  if (Object.prototype.hasOwnProperty.call(m, "_pace")) return m._pace;
+  const J = m.j3, N = m.j3n, L = m.len || 8;
+  if (!J || !N || N < 4) return m._pace = 0;
+  let s = 0;
+  for (let i = 0; i < N; i++) {
+    const a = i * 51, b = (i + 1) % N * 51, ha = [(J[a + 33] + J[a + 36]) / 2, (J[a + 34] + J[a + 37]) / 2, (J[a + 35] + J[a + 38]) / 2], hb = [(J[b + 33] + J[b + 36]) / 2, (J[b + 34] + J[b + 37]) / 2, (J[b + 35] + J[b + 38]) / 2];
+    for (const j of [9, 10, 15, 16]) s += Math.hypot(J[b + j * 3] - hb[0] - (J[a + j * 3] - ha[0]), J[b + j * 3 + 1] - hb[1] - (J[a + j * 3 + 1] - ha[1]), J[b + j * 3 + 2] - hb[2] - (J[a + j * 3 + 2] - ha[2]));
+  }
+  return m._pace = s / 4 / L;
+}
+function simpleOf(m, amp, label, sig) {
+  if (label == null) label = " – alap";
+  const key = "_s" + Math.round(amp * 100) + (sig ? "g" + Math.round(sig * 10) : "");
   if (Object.prototype.hasOwnProperty.call(m, key)) return m[key];
   const J = m.j3, N = m.j3n;
   if (!J || !N) return m[key] = m;
@@ -5381,6 +5650,20 @@ function simpleOf(m, amp, label) {
       const x = Q2[o], y = Q2[o + 1], z = Q2[o + 2], w = Q2[o + 3], ix = w * v[0] + y * v[2] - z * v[1], iy = w * v[1] + z * v[0] - x * v[2], iz = w * v[2] + x * v[1] - y * v[0], iw = -x * v[0] - y * v[1] - z * v[2];
       return [ix * w + iw * -x + iy * -z - iz * -y, iy * w + iw * -y + iz * -x - ix * -z, iz * w + iw * -z + ix * -y - iy * -x];
     };
+    if (sig > 0) {
+      const R = Math.ceil(sig * 2.5), K = [];
+      for (let d = -R; d <= R; d++) K.push(Math.exp(-d * d / (2 * sig * sig)));
+      const S0 = new Float32Array(Q2);
+      for (const b of [14, 15, 16, 17, 18, 19]) for (let i = 0; i < N; i++) {
+        const c = i * 80 + b * 4, r = [0, 0, 0, 0];
+        for (let d = -R; d <= R; d++) {
+          const o = ((i + d) % N + N) % N * 80 + b * 4, sg = S0[o] * S0[c] + S0[o + 1] * S0[c + 1] + S0[o + 2] * S0[c + 2] + S0[o + 3] * S0[c + 3] < 0 ? -1 : 1, w = K[d + R] * sg;
+          for (let q = 0; q < 4; q++) r[q] += S0[o + q] * w;
+        }
+        const l = Math.hypot(...r) || 1;
+        for (let q = 0; q < 4; q++) Q2[c + q] = r[q] / l;
+      }
+    }
     for (const [bu, bl, bh, S, E, W2, nu, nl] of [[14, 16, 18, 5, 7, 9, "leftUpperArm", "leftLowerArm"], [15, 17, 19, 6, 8, 10, "rightUpperArm", "rightLowerArm"]]) {
       const mu = qMean(bu), ml = qMean(bl), mh = qMean(bh);
       let lu = 0, ll = 0;
@@ -5404,7 +5687,7 @@ function simpleOf(m, amp, label) {
       }
     }
   }
-  const s2 = Object.assign(Object.create(m), { id: m.id + "_a" + Math.round(amp * 100), name: m.name + (label || " – alap"), _nm2: (m._nm2 || m.name) + (label || " – alap"), j3: J2, rq: Q2, rqn: Q2 ? N : 0, simple: amp, _half: null, _st: null });
+  const s2 = Object.assign(Object.create(m), { id: m.id + "_a" + Math.round(amp * 100) + (sig ? "g" : ""), name: m.name + label, _nm2: (m._nm2 || m.name) + label, j3: J2, rq: Q2, rqn: Q2 ? N : 0, simple: amp, _half: null, _st: null });
   if (!Q2) {
     s2.k = m.k.slice();
     try {
@@ -5543,7 +5826,7 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
   }
   if (tag === "k") {
     const sc = code, skip = /* @__PURE__ */ new Set(["stepclap", "kneeclap", "clapstomp", "finale", "spinclap"]);
-    const KP = MOVES2.filter((m) => m.lv.includes("k") && !skip.has(m.id) && !adminBanned(m.id, "kids")).map((m) => Object.assign(r2Inst(m, "kids", "k"), {
+    const KP = MOVES2.filter((m) => m.lv.includes("k") && !m.story && !skip.has(m.id) && !adminBanned(m.id, "kids")).map((m) => Object.assign(r2Inst(m, "kids", "k"), {
       kind: "m",
       g: "kid",
       bpm: dbpm,
@@ -5570,13 +5853,38 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
     teach = teach.concat(free.filter((m) => m.per >= 0.35 && m.amp >= 1.1 && m.trav < 1.6).map((m) => Object.assign(Object.create(m), { kind: "m", id: m.id + "p", name: m.name.replace(/ freestyle$/, " kombó"), fam: m.fam + "p", sig: (m.sig || 1) * 1.1 })));
   }
   const usedF = /* @__PURE__ */ new Set(), usedI = /* @__PURE__ */ new Set(), eS = clamp(energy || 2, 1, 3);
+  const pcs = teach.map(paceOf).filter((x) => x > 0).sort((a, b) => a - b), pq = (q) => pcs.length ? pcs[Math.min(pcs.length - 1, Math.floor(q * pcs.length))] : 1;
+  const tP = pq(clamp((tag === "s" ? 0.2 : tag === "j" ? 0.28 : tag === "h" ? 0.38 : tag === "p" ? 0.62 : 0.38) + (eS - 2) * 0.08, 0.08, 0.9));
+  const pS = tag === "p" ? 0.2 : 0.12, pfit = (m) => {
+    const p2 = paceOf(m);
+    if (!p2 || m.designed || m.icon || m.kid) return 1;
+    const r = Math.log(p2 / tP);
+    return Math.exp(-r * r / (2 * pS * pS));
+  };
+  const calmAmp = (m) => {
+    const p2 = paceOf(m);
+    return p2 > 0 ? clamp(0.9 * tP / p2, 0.55, 0.9) : 0.85;
+  };
+  const calmPh = (m0, amp) => {
+    const L2 = [];
+    for (let q = m0; q && L2.length < 8; q = q.nx) L2.push(q);
+    if (!L2.length || !L2[0].rq) return m0;
+    const key = "_ph" + Math.round(amp * 100);
+    if (L2[0][key]) return L2[0][key];
+    const V3 = L2.map((q) => simpleOf(q, amp, "", 1.4));
+    V3.forEach((v, i) => {
+      v.nx = V3[i + 1] || null;
+      v.pv = V3[i - 1] || null;
+    });
+    return L2[0][key] = V3[0];
+  };
   const pickFrom = (pool, eT, sigW, uniq) => {
     const tiers = [(m) => r2StyleW(m, code) >= 0.55, (m) => r2StyleW(m, code) >= 0.35, (m) => r2StyleW(m, code) >= 0.15, () => true];
     for (const ok of tiers) for (const famOk of [true, false]) {
       let tot = 0;
       const ws = pool.map((m) => {
         if (usedI.has(m.id) || !ok(m) || famOk && usedF.has(m.fam)) return 0;
-        let w = Math.pow(r2StyleW(m, code) + 0.05, 2) * (0.04 + tfit(m)) * (m.e === eT ? 2 : Math.abs(m.e - eT) === 1 ? 1 : 0.4) * Math.pow(m.sig || 1, sigW || 0) * fbw(m) * (/karkörzés/.test(m.name) ? tag !== "p" ? 0.35 : 0.7 : 1);
+        let w = Math.pow(r2StyleW(m, code) + 0.05, 2) * (0.04 + tfit(m)) * (0.03 + pfit(m)) * (m.e === eT ? 2 : Math.abs(m.e - eT) === 1 ? 1 : 0.4) * Math.pow(m.sig || 1, sigW || 0) * fbw(m) * (/karkörzés/.test(m.name) ? tag !== "p" ? 0.35 : 0.7 : 1);
         return tot += w, w;
       });
       if (tot <= 0) continue;
@@ -5606,8 +5914,9 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
   };
   let retry = 0;
   const easy = tag === "s" || tag === "j" || tag === "k";
-  const jr = tag === "j" || tag === "k", C = [pickFrom(teach, jr ? Math.min(2, eS) : Math.min(3, eS + 1), 2.2), pickFrom(teach, jr ? Math.min(2, eS) : Math.min(3, eS + 1), 1.8)];
-  if (!easy) C.push(pickFrom(teach, eS, 1.5), pickFrom(teach, Math.min(3, eS + 1), 1.5));
+  const jr = tag === "j" || tag === "k", eC = jr ? Math.min(2, eS) : pro ? Math.min(3, eS + 1) : eS;
+  const C = [pickFrom(teach, eC, 2.2), pickFrom(teach, eC, 1.8)];
+  if (!easy) C.push(pickFrom(teach, eS, 1.5), pickFrom(teach, eC, 1.5));
   const nV = pro || tag === "h" ? 3 : 2, V2 = [], V22 = [];
   for (let i = 0; i < nV; i++) V2.push(pickFrom(teach, eS, 0.4));
   if (easy && tag !== "k") V22.push(...V2);
@@ -5627,7 +5936,13 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
   }
   const FR = [];
   for (let i = 0; i < 6; i++) FR.push(pickFrom(free, eS, 0));
-  const gset = new Set(free.map((m) => m.g)), PH = RAW && tag !== "k" && PROPH.length ? PROPH.filter((m) => m.pi === 0 && gset.has(m.g)).map((m) => ({ m, w: Math.pow(r2StyleW(m, code) + 0.05, 2) * (0.05 + tfit(m)) * (0.7 + 0.6 * R()) })).sort((a, b) => b.w - a.w).map((x) => x.m) : [];
+  const gset = new Set(free.map((m) => m.g)), PH = RAW && tag !== "k" && PROPH.length ? PROPH.filter((m) => m.pi === 0 && gset.has(m.g)).map((m) => {
+    let pc = 0, n = 0;
+    for (let q = m; q && n < 8; q = q.nx, n++) pc += paceOf(q);
+    pc /= n || 1;
+    const r = Math.log((pc || tP) / tP);
+    return { m, pc, w: Math.pow(r2StyleW(m, code) + 0.05, 2) * (0.05 + tfit(m)) * (0.02 + Math.exp(-r * r / (2 * 0.15 * 0.15))) * (0.7 + 0.6 * R()) };
+  }).filter((x) => x.pc < tP * 1.6).sort((a, b) => b.w - a.w).map((x) => tag === "p" ? x.m : calmPh(x.m, clamp(0.9 * tP / (x.pc || tP), 0.38, 0.9))) : [];
   let phK = 0;
   const phStream = () => {
     let c = PH.length ? PH[phK++ % PH.length] : null;
@@ -5646,6 +5961,10 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
     };
   })() : null;
   const BU = RAW && (tag === "j" || tag === "h" || tag === "s"), shown = /* @__PURE__ */ new Set(), seen1 = /* @__PURE__ */ new Map(), cx = (m) => (m.amp || 1) * (0.6 + (m.per || 0)) + 0.5 * (m.e || 2) + (m.jump || 0) + 0.3 * (m.trav || 0);
+  if (BU) for (let i = 0; i < FR.length; i++) {
+    const m = FR[i], pc = paceOf(m);
+    if (m.rq && pc > tP * 1.15) FR[i] = simpleOf(m, clamp(0.9 * tP / pc, 0.4, 0.9), "", 1.4);
+  }
   if (BU) {
     V2.sort((a, b) => cx(a) - cx(b));
     if (V22 !== V2) V22.sort((a, b) => cx(a) - cx(b));
@@ -5715,6 +6034,12 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
     if (kk) B[0] = kk;
     if (kr && V22.length) V22[V22.length - 1] = kr;
   }
+  const ST2 = tag === "k" ? ["kidpetR", "kidpetL", "kidcradle", "kidballoon"].map(DM).filter(Boolean) : [];
+  let stK = 0;
+  if (tag === "k") {
+    const kc = DM("kidchase");
+    if (kc) C[0] = kc;
+  }
   const CL2 = DC ? DM("stepclap") || DM("clapstomp") : null, PRE = DC ? DM("kneeclap") || CL2 : null, SPIN = DC ? DM("spinclap") || DM("kidspin") : null, FIN = DC ? DM("finale") : null;
   const segs = [], bsegs = [];
   let t = t0, cur = "", fi = 0, bi = 3;
@@ -5733,21 +6058,22 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
     let k = 0;
     while (n > 0) {
       const m = list[k % list.length], c = Math.min(n, pairs ? 2 : 1);
+      const ca = calmAmp(m), mc = BU && m.rq && !m.phrase ? simpleOf(m, ca, "", 1.4) : m;
       if (BU && !shown.has(m.id) && m.j3 && !m.phrase) {
         if (c >= 2) {
-          push(simpleOf(m, 0.3), 1, false, back);
-          push(m, c - 1, false, back);
+          push(simpleOf(m, ca * 0.65, " – alap", 1.4), 1, false, back);
+          push(mc, c - 1, false, back);
           shown.add(m.id);
         } else {
           const k1 = (seen1.get(m.id) || 0) + 1;
           seen1.set(m.id, k1);
-          if (k1 === 1) push(simpleOf(m, 0.5, " – könnyítve"), c, false, back);
+          if (k1 === 1) push(simpleOf(m, ca * 0.8, " – könnyítve", 1.4), c, false, back);
           else {
-            push(m, c, false, back);
+            push(mc, c, false, back);
             shown.add(m.id);
           }
         }
-      } else push(m, c, false, back);
+      } else push(mc, c, false, back);
       n -= c;
       k++;
     }
@@ -5785,6 +6111,8 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
     if (sec === "intro") {
       if (PH.length) show(n, "free");
       else for (let e = 0; e < n; e++) push(FR[fi++ % FR.length], 1, true, "free");
+    } else if ((sec === "verse" || sec === "verse2") && ST2.length >= 2) {
+      for (let e = 0; e < n; e++) push(ST2[stK++ % ST2.length], 1, false, "free");
     } else if (sec === "verse" || sec === "verse2") {
       const lst = sec === "verse" && own.length ? own.concat(V2).slice(0, 2) : sec === "verse" ? V2 : V22;
       fill(lst, n, true, "free");
@@ -5882,14 +6210,14 @@ function buildChoreo({ vid, bpm, t0, duration, energy, level, style, chz }) {
       }
       return true;
     };
-    for (const ex of warm) if (!block(ex, 4)) break;
+    for (const ex of warm) if (!block(ex, Math.max(1, Math.round(16 / ex.len)))) break;
     const mainEnd = duration - coolBeats - 0.5;
     let last = null;
     while (t + main[0].len * bd * 8 < mainEnd) {
       let ex = pickFrom(main, Math.max(2, energy), rec2);
       for (let g = 0; g < 6 && last && ex.id === last.id; g++) ex = pickFrom(main, Math.max(2, energy), rec2);
       last = ex;
-      if (!block(ex, 8, mainEnd)) break;
+      if (!block(ex, Math.max(1, Math.round(32 / ex.len)), mainEnd)) break;
     }
     for (const ex of cool.slice(0, 2)) block(ex, 2);
     return finalizeChoreo({ segs, bd, p, t0, bpm, torna: true });
@@ -6045,7 +6373,7 @@ function finalizeChoreo(ch) {
   ch.segs.forEach((s, i) => {
     const L2 = s.m.len, o = s.off || 0;
     s.keys = s.m.k.map(([b, p]) => [((b - o) % L2 + L2) % L2, s.mir ? mirrorPose(p) : p]).sort((a, b) => a[0] - b[0]);
-    if (!s.free) for (let b = 1; b <= L2; b++) J.push({ t: s.start + b * s.bd, si: i, span: Math.max(0.6, s.bd * 1.2) });
+    for (let b = 1; b <= L2; b++) J.push({ t: s.start + b * s.bd, si: i, span: Math.max(0.6, s.bd * 1.2), free: s.free ? 1 : 0 });
   });
   {
     const f = ch.segs.find((q) => !q.free);
@@ -6948,7 +7276,12 @@ function initTV() {
   };
   function setLevel(v) {
     if (!LV[v]) return;
+    const wasKid = level === "kid";
     level = v;
+    if (wasKid !== (v === "kid") && !run) try {
+      newTeam();
+    } catch (e) {
+    }
     store.set("zk_lvl", level);
     lvAt = Date.now();
     store.set("zk_lvl_at", lvAt);
@@ -8369,10 +8702,14 @@ function initTV() {
       freshSong = false;
       autoStartCountdown(3);
     }
-    if (V3D.ok && readyVid !== curVid) {
+    if (V3D.ok && !V3D.team.length) {
       readyVid = curVid;
       newTeam();
     } else renderTeam();
+    try {
+      silPrewarm(choreo);
+    } catch (e) {
+    }
     const seg = $("#seg-style");
     seg.innerHTML = "";
     const cur = normStyle(s && s.style);
@@ -10174,14 +10511,46 @@ function initTV() {
     }
     return sc > 120 && sp < Math.max(180, 0.42 * sc);
   }
+  function scoreFree(ch, j, samples) {
+    const t1 = j.t + 0.45, t0 = t1 - ch.bd * 1.15;
+    let prev = null, mot = 0, pk = 0, pkT = 0;
+    for (const s of samples) {
+      if (s.t < t0 || s.t > t1) continue;
+      if (prev) {
+        let d = 0;
+        for (const k in W8) {
+          if (s.f[k] == null || prev.f[k] == null) continue;
+          d += Math.abs(angDiff(s.f[k], prev.f[k])) * W8[k];
+        }
+        mot += d;
+        const v = d / Math.max(0.02, s.t - prev.t);
+        if (v > pk) {
+          pk = v;
+          pkT = s.t;
+        }
+      }
+      prev = s;
+    }
+    if (!prev) return null;
+    const per = mot * (ch.bd * 1.15) / Math.max(0.2, t1 - t0) / 1.15, ph = ((pkT - 0.25 - ch.t0) / ch.bd % 1 + 1) % 1, onb = Math.min(ph, 1 - ph) < 0.22 || Math.abs(ph - 0.5) < 0.12;
+    return { per: per * (onb ? 1.15 : 1) };
+  }
   function judge(j) {
     const now = performance.now(), tol = LV[level].tol, ch = run && run.ch;
     if (!ch) return;
     for (const pl of players) {
       if (now - pl.lastSeen > 3e3 || pl.samples.length < 4) continue;
-      const b = scoreBeat(ch, j, pl.samples);
-      if (!b) continue;
-      const r = b.E < 16 * tol ? 0 : b.E < 26 * tol ? 1 : b.E < 40 * tol ? 2 : 3, bar = Math.floor((j.t - ch.t0) / (4 * ch.bd) - 1e-3);
+      let r;
+      if (j.free) {
+        const f = scoreFree(ch, j, pl.samples);
+        if (!f) continue;
+        r = f.per >= 105 / tol ? 0 : f.per >= 62 / tol ? 1 : f.per >= 28 / tol ? 2 : 3;
+      } else {
+        const b = scoreBeat(ch, j, pl.samples);
+        if (!b) continue;
+        r = b.E < 16 * tol ? 0 : b.E < 26 * tol ? 1 : b.E < 40 * tol ? 2 : 3;
+      }
+      const bar = Math.floor((j.t - ch.t0) / (4 * ch.bd) - 1e-3);
       if (bar !== pl.bar) {
         if (pl.bar >= 0 && pl.bn > 0) {
           if (pl.bh / pl.bn >= 0.5) {
@@ -10234,7 +10603,9 @@ function initTV() {
     if (V3D.teamStale) {
       V3D.teamStale = false;
       setTimeout(newTeam, 600);
-    }
+    } else if (teamMode !== "real" || !V3D.leadFile) setTimeout(() => {
+      if (!run) newTeam();
+    }, 1500);
     $("#p-results .disp").textContent = early ? "Kiléptél – az eddigi eredmény" : level === "torna" ? "Edzés vége – szép munka! 💪" : "Eredmények";
     paintLvSel();
     const box = $("#res-cards");
@@ -10940,6 +11311,26 @@ function initTV() {
   const contig = (a, b) => Math.abs(a.start + a.m.len * a.bd - b.start) < 0.02 && !(a.m.nx === b.m && !!a.mir === !!b.mir);
   function pos3dAt(ch, t) {
     return retarget(pos3dRaw(ch, t));
+  }
+  function kidProp(ch, t, now) {
+    if (level !== "kid" || t == null || !ch || !ch.segs) {
+      V3D.prop = null;
+      V3D.noDrift = false;
+      return;
+    }
+    const si = segIndexAt(ch, t), s = si >= 0 ? ch.segs[si] : null;
+    if (!s) {
+      V3D.prop = null;
+      V3D.noDrift = false;
+      return;
+    }
+    const m = s.m, lb = (t - s.start) / s.bd;
+    if (m.prop && !s._pa) {
+      const J = pos3dRaw(ch, s.start + s.bd * (m.prop === "cradle" ? 1.6 : m.prop === "balloon" ? 3.5 : 4));
+      s._pa = [J[27], J[28], J[29], J[30], J[31], J[32]];
+    }
+    V3D.prop = { k: lb < m.len ? m.prop || null : null, lb, bd: s.bd, a: s._pa || null, cr: m.cr || 0, deco: s.sec === "chorus" || s.sec === "outro", ts: now };
+    V3D.noDrift = !!m.story;
   }
   function pos3dRaw(ch, t) {
     const S = ch.segs, XF = 1;
@@ -12289,8 +12680,31 @@ function initTV() {
   }
   const PTH = [{ col: "#22e4ff", f0: "rgba(18,78,160,.9)", f1: "rgba(6,24,66,.9)" }, { col: "#ff3ea5", f0: "rgba(120,22,140,.9)", f1: "rgba(48,6,62,.9)" }];
   const SILW = 200, SILH = 260;
+  function silPrewarm(ch) {
+    if (!ch || !(USEVRM && V3D.ready())) return;
+    const G = cardGroups(ch);
+    let k = 0;
+    const step = () => {
+      if (run && run.ch !== ch) return;
+      if (choreo !== ch) return;
+      while (k < Math.min(G.length, 6) && (G[k].sil || G[k].silFail)) k++;
+      if (k >= Math.min(G.length, 6)) return;
+      const g = G[k], geo = pictoGeo(ch, g.pc), Jr = (t) => g.pc.s ? segCyc3(ch, g.pc.s, t) : pos3dRaw(ch, t), two = geo.mv2 > 0.55;
+      const r = V3D.cardSil(two ? [Jr(geo.tA), Jr(geo.tB)] : [Jr(geo.tk)], SILW, SILH);
+      if (r) {
+        r.two = two;
+        g.sil = r;
+      } else g.silFail = 1;
+      k++;
+      setTimeout(step, 180);
+    };
+    setTimeout(step, 400);
+  }
+  let silLast = 0;
   function silTick(ch, G, gi) {
     if (!(USEVRM && V3D.ready())) return;
+    const now = performance.now();
+    if (now - silLast < 320) return;
     for (let k = 0; k < G.length; k++) if ((k < gi - 1 || k > gi + 4) && G[k].sil) {
       G[k].sil = null;
     }
@@ -12298,6 +12712,7 @@ function initTV() {
       const g = G[k];
       if (g.sil || g.silFail) continue;
       const geo = pictoGeo(ch, g.pc), Jr = (t) => g.pc.s ? segCyc3(ch, g.pc.s, t) : pos3dRaw(ch, t), two = geo.mv2 > 0.55;
+      silLast = now;
       const r = V3D.cardSil(two ? [Jr(geo.tA), Jr(geo.tB)] : [Jr(geo.tk)], SILW, SILH);
       if (r) {
         r.two = two;
@@ -14062,7 +14477,7 @@ function initTV() {
       if ((mode === "real" || !mode) && young.length >= 4) {
         const pal2 = shuf(this.STYLE_PAL.slice()), N = this.duo ? 2 : 3, pick = [], used = /* @__PURE__ */ new Set();
         let pi = 0;
-        const kids = real.filter((a) => a.age === "child"), olds = real.filter((a) => !a.valid && a.age === "adult");
+        const kids = real.filter((a) => a.age === "child"), olds = real.filter((a) => !a.valid && a.age === "adult"), KID = level === "kid" && kids.length >= 2;
         const tkey = (t) => t ? "#" + (t.top || t.tops) + (t.bot || t.bottoms) + (t.hair || "") : "", ent = (a, t) => ({ a, tint: t, key: a.file + tkey(t) });
         const want = this.want && this.want.length ? this.want : [];
         for (let i = 0; i < (this.duo ? 2 : 1); i++) {
@@ -14071,8 +14486,8 @@ function initTV() {
             const r = bd.sh / bd.hp;
             w.sex = r > 1.42 ? "m" : r < 1.22 ? "f" : "";
           }
-          let pool = yrs && yrs < 14 || w.age === "child" ? kids : young;
-          const oldOK = yrs >= 38 && olds.some((a2) => !used.has(a2) && (!w.sex || a2.sex === w.sex));
+          let pool = KID || yrs && yrs < 14 || w.age === "child" ? kids : young;
+          const oldOK = !KID && yrs >= 38 && olds.some((a2) => !used.has(a2) && (!w.sex || a2.sex === w.sex));
           if (oldOK) {
             pool = olds.slice();
             if (pc && pc.top) {
@@ -14086,6 +14501,7 @@ function initTV() {
             }
           }
           pool = pool.filter((a2) => !used.has(a2) && (!w.sex || a2.sex === w.sex));
+          if (!pool.length && KID) pool = kids.filter((a2) => !used.has(a2));
           if (!pool.length) pool = young.filter((a2) => !used.has(a2) && (!w.sex || a2.sex === w.sex));
           if (!pool.length) pool = young.filter((a2) => !used.has(a2));
           const own = i === 0 && this.leadFile ? this.list.find((x) => x.file === this.leadFile) : null;
@@ -14108,6 +14524,12 @@ function initTV() {
           const hair = i === 0 && pc && pc.hair ? pc.hair : null, src = lk && lk.top ? lk : pc && pc.top ? pc : null;
           const t = a.valid ? src ? __spreadValues({ top: boost(src.top), bot: boost(src.bot || "#1f2937") }, hair ? { hair } : {}) : pal2[pi++] : null;
           pick.push(ent(a, t));
+        }
+        while (KID && pick.length < N) {
+          const a = shuf(kids.filter((a2) => !used.has(a2)))[0];
+          if (!a) break;
+          used.add(a);
+          pick.push(ent(a, null));
         }
         while (pick.length < N) {
           const f = pick.filter((e) => e.a.sex === "f").length, m = pick.length - f, want2 = f <= m ? "f" : "m", c = shuf(young.filter((a2) => !used.has(a2) && a2.sex === want2));
@@ -14540,11 +14962,96 @@ function initTV() {
         R.ox = hx;
         R.oz = hz;
       }
-      const al = 1 - Math.exp(-dt / 3.5);
+      const al = this.noDrift && R.slot === 0 ? 0 : 1 - Math.exp(-dt / 3.5);
       R.ox += (hx - R.ox) * al;
       R.oz += (hz - R.oz) * al;
       const lim = R.slot < (this.duo ? 2 : 1) ? this.trav ? this.duo ? 1.1 : 1.7 : this.duo ? 0.8 : 1 : this.trav ? 0.6 : 0.3, ex = (v) => Math.sign(v) * Math.max(0, Math.abs(v) - lim);
       return R._off = [R.ox + ex(hx - R.ox), R.oz + ex(hz - R.oz) * 1.3];
+    },
+    /* TALPZÁR + láb-IK (mindkét mozgásúton): a láb kétcsontú inverz kinematikával a forrás bokájának helyére kerül (k = skála, yb = a talaj a forrásban);
+       talajon álló, alig mozgó talp rögzül (nem csúszik), felemeléskor lágyan elenged; ha a cél nem érhető el, a csípő ereszkedik. fwd: a test előre-iránya */
+    legLock(R, J, offX, offZ, k, yb, dt, tSec, fwd) {
+      const T2 = this.T, B = R.B;
+      if (!(B.leftUpperLeg && B.leftLowerLeg && B.leftFoot && B.rightUpperLeg && B.rightLowerLeg && B.rightFoot && R.legLen)) return;
+      const setW = (n, q) => {
+        const o = B[n];
+        if (!o) return;
+        const pq = o.parent.getWorldQuaternion(new T2.Quaternion());
+        o.quaternion.copy(pq.invert().multiply(q));
+        o.updateWorldMatrix(false, false);
+      };
+      const putHips = (wp) => {
+        const o = B.hips;
+        o.parent.updateWorldMatrix(true, false);
+        o.position.copy(o.parent.worldToLocal(wp));
+        o.updateWorldMatrix(false, false);
+      };
+      R.grp.updateWorldMatrix(true, false);
+      R.fl = R.fl || { l: {}, r: {} };
+      const fresh = !(tSec - (R.flT || -9) < 0.25);
+      R.flT = tSec;
+      const tgt = (ai, st) => {
+        const y = Math.max(0, J[ai * 3 + 1] - yb), v = new T2.Vector3((J[ai * 3] - offX) * k, R.footY + y * k, (J[ai * 3 + 2] - offZ) * k), x = J[ai * 3], z = J[ai * 3 + 2];
+        const sp = st.p && !fresh ? Math.hypot(x - st.p[0], z - st.p[1]) / Math.max(dt, 1e-3) : 9;
+        st.p = [x, z];
+        const down = st.a ? y < 0.2 && sp < 0.8 : y < 0.13 && sp < 0.45;
+        if (fresh) {
+          st.a = null;
+          st.r = 0;
+        }
+        if (down) {
+          if (!st.a) st.a = v.clone();
+          else {
+            st.a.y = v.y;
+            if (st.a.distanceTo(v) > 0.12 * R.legLen) st.a.lerp(v, 0.15);
+          }
+          st.r = 1;
+          st.rel = st.a.clone();
+          return st.a.clone();
+        }
+        st.a = null;
+        if (st.r > 0 && st.rel) {
+          st.r = Math.max(0, st.r - dt / 0.15);
+          const e = st.r * st.r * (3 - 2 * st.r);
+          return v.lerp(st.rel, e);
+        }
+        return v;
+      };
+      const TL = R.grp.localToWorld(tgt(15, R.fl.l)), TR = R.grp.localToWorld(tgt(16, R.fl.r));
+      {
+        let drop = 0;
+        for (const [up, lo, ft, Tw] of [["leftUpperLeg", "leftLowerLeg", "leftFoot", TL], ["rightUpperLeg", "rightLowerLeg", "rightFoot", TR]]) {
+          const a = B[up].getWorldPosition(new T2.Vector3()), b = B[lo].getWorldPosition(new T2.Vector3()), c = B[ft].getWorldPosition(new T2.Vector3());
+          const reach = (a.distanceTo(b) + b.distanceTo(c)) * 0.995, hz2 = (Tw.x - a.x) ** 2 + (Tw.z - a.z) ** 2, dy = a.y - Tw.y;
+          if (Math.sqrt(hz2 + dy * dy) > reach && reach * reach > hz2) drop = Math.max(drop, dy - Math.sqrt(reach * reach - hz2));
+        }
+        drop = Math.min(drop, 0.12 * R.legLen * R.grp.scale.y);
+        if (drop > 1e-5) {
+          const hw = B.hips.getWorldPosition(new T2.Vector3());
+          hw.y -= drop;
+          putHips(hw);
+        }
+      }
+      const ang = (u, v) => Math.acos(Math.max(-1, Math.min(1, u.dot(v) / (u.length() * v.length() || 1)))), cl = (x) => Math.max(-1, Math.min(1, x));
+      const ik = (up, lo, ft, Tw) => {
+        const a = B[up].getWorldPosition(new T2.Vector3()), b = B[lo].getWorldPosition(new T2.Vector3()), c = B[ft].getWorldPosition(new T2.Vector3()), qf = B[ft].getWorldQuaternion(new T2.Quaternion());
+        const lab = a.distanceTo(b), lcb = b.distanceTo(c);
+        if (lab < 1e-5 || lcb < 1e-5) return;
+        const lat = Math.max(Math.abs(lab - lcb) + 1e-4, Math.min((lab + lcb) * 0.999, Tw.distanceTo(a))), ab = b.clone().sub(a), cb = c.clone().sub(b);
+        const hip0 = ang(c.clone().sub(a), ab), knee0 = ang(ab.clone().negate(), cb), hip1 = Math.acos(cl((lcb * lcb - lab * lab - lat * lat) / (-2 * lab * lat))), knee1 = Math.acos(cl((lat * lat - lab * lab - lcb * lcb) / (-2 * lab * lcb)));
+        let n = new T2.Vector3().crossVectors(ab, cb);
+        if (n.lengthSq() < 1e-8 * lab * lab * lcb * lcb) n = fwd.clone().cross(ab);
+        if (n.lengthSq() < 1e-12) return;
+        n.normalize();
+        const r0 = new T2.Quaternion().setFromAxisAngle(n, -(hip1 - hip0)), r1 = new T2.Quaternion().setFromAxisAngle(n, knee0 - knee1);
+        const c2 = a.clone().add(ab.clone().applyQuaternion(r0)).add(cb.clone().applyQuaternion(r0).applyQuaternion(r1)), r2 = new T2.Quaternion().setFromUnitVectors(c2.sub(a).normalize(), Tw.clone().sub(a).normalize());
+        const qa = B[up].getWorldQuaternion(new T2.Quaternion()), qb = B[lo].getWorldQuaternion(new T2.Quaternion());
+        setW(up, r2.clone().multiply(r0).multiply(qa));
+        setW(lo, r2.clone().multiply(r1).multiply(r0).multiply(qb));
+        setW(ft, qf);
+      };
+      ik("leftUpperLeg", "leftLowerLeg", "leftFoot", TL);
+      ik("rightUpperLeg", "rightLowerLeg", "rightFoot", TR);
     },
     /* KULCSCSONT (2026-12-04): a váll a karral együtt mozog, mint az embernél – 45° karemelés fölött emelkedik (fent kb. 30°),
        és előre jön, ha a kar előre vagy a test elé nyúl. Enélkül a fej fölé emelt karnál a deltaizom „összelapult”, a váll elvékonyodott,
@@ -14563,6 +15070,313 @@ function initTV() {
       const o = B[n], pq = o.parent.getWorldQuaternion(new T2.Quaternion());
       o.quaternion.copy(pq.invert().multiply(q));
       o.updateWorldMatrix(false, false);
+    },
+    /* MESE-KELLÉKEK (Kisgyerek, 2026-12-04): kiskutya, cica, lufi – egyszerű, kerek formákból (nincs letöltés); a vezető táncos mozdulatához igazodnak:
+       odaszaladnak, megállnak a simogató kéz alatt, ölbe kerülnek, a lufi leszáll és a kézbe kerül, a kutyus körbekergeti a táncost; a refrénben színes lufik szállnak fel jobbra-balra.
+       this.prop = {k: 'petR' | 'petL' | 'cradle' | 'balloon' | 'chase' | null, lb: ütem a nyolcason belül, a: a kéz várható helye (a mozdulat koordinátáiban), cr: körsugár, deco, ts} – a játékhurok állítja */
+    propMk() {
+      if (this.pp) return this.pp;
+      const T2 = this.T, M = (c, r, e) => {
+        const m = new T2.MeshStandardMaterial({ color: c, roughness: r == null ? 0.75 : r, metalness: 0 });
+        if (e) m.emissive = new T2.Color(c).multiplyScalar(e);
+        return m;
+      }, S = (r, m, x, y, z, sx, sy, sz) => {
+        const o = new T2.Mesh(new T2.SphereGeometry(r, 18, 12), m);
+        o.position.set(x || 0, y || 0, z || 0);
+        o.scale.set(sx || 1, sy || sx || 1, sz || sx || 1);
+        return o;
+      }, C = (r1, r2, h, m, x, y, z) => {
+        const g = new T2.CylinderGeometry(r1, r2, h, 10);
+        g.translate(0, -h / 2, 0);
+        const o = new T2.Mesh(g, m);
+        o.position.set(x, y, z);
+        return o;
+      };
+      const animal = (cat) => {
+        const g = new T2.Group(), body = new T2.Group(), fur = M(cat ? 11120570 : 13208914), dk = M(cat ? 8225679 : 8079910), lt = M(cat ? 15856113 : 16048836), bk = M(1315860, 0.3), pk = M(15764134, 0.6);
+        g.add(body);
+        body.add(S(cat ? 0.085 : 0.1, fur, 0, cat ? 0.15 : 0.17, 0, 1, 0.92, 1.6));
+        body.add(S(cat ? 0.06 : 0.07, lt, 0, cat ? 0.13 : 0.15, cat ? 0.08 : 0.1));
+        const head = new T2.Group();
+        head.position.set(0, cat ? 0.25 : 0.29, cat ? 0.15 : 0.17);
+        body.add(head);
+        head.add(S(cat ? 0.075 : 0.085, fur));
+        if (cat) {
+          head.add(S(0.032, lt, 0, -0.018, 0.06, 1.25, 0.8, 0.8));
+          head.add(S(0.011, pk, 0, -6e-3, 0.088));
+          for (const s of [-1, 1]) {
+            head.add(S(0.014, M(5939258, 0.3), s * 0.03, 0.012, 0.062));
+            const e = new T2.Mesh(new T2.ConeGeometry(0.032, 0.065, 4), fur);
+            e.position.set(s * 0.042, 0.07, 0);
+            e.rotation.z = -s * 0.25;
+            head.add(e);
+            const ei = new T2.Mesh(new T2.ConeGeometry(0.018, 0.04, 4), pk);
+            ei.position.set(s * 0.042, 0.066, 0.012);
+            ei.rotation.z = -s * 0.25;
+            head.add(ei);
+          }
+        } else {
+          head.add(S(0.046, lt, 0, -0.02, 0.075, 1, 0.8, 1.15));
+          head.add(S(0.017, bk, 0, -4e-3, 0.122));
+          head.add(S(0.03, pk, 0, -0.05, 0.085, 0.8, 0.3, 1));
+          for (const s of [-1, 1]) {
+            head.add(S(0.013, bk, s * 0.034, 0.025, 0.072));
+            const e = S(0.042, dk, s * 0.078, -0.01, -5e-3, 0.45, 1.25, 0.8);
+            e.rotation.z = s * 0.35;
+            head.add(e);
+          }
+        }
+        const legs = [];
+        for (const [x, z] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
+          const h = cat ? 0.12 : 0.13, l = C(cat ? 0.018 : 0.024, cat ? 0.016 : 0.021, h, fur, x * (cat ? 0.045 : 0.052), h, z * (cat ? 0.09 : 0.1));
+          l.add(S(cat ? 0.02 : 0.026, lt, 0, -h, 0.01, 1, 0.6, 1.2));
+          body.add(l);
+          legs.push(l);
+        }
+        const tail = new T2.Group();
+        tail.position.set(0, cat ? 0.18 : 0.21, cat ? -0.13 : -0.15);
+        body.add(tail);
+        if (cat) {
+          const cv2 = new T2.CatmullRomCurve3([[0, 0, 0], [0, 0.04, -0.07], [0, 0.12, -0.1], [0, 0.19, -0.07], [0, 0.22, -0.02]].map((q) => new T2.Vector3(...q)));
+          tail.add(new T2.Mesh(new T2.TubeGeometry(cv2, 14, 0.013, 6), dk));
+        } else {
+          const tg = new T2.CylinderGeometry(0.014, 0.022, 0.12, 8);
+          tg.translate(0, 0.06, 0);
+          const tm = new T2.Mesh(tg, fur);
+          tm.rotation.x = -0.75;
+          tail.add(tm);
+        }
+        g.visible = false;
+        this.sc.add(g);
+        return { g, body, head, legs, tail, cat, pos: new T2.Vector3(), yaw: 0, ph: 0, v: 0, exit: new T2.Vector3() };
+      };
+      const balloon = (col) => {
+        const g = new T2.Group(), m = M(col, 0.28, 0.18);
+        g.add(S(0.15, m, 0, 0.19, 0, 1, 1.18, 1));
+        const kn = new T2.Mesh(new T2.ConeGeometry(0.022, 0.04, 8), m);
+        kn.position.y = 0.025;
+        g.add(kn);
+        const lg = new T2.BufferGeometry();
+        lg.setAttribute("position", new T2.BufferAttribute(new Float32Array(24), 3));
+        const ln = new T2.Line(lg, new T2.LineBasicMaterial({ color: 15263976 }));
+        ln.frustumCulled = false;
+        g.visible = false;
+        ln.visible = false;
+        this.sc.add(g);
+        this.sc.add(ln);
+        return { g, ln, pos: new T2.Vector3(), vel: new T2.Vector3(), end: new T2.Vector3(), on: 0, y: 0, x: 0, z: 0, sp: 0, ph: 0, side: 1 };
+      };
+      return this.pp = { dog: animal(false), cat: animal(true), bal: balloon(16726876), deco: [16765503, 4112895, 8118362, 11561983, 16747069, 16736168].map(balloon), dT: 0, dk: 0 };
+    },
+    propTick(dt, now) {
+      let P2 = this.prop;
+      if (P2 && now - (P2.ts || 0) > 600) P2 = null;
+      if (!P2 && !this.pp) return;
+      const T2 = this.T, pp = this.propMk(), t = now / 1e3, R = this.dancers.find((d) => d.slot === 0), ok = !!(P2 && R && R._off && R.B.hips && R.B.leftHand && R.B.rightHand), k = ok ? P2.k : null, lb = P2 ? P2.lb : 0;
+      const cam = this.cam, tn = Math.tan(cam.fov * Math.PI / 360), hip = ok ? R.B.hips.getWorldPosition(new T2.Vector3()) : new T2.Vector3(), hw = (z) => tn * Math.max(1, cam.position.z - z) * cam.aspect, top = (z) => cam.position.y + tn * Math.max(1, cam.position.z - z);
+      const W3 = (x, z) => {
+        const v = R.grp.localToWorld(new T2.Vector3((x - R._off[0]) * R.k, 0, (z - R._off[1]) * R.k));
+        v.y = 0;
+        return v;
+      };
+      const hand = (s) => R.B[s > 0 ? "leftHand" : "rightHand"].getWorldPosition(new T2.Vector3());
+      const sm = (x) => {
+        x = Math.max(0, Math.min(1, x));
+        return x * x * (3 - 2 * x);
+      }, side = (s, z) => new T2.Vector3(hip.x + s * (hw(z) + 0.35), 0, z);
+      const drive = (A, on, o) => {
+        if (on && !A.g.visible) {
+          A.g.visible = true;
+          A.pos.copy(o.spawn);
+          A.yaw = Math.atan2(o.tgt.x - o.spawn.x, o.tgt.z - o.spawn.z);
+          A.v = 0;
+        }
+        if (!A.g.visible) return;
+        if (on) A.exit.copy(o.exit);
+        const tg = on ? o.tgt : A.exit;
+        let v = 0;
+        if (on && o.carry) {
+          A.pos.lerp(tg, 1 - Math.exp(-dt / 0.05));
+          A.v = 0;
+          A.yaw += (((o.yaw - A.yaw) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI) * Math.min(1, dt * 10);
+        } else {
+          const dx = tg.x - A.pos.x, dz = tg.z - A.pos.z, d = Math.hypot(dx, dz);
+          v = d > 0.015 ? Math.min(on ? 2.6 : 2.2, d * 5) : 0;
+          if (v > 0) {
+            const st = Math.min(d, v * dt);
+            A.pos.x += dx / d * st;
+            A.pos.z += dz / d * st;
+          }
+          A.pos.y += (Math.max(0, tg.y || 0) - A.pos.y) * (1 - Math.exp(-dt / 0.09));
+          A.v += (v - A.v) * (1 - Math.exp(-dt / 0.12));
+          const yd = A.v > 0.15 ? Math.atan2(dx, dz) : o && on ? o.yaw : A.yaw;
+          A.yaw += (((yd - A.yaw) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI) * Math.min(1, dt * 7);
+          if (!on && d < 0.05) {
+            A.g.visible = false;
+            return;
+          }
+        }
+        A.ph += A.v * dt * 30;
+        const amp = Math.min(0.8, A.v * 2.4);
+        A.legs.forEach((l, i) => {
+          l.rotation.x = o && on && o.carry ? 0.35 : Math.sin(A.ph + (i === 0 || i === 3 ? 0 : Math.PI)) * amp;
+        });
+        A.body.position.y = Math.abs(Math.sin(A.ph)) * 0.022 * Math.min(1, A.v * 2) + (on && o.hop ? Math.abs(Math.sin(t * 9)) * 0.05 : 0);
+        A.tail.rotation.z = Math.sin(t * (A.cat ? 2.6 : on && o.happy ? 19 : 11)) * (A.cat ? 0.35 : 0.55);
+        A.head.rotation.x = on && o.happy ? -0.28 + Math.sin(t * 7) * 0.09 : on && o.look ? -0.2 : 0;
+        A.head.rotation.y = on && o.carry ? -0.5 : 0;
+        A.g.position.copy(A.pos);
+        A.g.rotation.set(0, A.yaw, 0);
+        A.g.scale.setScalar(A.cat ? 0.9 : 0.85);
+      };
+      let dog = null, cat = null;
+      if (ok && (k === "petR" || k === "petL")) {
+        const s = k === "petR" ? 1 : -1, A = s > 0 ? pp.dog : pp.cat, a = P2.a || [0, 0, 0, 0, 0, 0], j = s > 0 ? 0 : 3, f = new T2.Vector3(-s * 0.85, 0, 0.55).normalize();
+        let hp = W3(a[j], a[j + 2]);
+        if (lb > 2.7 && lb < 5.8) {
+          const h = hand(s);
+          A.hf = A.hf && A.hfT > now - 400 ? A.hf.lerp(h, 1 - Math.exp(-dt / 0.45)) : h.clone();
+          A.hfT = now;
+          hp = A.hf.clone();
+        } else A.hf = null;
+        hp.y = 0;
+        const tgt = hp.clone().addScaledVector(f, -(A.cat ? 0.12 : 0.14));
+        const o = { tgt, yaw: Math.atan2(f.x, f.z), spawn: side(s, tgt.z), exit: side(s, tgt.z), happy: lb > 2.9 && lb < 5.9, look: lb > 2.2 && lb < 6.1 };
+        if (lb > 6.1) {
+          o.tgt = o.exit;
+        }
+        s > 0 ? dog = { A, o } : cat = { A, o };
+      }
+      if (ok && k === "cradle") {
+        const A = pp.cat, a = P2.a || [0, 0, 0, 0, 0, 0], spot = W3((a[0] + a[3]) / 2, (a[2] + a[5]) / 2);
+        spot.z += 0.02;
+        const o = { tgt: spot, yaw: 0, spawn: side(-1, spot.z), exit: side(1, spot.z), look: true, happy: lb > 2.4 && lb < 6.7 };
+        if (lb >= 2 && lb < 6.85) {
+          const m = hand(1).add(hand(-1)).multiplyScalar(0.5);
+          m.y -= A.cat ? 0.1 : 0.13;
+          m.z += 0.05;
+          o.carry = true;
+          o.yaw = Math.PI / 2;
+          if (lb < 2.3) {
+            o.tgt = A.pos.clone().lerp(m, sm((lb - 2) / 0.3));
+          } else o.tgt = m;
+        } else if (lb >= 6.85 && lb < 7.3) {
+          o.tgt = A.pos.clone();
+          o.tgt.y = 0;
+        } else if (lb >= 7.3) o.tgt = o.exit;
+        cat = { A, o };
+      }
+      if (ok && k === "chase") {
+        const A = pp.dog, cr = P2.cr || 1.15, Rp = cr + 0.28, b = Math.max(0.5, Math.min(7, lb)), th = (b - 0.5) / 6.5 * 2 * Math.PI, ph = th - 2, run2 = lb > 0.45 && lb < 7.05;
+        const tgt = W3(Rp * Math.sin(ph), -cr + Rp * Math.cos(ph)), hp = hip.clone();
+        hp.y = 0;
+        const yw = run2 ? Math.atan2(Math.cos(ph), -Math.sin(ph)) : Math.atan2(hp.x - tgt.x, hp.z - tgt.z);
+        dog = { A, o: { tgt, yaw: yw, spawn: side(1, tgt.z), exit: side(1, tgt.z), hop: !run2, look: !run2, happy: true } };
+      }
+      drive(pp.dog, !!dog, dog && dog.o);
+      drive(pp.cat, !!cat, cat && cat.o);
+      {
+        const Bl = pp.bal, on = ok && k === "balloon", up = new T2.Vector3(0, 1, 0);
+        if (on && Bl.on && Bl.lb > lb + 1) Bl.on = 0;
+        const st = new T2.Vector3(hip.x + 0.32, top(hip.z + 0.15) - 0.42, hip.z + 0.15);
+        if (on && !Bl.on && lb < 3.4) {
+          Bl.on = 1;
+          Bl.free = 0;
+          Bl.pos.copy(st);
+          Bl.vel.set(0, 0, 0);
+          Bl.end.copy(st).y -= 0.42;
+          Bl.g.visible = Bl.ln.visible = true;
+        }
+        if (on) Bl.lb = lb;
+        if (Bl.g.visible) {
+          let K = null, E = null;
+          if (on && Bl.on && lb < 7 && !Bl.free) {
+            const a = P2.a || [0, 0, 0, 0, 0, 0], hm = hand(1).add(hand(-1)).multiplyScalar(0.5);
+            if (lb < 3.5) {
+              const cp = W3((a[0] + a[3]) / 2, (a[2] + a[5]) / 2);
+              cp.y = hip.y + R.k * R.grp.scale.y * ((a[1] + a[4]) / 2 - 2.1);
+              if (lb > 2.6) cp.lerp(hm, sm((lb - 2.6) / 0.8));
+              cp.y -= 0.1;
+              const u = sm(lb / 3.5);
+              K = st.clone().lerp(cp, u);
+              K.x += Math.sin(lb * 1.9) * 0.1 * (1 - u);
+            } else if (lb < 4.75) K = hm.clone().sub(new T2.Vector3(0, 0.1, 0));
+            else E = hm.lerp(hand(1), sm((lb - 4.75) / 0.35));
+          } else {
+            if (!Bl.free) {
+              Bl.free = 1;
+              Bl.rv = 0.3;
+            }
+            Bl.rv = Math.min(1.8, Bl.rv + dt * 1.3);
+            E = Bl.end.clone();
+            E.y += Bl.rv * dt;
+            E.x += Math.sin(t * 1.3) * 0.15 * dt;
+            if (E.y > top(E.z) + 0.9) {
+              Bl.g.visible = Bl.ln.visible = false;
+              Bl.on = 0;
+            }
+          }
+          if (K) {
+            Bl.pos.lerp(K, 1 - Math.exp(-dt / 0.07));
+            Bl.vel.set(0, 0, 0);
+            Bl.end.copy(Bl.pos).add(new T2.Vector3(Math.sin(t * 2.2) * 0.05, -0.42, Math.cos(t * 1.7) * 0.02));
+          } else {
+            Bl.end.copy(E);
+            const tk = E.clone().add(new T2.Vector3(Math.sin(t * 1.1) * 0.05, 0.62, Math.cos(t * 0.9) * 0.03)), acc = tk.sub(Bl.pos).multiplyScalar(30).addScaledVector(Bl.vel, -6.5);
+            Bl.vel.addScaledVector(acc, dt);
+            Bl.pos.addScaledVector(Bl.vel, dt);
+            const dv2 = Bl.pos.clone().sub(Bl.end), L = dv2.length();
+            if (L > 0.64) Bl.pos.copy(Bl.end).addScaledVector(dv2, 0.64 / L);
+          }
+          const dv = Bl.pos.clone().sub(Bl.end);
+          Bl.g.position.copy(Bl.pos);
+          Bl.g.quaternion.setFromUnitVectors(up, dv.lengthSq() > 1e-6 ? dv.normalize() : up);
+          const pa = Bl.ln.geometry.attributes.position;
+          for (let i = 0; i < 8; i++) {
+            const u = i / 7, q = Bl.pos.clone().lerp(Bl.end, u);
+            q.x += Math.sin(Math.PI * u) * 0.025;
+            pa.setXYZ(i, q.x, q.y, q.z);
+          }
+          pa.needsUpdate = true;
+        }
+      }
+      {
+        const act = !!(P2 && P2.deco);
+        pp.dT -= dt;
+        if (act && pp.dT <= 0) {
+          const B = pp.deco.find((b) => !b.g.visible);
+          if (B) {
+            pp.dk++;
+            B.side = pp.dk % 2 ? 1 : -1;
+            B.z = -1.1 - Math.random() * 1.1;
+            B.x = 0.55 + Math.random() * 0.3;
+            B.y = 0.35 + Math.random() * 0.4;
+            B.age = 0;
+            B.sp = 0.32 + Math.random() * 0.16;
+            B.ph = Math.random() * 6;
+            B.g.visible = B.ln.visible = true;
+          }
+          pp.dT = 0.9 + Math.random() * 0.6;
+        }
+        for (const B of pp.deco) {
+          if (!B.g.visible) continue;
+          B.y += B.sp * dt;
+          B.age = (B.age || 0) + dt;
+          const ag = Math.min(1, B.age / 0.45);
+          B.g.scale.setScalar(ag < 1 ? ag * ag * (3 - 2 * ag) * 1.08 : 1);
+          const x = B.side * B.x * hw(B.z) + Math.sin(t * 0.7 + B.ph) * 0.12;
+          B.pos.set(x, B.y, B.z);
+          B.g.position.copy(B.pos);
+          B.g.rotation.z = Math.sin(t * 0.9 + B.ph) * 0.12;
+          const pa = B.ln.geometry.attributes.position;
+          for (let i = 0; i < 8; i++) {
+            const u = i / 7;
+            pa.setXYZ(i, x + Math.sin(t * 1.4 + B.ph + u * 3) * 0.03 * u, B.y - u * 0.6, B.z);
+          }
+          pa.needsUpdate = true;
+          if (B.y > top(B.z) + 0.5) B.g.visible = B.ln.visible = false;
+        }
+      }
     },
     // arc (mosoly, pislogás), a szem a nézőre néz, a VRM frissítése (haj, ruha rugói) és az árnyék – minden úton ugyanaz
     tail(R, dt) {
@@ -14788,6 +15602,7 @@ function initTV() {
         B.hips.position.copy(B.hips.parent.worldToLocal(hw));
         B.hips.updateWorldMatrix(false, false);
       }
+      if (tSec > 0 && this.footLock !== false && R.legLen && !noTail) this.legLock(R, J, offX, offZ, R.k, R.base == null ? 0 : R.base, dt, tSec, hZ.clone());
       if (!noTail) this.tail(R, dt);
     },
     /* ===== ÍZÜLETI FORGÁSOKBÓL (a játék új mozgása, 2026-12-04) =====
@@ -14902,73 +15717,8 @@ function initTV() {
       W3("rightLowerLeg", 5);
       W3("leftFoot", 7);
       W3("rightFoot", 8);
-      if (B.leftUpperLeg && B.leftLowerLeg && B.leftFoot && B.rightUpperLeg && B.rightLowerLeg && B.rightFoot && this.footLock !== false) {
-        R.fl = R.fl || { l: {}, r: {} };
-        const fresh = !(tSec - (R.flT || -9) < 0.25);
-        R.flT = tSec;
-        const tgt = (ai, st) => {
-          const y = Math.max(0, J[ai * 3 + 1]), v = L(ai, y), x = J[ai * 3], z = J[ai * 3 + 2];
-          const sp = st.p && !fresh ? Math.hypot(x - st.p[0], z - st.p[1]) / Math.max(dt, 1e-3) : 9;
-          st.p = [x, z];
-          const down = st.a ? y < 0.2 && sp < 0.8 : y < 0.13 && sp < 0.45;
-          if (fresh) {
-            st.a = null;
-            st.r = 0;
-          }
-          if (down) {
-            if (!st.a) st.a = v.clone();
-            else {
-              st.a.y = v.y;
-              if (st.a.distanceTo(v) > 0.12 * R.legLen) st.a.lerp(v, 0.15);
-            }
-            st.r = 1;
-            st.rel = st.a.clone();
-            return st.a.clone();
-          }
-          st.a = null;
-          if (st.r > 0 && st.rel) {
-            st.r = Math.max(0, st.r - dt / 0.15);
-            const e = st.r * st.r * (3 - 2 * st.r);
-            return v.lerp(st.rel, e);
-          }
-          return v;
-        };
-        const TL = R.grp.localToWorld(tgt(15, R.fl.l)), TR = R.grp.localToWorld(tgt(16, R.fl.r));
-        {
-          let drop = 0;
-          for (const [up, lo, ft, Tw] of [["leftUpperLeg", "leftLowerLeg", "leftFoot", TL], ["rightUpperLeg", "rightLowerLeg", "rightFoot", TR]]) {
-            const a = B[up].getWorldPosition(new T2.Vector3()), b = B[lo].getWorldPosition(new T2.Vector3()), c = B[ft].getWorldPosition(new T2.Vector3());
-            const reach = (a.distanceTo(b) + b.distanceTo(c)) * 0.995, hz2 = (Tw.x - a.x) ** 2 + (Tw.z - a.z) ** 2, dy = a.y - Tw.y;
-            if (Math.sqrt(hz2 + dy * dy) > reach && reach * reach > hz2) drop = Math.max(drop, dy - Math.sqrt(reach * reach - hz2));
-          }
-          drop = Math.min(drop, 0.12 * R.legLen * R.grp.scale.y);
-          if (drop > 1e-5) {
-            const hw = B.hips.getWorldPosition(new T2.Vector3());
-            hw.y -= drop;
-            putHips(hw);
-          }
-        }
-        const ang = (u, v) => Math.acos(Math.max(-1, Math.min(1, u.dot(v) / (u.length() * v.length() || 1)))), cl = (x) => Math.max(-1, Math.min(1, x));
-        const ik = (up, lo, ft, Tw) => {
-          const a = B[up].getWorldPosition(new T2.Vector3()), b = B[lo].getWorldPosition(new T2.Vector3()), c = B[ft].getWorldPosition(new T2.Vector3()), qf = B[ft].getWorldQuaternion(new T2.Quaternion());
-          const lab = a.distanceTo(b), lcb = b.distanceTo(c);
-          if (lab < 1e-5 || lcb < 1e-5) return;
-          const lat = Math.max(Math.abs(lab - lcb) + 1e-4, Math.min((lab + lcb) * 0.999, Tw.distanceTo(a))), ab = b.clone().sub(a), cb = c.clone().sub(b);
-          const hip0 = ang(c.clone().sub(a), ab), knee0 = ang(ab.clone().negate(), cb), hip1 = Math.acos(cl((lcb * lcb - lab * lab - lat * lat) / (-2 * lab * lat))), knee1 = Math.acos(cl((lat * lat - lab * lab - lcb * lcb) / (-2 * lab * lcb)));
-          let n = new T2.Vector3().crossVectors(ab, cb);
-          if (n.lengthSq() < 1e-8 * lab * lab * lcb * lcb) n = new T2.Vector3(0, 0, 1).applyQuaternion(g0).cross(ab);
-          if (n.lengthSq() < 1e-12) return;
-          n.normalize();
-          const r0 = new T2.Quaternion().setFromAxisAngle(n, -(hip1 - hip0)), r1 = new T2.Quaternion().setFromAxisAngle(n, knee0 - knee1);
-          const c2 = a.clone().add(ab.clone().applyQuaternion(r0)).add(cb.clone().applyQuaternion(r0).applyQuaternion(r1)), r2 = new T2.Quaternion().setFromUnitVectors(c2.sub(a).normalize(), Tw.clone().sub(a).normalize());
-          const qa = B[up].getWorldQuaternion(new T2.Quaternion()), qb = B[lo].getWorldQuaternion(new T2.Quaternion());
-          setW(up, r2.clone().multiply(r0).multiply(qa));
-          setW(lo, r2.clone().multiply(r1).multiply(r0).multiply(qb));
-          setW(ft, qf);
-        };
-        ik("leftUpperLeg", "leftLowerLeg", "leftFoot", TL);
-        ik("rightUpperLeg", "rightLowerLeg", "rightFoot", TR);
-      } else if (B.leftFoot && B.rightFoot) {
+      if (this.footLock !== false && B.leftFoot && B.rightFoot) this.legLock(R, J, offX, offZ, k2, 0, dt, tSec, new T2.Vector3(0, 0, 1).applyQuaternion(g0));
+      else if (B.leftFoot && B.rightFoot) {
         const lf = B.leftFoot.getWorldPosition(new T2.Vector3()), rf = B.rightFoot.getWorldPosition(new T2.Vector3()), gy = R.grp.position.y, sc = R.grp.scale.y;
         const minF = (Math.min(lf.y, rf.y) - gy) / sc, dy = R.footY + Math.max(0, Math.min(J[46], J[49])) * k2 - minF, hw = B.hips.getWorldPosition(new T2.Vector3());
         hw.y += dy * sc;
@@ -15093,6 +15843,14 @@ function initTV() {
         b.rotation.z = Math.sin(tt * (0.6 + 0.9 * hype) + i * 2.1) * (0.35 + 0.25 * hype);
         b.material.opacity = 0.035 + 0.025 * hype;
       });
+      try {
+        this.propTick(dt, now);
+      } catch (e) {
+        if (!this.propErr) {
+          this.propErr = 1;
+          console.warn("kellék", e);
+        }
+      }
       this.fxStep(dt, now);
       this.rd.render(this.sc, this.cam);
       try {
@@ -15519,8 +16277,22 @@ function initTV() {
   function newTeam(keep) {
     if (!V3D.ok) return;
     if (!keep || !V3D.seed) V3D.seed = Date.now() & 4294967295;
-    V3D.setTeam(V3D.pickTeam(V3D.seed, teamMode)).then(renderTeam);
+    V3D.setTeam(V3D.pickTeam(V3D.seed, teamMode)).then(() => {
+      renderTeam();
+      setTimeout(v3dWarm, 250);
+    });
     renderTeam();
+  }
+  function v3dWarm() {
+    if (run || !V3D.ready()) return;
+    try {
+      V3D.rd.compile(V3D.sc, V3D.cam);
+    } catch (e) {
+    }
+    try {
+      V3D.cardSil([fk3(idlePose(0, null))], SILW, SILH);
+    } catch (e) {
+    }
   }
   function renderTeam() {
     const box = $("#team");
@@ -15799,6 +16571,11 @@ function initTV() {
         R3.show(false);
         V3D.show(true);
         const raw = smoothPose(pos3dRaw(ch, t + SMT), ms);
+        kidProp(ch, t, ms);
+        {
+          const si2 = segIndexAt(ch, t);
+          V3D.trav = !!(si2 >= 0 && ch.segs[si2].m.travel);
+        }
         V3D.rotL = ROT ? rot3dRaw(ch, t + 0.03) : null;
         V3D.rotB = null;
         V3D.draw(raw, 0, W2, H, dpr, ms, null, 0, null);
@@ -16000,6 +16777,7 @@ function initTV() {
     {
       const si = idle ? -1 : segIndexAt(ch, tc);
       V3D.trav = !!(si >= 0 && ch.segs[si].m.travel);
+      kidProp(ch, idle ? null : tP, now);
     }
     if (USEVRM && V3D.ready()) {
       R3.show(false);
@@ -16058,8 +16836,11 @@ function initTV() {
     drawHUD(r, tc, now);
     drawBigPop(now);
     drawX2(now);
-    if (!r.cd && !r.sync && curFree && ch.freeEnd) {
-      const left = (ch.freeEnd - tc) / ch.bd, n = Math.ceil(left);
+    if (!r.cd && !r.sync && curFree) {
+      const si = segIndexAt(ch, tc);
+      let k = si;
+      while (k >= 0 && k < ch.segs.length && ch.segs[k].free) k++;
+      const fe = k < ch.segs.length ? ch.segs[k].start : null, left = fe != null ? (fe - tc) / ch.bd : -1, n = Math.ceil(left);
       cx.save();
       cx.textAlign = "center";
       cx.textBaseline = "middle";
@@ -16072,7 +16853,7 @@ function initTV() {
       cx.fillText("FREESTYLE", fx, H * 0.665);
       cx.fillStyle = "#fff";
       cx.font = `600 ${H * 0.024}px Inter,sans-serif`;
-      cx.fillText(left < 0 ? "Kifutás – szabad tánc, már nem pontozunk" : n <= 8 ? `Érezd a zenét – a koreográfia ${n} ütem múlva indul` : "Érezd a zenét – ezt még nem kell utánozni", fx, H * 0.72, fw * 0.95);
+      cx.fillText(left > 0 && n <= 4 ? `Mozogj szabadon – a koreográfia ${n} ütem múlva folytatódik` : "Mozogj szabadon a zenére – az energiádért kapsz pontot", fx, H * 0.72, fw * 0.95);
       cx.restore();
     }
     if (!r.cd && hypeS > 0.05) {
