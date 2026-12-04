@@ -33,8 +33,11 @@ jobs:
           URL=$(grep -iE 'motion' all_links.txt | grep -iE '\.(zip|tar|tgz|gz)' | head -1)
           [ -z "$URL" ] && URL=$(grep -iE 'fullset|annotation|aist_plusplus' all_links.txt | grep -iE '\.(zip|tar|tgz|gz)' | head -1)
           echo "::notice::letöltés: $URL"
+          echo "::group::méret-ellenőrzés"; curl -sIL "$URL" | grep -iE '^(HTTP|content-length)' || true
+          for U in https://storage.googleapis.com/aist_plusplus_public/20210308/fullset.zip https://storage.googleapis.com/aist_plusplus_public/20210308/motions.zip https://storage.googleapis.com/aist_plusplus_public/20121228/aist_plusplus_final.zip; do echo "$U"; curl -sI "$U" | grep -iE '^(HTTP|content-length)' || true; done; echo "::endgroup::"
           curl -sSL --retry 3 "$URL" -o ann.pkg
           ls -la ann.pkg
+          echo "::notice::zip tartalom: $(unzip -l ann.pkg | tail -1) · pkl: $(unzip -Z1 ann.pkg | grep -c '\.pkl$')"
           mkdir -p ann
           if file ann.pkg | grep -qi zip; then unzip -oq ann.pkg -d ann; else tar -xf ann.pkg -C ann; fi
           find ann -maxdepth 3 -type d | head -30
