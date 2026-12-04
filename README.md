@@ -1,0 +1,1 @@
+AIST++ Dance Motion Dataset (Google LLC), CC BY 4.0 – SMPL poses (axis-angle, float16) + root translation (m), sFM + the game's pro-move source sequences, 30 fps. Missing sequences of the v1.0 motions.zip taken from the EDGE bundle (byte-identical overlap verified).
