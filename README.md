@@ -35,6 +35,22 @@ Böngészős táncjáték TV-re (Android TV-n is), telefonkamerás pontozással 
 7. Indulhat a tánc, vagy előbb a **Lépések begyakorlása** fél tempóban.
 8. A telefon kamerája figyeli a mozgást (max. 2 játékos), a TV pontoz: Perfect / Szuper / Jó / Hoppá.
 
+## Többnyelvű játék – 14 nyelv, automatikus nyelvfelismerés (2026. december 4. késő este)
+- **Nyelvek:** magyar, angol, német, francia, spanyol, olasz, lengyel, cseh, szlovák, szlovén, horvát, szerb (latin betűs), román, ukrán.
+  Az admin és a Tanulás Manager magyar marad.
+- **Felismerés (regisztráció nélkül):** kézzel választott nyelv (megmarad) → a böngésző nyelve → ha a böngésző nyelvei között ott van
+  az ország nyelve (időzónából), az nyer → TV-n az időzóna országa előbb (a TV-böngészők gyakran angolt jeleznek) → angol.
+  `?lang=de` kipróbáláshoz. Nincs IP-alapú helymeghatározás (külső szolgáltatás és hozzájárulás kellene).
+- **Választás:** a telefon fejlécében lenyíló lista, a TV lobbyjában „🌐 Nyelv” gomb. A telefonon választott nyelvet a TV is átveszi;
+  csatlakozáskor a TV a telefon nyelvét veszi fel, ha a TV-n még senki nem választott.
+- **Hogyan működik:** a fordítás a kimeneteken történik (DOM-szövegek és -attribútumok, innerHTML, vászon-feliratok, alert / confirm),
+  így a kód magyar marad; sablonok `{0}` helyőrzővel, mozdulatnév-darabok (`House oldallépés · karkörzés 1 – alap`). Gyorsítótárazva,
+  mérhető lassulás nélkül. Szótárak: `data/i18n/<nyelv>.json` (kb. 135 kB, tömörítve ~40 kB), csak a választott nyelv töltődik le.
+- **Fordítási munkafolyamat:** `tools/i18n/` – kigyűjtés (`extract.js` JS-elemzővel, `build_src.py`, futás közbeni gyűjtés `?i18ncollect`),
+  csomagok (`batches/`), fordítások (`out/<nyelv>/`), ellenőrzés (`check.py`: helyőrzők, HTML-címkék, nagybetűk), szójegyzék (`glossary.md`),
+  szótár-építés: `python3 tools/i18n_build.py`. Szivárgás-keresés: `?i18nleak` + `I18N.leaks()`. 1 516 szöveg nyelvenként.
+- Kereskedelmi indulás előtt érdemes anyanyelvi lektorral átnézetni (főleg a mozdulatneveket).
+
 ## Gyerekmese, élethű torna, egyenletes tempó, pont a szabad részekért (2026. december 4. este)
 - **Kisgyerek = mese a zenére:** a táncosok is gyerekek (Panni, Tomi, Bazsi), a versszakok egy kis történetet mesélnek el sorban:
   két lépés jobbra a **kiskutyához**, leguggolás és simogatás, integetés; ugyanez balra a **cicával**; a cicát **ölbe veszi** és ringatja jobbra-balra,
