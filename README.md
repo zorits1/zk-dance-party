@@ -35,6 +35,24 @@ Böngészős táncjáték TV-re (Android TV-n is), telefonkamerás pontozással 
 7. Indulhat a tánc, vagy előbb a **Lépések begyakorlása** fél tempóban.
 8. A telefon kamerája figyeli a mozgást (max. 2 játékos), a TV pontoz: Perfect / Szuper / Jó / Hoppá.
 
+## Váll, csavarás, felépített koreográfia, vágatlan profi szakaszok (2026. december 4. délután)
+- **Váll:** a kulcscsont a karral együtt mozog, mint az embernél – 45° karemelés fölött emelkedik (fent kb. 30°), előre nyúló karnál előre jön.
+  Így a fej fölé emelt karnál nem lapul össze a deltaizom, nem keskenyedik el a váll. Az új mozgásban ez váltja a felvétel kulcscsont-forgását
+  (a 17 pontból nem mérhető; a férfi figuráknál 20–35°-kal lehúzta a vállat – „lecsúszott váll”). Mérés (Rocketbox férfi, locking): a kar gyökere
+  legfeljebb ~1 cm-rel kerül a nyugalmi helyzet alá (korábban 7 cm-rel).
+- **Felkar-csavarás a régi úton** (Kisgyerek, Dance Central, videóból tanult lépések): a természetes helyzethez képest számoljuk, legfeljebb ±110°,
+  a túlfeszített könyök-irányt csak erős hajlításnál fogadjuk el. Korábban 160–170°-ra is elcsavarodott – ettől tűnt el / vékonyodott el a váll
+  és fordult ki a kéz (a mérésben a legnagyobb csavarás 170° → 121°).
+- **Alkar-csavarás az új úton:** legfeljebb ±45° a felkarhoz képest, a kézfej az alkarral együtt fordul vissza.
+- **Felépített koreográfia** (Junior, Haladó, Senior): minden új mozdulat először „– alap” változatban jön (a lépés teljes, a kar csak 30%-ban mozog
+  a mozdulat átlagos karállása körül), utána teljes egészében; az első refrén „– könnyítve” (50%), a következő már teljes; a versszak a legegyszerűbb
+  mozdulattal kezd, és egyre összetettebb lesz. Az egyszerűsített változat pontjai és pontozási szögkulcsai a forgásokból készülnek – a figura és a
+  pontozás ugyanazt kéri. Profin nincs (ott rögtön a teljes mozdulat), a Kisgyerek szint saját készlete változatlan.
+- **Vágatlan profi szakaszok:** az intro, a híd („Nézd a profit” – az egész csapat), a kifutás és a háttértáncosok egy profi táncos 32 ütemes,
+  vágatlan koreográfiáját táncolják (20 szakasz, 9 stílus, AIST++ szabad koreográfiák). A darabok között nincs átúszás, a mozgás folytonos.
+  Ezek nincsenek pontozva. `data/pro_phrases.json` + `.bin`, készítője `tools/pro_phrases.py`.
+- **Tempó:** a dal tempójához közelebbi felvételek jönnek (szigorúbb illesztés) – kevesebb gyorsítás / lassítás.
+
 ## Élethű mozgás: a profi táncosok ízületi forgásai, talpzárral (2026. december 4.)
 - **Mi változott:** eddig a figura a profi táncos 17 pontjának helyzetéből „rakta össze” a mozgását – a felkar és az alkar csavarását becsülni kellett
   (ettől csavarodott ki a kéz), és a karakter lába más hosszú, mint a táncosé (ettől csúszott a talp). Most mind a 237 profi mozdulathoz megvan a táncos

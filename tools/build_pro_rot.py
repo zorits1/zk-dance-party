@@ -56,9 +56,9 @@ def qpow(q, w):
     return np.concatenate([ax * np.sin(a2)[..., None], np.cos(a2)[..., None]], -1)
 
 
-def rot_window(G, F, st, period, n_kp):
+def rot_window(G, F, st, period, n_kp, beats=8):
     """A pro_moves.window() időpontjaiban a globális forgások (színpad-keret), két szomszédos kép közti gömbi interpolációval."""
-    ts = st + np.arange(8 * PM.SPB + 1) * period / PM.SPB
+    ts = st + np.arange(beats * PM.SPB + 1) * period / PM.SPB
     fi = ts * PM.FPS
     if fi[-1] > min(n_kp, len(G)) - 1.01 or fi[0] < 0: return None
     i0 = np.floor(fi).astype(int); fr = fi - i0
