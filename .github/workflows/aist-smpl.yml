@@ -44,6 +44,24 @@ jobs:
           M=$(dirname "$(find "$PWD/ann" -path '*motions*' -name '*.pkl' -not -path '*__MACOSX*' | head -1)")
           echo "::notice::motions: $M ($(ls "$M" | wc -l) fájl)"
           echo "M_DIR=$M" >> $GITHUB_ENV
+      - name: Hiányzó felvételek (a hivatalos motions.zip csak 411 / 1408 felvételt tartalmaz – lásd google/aistplusplus_dataset#2)
+        run: |
+          cd work
+          n=$(ls "$M_DIR" | grep -c '^g.*\.pkl$' || true)
+          echo "::notice::hivatalos: $n felvétel"
+          if [ "$n" -lt 1300 ]; then
+            # az EDGE (Stanford) csomagja az összes AIST++ mozgásfájlt tartalmazza (az átfedő fájlok bájtra azonosak a hivatalossal – ezt a kimentés ellenőrzi)
+            curl -sSL --retry 3 "https://drive.usercontent.google.com/download?id=1RzqSbSnbMEwLUagV0GThfpm9JJXePGkV&export=download&confirm=t" -o edge.zip || true
+            ls -la edge.zip || true
+            if file edge.zip | grep -qi zip; then
+              mkdir -p edge && unzip -oq edge.zip '*.pkl' -x '*__MACOSX*' -d edge || true
+              echo "::notice::EDGE-csomag: $(find edge -name '*.pkl' | wc -l) pkl"
+              echo "M_DIR=$M_DIR:$PWD/edge" >> $GITHUB_ENV
+              rm -f edge.zip
+            else
+              echo "::warning::az EDGE-csomag nem tölthető le"; head -c 400 edge.zip || true
+            fi
+          fi
       - name: Kimentés
         run: python tools/proto/export_aist_smpl.py "$M_DIR" /tmp/smpl
       - name: Feltöltés az aist-smpl ágra
@@ -52,6 +70,6 @@ jobs:
           git init -q -b aist-smpl
           git config user.name "zk-dance-bot"
           git config user.email "zk-dance-bot@users.noreply.github.com"
-          echo "AIST++ Dance Motion Dataset (Google LLC), CC BY 4.0 – SMPL poses (axis-angle, float16) + root translation (m), sFM + the game's pro-move source sequences, 30 fps." > README.md
+          echo "AIST++ Dance Motion Dataset (Google LLC), CC BY 4.0 – SMPL poses (axis-angle, float16) + root translation (m), sFM + the game's pro-move source sequences, 30 fps. Missing sequences of the v1.0 motions.zip taken from the EDGE bundle (byte-identical overlap verified)." > README.md
           git add -A && git commit -qm "AIST++ SMPL export (próba)"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" aist-smpl
