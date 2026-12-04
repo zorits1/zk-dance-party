@@ -829,6 +829,8 @@ body.ytl-on{overflow:hidden}
       <div class="pteam" id="p-team"></div>
       <div class="lbl2">Háttértáncosok <small>(kikapcsolva gyorsabb, és a fő táncos részletesebb)</small></div>
       <div class="seg full" id="p-backd" style="margin-bottom:10px"><button data-v="0">Ki – csak a fő táncos</button><button data-v="1">Be</button></div>
+      <div class="lbl2">Mozgás <small>(új: a profi táncosok valódi ízületi forgásai, talpzárral)</small></div>
+      <div class="seg full" id="p-rot" style="margin-bottom:10px"><button data-v="1">Új – élethű</button><button data-v="0">Régi</button></div>
       <div class="grid2"><button class="btn alt" data-cmd="team">🔀 Másik csapat</button><button class="btn alt" id="pb-teammode">Csapat típusa</button></div>
       <div class="grid2" style="margin-top:8px"><button class="btn alt" data-cmd="photo">📸 Fotó a figurához</button><button class="btn alt" data-cmd="photoclr" id="b-photoclr">Fotók törlése</button></div></div>
     <div class="card"><h3>Még</h3><div class="grid2">
@@ -5267,6 +5269,49 @@ function loadPro2() {
     }
   });
 }
+let ROT = (() => {
+  if (qs.has("rot")) return qs.get("rot") !== "0";
+  return store.get("zk_rot", true) !== false;
+})(), PROROT = null;
+const RQ_SWAP = [0, 2, 1, 3, 5, 4, 6, 8, 7, 9, 10, 12, 11, 13, 15, 14, 17, 16, 19, 18];
+function loadProRot() {
+  return __async(this, null, function* () {
+    try {
+      const [rj, rb] = yield Promise.all([fetch("data/pro_rot.json", { cache: "no-cache" }), fetch("data/pro_rot.bin", { cache: "no-cache" })]);
+      if (!rj.ok || !rb.ok) return 0;
+      const j = yield rj.json(), I = new Int16Array(yield rb.arrayBuffer()), NJ = j.joints.length, n = j.n, sz = n * NJ * 3;
+      if (NJ !== 20 || I.length < j.moves.length * sz) return 0;
+      const by = new Map(j.moves.map((o, i) => [o.id, { o, off: i * sz }]));
+      let c = 0;
+      for (const m of PRO2RAW) {
+        const e = by.get(m.id);
+        if (!e || m.j3n !== n || e.o.err > 10) continue;
+        const Q = new Float32Array(n * NJ * 4);
+        for (let k = 0; k < n * NJ; k++) {
+          const x = I[e.off + k * 3] / 32767, y = I[e.off + k * 3 + 1] / 32767, z = I[e.off + k * 3 + 2] / 32767;
+          Q[k * 4] = x;
+          Q[k * 4 + 1] = y;
+          Q[k * 4 + 2] = z;
+          Q[k * 4 + 3] = Math.sqrt(Math.max(0, 1 - x * x - y * y - z * z));
+        }
+        for (let t = 1; t < n; t++) for (let q = 0; q < NJ; q++) {
+          const a = ((t - 1) * NJ + q) * 4, b = (t * NJ + q) * 4;
+          if (Q[a] * Q[b] + Q[a + 1] * Q[b + 1] + Q[a + 2] * Q[b + 2] + Q[a + 3] * Q[b + 3] < 0) for (let i = 0; i < 4; i++) Q[b + i] = -Q[b + i];
+        }
+        m.rq = Q;
+        m.rqn = n;
+        m.legS = +e.o.legS || 2.1;
+        c++;
+      }
+      PROROT = { rd: j.rd, n: c };
+      console.info("forgásadat:", c, "profi mozdulat");
+      return c;
+    } catch (e) {
+      console.warn("pro_rot", e);
+      return 0;
+    }
+  });
+}
 function buildPro(a) {
   if (a.level === "kid") {
     const ch = buildPro0(a, false, true);
@@ -6485,6 +6530,7 @@ function initTV() {
         lead: V3D.leadFile || "",
         cmode: CMODE,
         backd: BACKD,
+        rot: ROT,
         custom: !!(curVid && CUSTOM[curVid]),
         lineup: run && run.lineup ? { n: run.lineup.seenN || 0 } : null,
         locked: run && run.locked || 0,
@@ -6798,6 +6844,7 @@ function initTV() {
         rebuild();
         if (state === "ready") showReady();
       }
+      if (n) loadProRot();
     });
     loadPro().then((n) => {
       if (n) {
@@ -7330,6 +7377,12 @@ function initTV() {
             if (state === "ready") showReady();
           }
           toast({ dc: "Koreográfia: Dance Central (alaplépések, taps, forgás)", cur: "Koreográfia: jelenlegi", raw: "Koreográfia: eredeti profi felvétel (változtatás nélkül)", oct23: "Koreográfia: október 23-i motor" }[CMODE]);
+          sendState();
+        }
+        if (d.c === "rot") {
+          ROT = !!d.v;
+          store.set("zk_rot", ROT);
+          toast(ROT ? "Új mozgás: a profi táncosok valódi ízületi forgásai, talpzárral" : "Régi mozgás (pontok alapján)");
           sendState();
         }
         if (d.c === "backd") {
@@ -9756,7 +9809,7 @@ function initTV() {
     const N = m.j3n | 0;
     if (!m.j3 || N < 8) return null;
     const H2 = Math.floor(N / 2);
-    return m._half = Object.assign({}, m, { x3: null, x3n: 0, id: m.id + "_lassu", name: m.name + " (lassan)", len: m.len || 8, j3: m.j3.slice(0, H2 * 51), j3n: H2, k: (m.k || []).filter(([b]) => b < (m.len || 8) / 2).map(([b, p]) => [b * 2, p]), travel: false, calm: 1, _half: null });
+    return m._half = Object.assign({}, m, m.rq && m.rqn === N ? { rq: m.rq.subarray(0, H2 * 80), rqn: H2 } : { rq: null, rqn: 0 }, { x3: null, x3n: 0, id: m.id + "_lassu", name: m.name + " (lassan)", len: m.len || 8, j3: m.j3.slice(0, H2 * 51), j3n: H2, k: (m.k || []).filter(([b]) => b < (m.len || 8) / 2).map(([b, p]) => [b * 2, p]), travel: false, calm: 1, _half: null });
   }
   function calmSet(r, ch, i, tc) {
     const P2 = ch.pal, q = ch.segs[i];
@@ -10696,6 +10749,85 @@ function initTV() {
       }
     }
     return p;
+  }
+  function rqAt(m, lb) {
+    const N = m.rqn, L = m.len, f = (lb % L + L) % L * N / L, j = Math.floor(f), u = f - j, A = m.rq, o = new Float32Array(80);
+    const i0 = (j - 1 + N) % N * 80, i1 = j % N * 80, i2 = (j + 1) % N * 80, i3 = (j + 2) % N * 80, u2 = u * u, u3 = u2 * u;
+    for (let q = 0; q < 80; q += 4) {
+      const a = i0 + q, b = i1 + q, c = i2 + q, d = i3 + q, dt = (x, y) => A[x] * A[y] + A[x + 1] * A[y + 1] + A[x + 2] * A[y + 2] + A[x + 3] * A[y + 3];
+      const s0 = dt(a, b) < 0 ? -1 : 1, s2 = dt(c, b) < 0 ? -1 : 1, s3 = dt(d, c) * s2 < 0 ? -1 : 1;
+      let n = 0;
+      for (let k = 0; k < 4; k++) {
+        const p0 = A[a + k] * s0, p1 = A[b + k], p2 = A[c + k] * s2, p3 = A[d + k] * s3, v = 0.5 * (2 * p1 + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u2 + (-p0 + 3 * p1 - 3 * p2 + p3) * u3);
+        o[q + k] = v;
+        n += v * v;
+      }
+      n = 1 / Math.sqrt(n || 1);
+      for (let k = 0; k < 4; k++) o[q + k] *= n;
+    }
+    return o;
+  }
+  function mirQ(a) {
+    const o = new Float32Array(80);
+    for (let j = 0; j < 20; j++) {
+      const s = RQ_SWAP[j] * 4;
+      o[j * 4] = a[s];
+      o[j * 4 + 1] = -a[s + 1];
+      o[j * 4 + 2] = -a[s + 2];
+      o[j * 4 + 3] = a[s + 3];
+    }
+    return o;
+  }
+  function slerpQ(a, b, w) {
+    const o = new Float32Array(80);
+    for (let q = 0; q < 80; q += 4) {
+      let d = a[q] * b[q] + a[q + 1] * b[q + 1] + a[q + 2] * b[q + 2] + a[q + 3] * b[q + 3], sg = 1;
+      if (d < 0) {
+        d = -d;
+        sg = -1;
+      }
+      let k0 = 1 - w, k1 = w * sg;
+      if (d < 0.9995) {
+        const th = Math.acos(d), si = Math.sin(th);
+        k0 = Math.sin((1 - w) * th) / si;
+        k1 = Math.sin(w * th) / si * sg;
+      }
+      let n = 0;
+      for (let k = 0; k < 4; k++) {
+        o[q + k] = a[q + k] * k0 + b[q + k] * k1;
+        n += o[q + k] * o[q + k];
+      }
+      n = 1 / Math.sqrt(n || 1);
+      for (let k = 0; k < 4; k++) o[q + k] *= n;
+    }
+    return o;
+  }
+  function segRot(ch, s, t) {
+    const m = s.m;
+    if (!m.rq || !m.rqn) return null;
+    const q = rqAt(m, (t - s.start) / s.bd + (s.off || 0));
+    return { q: s.mir ? mirQ(q) : q, w: 1, ls: m.legS || 2.1 };
+  }
+  const mixR = (a, b, w) => !a && !b ? null : !a ? { q: b.q, w: b.w * w, ls: b.ls } : !b ? { q: a.q, w: a.w * (1 - w), ls: a.ls } : { q: slerpQ(a.q, b.q, w), w: a.w + (b.w - a.w) * w, ls: a.ls + (b.ls - a.ls) * w };
+  function rot3dRaw(ch, t) {
+    const S = ch && ch.segs, XF = 1;
+    if (!ROT || !PROROT || !S || !S.length) return null;
+    const i = segIndexAt(ch, t);
+    let p;
+    if (i < 0) {
+      const f = S[0];
+      p = mixR(null, segRot(ch, f, t), smoother(1 - (f.start - t) / (f.bd * 1.5)));
+    } else {
+      const s = S[i], lb = (t - s.start) / s.bd, L = s.m.len;
+      if (lb >= L) p = mixR(segRot(ch, s, t), null, smoother((lb - L) / 1.5));
+      else {
+        p = segRot(ch, s, t);
+        const n = S[i + 1], pr = S[i - 1];
+        if (n && L - lb < XF && contig(s, n)) p = mixR(p, segRot(ch, n, t), smoother((XF - (L - lb)) / (2 * XF)));
+        else if (pr && lb < XF && contig(pr, s)) p = mixR(segRot(ch, pr, t), p, smoother((XF + lb) / (2 * XF)));
+      }
+    }
+    return p && p.w > 2e-3 ? p : null;
   }
   const SKEL0 = { to: 1.55, sh: 0.52, hp: 0.28, ua: 0.95, fa: 0.88, th: 1.15, sn: 1.12 };
   let SKEL = Object.assign({}, SKEL0), skelTarget = Object.assign({}, SKEL0);
@@ -14182,7 +14314,8 @@ function initTV() {
         pts: ["leftUpperArm", "leftLowerArm", "leftHand", "rightUpperArm", "rightLowerArm", "rightHand", "leftUpperLeg", "leftLowerLeg", "leftFoot", "rightUpperLeg", "rightLowerLeg", "rightFoot"].map(wp)
       };
     },
-    pose(R, J, dt, tSec, X) {
+    // fókusz: a felvett táncos vándorlását kiszűrjük (lassú középre húzás), a helyi lépések megmaradnak, de max. ±lim
+    focus(R, J, dt) {
       const hx = (J[33] + J[36]) / 2, hz = (J[35] + J[38]) / 2;
       if (R.ox == null) {
         R.ox = hx;
@@ -14191,7 +14324,39 @@ function initTV() {
       const al = 1 - Math.exp(-dt / 3.5);
       R.ox += (hx - R.ox) * al;
       R.oz += (hz - R.oz) * al;
-      const lim = R.slot < (this.duo ? 2 : 1) ? this.trav ? this.duo ? 1.1 : 1.7 : this.duo ? 0.8 : 1 : this.trav ? 0.6 : 0.3, ex = (v) => Math.sign(v) * Math.max(0, Math.abs(v) - lim), offX = R.ox + ex(hx - R.ox), offZ = R.oz + ex(hz - R.oz) * 1.3;
+      const lim = R.slot < (this.duo ? 2 : 1) ? this.trav ? this.duo ? 1.1 : 1.7 : this.duo ? 0.8 : 1 : this.trav ? 0.6 : 0.3, ex = (v) => Math.sign(v) * Math.max(0, Math.abs(v) - lim);
+      return R._off = [R.ox + ex(hx - R.ox), R.oz + ex(hz - R.oz) * 1.3];
+    },
+    // arc (mosoly, pislogás), a szem a nézőre néz, a VRM frissítése (haj, ruha rugói) és az árnyék – minden úton ugyanaz
+    tail(R, dt) {
+      const T2 = this.T, B = R.B;
+      const em = R.vrm.expressionManager;
+      if (em) {
+        R.blink -= dt;
+        let bl = 0;
+        if (R.blink < 0) {
+          if (R.blink < -0.14) R.blink = 2 + Math.random() * 3;
+          else bl = 1;
+        }
+        try {
+          em.setValue("happy", 0.35);
+          em.setValue("blink", bl);
+        } catch (e) {
+        }
+      }
+      if (R.vrm.lookAt) {
+        R.vrm.lookAt.target = this.cam;
+      }
+      R.vrm.update(dt);
+      if (R.shadow) {
+        const hp = B.hips.getWorldPosition(new T2.Vector3());
+        R.grp.worldToLocal(hp);
+        R.shadow.position.set(hp.x, 2e-3, hp.z);
+        R.shadow.scale.setScalar(1.1);
+      }
+    },
+    pose(R, J, dt, tSec, X, noTail) {
+      const [offX, offZ] = this.focus(R, J, dt);
       const T2 = this.T, V2 = (i) => new T2.Vector3((J[i * 3] - offX) * R.k, J[i * 3 + 1] * R.k, (J[i * 3 + 2] - offZ) * R.k), B = R.B, rest = R.rest, Qw = {}, tmpM = new T2.Matrix4(), qInv = new T2.Quaternion();
       const nrm = (v) => v.normalize(), orth = (v, ax) => v.sub(ax.clone().multiplyScalar(v.dot(ax))).normalize();
       const basisQ = (x, y, z) => new T2.Quaternion().setFromRotationMatrix(tmpM.makeBasis(x, y, z));
@@ -14273,8 +14438,8 @@ function initTV() {
         let th;
         if (th0 == null) th = tgt;
         else {
-          const al2 = 1 - Math.exp(-dt / (isLeg ? 0.06 : 0.045)), mx = 26 * dt;
-          th = th0 + Math.max(-mx, Math.min(mx, (tgt - th0) * al2));
+          const al = 1 - Math.exp(-dt / (isLeg ? 0.06 : 0.045)), mx = 26 * dt;
+          th = th0 + Math.max(-mx, Math.min(mx, (tgt - th0) * al));
         }
         R.th[up1] = th;
         const qtw = new T2.Quaternion().setFromAxisAngle(u, th);
@@ -14340,9 +14505,9 @@ function initTV() {
         foot("rightFoot", 12, 14, 16, -1, X ? 3 : -1);
         if (X) {
           const hand = (n, lo, ei, wi, xo) => {
-            const hx2 = X[xo], hy = X[xo + 1], hz2 = X[xo + 2];
-            if (Math.hypot(hx2, hy, hz2) < 0.5 || !Qw[lo]) return;
-            const l = nrm(V2(wi).sub(V2(ei))), h = new T2.Vector3(hx2, hy, hz2).normalize();
+            const hx = X[xo], hy = X[xo + 1], hz = X[xo + 2];
+            if (Math.hypot(hx, hy, hz) < 0.5 || !Qw[lo]) return;
+            const l = nrm(V2(wi).sub(V2(ei))), h = new T2.Vector3(hx, hy, hz).normalize();
             let a = l.angleTo(h);
             if (a < 0.02) return;
             const ax = new T2.Vector3().crossVectors(l, h);
@@ -14368,30 +14533,187 @@ function initTV() {
         B.hips.position.copy(B.hips.parent.worldToLocal(hw));
         B.hips.updateWorldMatrix(false, false);
       }
-      const em = R.vrm.expressionManager;
-      if (em) {
-        R.blink -= dt;
-        let bl = 0;
-        if (R.blink < 0) {
-          if (R.blink < -0.14) R.blink = 2 + Math.random() * 3;
-          else bl = 1;
+      if (!noTail) this.tail(R, dt);
+    },
+    /* ===== ÍZÜLETI FORGÁSOKBÓL (a játék új mozgása, 2026-12-04) =====
+       F = {q: a 20 SMPL-ízület globális forgása a színpad keretében, w: mennyi jön ebből (0–1, a többi a pont-alapú útból), ls: a forrás lábhossza}.
+       1) A csontok világ-forgása = forrás-forgás × (a forrás és a karakter nyugalmi végtag-irányának különbsége) × a karakter nyugalmi forgása –
+          így a felkar és az alkar csavarása is a táncosé (nincs kitalált csavarás, nincs kicsavarodó kéz).
+       2) A csípő helye a forrásé, a karakter lábhosszára arányosítva (nem a törzsére) – így a talp elérhető, a magasság stimmel.
+       3) TALPZÁR: a láb kétcsontú inverz kinematikával a forrás bokájának (arányosított) helyére kerül; ha a talp a talajon áll és alig mozog,
+          a helye rögzül (nem csúszik), felemeléskor lágyan elenged. Ha a cél nem érhető el, a csípő ereszkedik egy kicsit (nem nyúlik a láb).
+       4) Ha w < 1 (átúszás egy forgásadat nélküli mozdulatba), a pont-alapú póz és ez csontonként gömbi interpolációval keveredik. */
+    BN: ["hips", "spine", "chest", "upperChest", "neck", "head", "leftShoulder", "leftUpperArm", "leftLowerArm", "leftHand", "rightShoulder", "rightUpperArm", "rightLowerArm", "rightHand", "leftUpperLeg", "leftLowerLeg", "leftFoot", "rightUpperLeg", "rightLowerLeg", "rightFoot"],
+    poseQ(R, J, F, dt, tSec, X) {
+      const T2 = this.T, B = R.B, rest = R.rest, w = Math.min(1, F.w);
+      let Pq = null, Pp = null;
+      if (w < 0.999) {
+        this.pose(R, J, dt, tSec, X, true);
+        Pq = {};
+        for (const n of this.BN) if (B[n]) Pq[n] = B[n].getWorldQuaternion(new T2.Quaternion());
+        Pp = B.hips.getWorldPosition(new T2.Vector3());
+      }
+      const [offX, offZ] = Pq ? R._off : this.focus(R, J, dt);
+      if (R.rotK !== "pro") {
+        R.rotK = "pro";
+        const A3 = {};
+        for (const n in PROROT.rd) if (rest[n] && rest[n].d) A3[n] = new T2.Quaternion().setFromUnitVectors(rest[n].d.clone().normalize(), new T2.Vector3(...PROROT.rd[n]));
+        A3.leftHand = A3.leftLowerArm;
+        A3.rightHand = A3.rightLowerArm;
+        R.rotA = A3;
+      }
+      {
+        const q = F.q;
+        if (!R.qS || !(tSec - R.qT < 0.25)) {
+          R.qS = new Float32Array(q);
+        } else {
+          const a = 1 - Math.exp(-dt / 0.03), S = R.qS;
+          for (let i = 0; i < 80; i += 4) {
+            const sg = S[i] * q[i] + S[i + 1] * q[i + 1] + S[i + 2] * q[i + 2] + S[i + 3] * q[i + 3] < 0 ? -1 : 1;
+            let n = 0;
+            for (let k = 0; k < 4; k++) {
+              S[i + k] += (q[i + k] * sg - S[i + k]) * a;
+              n += S[i + k] * S[i + k];
+            }
+            n = 1 / Math.sqrt(n || 1);
+            for (let k = 0; k < 4; k++) S[i + k] *= n;
+          }
         }
-        try {
-          em.setValue("happy", 0.35);
-          em.setValue("blink", bl);
-        } catch (e) {
+        R.qT = tSec;
+      }
+      const Q = R.qS, G = (j) => new T2.Quaternion(Q[j * 4], Q[j * 4 + 1], Q[j * 4 + 2], Q[j * 4 + 3]), A = R.rotA;
+      const setW = (n, q) => {
+        const o = B[n];
+        if (!o) return;
+        const pq = o.parent.getWorldQuaternion(new T2.Quaternion());
+        o.quaternion.copy(pq.invert().multiply(q));
+        o.updateWorldMatrix(false, false);
+      };
+      const W3 = (n, j) => {
+        if (!B[n] || !rest[n]) return;
+        const q = (typeof j === "number" ? G(j) : j).clone();
+        if (A[n]) q.multiply(A[n]);
+        q.multiply(rest[n].q);
+        setW(n, q);
+      };
+      const k2 = R.legLen / Math.max(1, F.ls || 2.1), g0 = G(0), L = (i, y) => new T2.Vector3((J[i * 3] - offX) * k2, R.footY + (y == null ? J[i * 3 + 1] : y) * k2, (J[i * 3 + 2] - offZ) * k2);
+      W3("hips", g0);
+      const putHips = (wp) => {
+        const o = B.hips;
+        o.parent.updateWorldMatrix(true, false);
+        o.position.copy(o.parent.worldToLocal(wp));
+        o.updateWorldMatrix(false, false);
+      };
+      R.grp.updateWorldMatrix(true, false);
+      {
+        const lm = L(11).add(L(12)).multiplyScalar(0.5);
+        putHips(R.grp.localToWorld(lm.add(R.hipsOff.clone().applyQuaternion(g0))));
+      }
+      W3("spine", 3);
+      if (B.upperChest) {
+        W3("chest", 6);
+        W3("upperChest", 9);
+      } else W3("chest", G(6).slerp(G(9), 0.5));
+      W3("neck", 10);
+      W3("head", 13);
+      W3("leftShoulder", 11);
+      W3("rightShoulder", 12);
+      W3("leftUpperArm", 14);
+      W3("rightUpperArm", 15);
+      W3("leftLowerArm", 16);
+      W3("rightLowerArm", 17);
+      W3("leftHand", 18);
+      W3("rightHand", 19);
+      W3("leftUpperLeg", 1);
+      W3("rightUpperLeg", 2);
+      W3("leftLowerLeg", 4);
+      W3("rightLowerLeg", 5);
+      W3("leftFoot", 7);
+      W3("rightFoot", 8);
+      if (B.leftUpperLeg && B.leftLowerLeg && B.leftFoot && B.rightUpperLeg && B.rightLowerLeg && B.rightFoot && this.footLock !== false) {
+        R.fl = R.fl || { l: {}, r: {} };
+        const fresh = !(tSec - (R.flT || -9) < 0.25);
+        R.flT = tSec;
+        const tgt = (ai, st) => {
+          const y = Math.max(0, J[ai * 3 + 1]), v = L(ai, y), x = J[ai * 3], z = J[ai * 3 + 2];
+          const sp = st.p && !fresh ? Math.hypot(x - st.p[0], z - st.p[1]) / Math.max(dt, 1e-3) : 9;
+          st.p = [x, z];
+          const down = st.a ? y < 0.2 && sp < 0.8 : y < 0.13 && sp < 0.45;
+          if (fresh) {
+            st.a = null;
+            st.r = 0;
+          }
+          if (down) {
+            if (!st.a) st.a = v.clone();
+            else {
+              st.a.y = v.y;
+              if (st.a.distanceTo(v) > 0.12 * R.legLen) st.a.lerp(v, 0.15);
+            }
+            st.r = 1;
+            st.rel = st.a.clone();
+            return st.a.clone();
+          }
+          st.a = null;
+          if (st.r > 0 && st.rel) {
+            st.r = Math.max(0, st.r - dt / 0.15);
+            const e = st.r * st.r * (3 - 2 * st.r);
+            return v.lerp(st.rel, e);
+          }
+          return v;
+        };
+        const TL = R.grp.localToWorld(tgt(15, R.fl.l)), TR = R.grp.localToWorld(tgt(16, R.fl.r));
+        {
+          let drop = 0;
+          for (const [up, lo, ft, Tw] of [["leftUpperLeg", "leftLowerLeg", "leftFoot", TL], ["rightUpperLeg", "rightLowerLeg", "rightFoot", TR]]) {
+            const a = B[up].getWorldPosition(new T2.Vector3()), b = B[lo].getWorldPosition(new T2.Vector3()), c = B[ft].getWorldPosition(new T2.Vector3());
+            const reach = (a.distanceTo(b) + b.distanceTo(c)) * 0.995, hz2 = (Tw.x - a.x) ** 2 + (Tw.z - a.z) ** 2, dy = a.y - Tw.y;
+            if (Math.sqrt(hz2 + dy * dy) > reach && reach * reach > hz2) drop = Math.max(drop, dy - Math.sqrt(reach * reach - hz2));
+          }
+          drop = Math.min(drop, 0.12 * R.legLen * R.grp.scale.y);
+          if (drop > 1e-5) {
+            const hw = B.hips.getWorldPosition(new T2.Vector3());
+            hw.y -= drop;
+            putHips(hw);
+          }
         }
+        const ang = (u, v) => Math.acos(Math.max(-1, Math.min(1, u.dot(v) / (u.length() * v.length() || 1)))), cl = (x) => Math.max(-1, Math.min(1, x));
+        const ik = (up, lo, ft, Tw) => {
+          const a = B[up].getWorldPosition(new T2.Vector3()), b = B[lo].getWorldPosition(new T2.Vector3()), c = B[ft].getWorldPosition(new T2.Vector3()), qf = B[ft].getWorldQuaternion(new T2.Quaternion());
+          const lab = a.distanceTo(b), lcb = b.distanceTo(c);
+          if (lab < 1e-5 || lcb < 1e-5) return;
+          const lat = Math.max(Math.abs(lab - lcb) + 1e-4, Math.min((lab + lcb) * 0.999, Tw.distanceTo(a))), ab = b.clone().sub(a), cb = c.clone().sub(b);
+          const hip0 = ang(c.clone().sub(a), ab), knee0 = ang(ab.clone().negate(), cb), hip1 = Math.acos(cl((lcb * lcb - lab * lab - lat * lat) / (-2 * lab * lat))), knee1 = Math.acos(cl((lat * lat - lab * lab - lcb * lcb) / (-2 * lab * lcb)));
+          let n = new T2.Vector3().crossVectors(ab, cb);
+          if (n.lengthSq() < 1e-8 * lab * lab * lcb * lcb) n = new T2.Vector3(0, 0, 1).applyQuaternion(g0).cross(ab);
+          if (n.lengthSq() < 1e-12) return;
+          n.normalize();
+          const r0 = new T2.Quaternion().setFromAxisAngle(n, -(hip1 - hip0)), r1 = new T2.Quaternion().setFromAxisAngle(n, knee0 - knee1);
+          const c2 = a.clone().add(ab.clone().applyQuaternion(r0)).add(cb.clone().applyQuaternion(r0).applyQuaternion(r1)), r2 = new T2.Quaternion().setFromUnitVectors(c2.sub(a).normalize(), Tw.clone().sub(a).normalize());
+          const qa = B[up].getWorldQuaternion(new T2.Quaternion()), qb = B[lo].getWorldQuaternion(new T2.Quaternion());
+          setW(up, r2.clone().multiply(r0).multiply(qa));
+          setW(lo, r2.clone().multiply(r1).multiply(r0).multiply(qb));
+          setW(ft, qf);
+        };
+        ik("leftUpperLeg", "leftLowerLeg", "leftFoot", TL);
+        ik("rightUpperLeg", "rightLowerLeg", "rightFoot", TR);
+      } else if (B.leftFoot && B.rightFoot) {
+        const lf = B.leftFoot.getWorldPosition(new T2.Vector3()), rf = B.rightFoot.getWorldPosition(new T2.Vector3()), gy = R.grp.position.y, sc = R.grp.scale.y;
+        const minF = (Math.min(lf.y, rf.y) - gy) / sc, dy = R.footY + Math.max(0, Math.min(J[46], J[49])) * k2 - minF, hw = B.hips.getWorldPosition(new T2.Vector3());
+        hw.y += dy * sc;
+        putHips(hw);
       }
-      if (R.vrm.lookAt) {
-        R.vrm.lookAt.target = this.cam;
+      if (Pq) {
+        const Rw = {};
+        for (const n of this.BN) if (B[n]) Rw[n] = B[n].getWorldQuaternion(new T2.Quaternion());
+        const hr = B.hips.getWorldPosition(new T2.Vector3());
+        putHips(Pp.clone().lerp(hr, w));
+        for (const n of this.BN) if (Rw[n] && Pq[n]) setW(n, Pq[n].clone().slerp(Rw[n], w));
+        const lf = B.leftFoot.getWorldPosition(new T2.Vector3()), rf = B.rightFoot.getWorldPosition(new T2.Vector3()), gy = R.grp.position.y, sc = R.grp.scale.y, minF = (Math.min(lf.y, rf.y) - gy) / sc;
+        const ank = Math.min(J[46], J[49]), lift = Math.max(0, ank - (R.base == null ? ank : R.base)) * (R.k + (k2 - R.k) * w), dy = R.footY + lift - minF, hw = B.hips.getWorldPosition(new T2.Vector3());
+        hw.y += dy * sc;
+        putHips(hw);
       }
-      R.vrm.update(dt);
-      if (R.shadow) {
-        const hp = B.hips.getWorldPosition(new T2.Vector3());
-        R.grp.worldToLocal(hp);
-        R.shadow.position.set(hp.x, 2e-3, hp.z);
-        R.shadow.scale.setScalar(1.1);
-      }
+      this.tail(R, dt);
     },
     draw(J, pulse, W3, H2, dpr2, now, Jb, hype, X) {
       hype = hype || 0;
@@ -14458,8 +14780,9 @@ function initTV() {
         }
       } else for (const R of this.dancers) {
         try {
-          const ld = R.slot < nLead || !Jb;
-          this.pose(R, ld ? J : Jb, dt, now / 1e3, ld ? X : null);
+          const ld = R.slot < nLead || !Jb, Fq = ld ? this.rotL : Jb ? this.rotB : this.rotL;
+          if (Fq && PROROT && R.legLen) this.poseQ(R, ld ? J : Jb, Fq, dt, now / 1e3, ld ? X : null);
+          else this.pose(R, ld ? J : Jb, dt, now / 1e3, ld ? X : null);
         } catch (e) {
           console.warn(e);
         }
@@ -14961,7 +15284,7 @@ function initTV() {
   }
   loadSkins();
   const SMT = 0.065;
-  let spose = null, spT = 0;
+  let spose = null, spT = 0, GHOLD = false;
   let spB = null, spBT = 0, hypeS = 0, hypeT = 0, curSec = "", curFree = false;
   const okJ = (P2) => {
     if (!P2) return false;
@@ -15192,6 +15515,37 @@ function initTV() {
       return { move: m.name, meanErr: +(e / n).toFixed(3), b64: encodeJ3(R).length };
     },
     v3d: () => V3D,
+    gstep: (t, ms, rot, fl) => {
+      GHOLD = true;
+      const ch = choreo;
+      if (!ch || !V3D.ready()) return null;
+      const was = ROT;
+      ROT = !!rot;
+      V3D.footLock = fl !== false;
+      try {
+        resize();
+        R3.show(false);
+        V3D.show(true);
+        const raw = smoothPose(pos3dRaw(ch, t + SMT), ms);
+        V3D.rotL = ROT ? rot3dRaw(ch, t + 0.03) : null;
+        V3D.rotB = null;
+        V3D.draw(raw, 0, W2, H, dpr, ms, null, 0, null);
+        const r = V3D.probe() || {};
+        r.src = Array.from(pos3dRaw(ch, t)).map((v) => +v.toFixed(4));
+        r.w = V3D.rotL ? +V3D.rotL.w.toFixed(3) : 0;
+        const si = segIndexAt(ch, t);
+        r.mv = si >= 0 ? ch.segs[si].m.id : "";
+        return r;
+      } finally {
+        V3D.rotL = null;
+        ROT = was;
+      }
+    },
+    ghold: (v) => {
+      GHOLD = !!v;
+    },
+    r3raw: (t) => rot3dRaw(choreo, t),
+    prorot: () => PROROT && PROROT.n,
     pop: (r) => {
       const n = performance.now();
       players[0].pop = { r, t: n };
@@ -15257,7 +15611,7 @@ function initTV() {
   }
   function frame() {
     requestAnimationFrame(frame);
-    if (labTick()) return;
+    if (labTick() || GHOLD) return;
     resize();
     cx.clearRect(0, 0, W2, H);
     if (!run) {
@@ -15379,7 +15733,16 @@ function initTV() {
       R3.show(false);
       V3D.show(true);
       V3D.stage = !!SPL.sw;
+      if (ROT && !idle) {
+        try {
+          V3D.rotL = rot3dRaw(ch, tP + 0.03);
+          V3D.rotB = rawB ? rot3dRaw(ch.back, tP + 0.03) : null;
+        } catch (e) {
+          V3D.rotL = V3D.rotB = null;
+        }
+      }
       V3D.draw(raw, pulse, SPL.sw || W2, SPL.sh || H, dpr, now, rawB, hypeS, idle ? null : ext3At(ch, tP + SMT));
+      V3D.rotL = V3D.rotB = null;
     } else if (USE3D && R3.ok) {
       V3D.show(false);
       R3.show(true);
@@ -15881,6 +16244,10 @@ function initPhone() {
     document.querySelectorAll("#p-backd button").forEach((b) => {
       b.classList.toggle("on", b.dataset.v === "1" === !!i.backd);
       b.onclick = () => cmd("backd", b.dataset.v === "1" ? 1 : 0);
+    });
+    document.querySelectorAll("#p-rot button").forEach((b) => {
+      b.classList.toggle("on", b.dataset.v === "1" === (i.rot !== false));
+      b.onclick = () => cmd("rot", b.dataset.v === "1" ? 1 : 0);
     });
     {
       const cm = i.cmode || "dc";
