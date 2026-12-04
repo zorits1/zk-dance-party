@@ -11,7 +11,7 @@ import numpy as np
 
 NAME = re.compile(r'^g[A-Z]{2}_s[A-Z]{2}_c[A-Za-z0-9]+_d\d\d_m[A-Z]{2}\d_ch\d\d$')
 ALLOW = {('numpy.core.multiarray', '_reconstruct'), ('numpy._core.multiarray', '_reconstruct'), ('numpy', 'ndarray'), ('numpy', 'dtype'),
-         ('numpy.core.multiarray', 'scalar'), ('numpy._core.multiarray', 'scalar')}
+         ('numpy.core.multiarray', 'scalar'), ('numpy._core.multiarray', 'scalar'), ('_codecs', 'encode')}
 
 
 class SafeUnpickler(pickle.Unpickler):
