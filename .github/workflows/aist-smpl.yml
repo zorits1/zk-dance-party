@@ -1,0 +1,53 @@
+name: PRÓBA – AIST++ forgásadat (SMPL) kimentése
+
+# Eldobható próba: az AIST++ SMPL-mozgásait (ízületi forgások) a „aist-smpl” adatágra menti, a forgás-alapú lejátszás kipróbálásához.
+# Csak fejlesztői ágon indul (az élő main ágon nem).
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths:
+      - 'tools/proto/export_aist_smpl.py'
+      - '.github/workflows/aist-smpl.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install "numpy<2"
+      - name: AIST++ mozgásadat letöltése
+        run: |
+          mkdir -p work && cd work
+          curl -sSL https://google.github.io/aistplusplus_dataset/download.html -o dl.html
+          grep -oE 'https?://[^"'"'"' <>)]+' dl.html | sort -u > all_links.txt
+          echo "::group::linkek"; grep -iE 'storage|\.zip|\.tar|\.tgz|\.gz' all_links.txt; echo "::endgroup::"
+          URL=$(grep -iE 'motion' all_links.txt | grep -iE '\.(zip|tar|tgz|gz)' | head -1)
+          [ -z "$URL" ] && URL=$(grep -iE 'fullset|annotation|aist_plusplus' all_links.txt | grep -iE '\.(zip|tar|tgz|gz)' | head -1)
+          echo "::notice::letöltés: $URL"
+          curl -sSL --retry 3 "$URL" -o ann.pkg
+          ls -la ann.pkg
+          mkdir -p ann
+          if file ann.pkg | grep -qi zip; then unzip -oq ann.pkg -d ann; else tar -xf ann.pkg -C ann; fi
+          find ann -maxdepth 3 -type d | head -30
+          M=$(dirname "$(find "$PWD/ann" -path '*motions*' -name '*.pkl' -not -path '*__MACOSX*' | head -1)")
+          echo "::notice::motions: $M ($(ls "$M" | wc -l) fájl)"
+          echo "M_DIR=$M" >> $GITHUB_ENV
+      - name: Kimentés
+        run: python tools/proto/export_aist_smpl.py "$M_DIR" /tmp/smpl
+      - name: Feltöltés az aist-smpl ágra
+        run: |
+          cd /tmp/smpl
+          git init -q -b aist-smpl
+          git config user.name "zk-dance-bot"
+          git config user.email "zk-dance-bot@users.noreply.github.com"
+          echo "AIST++ Dance Motion Dataset (Google LLC), CC BY 4.0 – SMPL poses (axis-angle, float16) + root translation (m), sFM only, 30 fps. Próbához." > README.md
+          git add -A && git commit -qm "AIST++ SMPL export (próba)"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" aist-smpl
