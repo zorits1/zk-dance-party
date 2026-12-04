@@ -35,6 +35,24 @@ Böngészős táncjáték TV-re (Android TV-n is), telefonkamerás pontozással 
 7. Indulhat a tánc, vagy előbb a **Lépések begyakorlása** fél tempóban.
 8. A telefon kamerája figyeli a mozgást (max. 2 játékos), a TV pontoz: Perfect / Szuper / Jó / Hoppá.
 
+## Gyerekmese, élethű torna, egyenletes tempó, pont a szabad részekért (2026. december 4. este)
+- **Kisgyerek = mese a zenére:** a táncosok is gyerekek (Panni, Tomi, Bazsi), a versszakok egy kis történetet mesélnek el sorban:
+  két lépés jobbra a **kiskutyához**, leguggolás és simogatás, integetés; ugyanez balra a **cicával**; a cicát **ölbe veszi** és ringatja jobbra-balra,
+  majd leteszi; **lufi** száll le felülről – felugrik és két kézzel elkapja, a zsinórját fogja, a nyolcas végén elengedi; a refrénben **kerget a kutyus**,
+  és nagy kört fut (közben színes lufik szállnak fel a színpad két oldalán), meg a pörgés. A kellékek (kutya, cica, lufi) egyszerű, kerek 3D-s formák
+  (nincs letöltés), és a vezető táncos mozdulatához igazodnak: odaszaladnak, a simogató kéz alá állnak, a táncos kezébe kerülnek. Mozdulatok:
+  `kidpetR`, `kidpetL`, `kidcradle`, `kidballoon`, `kidchase` (MOVES2), kellékek: `V3D.propTick`, állapot: `kidProp()`.
+- **Torna – élethű gyakorlatok:** mind a 17 gyakorlat térben, valódi testtartással készül (ugyanaz a mozdulat-motor, mint a táncoknál, groove nélkül):
+  guggolásnál a csípő hátra megy, a térd előre, a törzs előredől, a kar előre nyúlik; oldalkitörésnél a hátsó láb nyújtott; menetelésnél a térd
+  tényleg felemelkedik; ugrás előtt lendületvétel, érkezéskor fékezés; a talp nem csúszik (talpzár). A régi, szemből rajzolt 2D-s szögek: `?oldtorna`.
+- **Egyenletes tempó:** egy dalon belül a mozdulatok sűrűsége a szinthez és a dal energiájához illő célérték körül marad – a sűrűbb mozdulat karja
+  nyugodtabb (a lépés változatlan); a szabad részek (intro, kifutás, háttértáncosok, profi szakaszok) sem „robbannak be” (Junior intro 1,4 → 0,9).
+- **Pont a szabad részekért is:** az intro, a híd, a kifutás (és a freestyle) alatt az energiádért, intenzitásodért és az ütemre mozgásért kapsz pontot;
+  a felirat: „Mozogj szabadon a zenére – az energiádért kapsz pontot”. Egy dalban több szabad rész is lehet.
+- **Gyorsabb indulás:** dalonként nem töltjük újra a csapatot (figura-betöltés, színezés, shader-fordítás), a kártyák sziluettjei előre elkészülnek,
+  és tánc közben ritkábban frissülnek – az elején nem akad meg a kép.
+- **Felület:** a dal címe tánc közben csak a képernyő tetején látszik (a videó alatti ismétlés eltűnt).
+
 ## Váll, csavarás, felépített koreográfia, vágatlan profi szakaszok (2026. december 4. délután)
 - **Váll:** a kulcscsont a karral együtt mozog, mint az embernél – 45° karemelés fölött emelkedik (fent kb. 30°), előre nyúló karnál előre jön.
   Így a fej fölé emelt karnál nem lapul össze a deltaizom, nem keskenyedik el a váll. Az új mozgásban ez váltja a felvétel kulcscsont-forgását
@@ -50,7 +68,7 @@ Böngészős táncjáték TV-re (Android TV-n is), telefonkamerás pontozással 
   pontozás ugyanazt kéri. Profin nincs (ott rögtön a teljes mozdulat), a Kisgyerek szint saját készlete változatlan.
 - **Vágatlan profi szakaszok:** az intro, a híd („Nézd a profit” – az egész csapat), a kifutás és a háttértáncosok egy profi táncos 32 ütemes,
   vágatlan koreográfiáját táncolják (20 szakasz, 9 stílus, AIST++ szabad koreográfiák). A darabok között nincs átúszás, a mozgás folytonos.
-  Ezek nincsenek pontozva. `data/pro_phrases.json` + `.bin`, készítője `tools/pro_phrases.py`.
+  Ezekért az energiád alapján jár pont (lásd fent). `data/pro_phrases.json` + `.bin`, készítője `tools/pro_phrases.py`.
 - **Tempó:** a dal tempójához közelebbi felvételek jönnek (szigorúbb illesztés) – kevesebb gyorsítás / lassítás.
 
 ## Élethű mozgás: a profi táncosok ízületi forgásai, talpzárral (2026. december 4.)
