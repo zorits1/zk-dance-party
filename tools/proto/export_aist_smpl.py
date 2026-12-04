@@ -7,12 +7,20 @@ import glob, os, pickle, sys
 import numpy as np
 src, out = sys.argv[1], sys.argv[2]
 os.makedirs(out, exist_ok=True)
+# a játék profi mozdulatainak forrás-szekvenciái (sBM is) + minden szabad koreográfia (sFM)
+need = set()
+try:
+    import json
+    need = {m['src'] for m in json.load(open(os.path.join(os.path.dirname(__file__), '..', '..', 'data', 'pro_moves.json')))['moves']}
+except Exception as e:
+    print('pro_moves.json nem olvasható:', e)
+print('profi forrás:', len(need))
 by, info = {}, []
 files = sorted(glob.glob(os.path.join(src, '*.pkl')))
 print('pkl:', len(files))
 for p in files:
     n = os.path.basename(p)[:-4]
-    if n.startswith('._') or '_sFM_' not in n: continue
+    if n.startswith('._') or ('_sFM_' not in n and n not in need): continue
     with open(p, 'rb') as f: d = pickle.load(f)
     if not info: print('kulcsok:', {k: getattr(v, 'shape', v) for k, v in d.items()})
     P = np.asarray(d['smpl_poses'], dtype=np.float32)[::2]
