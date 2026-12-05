@@ -517,3 +517,6 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - Adat: `accounts/<uid>` (csak a tulajdonos + admin olvassa; az e-mail a hírlevélhez itt van), szabályok és tesztek (`tests/rules.test.mjs`) hozzáadva.
 - **Firebase-konzol (egyszeri):** Authentication → Sign-in method: „Email/Password” (és benne az „Email link” opció) + „Google” bekapcsolása; Authentication → Settings → Authorized domains: `zorits1.github.io`; majd a `firebase-rules.json` újraközzététele.
 - Következő: ellenőrzött globális ranglista a fiókhoz kötve (szerveroldali pontszám).
+
+## 2026-12-05 – Kezdőképernyő (TV, telefon nélkül) újrarendezve
+- A csatlakozó-kártya kompakt (bal), a „Táncolj most” dallista széles, kétoszlopos, a címek teljesek (2 sorig törnek, nem „Majk…”); a panel belül görgethető, a lábléc (Toplista / Demó) nem lóg ki. Nyilas navigáció az oszlopszámhoz igazodik. Kis ablakban (<1100 px) egy oszlopba rendeződik. Fejetlen Chrome képernyőképpel ellenőrizve (1846×901, 1280×720).
