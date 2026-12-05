@@ -411,6 +411,17 @@ body.sheet-open{overflow:hidden}
 #studio .st-pipe span.ok{border-color:#22c55e;color:#86efac}#studio .st-pipe span.now{border-color:#EC4899;color:#fff;background:rgba(236,72,153,.25);animation:stp 1.4s ease-in-out infinite}#studio .st-pipe span.bad{border-color:#ef4444;color:#fca5a5}
 @keyframes stp{50%{opacity:.55}}#studio .st-new input,#studio .st-new select,#studio .st-new textarea{width:100%;margin:.25em 0}#studio .st-new textarea{background:rgba(255,255,255,.04);border:1.5px solid var(--line2);color:var(--txt);border-radius:10px;padding:.6em .8em;font:inherit;resize:vertical;min-height:4.2em}#studio .st-new textarea:focus{border-color:var(--cyan);outline:none}#studio #st-all{display:block;width:100%}#studio #st-all[hidden]{display:none}#studio .st-q button{background:none;border:0;font-size:1.25em;color:#3a3a46;cursor:pointer;padding:0 .05em}#studio .st-q button.on{color:#ffd23f}
 #studio .st-item.dropped{opacity:.5}#studio .st-item.okd{border-color:#22c55e}
+/* Manager: fülek – egyszerre egy szakasz látszik */
+#st-tabs{display:flex;gap:.3em;position:sticky;top:-1em;z-index:3;background:rgba(10,12,30,.97);padding:.5em 0;margin:0 -.2em;overflow-x:auto}
+#st-tabs button{flex:1 0 auto;min-height:44px;padding:.4em .8em;border-radius:999px;border:1.5px solid var(--line2);background:transparent;color:var(--mut);font:inherit;font-weight:700;white-space:nowrap}
+#st-tabs button.on{background:#EC4899;border-color:#EC4899;color:#fff}
+#studio [data-t]{display:none}#studio [data-t].stOn{display:block}
+#st-auth{font-size:.9em}#st-auth input{width:100%;margin:.25em 0;min-height:44px}
+@media(max-width:760px){
+  #studio{position:fixed;left:0;right:0;bottom:0;top:auto;width:auto;height:64vh;border-radius:18px 18px 0 0;padding:.8em .9em calc(.8em + env(safe-area-inset-bottom));font-size:16px;z-index:60}
+  #studio[data-tab="rev"]{height:46vh}
+  #studio .btn{min-height:44px;font-size:15px}#studio input,#studio select,#studio textarea{font-size:16px;min-height:44px}
+  #studio .st-b{flex-wrap:wrap}#studio .st-item{padding:.7em}#studio h2{font-size:1.15em;margin-bottom:.2em}}
 #lsheet{z-index:41}#ls-cam{width:100%;height:auto;border-radius:12px;background:#000;border:1.5px solid var(--line2)}
 .lsteps{margin:12px 0 0 18px;color:var(--mut);font-size:14px;line-height:1.45}.lsteps li{margin:4px 0}
 .lsseen{font-weight:800;margin-top:8px}.lsseen.ok{color:var(--grn)}.lsseen.no{color:var(--red)}
@@ -578,6 +589,8 @@ body.ytl-on{overflow:hidden}
 .nogap #studio .st-b>*{margin:calc(.3em / 2) calc(.3em / 2)}
 .nogap #studio .row>*{margin:calc(.5em / 2) calc(.5em / 2)}
 .nogap #studio .st-pipe>*{margin:calc(.3em / 2) calc(.3em / 2)}
+.nogap /* Manager: fülek – egyszerre egy szakasz látszik */
+#st-tabs>*{margin:calc(.3em / 2) calc(.3em / 2)}
 .nogap .ytl>*{margin:calc(18px / 2) calc(18px / 2)}
 .nogap .ytl-s>*{margin:calc(10px / 2) calc(10px / 2)}
 .nogap .qstars>*{margin:calc(2px / 2) calc(2px / 2)}
@@ -9420,6 +9433,7 @@ function initTV() {
     }
   }
   function studioLoad(j, label) {
+    stTabSet("rev");
     let L = [];
     try {
       L = mocapMoves(j);
@@ -9653,6 +9667,34 @@ function initTV() {
   };
   const STY_LBL = { pop: "Pop", hiphop: "Hip-hop", rap: "Rap", house: "House", deephouse: "Deep House", edm: "EDM", techno: "Techno", trap: "Trap", rnb: "R&B", rock: "Rock", metal: "Metal", latin: "Latin", disco: "Disco", funk: "Funk", retro: "Retro", kids: "Gyerekdal" };
   const styLbl = (c) => STY_LBL[c] || c;
+  const ST_TABS = [["new", "➕ Új"], ["prog", "⏳ Folyamat"], ["lib", "📚 Könyvtár"], ["rev", "🎬 Átnézés"], ["more", "⚙️ Egyéb"]];
+  let stTabCur = store.get("zk_sttab", "new");
+  function stTabSet(k) {
+    stTabCur = k;
+    try {
+      store.set("zk_sttab", k);
+    } catch (e) {
+    }
+    const m = $("#studio");
+    if (!m) return;
+    m.dataset.tab = k;
+    m.querySelectorAll("[data-t]").forEach((e) => {
+      e.classList.toggle("stOn", e.dataset.t === k);
+    });
+    const bar = $("#st-tabs");
+    if (bar) bar.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.k === k));
+  }
+  function stTabsInit() {
+    const bar = $("#st-tabs");
+    if (!bar || bar.childElementCount) return;
+    for (const [k, t] of ST_TABS) {
+      const b = mkE("button", "", t);
+      b.dataset.k = k;
+      b.onclick = () => stTabSet(k);
+      bar.append(b);
+    }
+    stTabSet(stTabCur);
+  }
   function studioAuth() {
     const b = $("#st-auth");
     if (!b) return;
@@ -9959,6 +10001,7 @@ Ez nem vonható vissza.`)) return;
         m.sc = m.sc || 0;
         m.tSrc = 0;
       }
+      stTabSet("rev");
       stJobC = id;
       SPEND = L;
       $("#st-src").textContent = `„${String(title || id).slice(0, 60)}” · ${L.length} lépés`;
@@ -9992,16 +10035,17 @@ Ez nem vonható vissza.`)) return;
       pn.innerHTML = `<h2>🎓 Tanulás Manager</h2><div id="st-lock"><p class="phint">Csak adminnak: admin PIN-kód kell.</p><div class="row"><input id="st-pin" type="password" inputmode="numeric" placeholder="PIN"><button class="btn" id="st-pin-b">Belépés</button></div></div>
       <div id="st-main" hidden>
       <div class="st-step" id="st-auth"></div>
-      <div class="st-step st-new"><b>1. Új tanítás – egy videó vagy egy egész lista</b><textarea id="st-url" rows="3" placeholder="YouTube-linkek – soronként egy (akár 30–40), vagy egy lejátszási lista linkje"></textarea><select id="st-sty"></select>
+      <div id="st-tabs"></div>
+      <div class="st-step st-new" data-t="new"><b>1. Új tanítás – egy videó vagy egy egész lista</b><textarea id="st-url" rows="3" placeholder="YouTube-linkek – soronként egy (akár 30–40), vagy egy lejátszási lista linkje"></textarea><select id="st-sty"></select>
         <div class="row"><button class="btn" id="st-go" style="flex:1">☁️ Tanítsd meg mindet</button><label class="btn alt" for="st-up">📁 Saját videó</label><input type="file" id="st-up" accept="video/*" hidden></div>
         <button class="btn alt" id="st-all" hidden></button>
         <div class="phint" id="st-msg">A gomb után a böngésző EGYSZER engedélyt kér a lap felvételére („Megosztás”) – utána a lista magától megy végig: lejátssza, felveszi, feltölti; a felhő megtanulja, és a jó lépések maguktól bekerülnek a játékba. Közben a gépet ne altasd el, a lap maradjon elöl.</div></div>
-      <div class="st-step"><b>2. Folyamatban és kész</b><div class="phint" id="st-alive"></div><div id="st-cj"><div class="phint">Betöltés…</div></div></div>
-      <div class="st-step" id="st-lib"><b>📚 Lépéskönyvtár – minden lépés, forrás és stílus szerint</b><div id="st-libbox"><div class="phint">Betöltés…</div></div></div>
-      <div class="st-step" id="st-rev"><b>3. Átnézés a 3D figurán</b> <small id="st-cnt"></small><div class="phint" id="st-src"></div><p class="phint">A figura egyenként, a saját tempójában táncolja a lépéseket (középen). ★ = osztályzat (1–2 csillag nem kerül a táncba, 4–5 gyakrabban jön), ⛔ = törlés a játékból, 💾 = név mentése.</p><div id="st-list"></div></div>
-      <div class="st-step"><b>🔔 Értesítés a telefonodra, ha kész</b><p class="phint">Telepítsd az ingyenes <b>ntfy</b> appot, nyomd meg a <b>＋</b> gombot, és iratkozz fel erre a témára: <b id="st-topic"></b> – a felhő minden kész tanításról küld egy értesítést (rákoppintva ide jössz).</p>
+      <div class="st-step" data-t="prog"><b>2. Folyamatban és kész</b><div class="phint" id="st-alive"></div><div id="st-cj"><div class="phint">Betöltés…</div></div></div>
+      <div class="st-step" id="st-lib" data-t="lib"><b>📚 Lépéskönyvtár – minden lépés, forrás és stílus szerint</b><div id="st-libbox"><div class="phint">Betöltés…</div></div></div>
+      <div class="st-step" id="st-rev" data-t="rev"><b>3. Átnézés a 3D figurán</b> <small id="st-cnt"></small><div class="phint" id="st-src"></div><p class="phint">A figura egyenként, a saját tempójában táncolja a lépéseket (középen). ★ = osztályzat (1–2 csillag nem kerül a táncba, 4–5 gyakrabban jön), ⛔ = törlés a játékból, 💾 = név mentése.</p><div id="st-list"></div></div>
+      <div class="st-step" data-t="more"><b>🔔 Értesítés a telefonodra, ha kész</b><p class="phint">Telepítsd az ingyenes <b>ntfy</b> appot, nyomd meg a <b>＋</b> gombot, és iratkozz fel erre a témára: <b id="st-topic"></b> – a felhő minden kész tanításról küld egy értesítést (rákoppintva ide jössz).</p>
         <div class="row" style="flex-wrap:wrap"><a class="btn alt" target="_blank" rel="noopener" href="https://apps.apple.com/app/ntfy/id1625396347">iPhone</a><a class="btn alt" target="_blank" rel="noopener" href="https://play.google.com/store/apps/details?id=io.heckel.ntfy">Android</a><button class="btn alt" id="st-ntest">🔔 Próba-értesítés</button></div></div>
-      <details class="st-step"><summary>Profi út: Google Colab + GVHMR (Drive-mappából) és kézi mozgásfájl</summary><div class="st-step"><b>Videók a Drive-ra, aztán egy kattintás</b><p class="phint">Tedd a táncvideókat a Google Drive-on a <b>„cutrug tanulás / 1 - ide tedd a videókat”</b> mappába (a fájlnév elején lehet a stílus, pl. „House - shuffle.mp4”), majd a Colabban: <b>Mindegyik futtatása</b>. A GVHMR 3D mozgáskövető a teljes testmozgást – az oldalra lépést is – kinyeri, ütemre bontja, és az eredmény magától ide érkezik.</p>
+      <details class="st-step" data-t="more"><summary>Profi út: Google Colab + GVHMR (Drive-mappából) és kézi mozgásfájl</summary><div class="st-step"><b>Videók a Drive-ra, aztán egy kattintás</b><p class="phint">Tedd a táncvideókat a Google Drive-on a <b>„cutrug tanulás / 1 - ide tedd a videókat”</b> mappába (a fájlnév elején lehet a stílus, pl. „House - shuffle.mp4”), majd a Colabban: <b>Mindegyik futtatása</b>. A GVHMR 3D mozgáskövető a teljes testmozgást – az oldalra lépést is – kinyeri, ütemre bontja, és az eredmény magától ide érkezik.</p>
         <a class="btn alt" target="_blank" rel="noopener" href="https://drive.google.com/drive/folders/1dQ81eeOR7jdVjrQ-9kKFwomWayZmNp8e">📁 Drive-mappa megnyitása</a>
         <a class="btn" id="st-colab" target="_blank" rel="noopener">▶ Megnyitás a Google Colabban</a>
         <details><summary>Hogyan?</summary><ol class="phint"><li>Colabban: <b>Futtatókörnyezet → Futtatókörnyezet típusa → T4 GPU</b>.</li><li>Első alkalommal ingyenes regisztráció: <b>smpl-x.is.tue.mpg.de</b> (a 3D testmodellhez) – a jegyzetfüzet megkérdezi.</li><li>Tedd a videókat a Drive-mappába (saját vagy engedélyezett felvétel), majd a Colabban <b>Futtatókörnyezet → Mindegyik futtatása</b>.</li><li>Kész: a feldolgozott videók lent, a „Feldolgozott videók” listában jelennek meg.</li></ol></details></div>
@@ -10114,6 +10158,7 @@ Ez nem vonható vissza.`)) return;
       const unlock = () => {
         $("#st-lock").hidden = true;
         $("#st-main").hidden = false;
+        stTabsInit();
         studioAuth();
         studioLib();
         studioRender();
