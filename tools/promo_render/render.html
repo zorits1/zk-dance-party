@@ -55,14 +55,14 @@ function sequence(src,assets,names){const mx=new THREE.AnimationMixer(src);let t
 function seqAt(s,T){const tt=Math.min(T,s.total-.01);for(const p of s.plan){const lt=tt-p.t;if(lt<0||lt>p.dur){p.a.stop();continue}if(!p.a.isRunning())p.a.play();p.a.time=lt;
     const first=p===s.plan[0],last=p===s.plan[s.plan.length-1];p.a.setEffectiveWeight(Math.max(.001,Math.min(1,first?1:lt/.4,last?1:(p.dur-lt)/.4)))}s.mx.update(0)}
 // ---- szereplők
-const BOY=['Breakdance Ready','Breakdance Uprock Var 2','Brooklyn Uprock','Bboy Hip Hop Move','Breakdance Uprock Var 1','Breakdance Freeze Var 2','Breakdance Ending 3'];
+const BOY=['Breakdance Ready','Breakdance Uprock Var 2','Brooklyn Uprock','Bboy Hip Hop Move','Breakdance Uprock Var 1','Breakdance Freeze Var 4','Breakdance Uprock Var 1 End','Breakdance Freeze Var 2','Breakdance Ending 3'];
 const GIRL=['Hip Hop Dancing (5)','Hip Hop Dancing (2)','Hip Hop Dancing (6)'];
 const assets=await loadSrc(BOY.concat(GIRL));
 const mkSrc=n=>{const s=THREE.SkeletonUtils?null:null;const o=assets[n].clone?null:null;return null};
 // minden táncosnak saját forrás-csontváz (a FBX klónja)
 import('three/addons/utils/SkeletonUtils.js').then(()=>{});
 const SU=await import('three/addons/utils/SkeletonUtils.js');
-const boy=await person('Sports_Male_04.glb',-.35,0,0),girl=await person('Female_Adult_12.glb',1.45,-.55,-.3),kid=await person('Male_Child_01.glb',0,0,0);
+const boy=await person('Sports_Male_04.glb',-.35,0,0),girl=await person('Female_Party_01.glb',1.45,-.55,-.3),kid=await person('Male_Child_01.glb',0,0,0);kid.G.scale.setScalar(.72);kid.G.updateMatrixWorld(true);
 const srcB=SU.clone(assets[BOY[0]]),srcG=SU.clone(assets[GIRL[0]]);sc.add(srcB);sc.add(srcG);srcB.visible=srcG.visible=false;
 bind(boy,srcB);bind(girl,srcG);
 const sB=sequence(srcB,assets,BOY),sG=sequence(srcG,assets,GIRL.concat(GIRL));
@@ -75,12 +75,12 @@ function kidPose(t){const P=kid,ph=t*2*Math.PI*2.4,s=Math.sin(ph),c=Math.cos(ph)
   const lean=R([1,0,0],.22);set('Hips',R([0,1,0],.12*s));set('Spine',lean);set('Spine1',lean);set('Spine2',lean.clone().multiply(R([0,1,0],-.18*s)));set('Neck',R([1,0,0],-.05));set('Head',R([1,0,0],-.1));
   for(const[sd,sg]of[['Left',1],['Right',-1]]){const sw=sg*s,kn=Math.max(0,-sg*c)*1.5+.25;
     const th=R([1,0,0],-.75*sw);set(sd+'UpLeg',th);set(sd+'Leg',th.clone().multiply(R([1,0,0],kn)));set(sd+'Foot',th.clone().multiply(R([1,0,0],kn-.35)));set(sd+'ToeBase',th.clone().multiply(R([1,0,0],kn-.35)));
-    const down=R([0,0,1],sg*-1.25),arm=lean.clone().multiply(R([1,0,0],.7*sw)).multiply(down);set(sd+'Shoulder',lean);set(sd+'Arm',arm);const fa=arm.clone().multiply(R([0,1,0],sg*1.3));set(sd+'ForeArm',fa);set(sd+'Hand',fa)}
+    const down=R([0,0,1],sg*-1.25),arm=lean.clone().multiply(R([1,0,0],.7*sw)).multiply(down);set(sd+'Shoulder',lean);set(sd+'Arm',arm);const fa=arm.clone().multiply(R([0,1,0],-sg*1.3));set(sd+'ForeArm',fa);set(sd+'Hand',fa)}
   const hb=P.B.Hips,hp=P.G.localToWorld(P.hipL.clone());hp.y+=Math.abs(s)*.035-.03;hb.position.copy(hb.parent.worldToLocal(hp));hb.updateMatrixWorld(true)}
 // kutya
 const M=(c,r)=>new THREE.MeshStandardMaterial({color:c,roughness:r??.75}),Sp=(r,m,x,y,z,sx,sy,sz)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(r,18,12),m);o.position.set(x||0,y||0,z||0);o.scale.set(sx||1,sy||sx||1,sz||sx||1);return o},
   Cy=(r1,r2,h,m,x,y,z)=>{const g=new THREE.CylinderGeometry(r1,r2,h,10);g.translate(0,-h/2,0);const o=new THREE.Mesh(g,m);o.position.set(x,y,z);return o};
-const dog=new THREE.Group(),db=new THREE.Group();dog.add(db);sc.add(dog);dog.scale.setScalar(1.5);
+const dog=new THREE.Group(),db=new THREE.Group();dog.add(db);sc.add(dog);dog.scale.setScalar(1.0);
 {const fur=M(0xc98d52),dk=M(0x7b4a26),lt=M(0xf4e2c4),bk=M(0x141414,.3),pk=M(0xf08aa6,.6);db.add(Sp(.1,fur,0,.17,0,1,.92,1.6));db.add(Sp(.07,lt,0,.15,.1));
  const head=new THREE.Group();head.position.set(0,.29,.17);db.add(head);head.add(Sp(.085,fur));head.add(Sp(.046,lt,0,-.02,.075,1,.8,1.15));head.add(Sp(.017,bk,0,-.004,.122));head.add(Sp(.03,pk,0,-.05,.085,.8,.3,1));
  for(const s of[-1,1]){head.add(Sp(.013,bk,s*.034,.025,.072));const e=Sp(.042,dk,s*.078,-.01,-.005,.45,1.25,.8);e.rotation.z=s*.35;head.add(e)}
@@ -91,7 +91,7 @@ const onLoop=a=>new V(LOOP.x+LOOP.rx*Math.cos(a),0,LOOP.z+LOOP.rz*Math.sin(a));
 function chase(T){const a=T*OM,ak=a-.95,pd=onLoop(a),pk=onLoop(ak),tan=a2=>{const d=onLoop(a2+.01).sub(onLoop(a2));return Math.atan2(d.x,d.z)};
   dog.position.copy(pd);dog.rotation.y=tan(a);const g=T*2*Math.PI*3.2;db.position.y=Math.abs(Math.sin(g))*.03;dog.legs.forEach((l,i)=>l.rotation.x=Math.sin(g+(i%2?Math.PI:0)+(i>1?.6:0))*.7);dog.tail.rotation.z=Math.sin(T*18)*.5;dog.head.rotation.y=Math.sin(T*3)*.2;
   kid.G.position.copy(pk);kid.G.rotation.y=tan(ak);kid.G.updateMatrixWorld(true);kidPose(T);shK.position.set(pk.x,.006,pk.z);shD.position.set(pd.x,.006,pd.z)}
-const TOTAL=sB.total;window.TOTAL=TOTAL;
+const TOTAL=32;window.TOTAL=TOTAL;
 window.frame=T=>{seqAt(sB,T);apply(boy,srcB);seqAt(sG,T);apply(girl,srcG);chase(T);
   const hb=wp(boy.B.Hips),hg=wp(girl.B.Hips);shB.position.set(hb.x,.006,hb.z);shG.position.set(hg.x,.006,hg.z);
   const a=T/TOTAL*Math.PI*2;cam.position.set(.1+Math.sin(a)*.35,1.2+.06*Math.sin(a*2),5.6+.15*Math.cos(a));cam.lookAt(0,.8,-.45);
