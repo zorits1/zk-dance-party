@@ -50,6 +50,30 @@
               ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 7200"
             }
           }
+        },
+        "plans": {
+          "$k": {
+            ".validate": "newData.hasChildren(['v','s'])",
+            "v": {
+              ".validate": "newData.isNumber()"
+            },
+            "k": {
+              ".validate": "newData.isString() && newData.val().length <= 60"
+            },
+            "at": {
+              ".validate": "newData.isNumber()"
+            },
+            "s": {
+              "$i": {
+                "$j": {
+                  ".validate": "newData.isNumber() || (newData.isString() && newData.val().length <= 60)"
+                }
+              }
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
         }
       }
     },
