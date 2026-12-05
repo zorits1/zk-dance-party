@@ -596,7 +596,7 @@ body.ytl-on{overflow:hidden}
       </div>
       </div>
       <div class="camframe" id="camframe"><div class="kicker">Kamera-keret</div><canvas id="lobcam" width="360" height="460"></canvas><div class="camhint" id="camhint">Állj a kamera elé, tetőtől talpig</div></div>
-      <div class="quick" id="quick"><div class="pvid"><video id="promo" src="promo-386007da.mp4" poster="promo-386007da.jpg" autoplay muted loop playsinline preload="auto" disablepictureinpicture></video></div><div class="qgrid" id="quickgrid" hidden></div></div>
+      <div class="quick" id="quick"><div class="pvid"><video id="promo" src="promo-abced036.mp4" poster="promo-abced036.jpg" autoplay muted loop playsinline preload="auto" disablepictureinpicture></video></div><div class="qgrid" id="quickgrid" hidden></div></div>
       <div class="nowq" id="nowq">
         <div class="kicker">Lejátszási lista</div>
         <div id="songinfo" class="songinfo"></div>
@@ -2867,6 +2867,13 @@ function initTV(){
   // gombok
   /* egyesített indulás: a csatlakozás (QR, kód), a betöltések és a 3D AZONNAL indulnak; a BELÉPÉS gomb már csak a hangot engedélyezi */
   try{if(navigator.getAutoplayPolicy&&navigator.getAutoplayPolicy('mediaelement')==='allowed')setTimeout(()=>{if(!tv.classList.contains('unlocked'))unlockAudio()},50)}catch(e){}   // Edge/Chrome: ha a webhelyre engedélyezted az automatikus lejátszást, egyáltalán nem kell kattintani
+  /* Nyitóoldali bemutató zenével (Cut The Rug intro, Suno): némán indul (a böngésző csak érintés után enged hangot),
+     az első kattintás / OK gomb után szól; csak a váró képernyőn megy, dal közben szünetel. */
+  {let promoSnd=false;const pv=()=>document.getElementById('promo');
+    const unl=()=>{if(promoSnd)return;promoSnd=true;const v=pv();if(v&&lobbyOn()){try{v.muted=false;v.volume=.75;v.play().catch(()=>{v.muted=true;promoSnd=false})}catch(e){}}};
+    const lobbyOn=()=>{const l=document.getElementById('p-lobby');return !!(l&&l.classList.contains('on')&&!l.classList.contains('paired')&&!run)};
+    addEventListener('pointerdown',unl,true);addEventListener('keydown',unl,true);
+    setInterval(()=>{const v=pv();if(!v)return;if(lobbyOn()){if(v.paused)v.play().catch(()=>{});if(promoSnd&&v.muted)v.muted=false}else{if(!v.paused)v.pause();v.muted=true}},400)}
   function unlockAudio(){if(actx)return;try{actx=new(window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}tv.classList.add('unlocked');try{$('#b-load').focus()}catch(e){}}
   let coreDone=false;
   $('#b-enter').onclick=()=>{unlockAudio();enterCore()};$('#b-enter2').onclick=()=>{unlockAudio();enterCore()};
