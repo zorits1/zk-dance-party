@@ -2156,8 +2156,9 @@ function calmArms(m,amp,sig){const J=m.j3,N=m.j3n;if(!J||!N||N<8)return;
   const L=m.len||8,k=[];for(let q=0;q<L*4;q++){const i=Math.round(q*N/(L*4))%N;k.push([q/4,P(anglesFromJ(J.subarray(i*51,i*51+51)))])}m.k=k}
 async function loadPro2(){try{const r=await fetch('data/pro_moves.json',{cache:'no-cache'});if(!r.ok)return 0;const j=await r.json(),K=j.keys||[];
   try{const rm=await fetch('data/mixamo_moves.json',{cache:'no-cache'});if(rm.ok){const jm=await rm.json();if(JSON.stringify(jm.keys)===JSON.stringify(K))j.moves=(j.moves||[]).concat(jm.moves||[])}}catch(e){}   // + Adobe Mixamo mozgásrögzítések (tools/mixamo_*.py)
-  PRO2=(j.moves||[]).map(o=>Object.assign({id:o.id,name:o.n,tip:o.tip||'',kind:o.kind,g:o.g,role:o.role||'',st:o.st,e:o.e,bpm:o.bpm,len:o.len||8,sig:o.sig||1,jump:o.jump||0,trav:o.trav||0,travel:(o.trav||0)>.9,
+  PRO2=(j.moves||[]).map(o=>Object.assign({id:o.id,name:o.n,tip:o.tip||'',kind:o.kind,g:o.g,role:o.role||'',nxId:o.nx||'',st:o.st,e:o.e,bpm:o.bpm,len:o.len||8,sig:o.sig||1,jump:o.jump||0,trav:o.trav||0,travel:(o.trav||0)>.9,
     amp:o.amp,per:o.per,pro2:true,lv:'jhsp',_calm:1,fam:o.g+'_'+String(o.src||o.id).split('_').pop(),k:o.k.map(a=>[a[0],P(Object.fromEntries(K.slice(1).map((f,i)=>[f,a[i+1]])))])},decodeJ3(o.j3)));
+  {const by=new Map(PRO2.map(m=>[m.id,m]));for(const m of PRO2){const x=m.nxId&&by.get(m.nxId);if(x){m.nx=x;x.pv=m}}}   /* 2026-12-05: egy animáció nyolcasai láncot alkotnak (nx/pv) – időrendben, folyamatosan játszódnak */
   PRO2RAW=PRO2.map(m=>Object.assign({},m,{j3:m.j3?m.j3.slice():m.j3,k:m.k.slice()}));   // az eredeti, változatlan mozgásrögzítés (összehasonlításhoz / „Eredeti profi” mód)
   for(const m of PRO2)try{calmArms(m,m.kind==='f'?.8:.72,1.3)}catch(e){}
   return PRO2.length}catch(e){console.warn('pro_moves',e);return 0}}
@@ -2219,11 +2220,15 @@ async function loadProRot(){try{const[rj,rb]=await Promise.all([fetch('data/pro_
   for(const m of PRO2RAW){const e=by.get(m.id);if(!e||m.j3n!==n||e.o.err>10)continue;m.rq=decodeRQ(I,e.off,n,NJ);m.rqn=n;m.legS=+e.o.legS||2.1;c++}
   PROROT={rd:j.rd,n:c};console.info('forgásadat:',c,'profi mozdulat');return c}catch(e){console.warn('pro_rot',e);return 0}}
 function buildPro(a){if(a.level==='kid'){const ch=buildPro0(a,false,true);ch.cmode='kid';return ch}if(CMODE==='dc'){const ch=buildPro0(a,false,true);ch.cmode='dc';return ch}if(CMODE==='raw'&&PRO2RAW.length){const k=PRO2;PRO2=PRO2RAW;try{const ch=buildPro0(a,true);ch.cmode='raw';return ch}finally{PRO2=k}}return buildPro0(a,false)}
+/* TERVVERZIÓ (2026-12-05): ha a dalra 1–2 csillagos „nem ment a zenéhez / ütemhez” visszajelzés érkezik, a dal zárolt terve elavul: a verzió nő,
+   a következő lejátszáskor új terv készül (más véletlen mag, a közben összegyűlt hangtérképpel), és az lesz zárolva. A verzió a terv kulcsában is benne van (…_p<n>),
+   így a Firebase-ből letöltött tervekből minden eszköz ugyanazt a legújabbat látja. */
+function planPv(vid){const r=(typeof lib!=='undefined'&&lib.get(vid))||{};let v=+r.pv||0;for(const k of Object.keys(r.plans||{})){const m=k.match(/_p(\d+)$/);if(m)v=Math.max(v,+m[1])}return v}
 function buildPro0({vid,bpm,t0,duration,energy,level,style,chz},RAW,DC){
   const L=LV[level]||LV.halado,tag=L.tag,p=60/bpm;let code=STY2[normStyle(style)]||'pop';for(const m of PRO2)delete m._nm2;
   const weak=typeof analysis!=='undefined'&&!!analysis&&typeof curVid!=='undefined'&&curVid===vid&&analysis.styleSrc==='alap';
   if(code==='pop'&&bpm>=118&&bpm<=132&&!/gyerek|kids/i.test(style||''))code='house';   // 118–132 BPM-es pop = dance-pop / house: house-táncosok mozdulatai (nem jazz)
-  const R=rng(hashStr(vid+'|'+Math.round(bpm)+'|'+level+'|'+(style||'')+'|v3'));
+  const pv0=planPv(vid),R=rng(hashStr(vid+'|'+Math.round(bpm)+'|'+level+'|'+(style||'')+'|v3'+(pv0?'|p'+pv0:'')));
   const f=bpm>=Math.min(tag==='k'?118:tag==='j'?130:L.ht,142)?2:1,bd=p*f,dbpm=60/bd;   // gyors dalnál fél tempóban táncolunk (juniornál már 130 BPM-től)
   const tfit=m=>{const r=Math.log(dbpm/m.bpm);return Math.exp(-r*r/(2*.07*.07))};   /* 2026-12-04: szigorúbb – a felvétel tempója minél közelebb a dalhoz (kevesebb gyorsítás / lassítás, élőbb mozgás) */   // a mozdulat eredeti tempója közel a dalhoz (nincs lassú–gyors váltakozás)
   /* BELÉPŐ / KILÉPŐ SZEREP (2026-12-05): a role='intro' / 'outro' lépések (breakdance „Ready”, fagyasztás, záró póz) NEM kerülnek a normál készletbe –
@@ -2334,11 +2339,12 @@ function buildPro0({vid,bpm,t0,duration,energy,level,style,chz},RAW,DC){
   const segs=[],bsegs=[];let t=t0,cur='',fi=0,bi=3;
   const push=(m,eights,free2,back)=>{for(let e=0;e<eights;e++){if(t+8*bd>duration-.3)return;const sg={start:t,m,mir:false,bd,sec:cur,free:!!free2,nm:m._nm2};segs.push(sg);
       const bm=back==='same'?m:(backPh&&backPh())||FR[(bi++)%FR.length];bsegs.push({start:t,m:bm,mir:false,bd,sec:cur});t+=8*bd}};
-  const fill=(list,n,pairs,back)=>{if(pro)pairs=true;let k=0;while(n>0){const m=list[k%list.length],c=Math.min(n,pairs?2:1);
+  let chainNx=null;   // egy animáció következő nyolcasa: ha a lista elemének van folytatása, az következik (nem ugrunk egy másik mozdulatra)
+  const fill=(list,n,pairs,back)=>{if(pro)pairs=true;let k=0;chainNx=null;while(n>0){const m=chainNx||list[k%list.length],c=Math.min(n,pairs&&!(m.nx||m.pv)?2:1);const cn=m.nx&&!m.role&&!adminBanned(m.nx.id,code)&&n-c>0&&(teach.includes(m.nx)||free.includes(m.nx))?m.nx:null;
       const ca=calmAmp(m),mc=BU&&m.rq&&!m.phrase?simpleOf(m,ca,'',1.4):m;   // nyugodtabb teljes változat: a kar íve a profié, a gyors cikázás és a túlzás nélkül
       if(BU&&!shown.has(m.id)&&m.j3&&!m.phrase){if(c>=2){push(simpleOf(m,ca*.65,' – alap',1.4),1,false,back);push(mc,c-1,false,back);shown.add(m.id)}
         else{const k1=(seen1.get(m.id)||0)+1;seen1.set(m.id,k1);if(k1===1)push(simpleOf(m,ca*.8,' – könnyítve',1.4),c,false,back);else{push(mc,c,false,back);shown.add(m.id)}}}   // egyesével jövő mozdulat: először könnyítve, a következő alkalommal teljes
-      else push(mc,c,false,back);n-=c;k++}};   // profinál nincs ismétlés: minden nyolcas új mozdulat
+      else push(mc,c,false,back);n-=c;if(cn)chainNx=cn;else{chainNx=null;k++}}};   // profinál nincs ismétlés: minden nyolcas új mozdulat
   const show=(n,back)=>{const nx=phStream();for(let e=0;e<n;e++){const m=nx();push(m||FR[(fi++)%FR.length],1,true,back)}};
   let nCh=0;
   for(const[sec,n]of plan){cur=sec;if(sec==='chorus')nCh++;
@@ -2355,7 +2361,7 @@ function buildPro0({vid,bpm,t0,duration,energy,level,style,chz},RAW,DC){
     else if(sec==='outro'){if(PH.length)show(n,'same');else for(let e=0;e<n;e++)push(FR[(fi++)%FR.length],1,true,'same')}}
   /* BELÉPŐ / KILÉPŐ (2026-12-05): az első nyolcas = belépő (pl. breakdance „Ready” / uprock), az utolsó = kilépő (fagyasztás, záró póz) – a dal stílusához illően,
      dalonként állandóan (külön, saját véletlen-sorozat: a többi választást nem borítja). Kisgyerek és Dance Central módban nincs. */
-  const entryExit=(()=>{const info={in:null,out:null};if(tag==='k'||DC||segs.length<5)return info;const R2=rng(hashStr(vid+'|io'));
+  const entryExit=(()=>{const info={in:null,out:null};if(tag==='k'||DC||segs.length<5)return info;const R2=rng(hashStr(vid+'|io'+(pv0?'|p'+pv0:'')));
     const pick=L=>{const c=L.filter(m=>!adminBanned(m.id,code)&&r2StyleW(m,code)>=.3);if(!c.length)return null;let tot=0;const ws=c.map(m=>{const w=Math.pow(r2StyleW(m,code)+.05,2)*(.3+(tag==='p'||m.e<=2?1:0));return tot+=w,w});let r=R2()*tot;for(let i=0;i<c.length;i++){r-=ws[i];if(r<=0)return c[i]}return c[0]};
     const a=pick(ENTRY),z=pick(EXIT);
     if(a){segs[0].m=a;segs[0].nm=a.name;segs[0].role='intro';segs[0].free=true;if(bsegs[0])bsegs[0].m=a;info.in=a.id}
@@ -2664,7 +2670,7 @@ function initTV(){
   /* ÁLLANDÓ KOREOGRÁFIA (2026-12-05): a dal terve az első összeállításkor elmentődik (lib + Firebase songs/<id>/plans), és onnantól MINDEN lejátszásnál
      ugyanaz marad – nem változik, ha új mozdulat kerül a könyvtárba (korábban a tervező magja a mozdulatkészlet méretétől függött). A kulcs: szint, stílus,
      tempó, első ütem, hossz; ha ezek változnak (pl. újramért ütem), új terv készül. Ha egy mentett mozdulat már nem létezik, friss terv készül. */
-  function planKey(st){return [level,st||'',Math.round((analysis&&analysis.bpm)||0),Math.round(((analysis&&analysis.t0)||0)*50),Math.round(vidDur),'m'+Math.min(3,(((lib.get(curVid)||{}).map)||{}).n||0)].join('_').replace(/[^\w]/g,'_')}
+  function planKey(st){return [level,st||'',Math.round((analysis&&analysis.bpm)||0),Math.round(((analysis&&analysis.t0)||0)*50),Math.round(vidDur),'m'+Math.min(3,(((lib.get(curVid)||{}).map)||{}).n||0)].join('_').replace(/[^\w]/g,'_')+(planPv(curVid)?'_p'+planPv(curVid):'')}
   function lockPlan(ch,st){if(!ch||ch.custom||ch.torna||!curVid||!analysis||!ch.segs||!ch.segs.length||!(vidDur>0)||analysis.t0==null)return;
     const k=planKey(st),rec=lib.get(curVid)||{},pl=(rec.plans||{})[k],code=STY2[normStyle(st)]||'pop',tag=(LV[level]||LV.halado).tag;
     if(pl&&pl.v===1&&Array.isArray(pl.s)&&pl.s.length){
@@ -3556,6 +3562,7 @@ function initTV(){
   function submitRate(){const q=rateReq;if(!q)return;if(!q.stars){closeRate();return}
     const rec={id:q.id,vid:q.vid,code:q.code,level:q.level,stars:q.stars,why:q.why.slice(),moves:q.moves,gen:q.gen,early:q.early,ts:Date.now()};
     try{const L=JSON.parse(localStorage.getItem('zk_ratings')||'[]');L.push(rec);localStorage.setItem('zk_ratings',JSON.stringify(L.slice(-400)))}catch(e){}
+    if(q.stars<=2&&q.why.some(w=>w==='style'||w==='beat')){try{lib.put({id:q.vid,pv:planPv(q.vid)+1});toast('A dal zárolt koreográfiája feloldva – a következő lejátszásnál új készül.')}catch(e){}}   // „nem ment a zenéhez / ütemhez” + 1–2 csillag → új terv
     fbkAdd(rec);{const sv=lib.get(q.vid)||{};lib.put({id:q.vid,rating:Math.round(((sv.rating||0)*(sv.rated||0)+q.stars)/((sv.rated||0)+1)*10)/10,rated:(sv.rated||0)+1})}
     if(fbUrl())fbPost('ratings',{id:q.id,vid:q.vid,code:q.code,level:q.level,stars:q.stars,why:q.why.join(','),moves:q.moves.slice(0,40).join(','),gen:q.gen.join(','),early:q.early,ts:Date.now(),cc:topCC||''}).catch(e=>console.warn('értékelés',e));
     toast(q.stars>=4?'Köszönjük! ⭐ Az ilyen koreográfiák gyakrabban jönnek.':q.why.includes('style')?'Köszönjük – ezek a mozdulatok ehhez a zenéhez kevesebbszer (többszöri jelzés után soha) jönnek.':'Köszönjük a visszajelzést – a koreográfia ebből tanul.');

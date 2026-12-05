@@ -492,3 +492,7 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - Játék: a vicces/latin/retro lépés csak akkor kerül egy dalba, ha a stílus-súlya ≥0,5 (nem szivárog komoly stílusba); `GENRE_BAN` kizárja házból/technóból/hip-hopból. Belépő = a tánc első nyolcasa, kilépő = az utolsó (`buildPro0` → `entryExit`, dalonként állandó, külön véletlen-sorozat, a `lockPlan` tárolja). Kisgyerek és Dance Central módban nincs.
 - Lépéskönyvtár: a sorok mutatják a szerepet (▶ belépő / ⏹ kilépő / 😄 vicces / 💃 latin / 🕺 retro); minden lépés kizárható stílusonként is.
 - Importjelentés: `data/mixamo_report.json` (fájlonként: bekerült-e, miért nem). Összesen +67 lépés, a régi feldolgozás 6 klipjét (Twerk, House, Locking, Snake, Tut, Uprock 1) nem duplikálja.
+
+## 2026-12-05 – Láncolt nyolcasok + terv-feloldás visszajelzésre
+- `tools/mixamo_build.py`: egy animáció MINDEN nyolcasa bekerül, időrendben, `nx` kapcsolattal (nem csak a legjobbak); több ablaknál nincs hurok-simítás, hogy a lánc folyamatos legyen. Játék: `loadPro2` összeköti az `nx`/`pv` láncot, a `fill` a lánc következő darabját játssza (ugyanaz a lejátszási út, mint a vágatlan profi szakaszoknál). Importjelentés: `data/mixamo_report.json`.
+- Terv-verzió (`planPv`): 1–2 csillag + „Nem illett a zenéhez” vagy „Nem volt ütemre / refrén” → a dal `pv` értéke nő, a terv kulcsa `_p<n>` végződést kap, új véletlen magból új terv készül (a közben gyűlt hangtérképpel), és az lesz zárolva. A verzió a Firebase-tervek kulcsából is kiolvasható, így minden eszköz a legújabbat látja.

@@ -88,7 +88,7 @@ def one_window(K, F, st, dur, loop):
     return (PM.loopfix(J) if loop else J[:8 * PM.SPB]), (60.0 / period, yaw)
 
 
-def build_clip(base, K0, rep):
+def build_clip(base, K0, rep, sfx=''):
     hu, g, st, role = CFG[base]
     D = (K0.shape[0] - 1) / 30.0
     items = []
@@ -108,44 +108,42 @@ def build_clip(base, K0, rep):
         F = PM.seq_frame(K[:, :17])
         D2 = (K.shape[0] - 1) / 30.0
         n = max(1, int(round(D2 / 4.6)))
-        Dw = D2 / n                                    # az ablak hossza (mp): az animáció egész számú többszöröse → hurok
-        Dw = min(max(Dw, 3.2), 6.0) * 0.985          # a legutolsó mintának még a felvételen belül kell lennie
-        cands = []
+        Dw = D2 / n                                    # az ablak hossza (mp): az animáció egész számú része
+        Dw = min(max(Dw, 3.2), 6.0) * 0.985
+        # az animáció MINDEN nyolcasa, időrendben (egymás után, nem csak a legjobbak): a játék láncként játssza (nx)
+        starts = []
         t = 0.0
-        while t + Dw <= D2 - 1e-3:
-            J, info = one_window(K, F, t, Dw, True)
-            t += Dw / 2.0 if D2 > 2 * Dw else Dw
+        while t + Dw <= D2 - 1e-3 and len(starts) < 6:
+            starts.append(t); t += Dw
+        loop = len(starts) == 1
+        items = []
+        for t in starts:
+            J, info = one_window(K, F, t, Dw, loop)
             if J is None:
-                rep['skipped'].append('az ablak nem fér a felvételre'); continue
+                rep['skipped'].append('az ablak nem fér a felvételre @%.1fs' % t); continue
             f = PM.features(J[:, :17], info[1])
             if f['glitch'] > 1.6:
-                rep['skipped'].append('remegő követés (glitch %.1f) @%.1fs' % (f['glitch'], t - Dw)); continue
-            sc = f['energy'] + .6 * f['armAmp'] + .4 * f['legAct']
-            cands.append((sc, J, f, info[0], t - Dw / 2.0 if D2 > 2 * Dw else 0.0))
-            if len(cands) > 40:
-                break
-        cands.sort(key=lambda c: -c[0])
-        picked = []
-        for c in cands:
-            if any(abs(c[4] - p[4]) < Dw * .9 for p in picked):
-                continue
-            if any(np.linalg.norm(PM.loopfix(c[1][:, :17])[::12] - PM.loopfix(p[1][:, :17])[::12], axis=-1).mean() < .25 for p in picked):
-                continue
-            picked.append(c)
-            if len(picked) >= (4 if D2 > 14 else 3 if D2 > 7 else 2):
-                break
-        items = [(c[1], c[2], c[3], c[4], i) for i, c in enumerate(picked)]
+                rep['skipped'].append('remegő követés (glitch %.1f) @%.1fs – a lánc itt megszakad' % (f['glitch'], t)); items.append(None); continue
+            items.append((J, f, info[0], t, len(items)))
+        items = [(c[0], c[1], c[2], c[3], i) if c else None for i, c in enumerate(items)]
     out = []
-    for J, f, bpm, t, i in items:
+    prev = None
+    for it in items:
+        if it is None:
+            prev = None; continue
+        J, f, bpm, t, i = it
         J17 = J[:, :17]
         leg, arm = PM.describe(J17, f, 'x')
         e = 1 if f['energy'] < 2.2 else 2 if f['energy'] < 3.4 else 3
         h = hashlib.md5((base + str(i) + role).encode()).hexdigest()[:6]
-        nm = hu if len(items) == 1 else '%s %d' % (hu, i + 1)
-        out.append(dict(id='MX%s%02d' % (h, i), n=nm, tip='%s – Mixamo mozgásrögzítés. Kövesd tükörként!' % hu, kind='m', g=g, st=st, role=role, e=e,
+        mid = 'MX%s%02d%s' % (h, i, sfx)
+        nm = hu if len([x for x in items if x]) == 1 else '%s %d' % (hu, i + 1)
+        out.append(dict(id=mid, n=nm, tip='%s – Mixamo mozgásrögzítés. Kövesd tükörként!' % hu, kind='m', g=g, st=st, role=role, e=e,
                         bpm=round(float(bpm), 2), len=8, sc=round(float(f['energy']), 2), per=round(float(f['armPer']), 2), amp=round(float(f['armAmp']), 2),
                         jump=round(float(f['jump']), 2), trav=round(float(f['travel']), 2), src='mx_' + re.sub(r'[^A-Za-z0-9]', '', base),
                         k=keys_of(J17), j3=PM.enc(J17), j3n=8 * PM.SPB, sig=1))
+        if prev is not None: prev['nx'] = mid
+        prev = out[-1]
     return out
 
 
@@ -171,11 +169,10 @@ def main():
             K = MM.smooth(MM.smpl_to_coco(A))
             if CFG[b][3] == 'main' and K.shape[0] < 20:
                 rep['skipped'].append('túl rövid'); continue
-            ms = build_clip(b, K, rep)
+            ms = build_clip(b, K, rep, '' if fn == b else 'v%d' % (len(seen_base.get(b, [])) + 1))
         except Exception as e:
             rep['skipped'].append('hiba: %s' % e); continue
         for m in ms:
-            m['id'] = m['id'] + ('' if fn == b else 'v%d' % (len(seen_base.get(b, [])) + 1))
             if m['id'] in have_new: continue
             cur['moves'].append(m); have_new.add(m['id']); rep['added'] += 1
         seen_base.setdefault(b, []).append(fn)
