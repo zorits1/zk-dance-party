@@ -5410,6 +5410,11 @@ function applyMeta() {
       if (!m._n0) m._n0 = m.name;
       m.name = o.n;
     }
+    if (o && o.st && typeof o.st === "string") {
+      if (m._st0 == null) m._st0 = m.st;
+      m.st = o.st;
+      m._stm = null;
+    }
   }
 }
 function moveById(id, code, tag) {
@@ -9490,6 +9495,7 @@ function initTV() {
   let cloudSeen = {}, stJobC = null;
   function metaPatch(id, o) {
     return __async(this, null, function* () {
+      if (!needAdmin()) return false;
       try {
         const r = yield fetch(`${fbUrl()}/movemeta/${encodeURIComponent(id)}.json`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(o) });
         if (!r.ok) throw new Error(fbDenied(r.status));
@@ -9504,6 +9510,7 @@ function initTV() {
   }
   function banSet(id, v) {
     return __async(this, null, function* () {
+      if (!needAdmin()) return false;
       try {
         const r = yield fetch(`${fbUrl()}/moveban/${encodeURIComponent(id)}.json`, { method: v ? "PUT" : "DELETE", headers: { "Content-Type": "application/json" }, body: v ? JSON.stringify(v) : void 0 });
         if (!r.ok) throw new Error(fbDenied(r.status));
@@ -9634,6 +9641,297 @@ function initTV() {
       }
     });
   }
+  const isAdminFb = () => {
+    const z = store.get("zk_fba", {}) || {};
+    return !!z.admin;
+  };
+  const mkE = (t, c, x) => {
+    const e = document.createElement(t);
+    if (c) e.className = c;
+    if (x != null) e.textContent = x;
+    return e;
+  };
+  const STY_LBL = { pop: "Pop", hiphop: "Hip-hop", rap: "Rap", house: "House", deephouse: "Deep House", edm: "EDM", techno: "Techno", trap: "Trap", rnb: "R&B", rock: "Rock", metal: "Metal", latin: "Latin", disco: "Disco", funk: "Funk", retro: "Retro", kids: "Gyerekdal" };
+  const styLbl = (c) => STY_LBL[c] || c;
+  function studioAuth() {
+    const b = $("#st-auth");
+    if (!b) return;
+    b.innerHTML = "";
+    if (isAdminFb()) {
+      b.append(mkE("span", "", " ✓ Admin-jogosultság aktív – a mentés, a törlés és a kizárás működik. "));
+      const o = mkE("button", "btn alt", "Kilépés");
+      o.onclick = () => {
+        fbAdminLogout();
+        studioAuth();
+      };
+      b.append(o);
+      return;
+    }
+    b.append(mkE("div", "phint", "⚠️ Ezen az eszközön nincs admin-jogosultság – ezért nem működik a mentés és a törlés. Lépj be egyszer (megmarad):"));
+    const em = mkE("input");
+    em.type = "email";
+    em.placeholder = "Admin e-mail";
+    em.autocomplete = "username";
+    const pw = mkE("input");
+    pw.type = "password";
+    pw.placeholder = "Jelszó";
+    pw.autocomplete = "current-password";
+    const go = mkE("button", "btn", "Belépés"), msg = mkE("div", "phint");
+    go.onclick = () => __async(this, null, function* () {
+      go.disabled = true;
+      msg.textContent = "Belépés…";
+      try {
+        yield fbAdminLogin(em.value.trim(), pw.value);
+        studioAuth();
+        studioLib();
+      } catch (e) {
+        msg.textContent = "Nem sikerült: " + (e.message || e);
+        go.disabled = false;
+      }
+    });
+    pw.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") go.onclick();
+    });
+    b.append(em, pw, go, msg);
+  }
+  const needAdmin = () => {
+    if (isAdminFb()) return true;
+    toast("⚠️ Előbb lépj be adminként (a Manager tetején).");
+    try {
+      $("#st-auth").scrollIntoView({ behavior: "smooth" });
+    } catch (e) {
+    }
+    return false;
+  };
+  const mvSrc = (m) => {
+    const id = String(m.id);
+    return /^MX/.test(id) ? "mx" : /^[PF][A-Z]{2}\d/.test(id) ? "aist" : /^v[\w]{11}/.test(id) ? "vid" : "other";
+  };
+  const mvSty = (m) => String(m.st || "").split(",").map((t) => {
+    const [c, w] = t.split(":");
+    return [(c || "").trim(), +w || 1];
+  }).filter((a) => a[0]).sort((a, b) => b[1] - a[1]);
+  const SRC_LBL = { vid: "🎥 Videóból tanult", aist: "📦 AIST++ (profi felvételek)", mx: "🕺 Mixamo", other: "☁️ Egyéb mentett / importált" };
+  let libSrc = "all", libSty = "", libOpen = {};
+  function studioDelVideo(key, jobId, title) {
+    return __async(this, null, function* () {
+      if (!needAdmin()) return;
+      let ids = [];
+      try {
+        const g = yield fbGet("moves", "shallow=true");
+        ids = Object.keys(g || {}).filter((i) => i.startsWith("v" + key));
+      } catch (e) {
+        toast("Nem érem el az adatbázist: " + (e.message || e));
+        return;
+      }
+      ids = [...new Set(ids.concat(LEARNED.filter((m) => String(m.id).startsWith("v" + key)).map((m) => m.id)))];
+      if (!confirm(`Törlöd a videót és a belőle tanult ${ids.length} lépést?
+„${String(title || key).slice(0, 60)}”
+Ez nem vonható vissza.`)) return;
+      const nul = {};
+      ids.forEach((i) => nul[i] = null);
+      const u = fbUrl(), H2 = { "Content-Type": "application/json" };
+      let ok = true;
+      try {
+        if (ids.length) {
+          const r = yield fetch(`${u}/moves.json`, { method: "PATCH", headers: H2, body: JSON.stringify(nul) });
+          if (!r.ok) throw new Error(fbDenied(r.status));
+        }
+        for (const ep of ["movemeta", "moveban"]) if (ids.length) try {
+          yield fetch(`${u}/${ep}.json`, { method: "PATCH", headers: H2, body: JSON.stringify(nul) });
+        } catch (e) {
+        }
+        if (jobId) try {
+          yield fetch(`${u}/mocap_idx/q_${jobId}.json`, { method: "DELETE" });
+          yield fetch(`${u}/mocap_idx/${jobId}.json`, { method: "DELETE" });
+          yield fetch(`${u}/mocap/${jobId}.json`, { method: "DELETE" });
+        } catch (e) {
+        }
+      } catch (e) {
+        ok = false;
+        toast("Nem sikerült törölni: " + (e.message || e));
+      }
+      if (!ok) return;
+      const gone = new Set(ids);
+      ids.forEach((i) => {
+        delete MOVEBAN[i];
+        delete MOVEMETA[i];
+      });
+      store.set("zk_moveban", MOVEBAN);
+      store.set("zk_movemeta", MOVEMETA);
+      try {
+        const loc = store.get("zk_moves", {});
+        for (const i of ids) delete loc[i];
+        store.set("zk_moves", loc);
+      } catch (e) {
+      }
+      setLearned(LEARNED.filter((m) => !gone.has(m.id)));
+      if (analysis2 && !run) try {
+        rebuild();
+      } catch (e) {
+      }
+      toast(`🗑 Törölve: a videó és ${ids.length} lépése`);
+      studioLib();
+      studioCloud();
+    });
+  }
+  function studioLib() {
+    return __async(this, null, function* () {
+      const box = $("#st-libbox");
+      if (!box) return;
+      try {
+        yield Promise.all([loadMoveBan(), loadAdminData()]);
+      } catch (e) {
+      }
+      let titles = {}, keysAll = null;
+      try {
+        for (const j of yield cloudJobs()) titles[String(j.id).replace(/-/g, "_")] = { id: j.id, t: j.title };
+      } catch (e) {
+      }
+      try {
+        const g = yield fbGet("moves", "shallow=true");
+        keysAll = Object.keys(g || {});
+      } catch (e) {
+      }
+      const seen = /* @__PURE__ */ new Set(), all = [];
+      for (const m of [...PRO2, ...LEARNED]) {
+        const id = String(m.id).replace(/p$/, "");
+        if (seen.has(id)) continue;
+        seen.add(id);
+        all.push(m);
+      }
+      const base = (m) => String(m.id).replace(/p$/, ""), banned = (m) => !!(MOVEBAN[base(m)] && MOVEBAN[base(m)].all), prim = (m) => (mvSty(m)[0] || ["pop"])[0];
+      box.innerHTML = "";
+      const cnt = { vid: 0, aist: 0, mx: 0, other: 0 };
+      for (const m of all) cnt[mvSrc(m)]++;
+      const vidKeys = new Set((keysAll || []).filter((i) => /^v[\w]{11}/.test(i)).map((i) => i.slice(1, 12)));
+      for (const m of all) if (mvSrc(m) === "vid") vidKeys.add(String(m.id).slice(1, 12));
+      box.append(mkE("div", "phint", `${SRC_LBL.vid}: ${keysAll ? keysAll.filter((i) => /^v[\w]{11}/.test(i)).length : cnt.vid} lépés ${vidKeys.size} videóból · ${SRC_LBL.aist}: ${cnt.aist} · ${SRC_LBL.mx}: ${cnt.mx} · ${SRC_LBL.other}: ${cnt.other}. A kizárt lépéseket a játék nem használja.`));
+      const bar = mkE("div", "row");
+      bar.style.flexWrap = "wrap";
+      for (const [k, t] of [["all", "Mind"], ["vid", "🎥 Videóból"], ["aist", "📦 AIST++"], ["mx", "🕺 Mixamo"], ["other", "☁️ Egyéb"]]) {
+        const b = mkE("button", "btn " + (libSrc === k ? "" : "alt"), t);
+        b.onclick = () => {
+          libSrc = k;
+          studioLib();
+        };
+        bar.append(b);
+      }
+      const ss = mkE("select");
+      ss.append(new Option("minden stílus", ""));
+      const used = {};
+      for (const m of all) if (!banned(m)) used[prim(m)] = (used[prim(m)] || 0) + 1;
+      for (const c of Object.keys(used).sort((a, b) => used[b] - used[a])) ss.append(new Option(`${styLbl(c)} (${used[c]})`, c));
+      ss.value = libSty;
+      ss.onchange = () => {
+        libSty = ss.value;
+        studioLib();
+      };
+      bar.append(ss);
+      box.append(bar);
+      const show = all.filter((m) => (libSrc === "all" || mvSrc(m) === libSrc) && (!libSty || mvSty(m).some((a) => a[0] === libSty) && true));
+      const vids = {};
+      for (const m of show) if (mvSrc(m) === "vid") {
+        const k = String(m.id).slice(1, 12);
+        (vids[k] = vids[k] || []).push(m);
+      }
+      for (const k of Object.keys(vids)) {
+        const L = vids[k], ti = titles[k], r = mkE("div", "st-item"), tt = mkE("b", "", ti && ti.t ? String(ti.t).slice(0, 70) : "Videó " + k);
+        const sty = {};
+        for (const m of L) sty[prim(m)] = (sty[prim(m)] || 0) + 1;
+        const q = L.map((m) => (MOVEMETA[base(m)] || {}).q || 0).filter(Boolean), qa = q.length ? (q.reduce((a, b) => a + b, 0) / q.length).toFixed(1) : "–";
+        const total = keysAll ? keysAll.filter((i) => i.startsWith("v" + k)).length : L.length;
+        const sm = mkE("small", "", `${total} lépés · ★ ${qa} · ${Object.entries(sty).map(([c, n]) => styLbl(c) + " ×" + n).join(", ")} · ${L.filter(banned).length} kizárva`);
+        const bb = mkE("div", "st-b");
+        const mk = (t, c, f) => {
+          const b = mkE("button", "btn " + c, t);
+          b.onclick = f;
+          bb.append(b);
+        };
+        mk("▶ Átnézés", "alt", () => reviewCloud(ti ? ti.id : k.replace(/_/g, "-"), ti && ti.t || ""));
+        mk("🗑 Videó törlése a lépéseivel", "alt", () => studioDelVideo(k, ti && ti.id, ti && ti.t));
+        mk(L.every(banned) ? "↺ Mind visszaenged" : "⛔ Mind kizár", "alt", () => __async(this, null, function* () {
+          if (!needAdmin()) return;
+          const to = !L.every(banned);
+          for (const m of L) yield banSet(base(m), to ? { all: true } : null);
+          studioLib();
+        }));
+        r.append(tt, sm, bb);
+        box.append(r);
+      }
+      const rest = show.filter((m) => mvSrc(m) !== "vid"), grp = {};
+      for (const m of rest) (grp[prim(m)] = grp[prim(m)] || []).push(m);
+      for (const c of Object.keys(grp).sort((a, b) => grp[b].length - grp[a].length)) {
+        const L = grp[c], d = document.createElement("details");
+        d.open = !!libOpen[c];
+        d.ontoggle = () => {
+          libOpen[c] = d.open;
+        };
+        const sm = mkE("summary", "", `${styLbl(c)} – ${L.length} lépés (${L.filter(banned).length} kizárva)`);
+        d.append(sm);
+        for (const m of L.slice(0, 120)) {
+          const r = mkE("div", "st-item" + (banned(m) ? " dropped" : "")), tt = mkE("b", "", String(m.name || m.id).slice(0, 60));
+          const sty = mvSty(m), ban = MOVEBAN[base(m)] || {};
+          const sm2 = mkE("small", "", `${SRC_LBL[mvSrc(m)]} · energia ${"●".repeat(Math.max(1, Math.min(3, +m.e || 1)))} · `);
+          for (const [cc, w] of sty) {
+            const chip = mkE("button", "btn alt", (ban.codes && ban.codes[cc] ? "✕ " : "") + styLbl(cc) + (w > 1 ? " " + w : ""));
+            chip.style.cssText = "min-height:28px;padding:2px 8px;font-size:.8em;margin:2px";
+            chip.title = "Ebből a stílusból kizárja / visszaengedi ezt a lépést";
+            chip.onclick = () => __async(this, null, function* () {
+              if (!needAdmin()) return;
+              const codes = Object.assign({}, ban.codes || {});
+              if (codes[cc]) delete codes[cc];
+              else codes[cc] = true;
+              const nb = Object.assign({}, ban, { codes });
+              if (!Object.keys(codes).length) delete nb.codes;
+              const v = nb.all || nb.codes ? nb : null;
+              if (yield banSet(base(m), v)) studioLib();
+            });
+            sm2.append(chip);
+          }
+          const sel = mkE("select");
+          sel.append(new Option("→ átsorol…", ""));
+          for (const x of Object.keys(STY_LBL)) sel.append(new Option(STY_LBL[x], x));
+          sel.onchange = () => __async(this, null, function* () {
+            if (!sel.value || !needAdmin()) {
+              sel.value = "";
+              return;
+            }
+            const st = mvSrc(m) === "other" || mvSrc(m) === "vid" ? sel.value : sel.value + ":5";
+            if (yield metaPatch(base(m), { n: (MOVEMETA[base(m)] || {}).n || m.name, st })) {
+              m.st = st;
+              m._stm = null;
+              toast("✓ Átsorolva: " + styLbl(sel.value));
+              studioLib();
+            }
+          });
+          const bb = mkE("div", "st-b");
+          const mk = (t, cl, f) => {
+            const b = mkE("button", "btn " + cl, t);
+            b.onclick = f;
+            bb.append(b);
+          };
+          mk("▶", "alt", () => {
+            try {
+              LPEND = [m];
+              startReview(m.id);
+            } catch (e) {
+              toast("Nem játszható le");
+            }
+          });
+          mk(banned(m) ? "↺ Visszaenged" : "⛔ Kizár", "alt", () => __async(this, null, function* () {
+            if (!needAdmin()) return;
+            if (yield banSet(base(m), banned(m) ? null : Object.assign({}, ban, { all: true }))) studioLib();
+          }));
+          r.append(tt, sm2, sel, bb);
+          d.append(r);
+        }
+        if (L.length > 120) d.append(mkE("div", "phint", "… további " + (L.length - 120) + " lépés (szűrj stílusra vagy forrásra)"));
+        box.append(d);
+      }
+      if (!show.length) box.append(mkE("div", "phint", "Nincs a szűrésnek megfelelő lépés."));
+    });
+  }
   function reviewCloud(id, title) {
     return __async(this, null, function* () {
       const k = id.replace(/-/g, "_");
@@ -9693,11 +9991,13 @@ function initTV() {
       pn.id = "studio";
       pn.innerHTML = `<h2>🎓 Tanulás Manager</h2><div id="st-lock"><p class="phint">Csak adminnak: admin PIN-kód kell.</p><div class="row"><input id="st-pin" type="password" inputmode="numeric" placeholder="PIN"><button class="btn" id="st-pin-b">Belépés</button></div></div>
       <div id="st-main" hidden>
+      <div class="st-step" id="st-auth"></div>
       <div class="st-step st-new"><b>1. Új tanítás – egy videó vagy egy egész lista</b><textarea id="st-url" rows="3" placeholder="YouTube-linkek – soronként egy (akár 30–40), vagy egy lejátszási lista linkje"></textarea><select id="st-sty"></select>
         <div class="row"><button class="btn" id="st-go" style="flex:1">☁️ Tanítsd meg mindet</button><label class="btn alt" for="st-up">📁 Saját videó</label><input type="file" id="st-up" accept="video/*" hidden></div>
         <button class="btn alt" id="st-all" hidden></button>
         <div class="phint" id="st-msg">A gomb után a böngésző EGYSZER engedélyt kér a lap felvételére („Megosztás”) – utána a lista magától megy végig: lejátssza, felveszi, feltölti; a felhő megtanulja, és a jó lépések maguktól bekerülnek a játékba. Közben a gépet ne altasd el, a lap maradjon elöl.</div></div>
       <div class="st-step"><b>2. Folyamatban és kész</b><div class="phint" id="st-alive"></div><div id="st-cj"><div class="phint">Betöltés…</div></div></div>
+      <div class="st-step" id="st-lib"><b>📚 Lépéskönyvtár – minden lépés, forrás és stílus szerint</b><div id="st-libbox"><div class="phint">Betöltés…</div></div></div>
       <div class="st-step" id="st-rev"><b>3. Átnézés a 3D figurán</b> <small id="st-cnt"></small><div class="phint" id="st-src"></div><p class="phint">A figura egyenként, a saját tempójában táncolja a lépéseket (középen). ★ = osztályzat (1–2 csillag nem kerül a táncba, 4–5 gyakrabban jön), ⛔ = törlés a játékból, 💾 = név mentése.</p><div id="st-list"></div></div>
       <div class="st-step"><b>🔔 Értesítés a telefonodra, ha kész</b><p class="phint">Telepítsd az ingyenes <b>ntfy</b> appot, nyomd meg a <b>＋</b> gombot, és iratkozz fel erre a témára: <b id="st-topic"></b> – a felhő minden kész tanításról küld egy értesítést (rákoppintva ide jössz).</p>
         <div class="row" style="flex-wrap:wrap"><a class="btn alt" target="_blank" rel="noopener" href="https://apps.apple.com/app/ntfy/id1625396347">iPhone</a><a class="btn alt" target="_blank" rel="noopener" href="https://play.google.com/store/apps/details?id=io.heckel.ntfy">Android</a><button class="btn alt" id="st-ntest">🔔 Próba-értesítés</button></div></div>
@@ -9814,6 +10114,8 @@ function initTV() {
       const unlock = () => {
         $("#st-lock").hidden = true;
         $("#st-main").hidden = false;
+        studioAuth();
+        studioLib();
         studioRender();
         studioJobs();
         studioCloud();
