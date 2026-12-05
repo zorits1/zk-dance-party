@@ -345,28 +345,10 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:12px}
 #acct-modal{position:fixed;inset:0;background:rgba(5,5,5,.78);display:none;align-items:center;justify-content:center;z-index:10000;padding:3vh 3vw}#acct-modal.on{display:flex}
 .acct-box{position:relative;background:var(--panel,#111);border:1.5px solid var(--pink,#EC4899);border-radius:18px;padding:1.4em 1.6em;width:min(480px,94vw);max-height:92vh;overflow:auto;font-size:16px}
 .acct-box h3{margin:0 0 .6em}.acct-box input[type=email],.acct-box input:not([type]){width:100%;padding:.7em;border-radius:10px;border:1.5px solid var(--line2,#333);background:#0a0a14;color:#fff;font-size:1em}.acct-x{position:absolute;right:.6em;top:.5em;background:none;border:0;color:#fff;font-size:1.3em;cursor:pointer}
-#quick #quickgrid,#quick .hint,#quick .kicker{display:none!important}
-/* ===== NYITÓOLDAL (2026-12-05): teljes képes bemutatóvideó jobbról, bal oldalt cím + csatlakozás ===== */
-#p-lobby:not(.paired) .quick{position:static;padding:0;background:none;border:0;box-shadow:none;max-width:none}
-#p-lobby:not(.paired) .pvid{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;
-  -webkit-mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.15) 26%,#000 46%);mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.15) 26%,#000 46%)}
-#p-lobby:not(.paired) #promo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:62% 50%}
-#p-lobby:not(.paired) .pvid::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,#050505 0%,rgba(5,5,5,.85) 15%,transparent 32%,transparent 75%,rgba(5,5,5,.9) 100%)}
-#p-lobby:not(.paired) .tvtop,#p-lobby:not(.paired) .lefthero,#p-lobby:not(.paired) .tvfoot,#p-lobby:not(.paired) .enterbar{position:relative;z-index:1}
-#p-lobby:not(.paired) .lobbyhero{position:static}
-#p-lobby:not(.paired) .tvfoot .fact{visibility:hidden}
-#p-lobby.hasquick:not(.paired) .lobbyhero{display:flex;align-items:center;justify-content:flex-start;padding:0 0 0 1vw}
-.lefthero{display:flex;flex-direction:column;gap:2vh;width:min(39vw,680px)}
-.pitch .pk{font:700 clamp(11px,.85vw,15px)/1 Inter,sans-serif;letter-spacing:.34em;text-transform:uppercase;color:rgba(255,255,255,.55);margin-bottom:1.1em}
-.pitch h1{margin:0;font:800 clamp(24px,2.9vw,54px)/1.05 Inter,system-ui,sans-serif;color:#fff;letter-spacing:-.025em}
-.pitch h1 em{font-style:normal;background:linear-gradient(90deg,#EC4899 10%,#F59E0B);-webkit-background-clip:text;background-clip:text;color:transparent}
-.pitch p{margin:.7em 0 0;color:rgba(255,255,255,.78);font-size:clamp(12px,1vw,19px);line-height:1.5;max-width:34em}
-.pchips{display:flex;flex-wrap:wrap;gap:.45em;margin-top:.9em}.pchips span{font:600 clamp(11px,.8vw,15px)/1 Inter,sans-serif;color:rgba(255,255,255,.9);padding:.55em .85em;border-radius:6px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.04)}
-#p-lobby.hasquick:not(.paired) .join{background:rgba(10,8,18,.62);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:1.1em 1.4em;gap:1.4em;align-self:flex-start}
-#p-lobby.hasquick:not(.paired) .join .kicker{color:#EC4899}
-#p-lobby.paired .pitch,#p-lobby.paired .pchips{display:none}
-#p-lobby.paired .lefthero{display:contents}
-#p-lobby:not(.paired) .tvlogo{mix-blend-mode:screen}
+/* nyitóoldal: a dallista helyén a bemutatóvideó (a kártya kerete marad) */
+#p-lobby .quick .pvid{width:100%;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#07040f}
+#p-lobby .quick #promo{width:100%;height:100%;object-fit:cover;display:block}
+#p-lobby.hasquick:not(.paired) .quick{justify-content:center}
 /* ===== TELEFON ===== */
 .phone{padding-bottom:30px}
 .ph-head{position:sticky;top:0;z-index:5;background:#050505;padding:6px 0;margin:-6px 0 8px}
@@ -583,20 +565,17 @@ body.ytl-on{overflow:hidden}
     <div class="tvtop"><img class="logoimg tvlogo" src="logo-sm.jpg" alt="Cut The Rug" width="560" height="402">
       <div class="pills"><span class="pill"><span class="dot" id="dot-phone"></span><span id="t-phone">Nincs telefon</span></span><span class="pill"><span class="dot" id="dot-cam"></span><span id="t-cam">Kamera + mikrofon</span></span></div></div>
     <div class="lobbyhero">
-      <div class="lefthero"><div class="pitch"><div class="pk">Cut The Rug · Dance Party</div><h1>Táncolj a kedvenc dalodra – <em>profi lépésekkel.</em></h1><p>Válassz bármelyik dalt a YouTube-ról: a játék megtanítja hozzá a lépéseket, a telefonod kamerája pedig figyeli, mennyire sikerül. Egyedül, párban vagy az egész családdal.</p>
-        <div class="pchips"><span>Bármelyik YouTube-dal</span><span>Valódi táncosok mozdulatai</span><span>Kontroller nélkül</span><span>Ranglista</span></div></div>
       <div class="join" id="joinbox">
         <div id="qr"></div>
         <div class="joincol">
           <div class="kicker">Csatlakoztasd a telefonod</div>
           <div class="code" id="code">····</div>
           <small class="mut" id="joinurl"></small>
-          <ol class="steps"><li>Olvasd be a QR-kódot</li><li>Tedd le a telefont a TV elé, <b>kamerával feléd</b></li><li>Válassz dalt, és indulhat a tánc</li></ol>
+          <ol class="steps"><li>Olvasd be a QR-kódot a telefonnal</li><li>A telefonon: <b>Kamera indítása</b></li><li>Válassz dalt – a többit a telefon intézi</li></ol>
         </div>
       </div>
-      </div>
       <div class="camframe" id="camframe"><div class="kicker">Kamera-keret</div><canvas id="lobcam" width="360" height="460"></canvas><div class="camhint" id="camhint">Állj a kamera elé, tetőtől talpig</div></div>
-      <div class="quick" id="quick"><div class="pvid"><video id="promo" src="promo-a5fe1489.mp4" poster="promo-a5fe1489.jpg" autoplay muted loop playsinline preload="auto" disablepictureinpicture></video></div><div class="qgrid" id="quickgrid" hidden></div></div>
+      <div class="quick" id="quick"><div class="pvid"><video id="promo" src="promo-ec8ca067.mp4" poster="promo-ec8ca067.jpg" autoplay muted loop playsinline preload="auto" disablepictureinpicture></video></div><div class="qgrid" id="quickgrid" hidden></div></div>
       <div class="nowq" id="nowq">
         <div class="kicker">Lejátszási lista</div>
         <div id="songinfo" class="songinfo"></div>
