@@ -346,9 +346,17 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:12px}
 .acct-box{position:relative;background:var(--panel,#111);border:1.5px solid var(--pink,#EC4899);border-radius:18px;padding:1.4em 1.6em;width:min(480px,94vw);max-height:92vh;overflow:auto;font-size:16px}
 .acct-box h3{margin:0 0 .6em}.acct-box input[type=email],.acct-box input:not([type]){width:100%;padding:.7em;border-radius:10px;border:1.5px solid var(--line2,#333);background:#0a0a14;color:#fff;font-size:1em}.acct-x{position:absolute;right:.6em;top:.5em;background:none;border:0;color:#fff;font-size:1.3em;cursor:pointer}
 /* nyitóoldal: a dallista helyén a bemutatóvideó (a kártya kerete marad) */
-#p-lobby .quick .pvid{width:100%;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#07040f}
-#p-lobby .quick #promo{width:100%;height:100%;object-fit:cover;display:block}
-#p-lobby.hasquick:not(.paired) .quick{justify-content:center}
+#p-lobby.hasquick:not(.paired) .quick{justify-content:center;background:none;border:0;box-shadow:none;padding:0;overflow:visible;gap:1.2vh}
+#p-lobby .quick .pvid{position:relative;width:min(100%,82vh);align-self:center;margin:-5% 0 -4%;aspect-ratio:16/9;
+  -webkit-mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 62%,transparent 100%);mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 62%,transparent 100%)}   /* keret nélkül, a háttérbe olvad */
+#p-lobby .quick #promo{width:100%;height:100%;object-fit:cover;display:block;mix-blend-mode:lighten}
+.psnd{position:absolute;right:16%;bottom:16%;display:flex;align-items:center;gap:.5em;font:600 clamp(11px,.85vw,15px)/1 Inter,sans-serif;color:#fff;background:rgba(5,5,5,.55);border:1px solid rgba(255,255,255,.25);border-radius:99px;padding:.55em .9em;cursor:pointer}
+.psnd[hidden]{display:none}.psnd:focus{outline:2px solid #EC4899}
+.pitch h1{margin:0;font:800 clamp(20px,2.3vw,42px)/1.08 Inter,system-ui,sans-serif;color:#fff;letter-spacing:-.02em}
+.pitch h1 em{font-style:normal;background:linear-gradient(90deg,#EC4899 10%,#F59E0B);-webkit-background-clip:text;background-clip:text;color:transparent}
+.pitch p{margin:.55em 0 0;color:rgba(255,255,255,.78);font-size:clamp(12px,1vw,18px);line-height:1.45}
+.pchips{display:flex;flex-wrap:wrap;gap:.45em}.pchips span{font:600 clamp(11px,.8vw,15px)/1 Inter,sans-serif;color:rgba(255,255,255,.92);padding:.55em .85em;border-radius:6px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.05)}
+#p-lobby.paired .pitch,#p-lobby.paired .pchips{display:none}
 /* ===== TELEFON ===== */
 .phone{padding-bottom:30px}
 .ph-head{position:sticky;top:0;z-index:5;background:#050505;padding:6px 0;margin:-6px 0 8px}
@@ -575,7 +583,9 @@ body.ytl-on{overflow:hidden}
         </div>
       </div>
       <div class="camframe" id="camframe"><div class="kicker">Kamera-keret</div><canvas id="lobcam" width="360" height="460"></canvas><div class="camhint" id="camhint">Állj a kamera elé, tetőtől talpig</div></div>
-      <div class="quick" id="quick"><div class="pvid"><video id="promo" src="promo-ec8ca067.mp4" poster="promo-ec8ca067.jpg" autoplay muted loop playsinline preload="auto" disablepictureinpicture></video></div><div class="qgrid" id="quickgrid" hidden></div></div>
+      <div class="quick" id="quick"><div class="pitch"><h1>Táncolj a kedvenc dalodra – <em>profi koreográfiával.</em></h1><p>Válassz bármelyik dalt a YouTube-ról: a játék megtanítja hozzá a lépéseket, a telefonod kamerája pedig figyeli, mennyire sikerül.</p></div>
+        <div class="pvid"><video id="promo" src="promo-ec8ca067.mp4" poster="promo-ec8ca067.jpg" autoplay muted loop playsinline preload="auto" disablepictureinpicture></video><button class="psnd" id="promo-snd" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg><span>Hang bekapcsolása</span></button></div>
+        <div class="pchips"><span>Bármelyik YouTube-dal</span><span>Profi koreográfia</span><span>Valódi táncosok mozdulatai</span><span>Kontroller nélkül</span><span>Ranglista</span></div><div class="qgrid" id="quickgrid" hidden></div></div>
       <div class="nowq" id="nowq">
         <div class="kicker">Lejátszási lista</div>
         <div id="songinfo" class="songinfo"></div>
@@ -2848,11 +2858,14 @@ function initTV(){
   try{if(navigator.getAutoplayPolicy&&navigator.getAutoplayPolicy('mediaelement')==='allowed')setTimeout(()=>{if(!tv.classList.contains('unlocked'))unlockAudio()},50)}catch(e){}   // Edge/Chrome: ha a webhelyre engedélyezted az automatikus lejátszást, egyáltalán nem kell kattintani
   /* Nyitóoldali bemutató zenével (Cut The Rug intro, Suno): némán indul (a böngésző csak érintés után enged hangot),
      az első kattintás / OK gomb után szól; csak a váró képernyőn megy, dal közben szünetel. */
-  {let promoSnd=false;const pv=()=>document.getElementById('promo');
-    const unl=()=>{if(promoSnd)return;promoSnd=true;const v=pv();if(v&&lobbyOn()){try{v.muted=false;v.volume=.75;v.play().catch(()=>{v.muted=true;promoSnd=false})}catch(e){}}};
+  {let promoSnd=false,tried=false;const pv=()=>document.getElementById('promo'),btn=()=>document.getElementById('promo-snd');
     const lobbyOn=()=>{const l=document.getElementById('p-lobby');return !!(l&&l.classList.contains('on')&&!l.classList.contains('paired')&&!run)};
+    const showBtn=()=>{const b=btn(),v=pv();if(b&&v)b.hidden=!v.muted};
+    const loud=()=>{const v=pv();if(!v)return;v.muted=false;v.volume=.8;const pr=v.play();if(pr&&pr.then)pr.then(()=>{promoSnd=true;showBtn()}).catch(()=>{v.muted=true;v.play().catch(()=>{});showBtn()});else{promoSnd=true;showBtn()}};
+    const unl=()=>{if(!promoSnd&&lobbyOn())loud()};
     addEventListener('pointerdown',unl,true);addEventListener('keydown',unl,true);
-    setInterval(()=>{const v=pv();if(!v)return;if(lobbyOn()){if(v.paused)v.play().catch(()=>{});if(promoSnd&&v.muted)v.muted=false}else{if(!v.paused)v.pause();v.muted=true}},400)}
+    setTimeout(()=>{const b=btn();if(b)b.onclick=e=>{e.stopPropagation();loud()}},0);
+    setInterval(()=>{const v=pv();if(!v)return;if(lobbyOn()){if(!tried){tried=true;loud()}else if(v.paused)v.play().catch(()=>{});if(promoSnd&&v.muted)v.muted=false}else{if(!v.paused)v.pause();v.muted=true}showBtn()},400)}   /* megnyitáskor HANGGAL indul, ha a böngésző engedi; ha nem, egy kattintás / OK kell */
   function unlockAudio(){if(actx)return;try{actx=new(window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}tv.classList.add('unlocked');try{$('#b-load').focus()}catch(e){}}
   let coreDone=false;
   $('#b-enter').onclick=()=>{unlockAudio();enterCore()};$('#b-enter2').onclick=()=>{unlockAudio();enterCore()};

@@ -543,3 +543,4 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - Bemutató: a kislány ütemre táncol (121 BPM): rugózik, karlendít, cicával körbeforog jobbra-balra, két lépés balra, két lépés jobbra, a végén integet.
 - Bemutató: a kislány egy helyben, a korongján táncol ütemre (ringás, taps, kezek fel, forgás); a cica körbe sétál körülötte, a végén megsimogatja, a cica elmegy, ő integet.
 - Nyitóoldal: visszaállítva a korábbi (QR bal, kártya jobb) elrendezés és szöveg; a dallista helyén a bemutatóvideó (középre komponálva), emoji és Demó nélkül.
+- Nyitóoldal: a cím, leírás és címkék vissza a videó köré; a videó keret nélkül, a háttérbe olvadva. Megnyitáskor hanggal próbál indulni; ha a böngésző nem engedi, „Hang bekapcsolása” gomb + bármely érintés/OK bekapcsolja.
