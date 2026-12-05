@@ -1376,7 +1376,7 @@ async function acctDraw(box){
     const lab=(t,id)=>{const l=E('label');l.style.cssText='display:flex;gap:8px;align-items:flex-start;margin-top:8px;font-size:.9em';const c=E('input');c.type='checkbox';c.id=id;c.style.marginTop='3px';const s=E('span');s.innerHTML=t;l.append(c,s);return l};
     const a16=lab('Elmúltam 16 éves.','ac-16'),tm=lab('Elfogadom a szolgáltatási feltételeket, és hogy a fiókomról, a ranglistáról, versenyekről és biztonságról <b>szolgáltatási üzeneteket</b> kapok (ezekről a fiók törlésével lehet leiratkozni).','ac-tm'),nl=lab('Szeretnék hírlevelet az újdonságokról (nem kötelező, bármikor visszavonható).','ac-nl');
     const go=E('button','btn','Regisztráció befejezése');go.style.cssText='width:100%;margin-top:10px';
-    go.onclick=async()=>{go.disabled=true;say('Mentés…');try{await acctRegister({nick:nk.value,age16:document.getElementById('ac-16').checked,terms:document.getElementById('ac-tm').checked,nl:document.getElementById('ac-nl').checked});acctToast('✓ Üdv, '+nk.value+'!');acctUI()}catch(e){say(e.message,1)}go.disabled=false};
+    go.onclick=async()=>{go.disabled=true;say('Mentés…');try{await acctRegister({nick:nk.value,age16:a16.querySelector('input').checked,terms:tm.querySelector('input').checked,nl:nl.querySelector('input').checked});acctToast('✓ Üdv, '+nk.value+'!');acctUI()}catch(e){say(e.message,1)}go.disabled=false};
     const out=E('button','btn alt','Kilépés');out.style.cssText='width:100%;margin-top:6px';out.onclick=()=>{acctOut();acctUI()};
     box.append(nk,a16,tm,nl,go,out,msg);return}
   box.append(E('div','pinfo','')),box.lastChild.innerHTML=`<b>${p.nick.replace(/[<>&]/g,'')}</b><br><small>${(p.em||'').replace(/[<>&]/g,'')}</small>`;
