@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="hu">
 <head>
+<!-- Cut The Rug – Dance Party. (c) 2026 Cut The Rug Team. Minden jog fenntartva / All rights reserved. Lásd: LICENSE, legal.html -->
+<meta name="copyright" content="(c) 2026 Cut The Rug Team. All rights reserved.">
 <meta charset="utf-8">
 <script>(function(){/*zk-legacy-check*/var ok=false;try{new Function('var o={...{a:1}};return o?.a??0')();ok=!!(window.HTMLScriptElement&&HTMLScriptElement.supports&&HTMLScriptElement.supports('importmap'))}catch(e){}if(!ok&&!/[?&]modern=1/.test(location.search))location.replace('legacy.html'+location.search+location.hash)})()</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -400,6 +402,12 @@ body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,
 }
 .legal-links{display:flex;gap:1.2em}.legal-links a{color:rgba(255,255,255,.45);font:500 clamp(11px,.75vw,14px)/1 Inter,sans-serif;text-decoration:none}.legal-links a:hover,.legal-links a:focus{color:#fff}
 #p-lobby.paired .legal-links{display:none}
+#terms-modal{position:fixed;inset:0;z-index:10050;background:rgba(5,5,5,.8);display:flex;align-items:center;justify-content:center;padding:max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom))}
+#terms-modal .tm-box{width:min(760px,100%);height:min(92vh,100%);display:flex;flex-direction:column;background:#07050d;border:1.5px solid #EC4899;border-radius:16px;overflow:hidden}
+#terms-modal .tm-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-bottom:1px solid rgba(255,255,255,.12);color:#fff;font-size:15px}
+#terms-modal .tm-x{background:none;border:0;color:#fff;font-size:20px;cursor:pointer}
+#terms-modal iframe{flex:1;width:100%;border:0;background:#07050d}
+#terms-modal .tm-foot{display:flex;gap:8px;padding:10px 12px;border-top:1px solid rgba(255,255,255,.12)}#terms-modal .tm-foot .btn{flex:1;min-height:50px}
 /* ===== TELEFON ===== */
 .phone{padding-bottom:30px}
 .ph-head{position:sticky;top:0;z-index:5;background:#050505;padding:6px 0;margin:-6px 0 8px}
@@ -1419,13 +1427,18 @@ async function acctGoogle(){const V='10.12.2',B='https://www.gstatic.com/firebas
   const app=initializeApp({apiKey:FIREBASE_API_KEY,authDomain:FB_PROJ+'.firebaseapp.com',projectId:FB_PROJ},'acct'),auth=getAuth(app);
   const r=await signInWithPopup(auth,new GoogleAuthProvider()),u=r.user;acctKeep({idToken:await u.getIdToken(),refreshToken:u.refreshToken,localId:u.uid,email:u.email,providerId:'google.com',expiresIn:3600});return true}
 async function acctLoad(force){if(!acctIn())return null;if(!force&&ACCT.prof!==undefined)return ACCT.prof;try{ACCT.prof=await acctDb('GET','accounts/'+ACCT.s.uid)||null}catch(e){ACCT.prof=null}return ACCT.prof}
+const TERMS_V=20261206;   // a felhasználási feltételek / adatkezelési tájékoztató aktuális változata (legal.html)
+function acctTerms(sec,done){let m=document.getElementById('terms-modal');if(m)m.remove();m=document.createElement('div');m.id='terms-modal';
+  m.innerHTML='<div class="tm-box"><div class="tm-head"><b>Felhasználási feltételek és adatkezelés</b><button class="tm-x" aria-label="Bezár">✕</button></div><iframe src="legal.html?embed=1&lang=hu#'+(sec||'feltetelek')+'" title="Felhasználási feltételek"></iframe><div class="tm-foot"><button class="btn" id="tm-ok">Elolvastam és elfogadom</button><button class="btn alt" id="tm-no">Mégsem</button></div></div>';
+  document.body.appendChild(m);const close=ok=>{m.remove();try{done&&done(ok)}catch(e){}};
+  m.querySelector('.tm-x').onclick=()=>close(false);m.querySelector('#tm-no').onclick=()=>close(false);m.querySelector('#tm-ok').onclick=()=>close(true)}
 async function acctRegister({nick,nl,age16,terms}){nick=String(nick||'').trim();const k=nick.toLowerCase();
   if(!age16)throw new Error('A regisztrációhoz legalább 16 évesnek kell lenned. (Regisztráció nélkül is játszhatsz.)');
   if(!terms)throw new Error('A szolgáltatási feltételek elfogadása szükséges.');
   if(!nickOk(k))throw new Error('A becenév 3–16 karakter (a–z, 0–9, _ . -), és nem lehet sértő vagy félrevezető.');
   const uid=ACCT.s.uid,cur=await acctDb('GET','nicks/'+k);if(cur&&cur!==uid)throw new Error('Ez a becenév már foglalt.');
   if(!cur)await acctDb('PUT','nicks/'+k,uid);
-  const rec={nick,svc:Date.now(),nl:!!nl,nlAt:nl?Date.now():0,em:ACCT.s.email||'',ts:Date.now(),v:1};
+  const rec={nick,svc:Date.now(),nl:!!nl,nlAt:nl?Date.now():0,em:ACCT.s.email||'',ts:Date.now(),v:TERMS_V};   // v = az elfogadott feltételek változata (ÉÉÉÉHHNN), svc = az elfogadás ideje
   try{await acctDb('PUT','accounts/'+uid,rec)}catch(e){if(!cur)try{await acctDb('DELETE','nicks/'+k)}catch(e2){}throw e}
   ACCT.prof=rec;return rec}
 async function acctSetNl(on){const p=await acctLoad();if(!p)return;const rec=Object.assign({},p,{nl:!!on,nlAt:Date.now()});await acctDb('PUT','accounts/'+ACCT.s.uid,rec);ACCT.prof=rec}
@@ -1456,7 +1469,11 @@ async function acctDraw(box){
     box.append(E('div','phint','Belépve: '+(ACCT.s.email||'')+'. Már csak egy becenév kell.'));
     const nk=E('input');nk.placeholder='becenév (3–16 karakter)';nk.maxLength=16;nk.autocapitalize='off';nk.style.width='100%';
     const lab=(t,id)=>{const l=E('label');l.style.cssText='display:flex;gap:8px;align-items:flex-start;margin-top:8px;font-size:.9em';const c=E('input');c.type='checkbox';c.id=id;c.style.marginTop='3px';const s=E('span');s.innerHTML=t;l.append(c,s);return l};
-    const a16=lab('Elmúltam 16 éves.','ac-16'),tm=lab('Elfogadom a <a href="legal.html#feltetelek" target="_blank" rel="noopener" style="color:#22D3EE">felhasználási feltételeket</a> és az <a href="legal.html#adatkezeles" target="_blank" rel="noopener" style="color:#22D3EE">adatkezelési tájékoztatót</a>, és hogy a fiókomról, a ranglistáról, versenyekről és biztonságról <b>szolgáltatási üzeneteket</b> kapok (ezekről a fiók törlésével lehet leiratkozni).','ac-tm'),nl=lab('Szeretnék hírlevelet az újdonságokról (nem kötelező, bármikor visszavonható).','ac-nl');
+    const a16=lab('Elmúltam 16 éves.','ac-16'),tm=lab('Elfogadom a <a href="legal.html#feltetelek" data-terms="feltetelek" style="color:#22D3EE">felhasználási feltételeket</a> és az <a href="legal.html#adatkezeles" data-terms="adatkezeles" style="color:#22D3EE">adatkezelési tájékoztatót</a>, és hogy a fiókomról, a ranglistáról, versenyekről és biztonságról <b>szolgáltatási üzeneteket</b> kapok (ezekről a fiók törlésével lehet leiratkozni).','ac-tm'),nl=lab('Szeretnék hírlevelet az újdonságokról (nem kötelező, bármikor visszavonható).','ac-nl');
+    {const cb=tm.querySelector('input'),open=sec=>acctTerms(sec,ok=>{if(ok){cb.checked=true;cb.dataset.ok='1'}});
+      tm.querySelectorAll('a[data-terms]').forEach(a=>a.onclick=e=>{e.preventDefault();e.stopPropagation();open(a.dataset.terms)});
+      cb.onclick=e=>{if(cb.dataset.ok!=='1'){e.preventDefault();open('feltetelek')}};   /* pipálni csak a feltételek elolvasása + „Elfogadom” után lehet */
+      tm.querySelector('span').onclick=e=>{if(e.target.tagName!=='A'&&cb.dataset.ok!=='1'){e.preventDefault();open('feltetelek')}}}
     const go=E('button','btn','Regisztráció befejezése');go.style.cssText='width:100%;margin-top:10px';
     go.onclick=async()=>{go.disabled=true;say('Mentés…');try{await acctRegister({nick:nk.value,age16:a16.querySelector('input').checked,terms:tm.querySelector('input').checked,nl:nl.querySelector('input').checked});acctToast('✓ Üdv, '+nk.value+'!');acctUI()}catch(e){say(e.message,1)}go.disabled=false};
     const out=E('button','btn alt','Kilépés');out.style.cssText='width:100%;margin-top:6px';out.onclick=()=>{acctOut();acctUI()};

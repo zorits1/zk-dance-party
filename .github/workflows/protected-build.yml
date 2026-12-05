@@ -1,0 +1,49 @@
+name: Védett kiadás (obfuszkált oldal)
+
+# 2026-12-06: a nyilvános oldal programkódját összezavarja (tools/build_protected.mjs), és a dist/ mappát
+#  (a) letölthető csomagként menti (minden futásnál), és
+#  (b) ha a GitHub Pages forrása „GitHub Actions”-re van állítva (Settings → Pages → Source), közzé is teszi.
+# A forrás-tároló privátra állítása után ez lesz az élő oldal: a böngészőbe csak az összezavart kód jut el.
+# Most csak kézzel indítható, hogy az eddigi (main ágból kiszolgált) oldal változatlan maradjon.
+on:
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: '1 = közzététel GitHub Pages-re (csak ha a Pages forrása „GitHub Actions”)'
+        required: false
+        default: '0'
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: protected-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Obfuszkáló telepítése
+        run: npm i --no-save javascript-obfuscator@4
+      - name: Védett oldal építése
+        run: node tools/build_protected.mjs dist
+      - name: Gyors ellenőrzés (szintaxis)
+        run: |
+          node -e "const fs=require('fs');for(const f of ['dist/index.html','dist/legacy.html']){const t=fs.readFileSync(f,'utf8');const m=[...t.matchAll(/<script(?![^>]*(src|importmap))[^>]*>([\s\S]*?)<\/script>/g)].map(x=>x[2]);for(const c of m){new Function(c)}console.log(f,'OK',m.length)}"
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: dist }
+  deploy:
+    if: ${{ github.event.inputs.deploy == '1' }}
+    needs: build
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: '${{ steps.d.outputs.page_url }}' }
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v4
