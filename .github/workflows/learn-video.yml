@@ -6,9 +6,9 @@ name: Tanítás videóból (automatikus)
 #   * az időzítő 5 percenként próbálkozik (több esély), és
 #   * amíg van munka (feltöltés alatt álló / feldolgozásra váró videó, vagy az utóbbi órákban volt tanítás), a futás a végén ÚJRAINDÍTJA önmagát –
 #     így egy elkezdett tanítási sorozatot megszakítás nélkül végigvisz; ha 5 órán át nincs új videó, leáll, és az időzítő ébreszti újra.
+# 2026-12-05: az automatikus indítás (időzítő, feltöltés) KIKAPCSOLVA – a YouTube-ról letöltő tanulás nem mehet a nyilvános változatba.
+# Csak kézzel indítható (admin), saját / CC-licencű videóval. A koreográfia-szerkesztés a ?studio oldalon marad.
 on:
-  schedule:
-    - cron: '3,8,13,18,23,28,33,38,43,48,53,58 * * * *'
   workflow_dispatch:
     inputs:
       yt:
@@ -17,12 +17,6 @@ on:
       selftest:
         description: '1 = önteszt a Commons-videókkal'
         required: false
-  push:
-    branches: [main]
-    paths:
-      - 'tools/**'
-      - 'index.html'
-      - '.github/workflows/learn-video.yml'
 
 concurrency:
   group: learn-video

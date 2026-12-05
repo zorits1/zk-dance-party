@@ -551,3 +551,5 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - Nyitóoldal: a csatlakozó kártya kisebb és tömörebb, a GitHub-link nélkül (a QR-kód és a 4 betűs kód elég).
 - Nyitóoldal: a csatlakozó rész keret nélkül, a háttéren lebeg.
 - Nyitóoldal telefonon (ha a TV-oldalt telefonon nyitják meg): logó, cím, leírás, videó, címkék, és a TV-kód beírása (Csatlakozás → telefonos távirányító). Átlátszó hátterű logó (logo-t.png) – iOS-en sem látszik fekete doboz.
+- **Jogi oldal** (`legal.html`, magyar + angol, a böngésző nyelve szerint, váltható): Impresszum (Cut The Rug Team, info@cutrug.com), Felhasználási feltételek, Adatkezelési tájékoztató (GDPR), Hiba jelentése (e-mail, eszközadattal), Készítők és licencek (AIST++ CC BY 4.0, Rocketbox, 100Avatars, Mixamo, three.js…). Linkek: regisztrációs jelölőnégyzet, telefon → Beállítások → Segítség, TV nyitóoldal alja.
+- **Videóból tanulás**: a GitHub Action automatikus indítása (időzítő, feltöltés) kikapcsolva – csak kézzel, adminként indítható.

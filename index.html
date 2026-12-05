@@ -385,7 +385,8 @@ body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,
   #p-lobby:not(.paired) .lobbyhero,#p-lobby.hasquick:not(.paired) .lobbyhero{display:flex;flex-direction:column;align-items:stretch;gap:16px;overflow:visible;padding:0;flex:none}
   #p-lobby:not(.paired) .quick{order:1;max-width:none;width:100%}
   #p-lobby:not(.paired) .join{order:2}
-  #p-lobby:not(.paired) .camframe,#p-lobby:not(.paired) .nowq,#p-lobby:not(.paired) .enterbar,#p-lobby:not(.paired) .tvfoot{display:none!important}
+  #p-lobby:not(.paired) .camframe,#p-lobby:not(.paired) .nowq,#p-lobby:not(.paired) .enterbar,#p-lobby:not(.paired) .tvfoot .fact{display:none!important}
+  #p-lobby:not(.paired) .tvfoot{display:flex;justify-content:center;margin-top:22px}
   #p-lobby .pitch,#p-lobby .pchips{display:flex!important}
   #p-lobby .pitch{display:block!important}
   .pitch h1{font-size:26px!important;line-height:1.12}.pitch p{font-size:15px}
@@ -397,6 +398,8 @@ body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,
   .mjrow{display:flex;gap:8px}.mjrow input{flex:1;min-width:0;font-size:20px;letter-spacing:.2em;text-transform:uppercase;padding:12px;border-radius:12px;border:1.5px solid rgba(255,255,255,.25);background:rgba(10,8,18,.7);color:#fff}
   .mjrow .btn{min-height:52px;padding:0 18px}
 }
+.legal-links{display:flex;gap:1.2em}.legal-links a{color:rgba(255,255,255,.45);font:500 clamp(11px,.75vw,14px)/1 Inter,sans-serif;text-decoration:none}.legal-links a:hover,.legal-links a:focus{color:#fff}
+#p-lobby.paired .legal-links{display:none}
 /* ===== TELEFON ===== */
 .phone{padding-bottom:30px}
 .ph-head{position:sticky;top:0;z-index:5;background:#050505;padding:6px 0;margin:-6px 0 8px}
@@ -636,7 +639,7 @@ body.ytl-on{overflow:hidden}
       </div>
     </div>
     <div class="enterbar" id="enterbar"><button class="btn big-btn" id="b-enter2">Belépés ▶</button><small class="mut">Egy kattintás / OK gomb – utána egész este nem kell. Hogy ez se kelljen: Edge-ben <b>edge://settings/content/mediaAutoplay</b> → Engedélyezés → <b>https://zorits1.github.io</b> hozzáadása.</small></div>
-    <div class="tvfoot"><div class="fact" id="fact1"></div><div class="foot-btns"><button class="btn ghost" id="b-top" hidden>Toplista</button></div></div>
+    <div class="tvfoot"><div class="fact" id="fact1"></div><div class="foot-btns"><button class="btn ghost" id="b-top" hidden>Toplista</button><nav class="legal-links"><a href="legal.html#feltetelek" target="_blank" rel="noopener">Feltételek</a><a href="legal.html#adatkezeles" target="_blank" rel="noopener">Adatkezelés</a><a href="legal.html#keszitok" target="_blank" rel="noopener">Készítők</a></nav></div></div>
     <div hidden><input id="i-url" type="url"><button id="b-load"></button><button id="b-analyze" disabled></button><div id="prosrc"></div><div class="seg" id="seg-level"></div><div id="lvdesc"></div>
       <div class="box libbox" id="libbox"><div class="songs" id="lib"></div></div></div>
   </section>
@@ -837,6 +840,7 @@ body.ytl-on{overflow:hidden}
       <div class="grid2" style="margin-top:12px"><button class="btn alt" id="b-cam2">Indítás</button><button class="btn alt" id="b-flip">Kamera váltás</button></div>
       <div class="tvstate" id="camstat">A mikrofon a TV hangját hallgatja az elemzéshez, a kamera a mozgásotokat figyeli.</div>
     </div>
+    <div class="card"><h3>Segítség</h3><div class="grid2"><a class="btn alt" id="b-bug" href="mailto:info@cutrug.com?subject=Cut%20The%20Rug%20%E2%80%93%20hibajelent%C3%A9s" style="text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center">Hiba jelentése</a><a class="btn alt" href="legal.html" target="_blank" rel="noopener" style="text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center">Feltételek és adatkezelés</a></div><div class="phint">Hibát, panaszt, ötletet az info@cutrug.com címre küldhetsz.</div></div>
     <div class="card"><h3>TV váltása</h3><div class="grid2"><button class="btn alt" id="b-newtv">Másik TV-kód</button><button class="btn alt" id="b-reconnect">Újracsatlakozás</button></div></div>
     <div class="card devgate" id="c-devlock"><h3>Fejlesztői eszközök</h3><div class="phint">Koreográfia-motor, szinkron (ms), tanulás videóból, TV-napló, API-kulcs, Firebase – csak admin PIN-nel.</div>
       <div class="row" style="margin-top:8px"><input id="p-pin" type="password" inputmode="numeric" placeholder="Admin PIN" autocomplete="off"><button class="btn alt" id="b-pin">Feloldás</button></div></div>
@@ -1452,7 +1456,7 @@ async function acctDraw(box){
     box.append(E('div','phint','Belépve: '+(ACCT.s.email||'')+'. Már csak egy becenév kell.'));
     const nk=E('input');nk.placeholder='becenév (3–16 karakter)';nk.maxLength=16;nk.autocapitalize='off';nk.style.width='100%';
     const lab=(t,id)=>{const l=E('label');l.style.cssText='display:flex;gap:8px;align-items:flex-start;margin-top:8px;font-size:.9em';const c=E('input');c.type='checkbox';c.id=id;c.style.marginTop='3px';const s=E('span');s.innerHTML=t;l.append(c,s);return l};
-    const a16=lab('Elmúltam 16 éves.','ac-16'),tm=lab('Elfogadom a szolgáltatási feltételeket, és hogy a fiókomról, a ranglistáról, versenyekről és biztonságról <b>szolgáltatási üzeneteket</b> kapok (ezekről a fiók törlésével lehet leiratkozni).','ac-tm'),nl=lab('Szeretnék hírlevelet az újdonságokról (nem kötelező, bármikor visszavonható).','ac-nl');
+    const a16=lab('Elmúltam 16 éves.','ac-16'),tm=lab('Elfogadom a <a href="legal.html#feltetelek" target="_blank" rel="noopener" style="color:#22D3EE">felhasználási feltételeket</a> és az <a href="legal.html#adatkezeles" target="_blank" rel="noopener" style="color:#22D3EE">adatkezelési tájékoztatót</a>, és hogy a fiókomról, a ranglistáról, versenyekről és biztonságról <b>szolgáltatási üzeneteket</b> kapok (ezekről a fiók törlésével lehet leiratkozni).','ac-tm'),nl=lab('Szeretnék hírlevelet az újdonságokról (nem kötelező, bármikor visszavonható).','ac-nl');
     const go=E('button','btn','Regisztráció befejezése');go.style.cssText='width:100%;margin-top:10px';
     go.onclick=async()=>{go.disabled=true;say('Mentés…');try{await acctRegister({nick:nk.value,age16:a16.querySelector('input').checked,terms:tm.querySelector('input').checked,nl:nl.querySelector('input').checked});acctToast('✓ Üdv, '+nk.value+'!');acctUI()}catch(e){say(e.message,1)}go.disabled=false};
     const out=E('button','btn alt','Kilépés');out.style.cssText='width:100%;margin-top:6px';out.onclick=()=>{acctOut();acctUI()};
@@ -2937,6 +2941,7 @@ function initTV(){
     setInterval(()=>{const v=pv();if(!v)return;if(lobbyOn()){if(!tried){tried=true;if(!off)loud();else{v.muted=true;v.play().catch(()=>{})}}else if(v.paused)v.play().catch(()=>{})}else if(!v.paused||!v.muted)stop();draw()},400)}
   {const go=()=>{const c=($('#mj-code')&&$('#mj-code').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length!==4){toast('A kód 4 karakter (a TV-n látod).');return}location.href=location.pathname+'?phone='+c};
     setTimeout(()=>{const b=$('#mj-go'),i=$('#mj-code');if(b)b.onclick=go;if(i)i.onkeydown=e=>{if(e.key==='Enter')go()}},0)}
+  setTimeout(()=>{const b=document.getElementById('b-bug');if(b)b.href+='&body='+encodeURIComponent('\n\n---\nEszköz: '+navigator.userAgent+'\nVerzió: '+(document.lastModified||''))},0);
   function unlockAudio(){if(actx)return;try{actx=new(window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}tv.classList.add('unlocked');try{$('#b-load').focus()}catch(e){}}
   let coreDone=false;
   $('#b-enter').onclick=()=>{unlockAudio();enterCore()};$('#b-enter2').onclick=()=>{unlockAudio();enterCore()};
