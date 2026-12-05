@@ -16,7 +16,7 @@ const rimC=new THREE.DirectionalLight(0x22d3ee,2.2);rimC.position.set(4,2.5,-3);
 const floor=new THREE.Mesh(new THREE.CircleGeometry(10,64),new THREE.MeshStandardMaterial({color:0x0d0918,roughness:.3,metalness:.55}));floor.rotation.x=-Math.PI/2;sc.add(floor);
 const grid=new THREE.GridHelper(20,40,0xec4899,0x4a163e);grid.material.transparent=true;grid.material.opacity=.4;grid.position.y=.002;sc.add(grid);
 const disk=(x,z,r,c)=>{const d=new THREE.Mesh(new THREE.CircleGeometry(r,48),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.2,blending:THREE.AdditiveBlending,depthWrite:false}));d.rotation.x=-Math.PI/2;d.position.set(x,.004,z);sc.add(d);return d};
-const disks=[disk(-.35,0,1.0,0xec4899),disk(1.45,-.55,.8,0x22d3ee)];
+const disks=[disk(-.1,0,1.0,0xec4899),disk(1.4,-.55,.8,0x22d3ee)];
 const shadow=new THREE.CanvasTexture((()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),gr=g.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(0,0,0,.6)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);return c})());
 const blob=s=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(s,s),new THREE.MeshBasicMaterial({map:shadow,transparent:true,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.y=.006;sc.add(m);return m};
 const beams=[];for(let i=0;i<5;i++){const c=[0xec4899,0x22d3ee,0xfacc15][i%3];const g=new THREE.ConeGeometry(1.2,9,32,1,true);g.translate(0,-4.5,0);const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.06,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));m.position.set(-4+2*i,7,-4.5);sc.add(m);beams.push(m)}
@@ -28,7 +28,7 @@ const wq=o=>o.getWorldQuaternion(new Q()),wp=o=>o.getWorldPosition(new V());
 function setWorldQ(o,q){const pq=wq(o.parent);o.quaternion.copy(pq.invert().multiply(q));o.updateMatrixWorld(true)}
 const fbxL=new FBXLoader(),gl=new GLTFLoader();
 async function loadSrc(names){const assets={};for(const n of new Set(names))assets[n]=await fbxL.loadAsync('fbx/'+encodeURIComponent(n)+'.fbx');return assets}
-async function person(file,x,z,ry){const G=new THREE.Group();G.position.set(x,0,z);G.rotation.y=ry||0;sc.add(G);G.updateMatrixWorld(true);
+async function person(file,x,y,z,ry){if(ry===undefined){ry=z;z=y}const G=new THREE.Group();G.position.set(x,0,z);G.rotation.y=ry||0;sc.add(G);G.updateMatrixWorld(true);
   const g=await gl.loadAsync('rb/'+file),root=g.scene;G.add(root);root.traverse(o=>{o.frustumCulled=false;if(o.isMesh&&o.material){const ms=[].concat(o.material);for(const m of ms){if(m.transparent&&m.opacity>.95)m.transparent=false;m.side=THREE.FrontSide}}});root.updateMatrixWorld(true);
   const B={};root.traverse(o=>{for(const k of KEYS)if(!B[k]&&new RegExp('^Bip0\\d_'+BIP[k]+'$').test(o.name))B[k]=o});
   // menetirány: a Mixamo +Z felé néz (bal kéz +X) – ha a figura fordítva áll, megfordítjuk
@@ -46,7 +46,9 @@ function bind(P,src){ // forrás-nyugalom ↔ cél-nyugalom (végtag-irányok a 
 function apply(P,src){const Gq=wq(P.G),Si=wq(src).invert();src.updateMatrixWorld(true);
   for(const k of KEYS){const b=P.B[k];if(!b)continue;const sr=Si.clone().multiply(wq(P.S[k]));setWorldQ(b,Gq.clone().multiply(sr).multiply(P.S0[k]).multiply(P.R0[k]))}
   const d=wp(P.S.Hips).sub(P.sHip0).multiplyScalar(P.scale),lim=.28;d.x=lim*Math.tanh(d.x/lim);d.z=lim*Math.tanh(d.z/lim);   // nem csúszik ki a képből
-  d.applyQuaternion(Gq);const hp=P.hip0.clone().add(d);const hb=P.B.Hips;hb.position.copy(hb.parent.worldToLocal(hp));hb.updateMatrixWorld(true)}
+  d.applyQuaternion(Gq);const hp=P.hip0.clone().add(d);const hb=P.B.Hips;hb.position.copy(hb.parent.worldToLocal(hp.clone()));hb.updateMatrixWorld(true);
+  const sc=P.G.scale.y;let low=0;for(const[k,r]of[['LeftHand',.045],['RightHand',.045],['Head',.13],['LeftForeArm',.05],['RightForeArm',.05],['LeftLeg',.06],['RightLeg',.06],['Spine2',.12],['LeftToeBase',.015],['RightToeBase',.015]]){const b=P.B[k];if(b)low=Math.min(low,wp(b).y-r*sc)}
+  if(low<0){hp.y-=low;hb.position.copy(hb.parent.worldToLocal(hp.clone()));hb.updateMatrixWorld(true)}}   /* talaj: semmi nem süllyed a padlóba (eddig a kéz és az arc eltűnt) */
 // klipek: egymás után, átúsztatással, a csípő vízszintes kiindulópontja klipenként nullázva
 function sequence(src,assets,names){const mx=new THREE.AnimationMixer(src);let t=0;const plan=names.map(n=>{const c=assets[n].animations[0].clone();
     for(const tr of c.tracks)if(/Hips\.position$/.test(tr.name)){const x0=tr.values[0],z0=tr.values[2];for(let i=0;i<tr.values.length;i+=3){tr.values[i]-=x0;tr.values[i+2]-=z0}}
@@ -62,40 +64,83 @@ const mkSrc=n=>{const s=THREE.SkeletonUtils?null:null;const o=assets[n].clone?nu
 // minden táncosnak saját forrás-csontváz (a FBX klónja)
 import('three/addons/utils/SkeletonUtils.js').then(()=>{});
 const SU=await import('three/addons/utils/SkeletonUtils.js');
-const boy=await person('Sports_Male_04.glb',-.35,0,0),girl=await person('Female_Party_01.glb',1.45,-.55,-.3),kid=await person('Male_Child_01.glb',0,0,0);kid.G.scale.setScalar(.72);kid.G.updateMatrixWorld(true);
+const KX=-1.5,KZ=.95;const boy=await person('Sports_Male_04.glb',-.1,0,0),girl=await person('Female_Party_01.glb',1.4,-.55,-.3),kid=await person('Female_Child_01.glb',KX,0,KZ,0);
 const srcB=SU.clone(assets[BOY[0]]),srcG=SU.clone(assets[GIRL[0]]);sc.add(srcB);sc.add(srcG);srcB.visible=srcG.visible=false;
 bind(boy,srcB);bind(girl,srcG);
 const sB=sequence(srcB,assets,BOY),sG=sequence(srcG,assets,GIRL.concat(GIRL));
-const shB=blob(1.1),shG=blob(1),shK=blob(.7),shD=blob(.5);
-// ---- gyerek fut, kutyát kerget (procedurális futás a T-pózhoz igazított nyugalomból)
-{const fakeSrc=SU.clone(assets[BOY[0]]);sc.add(fakeSrc);fakeSrc.visible=false;
- fakeSrc.traverse(o=>{if(o.isBone||/^mixamorig/.test(o.name)){}});bind(kid,fakeSrc);kid.src=fakeSrc;kid.hipL=kid.G.worldToLocal(kid.hip0.clone())}
-function kidPose(t){const P=kid,ph=t*2*Math.PI*2.4,s=Math.sin(ph),c=Math.cos(ph);   // 2,4 lépés/mp
-  const Gq=wq(P.G),R=(ax,a)=>new Q().setFromAxisAngle(new V(...ax),a),set=(k,q)=>{if(P.B[k])setWorldQ(P.B[k],Gq.clone().multiply(q).multiply(P.R0[k]))};
-  const lean=R([1,0,0],.22);set('Hips',R([0,1,0],.12*s));set('Spine',lean);set('Spine1',lean);set('Spine2',lean.clone().multiply(R([0,1,0],-.18*s)));set('Neck',R([1,0,0],-.05));set('Head',R([1,0,0],-.1));
-  for(const[sd,sg]of[['Left',1],['Right',-1]]){const sw=sg*s,kn=Math.max(0,-sg*c)*1.5+.25;
-    const th=R([1,0,0],-.75*sw);set(sd+'UpLeg',th);set(sd+'Leg',th.clone().multiply(R([1,0,0],kn)));set(sd+'Foot',th.clone().multiply(R([1,0,0],kn-.35)));set(sd+'ToeBase',th.clone().multiply(R([1,0,0],kn-.35)));
-    const down=R([0,0,1],sg*-1.25),arm=lean.clone().multiply(R([1,0,0],.7*sw)).multiply(down);set(sd+'Shoulder',lean);set(sd+'Arm',arm);const fa=arm.clone().multiply(R([0,1,0],-sg*1.3));set(sd+'ForeArm',fa);set(sd+'Hand',fa)}
-  const hb=P.B.Hips,hp=P.G.localToWorld(P.hipL.clone());hp.y+=Math.abs(s)*.035-.03;hb.position.copy(hb.parent.worldToLocal(hp));hb.updateMatrixWorld(true)}
-// kutya
-const M=(c,r)=>new THREE.MeshStandardMaterial({color:c,roughness:r??.75}),Sp=(r,m,x,y,z,sx,sy,sz)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(r,18,12),m);o.position.set(x||0,y||0,z||0);o.scale.set(sx||1,sy||sx||1,sz||sx||1);return o},
-  Cy=(r1,r2,h,m,x,y,z)=>{const g=new THREE.CylinderGeometry(r1,r2,h,10);g.translate(0,-h/2,0);const o=new THREE.Mesh(g,m);o.position.set(x,y,z);return o};
-const dog=new THREE.Group(),db=new THREE.Group();dog.add(db);sc.add(dog);dog.scale.setScalar(1.0);
-{const fur=M(0xc98d52),dk=M(0x7b4a26),lt=M(0xf4e2c4),bk=M(0x141414,.3),pk=M(0xf08aa6,.6);db.add(Sp(.1,fur,0,.17,0,1,.92,1.6));db.add(Sp(.07,lt,0,.15,.1));
- const head=new THREE.Group();head.position.set(0,.29,.17);db.add(head);head.add(Sp(.085,fur));head.add(Sp(.046,lt,0,-.02,.075,1,.8,1.15));head.add(Sp(.017,bk,0,-.004,.122));head.add(Sp(.03,pk,0,-.05,.085,.8,.3,1));
- for(const s of[-1,1]){head.add(Sp(.013,bk,s*.034,.025,.072));const e=Sp(.042,dk,s*.078,-.01,-.005,.45,1.25,.8);e.rotation.z=s*.35;head.add(e)}
- dog.legs=[];for(const[x,z]of[[-1,1],[1,1],[-1,-1],[1,-1]]){const l=Cy(.024,.021,.13,fur,x*.052,.13,z*.1);l.add(Sp(.026,lt,0,-.13,.01,1,.6,1.2));db.add(l);dog.legs.push(l)}
- const tail=new THREE.Group();tail.position.set(0,.21,-.15);db.add(tail);const tg=new THREE.CylinderGeometry(.014,.022,.12,8);tg.translate(0,.06,0);const tm=new THREE.Mesh(tg,fur);tm.rotation.x=-.75;tail.add(tm);dog.tail=tail;dog.head=head}
-const LOOP={x:-1.95,z:-1.35,rx:.75,rz:.45},OM=1.45;   // a hátsó bal sarokban körbe-körbe
-const onLoop=a=>new V(LOOP.x+LOOP.rx*Math.cos(a),0,LOOP.z+LOOP.rz*Math.sin(a));
-function chase(T){const a=T*OM,ak=a-.95,pd=onLoop(a),pk=onLoop(ak),tan=a2=>{const d=onLoop(a2+.01).sub(onLoop(a2));return Math.atan2(d.x,d.z)};
-  dog.position.copy(pd);dog.rotation.y=tan(a);const g=T*2*Math.PI*3.2;db.position.y=Math.abs(Math.sin(g))*.03;dog.legs.forEach((l,i)=>l.rotation.x=Math.sin(g+(i%2?Math.PI:0)+(i>1?.6:0))*.7);dog.tail.rotation.z=Math.sin(T*18)*.5;dog.head.rotation.y=Math.sin(T*3)*.2;
-  kid.G.position.copy(pk);kid.G.rotation.y=tan(ak);kid.G.updateMatrixWorld(true);kidPose(T);shK.position.set(pk.x,.006,pk.z);shD.position.set(pd.x,.006,pd.z)}
+const shB=blob(1.1),shG=blob(1);
+// ---- 3-4 éves kislány: megsimogatja a cicát, felveszi, körbeforog vele, leteszi
+{const fakeSrc=SU.clone(assets[BOY[0]]);sc.add(fakeSrc);fakeSrc.visible=false;bind(kid,fakeSrc);kid.hipL=kid.G.worldToLocal(kid.hip0.clone())}
+kid.G.scale.setScalar(.62);kid.G.updateMatrixWorld(true);if(kid.B.Head)kid.B.Head.scale.setScalar(1.36);   // kisgyerek arányok (nagyobb fej)
+const L1=wp(kid.B.LeftUpLeg).distanceTo(wp(kid.B.LeftLeg)),L2=wp(kid.B.LeftLeg).distanceTo(wp(kid.B.LeftFoot));
+const diskK=disk(KX,KZ,.55,0xfacc15);
+const catG=new THREE.Group();sc.add(catG);
+const CAT=(()=>{const cv=document.createElement('canvas');cv.width=512;cv.height=256;const g=cv.getContext('2d');g.fillStyle='#c98a4b';g.fillRect(0,0,512,256);
+  for(let i=0;i<4000;i++){g.fillStyle=`rgba(${Math.random()<.5?'255,220,170':'110,60,25'},${Math.random()*.12})`;g.fillRect(Math.random()*512,Math.random()*256,1.5,4+Math.random()*6)}   // szőr-szálak
+  for(let k=0;k<11;k++){const y=k*24+8;g.fillStyle='rgba(95,50,20,.55)';g.beginPath();g.moveTo(0,y);for(let x=0;x<=512;x+=16)g.lineTo(x,y+Math.sin(x*.05+k)*5+((x/512-.5)**2)*30);for(let x=512;x>=0;x-=16)g.lineTo(x,y+9+Math.sin(x*.05+k)*4+((x/512-.5)**2)*30);g.fill()}
+  const fur=new THREE.CanvasTexture(cv);fur.colorSpace=THREE.SRGBColorSpace;fur.wrapS=fur.wrapT=THREE.RepeatWrapping;
+  const M=(o)=>new THREE.MeshStandardMaterial(Object.assign({roughness:.85,metalness:0},o)),furM=M({map:fur}),belly=M({color:0xf3e3cc}),dark=M({color:0x3b2412}),pink=M({color:0xe79a9a}),eye=M({color:0x9bbf3a,roughness:.15,emissive:0x1d2a05}),pupil=M({color:0x050505,roughness:.1});
+  const E=(r,m,sx,sy,sz)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(r,32,20),m);o.scale.set(sx,sy,sz);return o};
+  const root=new THREE.Group(),body=new THREE.Group();root.add(body);
+  const tg=new THREE.SphereGeometry(.1,36,24);tg.rotateX(Math.PI/2);const torso=new THREE.Mesh(tg,furM);torso.scale.set(.92,.88,2.0);torso.position.set(0,.2,0);body.add(torso);
+  const chest=E(.085,belly,.85,.95,.9);chest.position.set(0,.18,.13);body.add(chest);
+  const hip=E(.095,furM,1,.95,1.1);hip.position.set(0,.2,-.12);body.add(hip);
+  const head=new THREE.Group();head.position.set(0,.31,.2);body.add(head);
+  head.add(E(.075,furM,1.05,.92,1));const muz=E(.04,belly,1.05,.75,.85);muz.position.set(0,-.025,.055);head.add(muz);
+  const nose=E(.011,pink,1.2,.8,.8);nose.position.set(0,-.008,.088);head.add(nose);
+  for(const sd of[-1,1]){const e=E(.016,eye,1,1.1,.6);e.position.set(sd*.03,.012,.064);head.add(e);const p=E(.0075,pupil,.45,1.2,.6);p.position.set(sd*.03,.012,.073);head.add(p);
+    const ear=new THREE.Mesh(new THREE.ConeGeometry(.032,.06,4),furM);ear.position.set(sd*.045,.07,-.005);ear.rotation.set(-.15,Math.PI/4,sd*-.28);head.add(ear);
+    const ei=new THREE.Mesh(new THREE.ConeGeometry(.02,.04,4),pink);ei.position.set(sd*.044,.066,.006);ei.rotation.set(-.15,Math.PI/4,sd*-.28);head.add(ei);
+    for(const w of[-1,0,1]){const wg=new THREE.CylinderGeometry(.0008,.0004,.09,4);wg.rotateZ(Math.PI/2);wg.translate(sd*.045,0,0);const m=new THREE.Mesh(wg,M({color:0xffffff}));m.position.set(sd*.02,-.03+w*.006,.075);m.rotation.z=sd*w*.12;head.add(m)}}
+  const legs=[];for(const[x,z]of[[-1,1],[1,1],[-1,-1],[1,-1]]){const up=new THREE.Group();up.position.set(x*.048,.2,z*.13);body.add(up);
+    const u=new THREE.Mesh(new THREE.CapsuleGeometry(.022,.08,6,12),furM);u.position.y=-.05;up.add(u);const lo=new THREE.Group();lo.position.y=-.1;up.add(lo);
+    const l=new THREE.Mesh(new THREE.CapsuleGeometry(.018,.07,6,12),furM);l.position.y=-.045;lo.add(l);const paw=E(.022,belly,1,.6,1.3);paw.position.set(0,-.095,.01);lo.add(paw);legs.push({up,lo,front:z>0})}
+  const tailP=[];const tail=new THREE.Mesh(new THREE.BufferGeometry(),furM);body.add(tail);
+  return{root,body,head,legs,tail,update(mode,t,held){
+    const walk=mode==='walk',ph=t*Math.PI*2*1.9;
+    legs.forEach((L,i)=>{const o=(i===0||i===3)?0:Math.PI;let a=walk?Math.sin(ph+o)*.45:0,k=walk?Math.max(0,Math.sin(ph+o+1.2))*.6:0;
+      if(mode==='sit'&&!L.front){a=-1.1;k=1.9}if(held){a=L.front?.5:-.4;k=.3+.1*Math.sin(t*2+i)}L.up.rotation.x=a;L.lo.rotation.x=L.front?-k*.6:k});
+    body.position.y=walk?Math.abs(Math.sin(ph))*.012:mode==='sit'?-.05:0;body.rotation.x=mode==='sit'?-.38:0;
+    head.rotation.set(mode==='sit'?.3:held?-.2:.05*Math.sin(t*1.3),.35*Math.sin(t*.7),0);
+    const sw=Math.sin(t*(walk?3.2:1.6))*(held?.6:.35),pts=[];for(let i=0;i<=10;i++){const u=i/10;pts.push(new V(Math.sin(u*2.2+sw*u)*.07*u*(1+sw),.2+(held?-.05:.06)*u+Math.sin(u*Math.PI)*.12*(mode==='sit'?0:1),-.2-u*.26))}
+    tail.geometry.dispose();tail.geometry=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),24,.017,10)}}})();
+catG.add(CAT.root);CAT.root.scale.setScalar(.72);
+const sm=x=>x<=0?0:x>=1?1:x*x*(3-2*x),seg=(t,a,b)=>sm((t-a)/(b-a));
+// idővonal (32 mp, hurok): cica odasétál → guggol, simogat → felveszi → feláll → körbeforog → leteszi → a cica elsétál
+function kidState(T){const sq=Math.max(seg(T,4,5.2)*(1-seg(T,9,10.6)),seg(T,21.5,22.8)*(1-seg(T,24,25.2))),
+  pet=seg(T,5,5.6)*(1-seg(T,8.6,9.2)),hold=seg(T,8.8,10)*(1-seg(T,23.4,24.2)),spin=seg(T,11.5,20)*Math.PI*4;
+  return{sq,pet,hold,spin,stroke:Math.sin((T-5)*Math.PI*2*.9)}}
+function kidPose(T){const P=kid,K=kidState(T),R=(ax,a)=>new Q().setFromAxisAngle(new V(...ax),a);
+  P.G.rotation.y=K.spin;P.G.updateMatrixWorld(true);const Gq=wq(P.G),set=(k,q)=>{if(P.B[k])setWorldQ(P.B[k],Gq.clone().multiply(q).multiply(P.R0[k]))};
+  const breathe=Math.sin(T*2.2)*.03,sway=Math.sin(T*1.3)*.06*(1-K.sq);
+  const a=1.25*K.sq,b=.85*K.sq,lean=R([1,0,0],.55*K.sq+.08*K.hold+breathe).multiply(R([0,0,1],sway*.4));
+  set('Hips',R([0,0,1],sway*.3));set('Spine',lean);set('Spine1',lean);set('Spine2',lean);set('Neck',lean.clone().multiply(R([1,0,0],.25*K.sq+.2*K.pet)));set('Head',lean.clone().multiply(R([1,0,0],.35*K.sq+.25*K.hold)).multiply(R([0,1,0],.15*Math.sin(T*.9))));
+  const step=K.spin>0&&K.spin<Math.PI*4?Math.sin(T*Math.PI*2*1.6)*.25*seg(T,11.5,12.2)*(1-seg(T,19.4,20)):0;
+  for(const[sd,sg]of[['Left',1],['Right',-1]]){const st=Math.max(0,sg*step),th=R([1,0,0],-a-st*.6),kn=th.clone().multiply(R([1,0,0],a+b+st*1.1));
+    set(sd+'UpLeg',R([0,0,1],sg*.05).multiply(th));set(sd+'Leg',kn);set(sd+'Foot',kn.clone().multiply(R([1,0,0],-b-st*.5)));set(sd+'ToeBase',kn.clone().multiply(R([1,0,0],-b-st*.5)))
+    // karok: lóg → (jobb) simogat → (mindkettő) öleli a cicát
+    const isPet=sd==='Right'?K.pet:0,N=(x,y,z)=>new V(x,y,z).normalize(),mix=(a,b,w)=>a.clone().lerp(b,w);
+    let up=N(sg*.18,-1,.06+.04*Math.sin(T*1.7+sg)),fo=N(sg*.1,-1,.25);
+    up=mix(up,N(sg*.28,-.72,.6),K.hold);fo=mix(fo,N(-sg*.9,.05,.45),K.hold);   // öleli a cicát a mellkasa előtt
+    up=mix(up,N(-.05,-.75,.65),isPet);fo=mix(fo,N(.02,-.55,.84+.25*K.stroke),isPet);   // simogat
+    up.normalize().applyQuaternion(lean);fo.normalize().applyQuaternion(lean);
+    const rest=new V(sg,0,0),qa=new Q().setFromUnitVectors(rest,up),qf=new Q().setFromUnitVectors(rest,fo);
+    set(sd+'Shoulder',lean);set(sd+'Arm',qa);set(sd+'ForeArm',qf);set(sd+'Hand',qf)}
+  const drop=(L1+L2)-(L1*Math.cos(a)+L2*Math.cos(b)),back=L1*Math.sin(a)-L2*Math.sin(b);   // guggolás: a csípő le és hátra, a talp a helyén
+  const hb=P.B.Hips,hp=P.G.localToWorld(P.hipL.clone().add(new V(0,-drop/P.G.scale.y+Math.abs(step)*.02,-back/P.G.scale.y)));hb.position.copy(hb.parent.worldToLocal(hp));hb.updateMatrixWorld(true)}
+function catPose(T){const K=kidState(T),front=new V(0,0,.3).applyQuaternion(wq(kid.G)).add(new V(KX,0,KZ)),startP=new V(KX-1.0,0,KZ+.2);
+  let mode='sit',pos,yaw;
+  if(T<3.6){const u=seg(T,0,3.6);pos=startP.clone().lerp(front,u);yaw=Math.atan2(front.x-startP.x,front.z-startP.z);mode=u<1?'walk':'sit'}
+  else if(T>=26.5){const u=seg(T,26.5,32);pos=front.clone().lerp(startP,u);yaw=Math.atan2(startP.x-front.x,startP.z-front.z);mode='walk'}
+  else{pos=new V(KX,0,KZ+.3);yaw=Math.PI+.15*Math.sin(T*.5);mode=K.pet>.3?'stand':'sit'}
+  let held=false;if(K.hold>0){const hl=wp(kid.B.LeftHand),hr=wp(kid.B.RightHand),mid=hl.add(hr).multiplyScalar(.5);mid.y-=.11;pos=pos.clone().lerp(mid,K.hold);yaw=kid.G.rotation.y+(Math.PI/2)*K.hold+(1-K.hold)*Math.PI;held=K.hold>.5}
+  catG.position.copy(pos);catG.rotation.y=yaw;CAT.update(mode,T,held)}
+function chase(T){kidPose(T);catPose(T)}
 const TOTAL=32;window.TOTAL=TOTAL;
 window.frame=T=>{seqAt(sB,T);apply(boy,srcB);seqAt(sG,T);apply(girl,srcG);chase(T);
   const hb=wp(boy.B.Hips),hg=wp(girl.B.Hips);shB.position.set(hb.x,.006,hb.z);shG.position.set(hg.x,.006,hg.z);
-  const a=T/TOTAL*Math.PI*2;cam.position.set(.1+Math.sin(a)*.35,1.2+.06*Math.sin(a*2),5.6+.15*Math.cos(a));cam.lookAt(0,.8,-.45);
+  const a=T/TOTAL*Math.PI*2;cam.position.set(-1.3+Math.sin(a)*.1,1.25+.06*Math.sin(a*2),6.4+.15*Math.cos(a));cam.lookAt(-1.3,.8,-.45);   // a csoport a kép jobb 60%-ában (bal oldalt szöveg)
   beams.forEach((b,i)=>{b.rotation.z=Math.sin(T*.7+i)*.35;b.rotation.x=Math.cos(T*.5+i)*.15});const pulse=.5+.5*Math.sin(T*Math.PI*4);disks[0].material.opacity=.12+.12*pulse;disks[1].material.opacity=.12+.12*(1-pulse);
   rd.render(sc,cam);return rd.domElement.toDataURL('image/jpeg',.9)};
-window.READY=true;
+window.DBG=()=>({boy:[boy.G.position.toArray(),wp(boy.B.Hips).toArray(),boy.hip0.toArray(),boy.scale],girl:[girl.G.position.toArray(),wp(girl.B.Hips).toArray(),girl.hip0.toArray(),girl.scale]});window.READY=true;
 </script></body></html>

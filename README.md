@@ -538,3 +538,4 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - A „REFRÉN” jelzés és a „Hangtérkép frissítve” üzenet nem jelenik meg.
 - **Nyitóoldal újratervezve**: jobb oldalon cím („Táncolj úgy, mint a profik.”), rövid leírás, 32 mp-es bemutatóvideó (`promo.mp4`, 2,9 MB, valódi Mixamo breakdance-mozgásrögzítés 3D táncosokon – `tools/promo_render/`), jellemző-címkék; bal oldalon QR + 3 lépés.
 - Bemutatóvideó újra: élethű figurák (fiú breakdance-szel és zárókombóval, lány hip-hop, gyerek kutyát kerget), a táncos nem lóg ki a képből. Új, természetesebb szöveg. Demó gomb törölve. Emojik eltávolítva a felületről (csak ★ ♥ ✓ ✕ ▶ és hasonló egyszerű jelek maradtak; a beállítások gomb egyszerű menü-ikon).
+- Nyitóoldal: teljes képes bemutatóvideó jobbról (élethű táncosok, a fiú kéz/fej nem süllyed a padlóba; 3–4 éves kislány cicával), bal oldalt cím, leírás, címkék és a csatlakozó QR áttetsző kártyán.
