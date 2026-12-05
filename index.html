@@ -370,11 +370,33 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:12px}
 .pchips{display:flex;flex-wrap:nowrap;gap:.5em;white-space:nowrap}.pchips span{display:inline-flex;align-items:center;gap:.5em;font:700 clamp(10px,.82vw,16px)/1 Inter,sans-serif;color:#fff;padding:.65em .95em;border-radius:99px;background:linear-gradient(#0b0912,#0b0912) padding-box,linear-gradient(90deg,#EC4899,#F59E0B) border-box;border:1.5px solid transparent;box-shadow:0 0 14px rgba(236,72,153,.25)}.pchips span svg{color:#F59E0B;flex:none}
 #p-lobby.paired .pitch,#p-lobby.paired .pchips{display:none}
 #quickgrid{display:none!important}
-@media (max-width:1100px){#p-lobby .pitch,#p-lobby .pchips{display:none}#p-lobby .quick .pvid{margin:0;width:100%}}   /* keskeny ablakban csak a videó (ne takarja a csatlakozó kártyát) */   /* a nyitóoldalon nincs dallista (csak a bemutatóvideó) */
+@media (min-width:761px) and (max-width:1100px){#p-lobby .pitch,#p-lobby .pchips{display:none}#p-lobby .quick .pvid{margin:0;width:100%}}   /* keskeny ablakban csak a videó (ne takarja a csatlakozó kártyát) */   /* a nyitóoldalon nincs dallista (csak a bemutatóvideó) */
 body:not(.isadmin) .adm{display:none!important}   /* adminos / fejlesztői funkciók: átlagfelhasználó nem látja */
 body:not(.devgate) .devgate{display:none!important}
 #b-top[hidden]{display:none!important}
 body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea,[contenteditable],[contenteditable] *{-webkit-user-select:text;user-select:text}
+/* ===== NYITÓOLDAL TELEFONON (a TV-oldalt telefonon nyitották meg) ===== */
+.mjoin{display:none}
+@media (max-width:760px){
+  #p-lobby:not(.paired){padding:14px 16px 24px;overflow-y:auto;justify-content:flex-start}
+  #p-lobby:not(.paired) .tvtop{flex-direction:row;justify-content:space-between;align-items:flex-start;flex-wrap:nowrap}
+  #p-lobby:not(.paired) .logoimg{width:150px;margin:-6px 0 -10px -6px}
+  #p-lobby:not(.paired) .pills .pill:not(.psnd){display:none}
+  #p-lobby:not(.paired) .lobbyhero,#p-lobby.hasquick:not(.paired) .lobbyhero{display:flex;flex-direction:column;align-items:stretch;gap:16px;overflow:visible;padding:0;flex:none}
+  #p-lobby:not(.paired) .quick{order:1;max-width:none;width:100%}
+  #p-lobby:not(.paired) .join{order:2}
+  #p-lobby:not(.paired) .camframe,#p-lobby:not(.paired) .nowq,#p-lobby:not(.paired) .enterbar,#p-lobby:not(.paired) .tvfoot{display:none!important}
+  #p-lobby .pitch,#p-lobby .pchips{display:flex!important}
+  #p-lobby .pitch{display:block!important}
+  .pitch h1{font-size:26px!important;line-height:1.12}.pitch p{font-size:15px}
+  #p-lobby .quick .pvid{width:calc(100% + 32px)!important;height:auto!important;margin:-14px -16px -10px!important}
+  .pchips{flex-wrap:wrap!important;white-space:normal!important}.pchips span{font-size:12.5px}
+  #p-lobby.hasquick:not(.paired) .join{flex-direction:column;align-items:stretch;text-align:left;width:auto;max-width:none;padding:0;font-size:1em;gap:8px}
+  #p-lobby:not(.paired) #qr,#p-lobby:not(.paired) .join .steps,#p-lobby:not(.paired) .join .code{display:none}
+  .mjoin{display:block}.mjoin p{margin:0 0 10px;color:rgba(255,255,255,.8);font-size:15px;line-height:1.45}
+  .mjrow{display:flex;gap:8px}.mjrow input{flex:1;min-width:0;font-size:20px;letter-spacing:.2em;text-transform:uppercase;padding:12px;border-radius:12px;border:1.5px solid rgba(255,255,255,.25);background:rgba(10,8,18,.7);color:#fff}
+  .mjrow .btn{min-height:52px;padding:0 18px}
+}
 /* ===== TELEFON ===== */
 .phone{padding-bottom:30px}
 .ph-head{position:sticky;top:0;z-index:5;background:#050505;padding:6px 0;margin:-6px 0 8px}
@@ -588,7 +610,7 @@ body.ytl-on{overflow:hidden}
   </div></section>
 
   <section id="p-lobby" class="panel">
-    <div class="tvtop"><img class="logoimg tvlogo" src="logo-sm.jpg" alt="Cut The Rug" width="560" height="402">
+    <div class="tvtop"><img class="logoimg tvlogo" src="logo-t.png" alt="Cut The Rug" width="560" height="402">
       <div class="pills"><button class="pill psnd" title="Hang ki / be" id="promo-snd" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg><span class="sr">Hang bekapcsolása</span></button><span class="pill"><span class="dot" id="dot-phone"></span><span id="t-phone">Nincs telefon</span></span><span class="pill"><span class="dot" id="dot-cam"></span><span id="t-cam">Kamera + mikrofon</span></span></div></div>
     <div class="lobbyhero">
       <div class="join" id="joinbox">
@@ -597,6 +619,7 @@ body.ytl-on{overflow:hidden}
           <div class="kicker">Csatlakoztasd a telefonod</div>
           <div class="code" id="code">····</div>
           <small class="mut" id="joinurl"></small>
+          <div class="mjoin"><p>Nyisd meg ezt az oldalt a TV-n vagy a laptopon, és olvasd be a QR-kódot ezzel a telefonnal – vagy írd be a TV-n látható kódot:</p><div class="mjrow"><input id="mj-code" type="text" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="pl. K7QM"><button class="btn" id="mj-go" type="button">Csatlakozás</button></div></div>
           <ol class="steps"><li>Olvasd be a QR-kódot a telefonnal</li><li>A telefonon: <b>Kamera indítása</b></li><li>Válassz dalt – a többit a telefon intézi</li></ol>
         </div>
       </div>
@@ -2912,6 +2935,8 @@ function initTV(){
     const stop=()=>{const v=pv();if(v){v.muted=true;v.pause()}};
     document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});addEventListener('pagehide',stop);addEventListener('blur',()=>{});
     setInterval(()=>{const v=pv();if(!v)return;if(lobbyOn()){if(!tried){tried=true;if(!off)loud();else{v.muted=true;v.play().catch(()=>{})}}else if(v.paused)v.play().catch(()=>{})}else if(!v.paused||!v.muted)stop();draw()},400)}
+  {const go=()=>{const c=($('#mj-code')&&$('#mj-code').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length!==4){toast('A kód 4 karakter (a TV-n látod).');return}location.href=location.pathname+'?phone='+c};
+    setTimeout(()=>{const b=$('#mj-go'),i=$('#mj-code');if(b)b.onclick=go;if(i)i.onkeydown=e=>{if(e.key==='Enter')go()}},0)}
   function unlockAudio(){if(actx)return;try{actx=new(window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}tv.classList.add('unlocked');try{$('#b-load').focus()}catch(e){}}
   let coreDone=false;
   $('#b-enter').onclick=()=>{unlockAudio();enterCore()};$('#b-enter2').onclick=()=>{unlockAudio();enterCore()};

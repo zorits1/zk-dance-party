@@ -550,3 +550,4 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - Zeneklip-szűrő: új (még nem elemzett) videó csak akkor kerül be, ha zene – cím/csatorna jelei (Official Video, remix, mix, live, lyric, VEVO, „– Topic”…) vagy hasonlóság alapú találat az iTunes / Deezer / MusicBrainz adatbázisban (nem kell pontos egyezés). Hálózati hiba esetén nem tilt; admin mindent betölthet. Nyitóoldali szöveg: „…a telefonod figyel, a TV-n te vagy a sztár.”
 - Nyitóoldal: a csatlakozó kártya kisebb és tömörebb, a GitHub-link nélkül (a QR-kód és a 4 betűs kód elég).
 - Nyitóoldal: a csatlakozó rész keret nélkül, a háttéren lebeg.
+- Nyitóoldal telefonon (ha a TV-oldalt telefonon nyitják meg): logó, cím, leírás, videó, címkék, és a TV-kód beírása (Csatlakozás → telefonos távirányító). Átlátszó hátterű logó (logo-t.png) – iOS-en sem látszik fekete doboz.
