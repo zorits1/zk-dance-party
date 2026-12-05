@@ -1,0 +1,23 @@
+name: Szabály- és pontozási tesztek
+on:
+  push:
+    paths: ['firebase-rules.json', 'firebase.json', 'tests/**', 'index.html', '.github/workflows/rules-test.yml']
+  pull_request:
+    paths: ['firebase-rules.json', 'firebase.json', 'tests/**', 'index.html']
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Pontozási regresszió (NaN, hiányos minta)
+        run: node tests/scoring.test.cjs
+      - name: Firebase Emulator Suite – szabályok
+        run: |
+          mkdir -p /tmp/rt && cd /tmp/rt && npm init -y >/dev/null && npm i --no-save @firebase/rules-unit-testing firebase firebase-tools >/dev/null
+          cp -r "$GITHUB_WORKSPACE/tests" /tmp/rt/tests && cp "$GITHUB_WORKSPACE/firebase.json" "$GITHUB_WORKSPACE/firebase-rules.json" /tmp/rt/
+          cd /tmp/rt && npx firebase-tools emulators:exec --only database --project demo-cutrug "node tests/rules.test.mjs"
