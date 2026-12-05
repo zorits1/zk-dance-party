@@ -374,6 +374,9 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:12px}
 #acct-modal{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(5,5,5,.78);display:none;align-items:center;justify-content:center;z-index:10000;padding:3vh 3vw}#acct-modal.on{display:flex}
 .acct-box{position:relative;background:var(--panel,#111);border:1.5px solid var(--pink,#EC4899);border-radius:18px;padding:1.4em 1.6em;width:94vw;max-height:92vh;overflow:auto;font-size:16px}
 .acct-box h3{margin:0 0 .6em}.acct-box input[type=email],.acct-box input:not([type]){width:100%;padding:.7em;border-radius:10px;border:1.5px solid var(--line2,#333);background:#0a0a14;color:#fff;font-size:1em}.acct-x{position:absolute;right:.6em;top:.5em;background:none;border:0;color:#fff;font-size:1.3em;cursor:pointer}
+#quick #quickgrid,#quick .hint,#quick .kicker{display:none!important}
+#promo{width:100%;height:auto;aspect-ratio:8/5;border-radius:12px;display:block;background:#07070d}
+#p-lobby.hasquick:not(.paired) .quick{padding:.5em;justify-content:center;overflow:hidden}
 /* ===== TELEFON ===== */
 .phone{padding-bottom:30px}
 .ph-head{position:sticky;top:0;z-index:5;background:#050505;padding:6px 0;margin:-6px 0 8px}
@@ -665,7 +668,7 @@ body.ytl-on{overflow:hidden}
 
   <section id="p-lobby" class="panel">
     <div class="tvtop"><img class="logoimg tvlogo" src="logo-sm.jpg" alt="Cut The Rug" width="560" height="402">
-      <div class="pills"><button class="pill" id="b-acct" style="cursor:pointer;color:inherit;font:inherit">👤 Belépés</button><span class="pill"><span class="dot" id="dot-phone"></span><span id="t-phone">Nincs telefon</span></span><span class="pill"><span class="dot" id="dot-cam"></span><span id="t-cam">Kamera + mikrofon</span></span></div></div>
+      <div class="pills"><span class="pill"><span class="dot" id="dot-phone"></span><span id="t-phone">Nincs telefon</span></span><span class="pill"><span class="dot" id="dot-cam"></span><span id="t-cam">Kamera + mikrofon</span></span></div></div>
     <div class="lobbyhero">
       <div class="join" id="joinbox">
         <div id="qr"></div>
@@ -677,8 +680,7 @@ body.ytl-on{overflow:hidden}
         </div>
       </div>
       <div class="camframe" id="camframe"><div class="kicker">Kamera-keret</div><canvas id="lobcam" width="360" height="460"></canvas><div class="camhint" id="camhint">Állj a kamera elé, tetőtől talpig</div></div>
-      <div class="quick" id="quick" hidden><div class="kicker">▶ Táncolj most – válassz dalt</div><div class="qgrid" id="quickgrid"></div>
-        <div class="hint">Egy kattintás / OK gomb – a dal magától indul. Telefon nélkül is megy; a telefon kamerája a pontozáshoz kell.</div></div>
+      <div class="quick" id="quick"><canvas id="promo" width="960" height="600" aria-label="Cut The Rug – bemutató"></canvas><div class="qgrid" id="quickgrid" hidden></div></div>
       <div class="nowq" id="nowq">
         <div class="kicker">Lejátszási lista</div>
         <div id="songinfo" class="songinfo"></div>
@@ -2316,7 +2318,8 @@ const KW_STYLE = [
   [/\brap\b|hip.?hop|cypher/, "Hip-hop / Rap", 0],
   [/\br&b\b|\brnb\b/, "R&B", 0],
   [/\bmetal\b|metallica|slipknot|rammstein|iron maiden|megadeth/, "Metal", 0],
-  [/disco|\bfunk\b|boney m|\babba\b|bee gees/, "Disco / Funk", 0],
+  [/boney m|\babba\b|bee gees|chic\b|earth,? wind/, "Disco / Funk", 1],
+  [/disco|\bfunk\b/, "Disco / Funk", 0],
   [/daft punk/, "House", 0],
   [/\brock\b|\bpunk\b|grunge|ac\/dc/, "Rock", 0],
   [/michael jackson|madonna|whitney houston|prince\b|cyndi lauper|a-ha|duran duran|wham|george michael|spice girls|backstreet boys|britney/, "Pop", 1],
@@ -2340,11 +2343,15 @@ function genreStyle(gs) {
     [/trap/, "Trap", 1],
     [/child|kids|enfant|kinder|gyerek/, "Gyerekdal", 1.2],
     [/metal/, "Metal", 1],
-    [/hip.?hop|rap/, "@hiphop", 1],
+    [/hip.?hop|\brap\b/, "@hiphop", 1],
     [/latin|reggaeton|urbano|salsa|bachata|cumbia/, "Latin / Reggaeton", 1],
     [/disco|funk/, "Disco / Funk", 1],
     [/r&b|rnb|soul/, "R&B", 0.9],
-    [/rock|punk|grunge|alternative|indie/, "Rock", 0.9],
+    [/(indie|alternative|dance|electro|synth|k).?pop/, "Pop", 0.9],
+    [/(indie|alternative).*(dance|electro)|nu.?disco/, "@edm", 0.7],
+    [/rock.?(&|and|n).?roll|oldies|doo.?wop/, "Retro", 1.1],
+    [/\brock\b|punk|grunge/, "Rock", 0.9],
+    [/alternative|indie/, "Rock", 0.35],
     [/trance|dubstep|edm|big room|electro house/, "@edm", 0.9],
     [/pop|schlager|singer|variet/, "Pop", 0.85],
     [/dance|electro|electronic|club/, "@edm", 0.35]
@@ -2372,7 +2379,7 @@ function refineEDM(bpm, f) {
   if (!ff) return bpm >= 135 && bpm <= 150 ? "EDM" : bpm >= 128 ? "Techno" : "EDM";
   if (bpm < 112) return f && f.dembow > 2 ? "Latin / Reggaeton" : "EDM";
   if (bpm < 118) return "Deep House";
-  if (bpm <= 124) return dark || bpm <= 121 ? "Deep House" : "House";
+  if (bpm <= 124) return dark && bpm <= 121 ? "Deep House" : "House";
   if (bpm < 130) return "House";
   return "Techno";
 }
@@ -2389,7 +2396,7 @@ function fineStyle({ title, meta, audio }) {
   if (g) return fin(refine(g), "zeneadatbázis", 0.8, { genre: meta.genres.join(", ") });
   if (kw) return fin(refine(kw.s), "cím", 0.6);
   if (audio && audio.ok && audio.styleConf >= 0.2) {
-    const m = { "EDM / House": "@edm", "Hip-hop": "@hiphop", "Disco / Retro": "Disco / Funk", "Latin": "Latin / Reggaeton", "Rock": "Rock", "Pop": "Pop" };
+    const m = { "EDM / House": "@edm", "Hip-hop": "@hiphop", "Disco / Retro": "Disco / Funk", "Latin": "Latin / Reggaeton", "Rock": audio.styleConf >= 0.45 ? "Rock" : "Pop", "Pop": "Pop" };
     return fin(refine(m[audio.style] || "Pop"), "hangelemzés", audio.styleConf);
   }
   return fin("Pop", "alap", 0.2);
@@ -2894,6 +2901,106 @@ setTimeout(() => {
   }
   acctInit();
 }, 300);
+(function() {
+  const cv = document.getElementById("promo");
+  if (!cv) return;
+  const cx = cv.getContext("2d");
+  if (!cx) return;
+  const COL = ["#EC4899", "#22D3EE", "#FACC15"], W2 = cv.width, H = cv.height;
+  let last = 0;
+  const fig = (x, y, s, c, ph, k) => {
+    const b = Math.sin(ph * 2), b2 = Math.sin(ph), h = s * 0.5, sw = Math.sin(ph + k) * 0.9, up = Math.abs(Math.sin(ph)) * s * 0.12;
+    const hx = x + Math.sin(ph * 0.5 + k) * s * 0.25, hy = y - up;
+    cx.strokeStyle = c;
+    cx.fillStyle = c;
+    cx.lineWidth = s * 0.07;
+    cx.lineCap = "round";
+    cx.shadowColor = c;
+    cx.shadowBlur = s * 0.25;
+    const neck = [hx, hy - h * 1], hip = [hx, hy - h * 0.1], sh = [hx + b2 * s * 0.04, hy - h * 0.95 + 0];
+    const L = (a, b3) => {
+      cx.beginPath();
+      cx.moveTo(a[0], a[1]);
+      cx.lineTo(b3[0], b3[1]);
+      cx.stroke();
+    };
+    L([hx, hy - h * 0.95], hip);
+    const arm = (sg, ang) => {
+      const e = [sh[0] + sg * Math.cos(ang) * s * 0.3, sh[1] + Math.sin(ang) * s * 0.3], f = [e[0] + sg * Math.cos(ang + sw * sg) * s * 0.28, e[1] + Math.sin(ang + sw * sg) * s * 0.28];
+      L(sh, e);
+      L(e, f);
+    };
+    arm(1, -0.4 - b * 0.9 + (k % 2 ? -0.8 : 0));
+    arm(-1, -0.4 + b * 0.9 + (k % 2 ? 0 : -0.8));
+    const leg = (sg, ph2) => {
+      const kx = hip[0] + sg * s * 0.12 + Math.sin(ph2) * s * 0.1, ky = hip[1] + s * 0.32, fx = kx + sg * s * 0.06 + Math.sin(ph2 + 0.8) * s * 0.08, fy = Math.min(y + s * 0, ky + s * 0.34 + Math.max(0, Math.cos(ph2)) * -s * 0.06);
+      L(hip, [kx, ky]);
+      L([kx, ky], [fx, y + h * 0 + s * 0 + h * 0.62 - up * 0.5]);
+    };
+    leg(1, ph);
+    leg(-1, ph + Math.PI);
+    cx.beginPath();
+    cx.arc(hx, hy - h * 1.18, s * 0.11, 0, 7);
+    cx.fill();
+    cx.shadowBlur = 0;
+  };
+  function frame(t) {
+    requestAnimationFrame(frame);
+    const pl = document.getElementById("p-lobby");
+    if (!pl || !pl.classList.contains("on") && !pl.offsetParent) return;
+    if (t - last < 33) return;
+    last = t;
+    const s = t / 1e3, beat = s * 2 * Math.PI * 2;
+    const g = cx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, "#0a0a18");
+    g.addColorStop(1, "#1a0a24");
+    cx.fillStyle = g;
+    cx.fillRect(0, 0, W2, H);
+    cx.save();
+    cx.globalAlpha = 0.16;
+    for (let i = 0; i < 4; i++) {
+      const x = W2 * (0.2 + 0.2 * i) + Math.sin(s * 0.8 + i) * W2 * 0.08;
+      const gr = cx.createLinearGradient(x, 0, x + W2 * 0.1, H);
+      gr.addColorStop(0, COL[i % 3]);
+      gr.addColorStop(1, "transparent");
+      cx.fillStyle = gr;
+      cx.beginPath();
+      cx.moveTo(x, 0);
+      cx.lineTo(x + W2 * 0.14, H);
+      cx.lineTo(x - W2 * 0.14, H);
+      cx.fill();
+    }
+    cx.restore();
+    cx.strokeStyle = "rgba(236,72,153,.35)";
+    cx.lineWidth = 1.5;
+    const fy = H * 0.74;
+    for (let i = -8; i <= 8; i++) {
+      cx.beginPath();
+      cx.moveTo(W2 / 2 + i * 40, fy);
+      cx.lineTo(W2 / 2 + i * 180, H);
+      cx.stroke();
+    }
+    for (let i = 0; i < 5; i++) {
+      const yy = fy + Math.pow(i / 4, 2) * (H - fy);
+      cx.beginPath();
+      cx.moveTo(0, yy);
+      cx.lineTo(W2, yy);
+      cx.stroke();
+    }
+    [[0.27, 0.8, 0.4], [0.5, 0.84, 0.5], [0.73, 0.8, 0.4]].forEach((p, i) => fig(W2 * p[0], H * p[1], H * p[2], COL[i], beat * (i === 1 ? 1 : 0.5) + i, i));
+    cx.textAlign = "center";
+    cx.fillStyle = "#fff";
+    cx.shadowColor = "#EC4899";
+    cx.shadowBlur = 18;
+    cx.font = "800 " + Math.round(H * 0.1) + "px system-ui,sans-serif";
+    cx.fillText("CUT THE RUG", W2 / 2, H * 0.14);
+    cx.shadowBlur = 0;
+    cx.fillStyle = "#22D3EE";
+    cx.font = "600 " + Math.round(H * 0.045) + "px system-ui,sans-serif";
+    cx.fillText("Táncolj a TV előtt – a telefonod a kamera", W2 / 2, H * 0.22);
+  }
+  requestAnimationFrame(frame);
+})();
 window.fetch = function(input, init) {
   return __async(this, null, function* () {
     if (typeof input !== "string" || !FIREBASE_API_KEY || !FIREBASE_URL || !input.startsWith(FIREBASE_URL + "/") || input.startsWith(FIREBASE_URL + "/relay/")) return _fbFetch(input, init);
@@ -5474,6 +5581,8 @@ function r2StyleW(m, code) {
     const r = c === code ? 1 : (STY_REL[code] || {})[c] || 0;
     best = Math.max(best, m._stm[c] * r / 5);
   }
+  if (m.cls === "hot" && /^(deephouse|rnb|disco|kids|retro|pop)$/.test(code)) best *= 0.6;
+  else if (m.cls === "calm" && /^(metal|rock|trap|techno)$/.test(code)) best *= 0.6;
   return best;
 }
 function r2Inst(m, code, tag) {
@@ -5967,12 +6076,27 @@ function loadPro2() {
         }
       } catch (e) {
       }
+      try {
+        const rt = yield fetch("data/move_tags.json", { cache: "no-cache" });
+        if (rt.ok) {
+          const T2 = (yield rt.json()).tags || {};
+          for (const o of j.moves || []) {
+            const x = T2[o.id];
+            if (x) {
+              o.st = x.st;
+              o.cls = x.cls;
+            }
+          }
+        }
+      } catch (e) {
+      }
       PRO2 = (j.moves || []).map((o) => Object.assign({
         id: o.id,
         name: o.n,
         tip: o.tip || "",
         kind: o.kind,
         g: o.g,
+        cls: o.cls || "",
         role: o.role || "",
         nxId: o.nx || "",
         st: o.st,
@@ -9429,8 +9553,8 @@ function initTV() {
       L.push({ id: s.id, title: s.title, sub: (s.style ? normStyle(s.style) : "") + (s.d > 1 ? " · " + s.d + " táncos" : "") });
     }
     box.innerHTML = "";
-    wrap.hidden = !L.length;
-    $("#p-lobby").classList.toggle("hasquick", !!L.length);
+    wrap.hidden = false;
+    $("#p-lobby").classList.add("hasquick");
     for (const s of L) {
       const b = document.createElement("button");
       b.className = "song";
@@ -9449,15 +9573,6 @@ function initTV() {
         }
       };
       box.appendChild(b);
-    }
-    if (L.length && state === "lobby" && !(conn && conn.open) && !curVid2) {
-      const f = document.activeElement;
-      if (!f || f === document.body || f.id === "b-enter2" || f.id === "b-enter") setTimeout(() => {
-        try {
-          box.querySelector("button").focus();
-        } catch (e) {
-        }
-      }, 80);
     }
   }
   function renderLib() {
