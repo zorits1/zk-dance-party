@@ -13,6 +13,7 @@ const adm = env.authenticatedContext(ADMIN).database();
 const adm2 = env.authenticatedContext('adm2').database();
 let fail = 0;
 const t = async (name, p) => { try { await p; console.log('✔', name) } catch (e) { fail++; console.error('✘', name, '-', String(e.message || e).split('\n')[0]) } };
+const MV = n => ({ n, lv: 'hsp', st: 'pop', e: 2, k: { a: 1 } });
 const UID = 'A'.repeat(22), ROOM21 = 'R'.repeat(21), MID = 'v' + 'x'.repeat(11);
 
 // --- users: csak belépve (anonim token) olvasható / írható, 22 karakteres kulcs
@@ -35,15 +36,15 @@ await t('relay: idegen mező tiltva', assertFails(anon.ref('relay/' + ROOM21 + '
 await t('relay: óriás üzenet tiltva', assertFails(anon.ref('relay/' + ROOM21 + '/toTV/m2').set({ m: 'x'.repeat(1500001) })));
 await t('relay: gyökér listázás tiltva', assertFails(anon.ref('relay').get()));
 // --- mozdulatkönyvtár: új bejegyzés bárkinek (belépve), meglévő felülírása csak adminnak
-await t('moves: belépett új lépést hozhat létre', assertSucceeds(u1.ref('moves/' + MID).set({ n: 'x' })));
-await t('moves: más nem írhatja felül', assertFails(u2.ref('moves/' + MID).set({ n: 'y' })));
-await t('moves: névtelen nem ír', assertFails(anon.ref('moves/vzzzzzzzzzzz').set({ n: 'x' })));
-await t('moves: fő admin felülírhat', assertSucceeds(adm.ref('moves/' + MID).set({ n: 'z' })));
-await t('moves: szerepkörös admin felülírhat', assertSucceeds(adm2.ref('moves/' + MID).set({ n: 'w' })));
+await t('moves: belépett új lépést hozhat létre', assertSucceeds(u1.ref('moves/' + MID).set(MV('x'))));
+await t('moves: más nem írhatja felül', assertFails(u2.ref('moves/' + MID).set(MV('y'))));
+await t('moves: névtelen nem ír', assertFails(anon.ref('moves/vzzzzzzzzzzz').set(MV('x'))));
+await t('moves: fő admin felülírhat', assertSucceeds(adm.ref('moves/' + MID).set(MV('z'))));
+await t('moves: szerepkörös admin felülírhat', assertSucceeds(adm2.ref('moves/' + MID).set(MV('w'))));
 // --- admin-only ágak
 for (const p of ['moveban/' + MID, 'learnmix/pop', 'custom/' + 'a'.repeat(11)]) {
   await t(p.split('/')[0] + ': belépett nem-admin nem ír', assertFails(u1.ref(p).set({ all: true })));
-  await t(p.split('/')[0] + ': admin ír', assertSucceeds(adm.ref(p).set(p.startsWith('learnmix') ? 35 : { all: true })));
+  await t(p.split('/')[0] + ': admin ír', assertSucceeds(adm.ref(p).set(p.startsWith('learnmix') ? 35 : p.startsWith('custom') ? { seq: 'a' } : { all: true })));
 }
 await t('admins: más uid-ját nem olvashatja', assertFails(u1.ref('admins/adm2').get()));
 await t('admins: gyökér írás tiltva', assertFails(adm.ref('admins/u1').set(true)));
