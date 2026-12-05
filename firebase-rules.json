@@ -348,6 +348,44 @@
           ".validate": false
         }
       }
+    },
+    "accounts": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || (auth.uid === 'diZBXcJ5H7htVsQCuQY6b3xty572' || root.child('admins').child(auth.uid).val() === true))",
+        ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['nick','svc','nl','v']) && root.child('nicks').child(newData.child('nick').val().toLowerCase()).val() === auth.uid",
+        "nick": {
+          ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_.-]{3,16}$/)"
+        },
+        "svc": {
+          ".validate": "newData.isNumber()"
+        },
+        "nl": {
+          ".validate": "newData.isBoolean()"
+        },
+        "nlAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "em": {
+          ".validate": "newData.isString() && newData.val().length <= 120"
+        },
+        "ts": {
+          ".validate": "newData.isNumber()"
+        },
+        "v": {
+          ".validate": "newData.isNumber()"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "nicks": {
+      ".read": true,
+      "$n": {
+        ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && $n.matches(/^[a-z0-9_.-]{3,16}$/) && ((!data.exists() && newData.val() === auth.uid) || (data.val() === auth.uid && !newData.exists()))",
+        ".validate": "newData.isString() && newData.val().length <= 40"
+      }
     }
   }
 }

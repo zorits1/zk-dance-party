@@ -509,3 +509,11 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - Nincs még megvalósítva: pontozás áthelyezése a telefonra (a telefonnak ismernie kellene a koreográfia időzítését és a dal óráját; külön, nagyobb feladat), és a valós hálózati mérés (staging).
 - Relay-csomag tömörítése: a szögek tömbként (`fa`) mennek, kulcsnevek nélkül; a testpontok és az `a` csak minden 3. csomagban. TV oldalon `onPose` visszaállítja az `f` objektumot. Becslés: ~5,0 → ~1,3 kB/s játékosonként (≈ −74 %) Firebase-relén át, dal közben.
 - **Telefonoldali pontozás – döntési megjegyzés:** a pontozás a TV koreográfia-referenciáját igényli (mozdulat-könyvtár + terv). Ha a TV küldi a referenciát, a megtakarítás kicsi (a referencia-idősor kb. akkora forgalom, mint a szögek); érdemi megtakarítás csak akkor van, ha a telefon maga tölti be a mozdulatkönyvtárat és csak a tervet (kb. 4 kB / dal) kapja. Ez nagyobb átalakítás (a telefonon is be kell tölteni a ~2–3 MB mozdulatadatot), valódi eszközön tesztelendő – ezért nincs még beépítve.
+
+## 2026-12-05 – Fiók: regisztráció (e-mail-link / Google), becenév, hozzájárulások
+- Kód: `ACCT…` / `acct*` függvények (index.html, a `window.fetch` felülírás előtt) + „Fiók” kártya a telefonon (`#c-acct`, `acctUI`). Külön munkamenet (`zk_acct`), nem keveredik az admin / névtelen tokennel.
+- Belépés: e-mail-link (Firebase REST `sendOobCode` / `signInWithEmailLink`) és Google (Firebase Web SDK popup, gstatic CDN). Apple: nincs (Apple Developer-fiók kell) – később.
+- Regisztráció: becenév (egyedi: `nicks/<kisbetűs>` = uid), 16+ megerősítés, szolgáltatási feltételek + szolgáltatási üzenetek (kötelező), hírlevél (külön, alapból kikapcsolt, bármikor visszavonható), fiók és adatok törlése. 16 év alatt nincs regisztráció (játék regisztráció nélkül).
+- Adat: `accounts/<uid>` (csak a tulajdonos + admin olvassa; az e-mail a hírlevélhez itt van), szabályok és tesztek (`tests/rules.test.mjs`) hozzáadva.
+- **Firebase-konzol (egyszeri):** Authentication → Sign-in method: „Email/Password” (és benne az „Email link” opció) + „Google” bekapcsolása; Authentication → Settings → Authorized domains: `zorits1.github.io`; majd a `firebase-rules.json` újraközzététele.
+- Következő: ellenőrzött globális ranglista a fiókhoz kötve (szerveroldali pontszám).

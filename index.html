@@ -720,6 +720,7 @@ body.ytl-on{overflow:hidden}
       <div class="lbl2" style="margin-top:12px">💾 Mentett listáim</div><div class="plist" id="m-lists"></div>
       <div class="grid2" style="margin-top:12px"><button class="btn alt" id="b-utrans">🔗 Átvitel másik telefonra</button><button class="btn alt" id="b-udel">🗑 Adataim törlése</button></div>
       <div class="phint" id="m-note">A kedvencek, eredmények és listák ezen a telefonon és (ha van) a Firebase-ben, egy csak általad ismert titkos azonosító alatt tárolódnak. A fotód soha nem kerül fel.</div></div>
+  <div class="card" id="c-acct"><h3>Fiók <small>(ranglista, versenyek)</small></h3><div id="c-acct-body"></div></div>
   <!-- profil, speciális módok, figura -->
   <div class="card" id="c-quick">
     <div class="profrow" id="p-prof"><div class="phimg sm" id="p-prof-img">👤</div><div class="pinfo"><b id="p-prof-t">Profil</b><small id="p-prof-s"></small></div><button class="btn alt" id="b-prof">✎ Profil</button></div>
@@ -1281,6 +1282,54 @@ async function fbAdminLogin(email,pw){if(!FIREBASE_API_KEY)throw new Error('A j�
   FBA.fail=0;fbaKeep(j,true);return store.get('zk_fba',{})}
 function fbDenied(st){return st===401||st===403?'nincs jogosultság (HTTP '+st+') – lépj be adminként az admin oldalon (index.html?admin) ezen az eszközön':'HTTP '+st}
 function fbAdminLogout(){store.set('zk_fba',{});FBA.tok='';FBA.exp=0;FBA.fail=0}
+/* ---------- FIÓK (2026-12-05): regisztráció e-mail-linkkel vagy Google-lel, becenév, hozzájárulások ----------
+   Külön munkamenet (zk_acct), NEM keveredik az admin / névtelen tokennel (zk_fba): a fiók-hívások mindig a saját tokenjükkel mennek.
+   Firebase-konzol (egyszeri): Authentication → Sign-in method → „Email/Password” + „Email link (passwordless)” és „Google” bekapcsolása;
+   Authentication → Settings → Authorized domains → zorits1.github.io hozzáadása. A gombok csak az engedélyezett szolgáltatókra jelennek meg.
+   Adatok: accounts/<uid> (csak a tulajdonos és az admin olvassa): {nick, svc (szolgáltatási feltételek elfogadva), nl (hírlevél: külön, alapból kikapcsolt), nlAt, em, ts};
+   nicks/<kisbetűs becenév> = uid (egyedi, egyszer foglalható). 16 év alatt nincs regisztráció (játszani regisztráció nélkül is lehet). */
+const FB_PROJ=(FIREBASE_URL.match(/https:\/\/([\w-]+?)-default-rtdb/)||[])[1]||'';
+const ACCT={s:store.get('zk_acct',{})||{},tok:'',exp:0,p:null,prof:undefined};
+const NICK_BAD=['admin','cutrug','moderator','support','fasz','kurva','geci','buzi','nigger','nazi','hitler','cigany','szar'];
+const nickOk=n=>/^[a-z0-9_.-]{3,16}$/.test(n)&&!NICK_BAD.some(b=>n.includes(b));
+const acctIn=()=>!!(ACCT.s&&ACCT.s.rt&&ACCT.s.uid);
+function acctKeep(j){const s={rt:j.refreshToken||j.refresh_token||ACCT.s.rt,uid:j.localId||j.user_id||ACCT.s.uid,email:j.email||ACCT.s.email||'',prov:j.providerId||ACCT.s.prov||''};
+  ACCT.s=s;ACCT.tok=j.idToken||j.id_token||'';ACCT.exp=Date.now()+(+(j.expiresIn||j.expires_in)||3600)*1000;store.set('zk_acct',s);return ACCT.tok}
+async function acctToken(){if(!acctIn())return'';if(ACCT.tok&&Date.now()<ACCT.exp-120000)return ACCT.tok;
+  if(!ACCT.p)ACCT.p=fbaPost('https://securetoken.googleapis.com/v1/token?key='+encodeURIComponent(FIREBASE_API_KEY),{grant_type:'refresh_token',refresh_token:ACCT.s.rt}).then(acctKeep).catch(e=>{if(/TOKEN_EXPIRED|USER_DISABLED|USER_NOT_FOUND|INVALID_REFRESH/.test(e.message))acctOut();return''}).finally(()=>{ACCT.p=null});
+  return ACCT.p}
+function acctOut(){ACCT.s={};ACCT.tok='';ACCT.exp=0;ACCT.prof=undefined;store.set('zk_acct',{})}
+async function acctDb(method,path,body){const t=await acctToken();if(!t)throw new Error('Nem vagy belépve.');
+  const r=await _fbFetch(`${fbUrl()}/${path}.json?auth=${encodeURIComponent(t)}`,{method,headers:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
+  if(!r.ok)throw new Error(r.status===401||r.status===403?'nincs jogosultság':'HTTP '+r.status);return r.json()}
+const ACCT_URL=()=>location.origin+location.pathname+(new URLSearchParams(location.search).get('phone')?'?phone='+encodeURIComponent(new URLSearchParams(location.search).get('phone'))+(new URLSearchParams(location.search).get('k')?'&k='+encodeURIComponent(new URLSearchParams(location.search).get('k')):''):'');
+async function acctSendLink(email){email=String(email||'').trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))throw new Error('Érvénytelen e-mail-cím.');
+  await fbaPost('https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key='+encodeURIComponent(FIREBASE_API_KEY),{requestType:'EMAIL_SIGNIN',email,continueUrl:ACCT_URL(),canHandleCodeInApp:true});
+  try{localStorage.setItem('zk_acct_mail',email)}catch(e){}return email}
+async function acctFinishLink(){const q=new URLSearchParams(location.search),code=q.get('oobCode');if(!code||q.get('mode')!=='signIn')return false;
+  let email='';try{email=localStorage.getItem('zk_acct_mail')||''}catch(e){}if(!email)email=(prompt('Add meg az e-mail-címet, amelyre a belépő linket kaptad:')||'').trim().toLowerCase();
+  const clean=()=>{for(const k of['apiKey','oobCode','mode','lang'])q.delete(k);history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+location.hash)};
+  try{const j=await fbaPost('https://identitytoolkit.googleapis.com/v1/accounts:signInWithEmailLink?key='+encodeURIComponent(FIREBASE_API_KEY),{email,oobCode:code});acctKeep(Object.assign(j,{providerId:'password'}));try{localStorage.removeItem('zk_acct_mail')}catch(e){};clean();return true}
+  catch(e){clean();throw e}}
+async function acctGoogle(){const V='10.12.2',B='https://www.gstatic.com/firebasejs/'+V+'/';
+  const[{initializeApp},{getAuth,GoogleAuthProvider,signInWithPopup}]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js')]);
+  const app=initializeApp({apiKey:FIREBASE_API_KEY,authDomain:FB_PROJ+'.firebaseapp.com',projectId:FB_PROJ},'acct'),auth=getAuth(app);
+  const r=await signInWithPopup(auth,new GoogleAuthProvider()),u=r.user;acctKeep({idToken:await u.getIdToken(),refreshToken:u.refreshToken,localId:u.uid,email:u.email,providerId:'google.com',expiresIn:3600});return true}
+async function acctLoad(force){if(!acctIn())return null;if(!force&&ACCT.prof!==undefined)return ACCT.prof;try{ACCT.prof=await acctDb('GET','accounts/'+ACCT.s.uid)||null}catch(e){ACCT.prof=null}return ACCT.prof}
+async function acctRegister({nick,nl,age16,terms}){nick=String(nick||'').trim();const k=nick.toLowerCase();
+  if(!age16)throw new Error('A regisztrációhoz legalább 16 évesnek kell lenned. (Regisztráció nélkül is játszhatsz.)');
+  if(!terms)throw new Error('A szolgáltatási feltételek elfogadása szükséges.');
+  if(!nickOk(k))throw new Error('A becenév 3–16 karakter (a–z, 0–9, _ . -), és nem lehet sértő vagy félrevezető.');
+  const uid=ACCT.s.uid,cur=await acctDb('GET','nicks/'+k);if(cur&&cur!==uid)throw new Error('Ez a becenév már foglalt.');
+  if(!cur)await acctDb('PUT','nicks/'+k,uid);
+  const rec={nick,svc:Date.now(),nl:!!nl,nlAt:nl?Date.now():0,em:ACCT.s.email||'',ts:Date.now(),v:1};
+  try{await acctDb('PUT','accounts/'+uid,rec)}catch(e){if(!cur)try{await acctDb('DELETE','nicks/'+k)}catch(e2){}throw e}
+  ACCT.prof=rec;return rec}
+async function acctSetNl(on){const p=await acctLoad();if(!p)return;const rec=Object.assign({},p,{nl:!!on,nlAt:Date.now()});await acctDb('PUT','accounts/'+ACCT.s.uid,rec);ACCT.prof=rec}
+async function acctDelete(){const t=await acctToken(),p=await acctLoad(true),uid=ACCT.s.uid;
+  if(p&&p.nick)try{await acctDb('DELETE','nicks/'+p.nick.toLowerCase())}catch(e){}
+  try{await acctDb('DELETE','accounts/'+uid)}catch(e){}
+  await fbaPost('https://identitytoolkit.googleapis.com/v1/accounts:delete?key='+encodeURIComponent(FIREBASE_API_KEY),{idToken:t});acctOut()}
 window.fetch=async function(input,init){
   if(typeof input!=='string'||!FIREBASE_API_KEY||!FIREBASE_URL||!input.startsWith(FIREBASE_URL+'/')||input.startsWith(FIREBASE_URL+'/relay/'))return _fbFetch(input,init);
   const go=t=>_fbFetch(t?input+(input.includes('?')?'&':'?')+'auth='+encodeURIComponent(t):input,init);
@@ -6050,6 +6099,38 @@ function initPhone(){
     syncedConn=pconn;profSync(true);renderSetup();renderAvGrids();window.scrollTo({top:0,behavior:'smooth'});
     camstat(ok?'✓ Elmentve – legközelebb csak dalt kell választanod.':'Elmentve (a fotó nélkül).');toastP('✓ Beállítások elmentve')};
   $('#b-prof').onclick=openSetup;$('#b-wiz').onclick=openSetup;
+  /* FIÓK-kártya (telefon): belépés / regisztráció / fiók kezelése */
+  async function acctUI(){const box=document.getElementById('c-acct-body');if(!box)return;
+    const E=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e},msg=E('div','phint','');
+    const say=(t,bad)=>{msg.textContent=t||'';msg.style.color=bad?'#ff6b6b':''};
+    box.innerHTML='';
+    if(!FIREBASE_API_KEY||!fbUrl()){box.append(E('div','phint','A fiókhoz a Firebase-kapcsolat szükséges.'));return}
+    if(!acctIn()){
+      box.append(E('div','phint','Regisztrálj becenévvel a globális ranglistához és a versenyekhez (16 éves kortól). Regisztráció nélkül is játszhatsz.'));
+      const em=E('input');em.type='email';em.placeholder='e-mail-cím';em.autocomplete='email';em.style.width='100%';
+      const b1=E('button','btn','✉️ Belépő link küldése e-mailben'),b2=E('button','btn alt','Belépés Google-fiókkal');b1.style.cssText=b2.style.cssText='width:100%;margin-top:8px';
+      b1.onclick=async()=>{b1.disabled=true;say('Küldés…');try{const m=await acctSendLink(em.value);say('Elküldtük a belépő linket ide: '+m+'. Nyisd meg ezen az eszközön (nézd meg a spamet is).')}catch(e){say(/OPERATION_NOT_ALLOWED/.test(e.message)?'Az e-mailes belépés még nincs bekapcsolva a Firebase-ben.':/UNAUTHORIZED_DOMAIN|INVALID_CONTINUE_URI/.test(e.message)?'Ez a webcím nincs a Firebase engedélyezett tartományai között.':e.message,1)}b1.disabled=false};
+      b2.onclick=async()=>{b2.disabled=true;say('Megnyílik a Google-belépés…');try{await acctGoogle();acctUI()}catch(e){say(/operation-not-allowed/.test(e.message)?'A Google-belépés még nincs bekapcsolva a Firebase-ben.':/unauthorized-domain/.test(e.message)?'Ez a webcím nincs a Firebase engedélyezett tartományai között.':/popup/.test(e.message)?'A belépő ablakot a böngésző letiltotta – engedélyezd, és próbáld újra.':e.message,1)}b2.disabled=false};
+      box.append(em,b1,b2,msg);return}
+    const p=await acctLoad();
+    if(!p){   // belépve, de még nincs profil: regisztráció befejezése
+      box.append(E('div','phint','Belépve: '+(ACCT.s.email||'')+'. Már csak egy becenév kell.'));
+      const nk=E('input');nk.placeholder='becenév (3–16 karakter)';nk.maxLength=16;nk.autocapitalize='off';nk.style.width='100%';
+      const lab=(t,id)=>{const l=E('label');l.style.cssText='display:flex;gap:8px;align-items:flex-start;margin-top:8px;font-size:.9em';const c=E('input');c.type='checkbox';c.id=id;c.style.marginTop='3px';const s=E('span');s.innerHTML=t;l.append(c,s);return l};
+      const a16=lab('Elmúltam 16 éves.','ac-16'),tm=lab('Elfogadom a szolgáltatási feltételeket, és hogy a fiókomról, a ranglistáról, versenyekről és biztonságról <b>szolgáltatási üzeneteket</b> kapok (ezekről a fiók törlésével lehet leiratkozni).','ac-tm'),nl=lab('Szeretnék hírlevelet az újdonságokról (nem kötelező, bármikor visszavonható).','ac-nl');
+      const go=E('button','btn','Regisztráció befejezése');go.style.cssText='width:100%;margin-top:10px';
+      go.onclick=async()=>{go.disabled=true;say('Mentés…');try{await acctRegister({nick:nk.value,age16:document.getElementById('ac-16').checked,terms:document.getElementById('ac-tm').checked,nl:document.getElementById('ac-nl').checked});toastP('✓ Üdv, '+nk.value+'!');acctUI()}catch(e){say(e.message,1)}go.disabled=false};
+      const out=E('button','btn alt','Kilépés');out.style.cssText='width:100%;margin-top:6px';out.onclick=()=>{acctOut();acctUI()};
+      box.append(nk,a16,tm,nl,go,out,msg);return}
+    box.append(E('div','pinfo','')),box.lastChild.innerHTML=`<b>${p.nick.replace(/[<>&]/g,'')}</b><br><small>${(p.em||'').replace(/[<>&]/g,'')}</small>`;
+    const nl=E('label');nl.style.cssText='display:flex;gap:8px;align-items:center;margin-top:10px;font-size:.9em';const c=E('input');c.type='checkbox';c.checked=!!p.nl;c.onchange=async()=>{try{await acctSetNl(c.checked);say(c.checked?'Hírlevél bekapcsolva.':'Leiratkoztál a hírlevélről.')}catch(e){c.checked=!c.checked;say(e.message,1)}};nl.append(c,E('span','','Hírlevél az újdonságokról'));
+    const out=E('button','btn alt','Kilépés'),del=E('button','btn alt','🗑 Fiók és adataim törlése');out.style.cssText=del.style.cssText='width:100%;margin-top:8px';
+    out.onclick=()=>{acctOut();acctUI()};
+    del.onclick=async()=>{if(!confirm('Törlöd a fiókodat, a becenevedet és az adataidat? Ez nem vonható vissza.'))return;try{await acctDelete();toastP('Fiók törölve.');acctUI()}catch(e){say(/CREDENTIAL_TOO_OLD/.test(e.message)?'Biztonsági okból lépj ki, lépj be újra, és próbáld újra a törlést.':e.message,1)}};
+    box.append(nl,out,del,msg)}
+  async function acctInit(){try{if(await acctFinishLink())toastP('✓ Beléptél')}catch(e){try{toastP('Belépés sikertelen: '+(/INVALID_OOB_CODE|EXPIRED/.test(e.message)?'a link lejárt vagy már használt – kérj újat':e.message))}catch(e2){}}acctUI()}
+
+  setTimeout(acctInit,300);
   function toastP(t){let el=$('#ptoast');if(!el){el=document.createElement('div');el.id='ptoast';el.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#050505;border:1.5px solid var(--grn);color:#fff;padding:10px 16px;border-radius:12px;z-index:90;font-weight:700;transition:opacity .3s';document.body.appendChild(el)}
     el.textContent=t;el.style.opacity=1;clearTimeout(el._t);el._t=setTimeout(()=>{el.style.opacity=0},2600)}
   // ---- profilfotó: kép a galériából vagy a kamerával – kivágás, bőrtónus és ruhaszín a telefonon ----

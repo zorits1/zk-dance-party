@@ -61,5 +61,29 @@ await t('songs: a lejátszásszám nem ugorhat', assertFails(u1.ref('songs/' + '
 await t('songs: tiltott mező', assertFails(u1.ref('songs/' + 'b'.repeat(11) + '/hack').set('x')));
 await t('songs: terv (plans) érvényes alakkal', assertSucceeds(u1.ref('songs/' + 'b'.repeat(11) + '/plans/halado_Pop_120_3_240_m1_p1').set({ v: 1, k: 'k', at: 1, s: [[0, 'MXabc', 0, .5, '', 0, '', 0]] })));
 await t('songs: terv idegen mezővel tiltva', assertFails(u1.ref('songs/' + 'b'.repeat(11) + '/plans/q').set({ v: 1, s: [[0, 'x']], evil: 1 })));
+
+// --- fiókok: csak nem névtelen (e-mail / Google) belépés; saját adat; egyedi becenév
+const ga = env.authenticatedContext('g1', { firebase: { sign_in_provider: 'google.com' }, email_verified: true }).database();
+const gb = env.authenticatedContext('g2', { firebase: { sign_in_provider: 'password' }, email_verified: true }).database();
+const an = env.authenticatedContext('an1', { firebase: { sign_in_provider: 'anonymous' } }).database();
+const ACC = n => ({ nick: n, svc: 1, nl: false, nlAt: 0, em: 'a@b.hu', ts: 1, v: 1 });
+await t('nicks: névtelen belépéssel nem foglalható', assertFails(an.ref('nicks/zori').set('an1')));
+await t('nicks: Google-belépéssel foglalható', assertSucceeds(ga.ref('nicks/zori').set('g1')));
+await t('nicks: más nem veheti el', assertFails(gb.ref('nicks/zori').set('g2')));
+await t('nicks: más uid-ra nem foglalható', assertFails(gb.ref('nicks/masik').set('g1')));
+await t('nicks: rossz formátum tiltva', assertFails(gb.ref('nicks/Z!').set('g2')));
+await t('nicks: bárki olvashatja', assertSucceeds(anon.ref('nicks/zori').get()));
+await t('accounts: becenév nélkül (nem foglalt) nem írható', assertFails(gb.ref('accounts/g2').set(ACC('Masik'))));
+await t('accounts: saját fiók létrehozható', assertSucceeds(ga.ref('accounts/g1').set(ACC('Zori'))));
+await t('accounts: más becenevével nem írható', assertFails(gb.ref('accounts/g2').set(ACC('Zori'))));
+await t('accounts: más fiókját nem olvashatja', assertFails(gb.ref('accounts/g1').get()));
+await t('accounts: névtelen nem olvas', assertFails(anon.ref('accounts/g1').get()));
+await t('accounts: saját fiókját olvashatja', assertSucceeds(ga.ref('accounts/g1').get()));
+await t('accounts: admin olvashatja (hírlevélhez)', assertSucceeds(adm.ref('accounts/g1').get()));
+await t('accounts: más nem írhatja át', assertFails(gb.ref('accounts/g1').set(ACC('Zori'))));
+await t('accounts: idegen mező tiltva', assertFails(ga.ref('accounts/g1').set({ ...ACC('Zori'), admin: true })));
+await t('accounts: gyökér listázás tiltva', assertFails(adm.ref('accounts').get()));
+await t('accounts: saját fiók törölhető', assertSucceeds(ga.ref('accounts/g1').remove()));
+await t('nicks: a tulajdonos felszabadíthatja', assertSucceeds(ga.ref('nicks/zori').remove()));
 console.log(fail ? `\n${fail} teszt BUKOTT` : '\nminden szabályteszt rendben');
 await env.cleanup(); process.exit(fail ? 1 : 0);
