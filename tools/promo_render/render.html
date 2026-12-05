@@ -106,16 +106,23 @@ const CAT=(()=>{const cv=document.createElement('canvas');cv.width=512;cv.height
     tail.geometry.dispose();tail.geometry=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),24,.017,10)}}})();
 catG.add(CAT.root);CAT.root.scale.setScalar(.72);
 const sm=x=>x<=0?0:x>=1?1:x*x*(3-2*x),seg=(t,a,b)=>sm((t-a)/(b-a));
-// idővonal (32 mp, hurok): cica odasétál → guggol, simogat → felveszi → feláll → körbeforog → leteszi → a cica elsétál
-function kidState(T){const sq=Math.max(seg(T,4,5.2)*(1-seg(T,9,10.6)),seg(T,21.5,22.8)*(1-seg(T,24,25.2))),
-  pet=seg(T,5,5.6)*(1-seg(T,8.6,9.2)),hold=seg(T,8.8,10)*(1-seg(T,23.4,24.2)),spin=seg(T,11.5,20)*Math.PI*4;
-  return{sq,pet,hold,spin,stroke:Math.sin((T-5)*Math.PI*2*.9)}}
+// idővonal ÜTEMRE (a zene: 121,35 BPM, első ütem 0,22 s; u = ütemszám a nyolcasok elejétől)
+const BP=60/121.35,B0=.22+2*BP,U=T=>(T-B0)/BP,useg=(u,a,b)=>sm((u-a)/(b-a));
+function kidState(T){const u=U(T),fr=u-Math.floor(u),onb=.5+.5*Math.cos(2*Math.PI*u);
+  const sq=Math.max(useg(u,8,9)*(1-useg(u,11.2,12.8)),useg(u,53,54)*(1-useg(u,55,56.5))),
+    pet=useg(u,9,9.4)*(1-useg(u,11,11.4)),hold=useg(u,11,12.5)*(1-useg(u,54.5,55.5)),
+    spin=-2*Math.PI*useg(u,13,21)-2*Math.PI*useg(u,29,37)+2*Math.PI*useg(u,37,45);
+  const stp=(a,dir)=>{let x=0,lift=0;for(let k=0;k<2;k++){const b=a+2*k;x+=dir*.25*useg(u,b,b+.5);if(u>=b&&u<b+.5)lift=dir*Math.sin((u-b)/.5*Math.PI)}return{x,lift}};
+  const L1=stp(21,-1),R1=stp(25,1),L2=stp(45,-1),R2=stp(49,1),ox=L1.x+R1.x+L2.x+R2.x,lift=L1.lift+R1.lift+L2.lift+R2.lift;
+  const spinning=(u>13&&u<21)||(u>29&&u<45),slift=spinning?(Math.floor(u)%2?1:-1)*Math.sin(fr*Math.PI):0;
+  const bounce=(1-sq)*onb*(hold>.5?.22:.3),wave=useg(u,57,57.6)*(1-useg(u,61,61.3));
+  return{u,sq,pet,hold,spin,ox,lift:lift||slift*.8,bounce,wave,onb,stroke:Math.sin(u*Math.PI)}}
 function kidPose(T){const P=kid,K=kidState(T),R=(ax,a)=>new Q().setFromAxisAngle(new V(...ax),a);
-  P.G.rotation.y=K.spin;P.G.updateMatrixWorld(true);const Gq=wq(P.G),set=(k,q)=>{if(P.B[k])setWorldQ(P.B[k],Gq.clone().multiply(q).multiply(P.R0[k]))};
-  const breathe=Math.sin(T*2.2)*.03,sway=Math.sin(T*1.3)*.06*(1-K.sq);
-  const a=1.25*K.sq,b=.85*K.sq,lean=R([1,0,0],.55*K.sq+.08*K.hold+breathe).multiply(R([0,0,1],sway*.4));
+  P.G.rotation.y=K.spin;P.G.position.x=KX+K.ox;diskK.position.x=KX+K.ox;P.G.updateMatrixWorld(true);const Gq=wq(P.G),set=(k,q)=>{if(P.B[k])setWorldQ(P.B[k],Gq.clone().multiply(q).multiply(P.R0[k]))};
+  const breathe=.04*K.onb,sway=Math.sin(K.u*Math.PI)*.09*(1-K.sq);
+  const a=1.25*K.sq+K.bounce*.9,b=.85*K.sq+K.bounce*.6,lean=R([1,0,0],.55*K.sq+.08*K.hold+breathe).multiply(R([0,0,1],sway*.4));
   set('Hips',R([0,0,1],sway*.3));set('Spine',lean);set('Spine1',lean);set('Spine2',lean);set('Neck',lean.clone().multiply(R([1,0,0],.25*K.sq+.2*K.pet)));set('Head',lean.clone().multiply(R([1,0,0],.35*K.sq+.25*K.hold)).multiply(R([0,1,0],.15*Math.sin(T*.9))));
-  const step=K.spin>0&&K.spin<Math.PI*4?Math.sin(T*Math.PI*2*1.6)*.25*seg(T,11.5,12.2)*(1-seg(T,19.4,20)):0;
+  const step=K.lift*.45;
   for(const[sd,sg]of[['Left',1],['Right',-1]]){const st=Math.max(0,sg*step),th=R([1,0,0],-a-st*.6),kn=th.clone().multiply(R([1,0,0],a+b+st*1.1));
     set(sd+'UpLeg',R([0,0,1],sg*.05).multiply(th));set(sd+'Leg',kn);set(sd+'Foot',kn.clone().multiply(R([1,0,0],-b-st*.5)));set(sd+'ToeBase',kn.clone().multiply(R([1,0,0],-b-st*.5)))
     // karok: lóg → (jobb) simogat → (mindkettő) öleli a cicát
@@ -123,20 +130,22 @@ function kidPose(T){const P=kid,K=kidState(T),R=(ax,a)=>new Q().setFromAxisAngle
     let up=N(sg*.18,-1,.06+.04*Math.sin(T*1.7+sg)),fo=N(sg*.1,-1,.25);
     up=mix(up,N(sg*.28,-.72,.6),K.hold);fo=mix(fo,N(-sg*.9,.05,.45),K.hold);   // öleli a cicát a mellkasa előtt
     up=mix(up,N(-.05,-.75,.65),isPet);fo=mix(fo,N(.02,-.55,.84+.25*K.stroke),isPet);   // simogat
+    if(sd==='Right'){up=mix(up,N(-.55,.55,.25),K.wave);fo=mix(fo,N(-.25+.35*Math.sin(K.u*Math.PI),1,.15),K.wave)}   // integet ütemre
+    if(K.hold<.3&&!isPet){const wv=sd==='Right'?K.wave:0,sw=Math.sin(K.u*Math.PI)*.35*(1-K.sq)*(1-wv);up=mix(up,N(sg*.45,-.85,.25+.3*sw*sg),.85*(1-wv));fo=mix(fo,N(sg*.15,-.1+.75*(sg>0?K.onb:1-K.onb),.85),.85*(1-wv))}   /* kis buli-kar: ütemre felváltva pumpál */   // karlendítés a zenére
     up.normalize().applyQuaternion(lean);fo.normalize().applyQuaternion(lean);
     const rest=new V(sg,0,0),qa=new Q().setFromUnitVectors(rest,up),qf=new Q().setFromUnitVectors(rest,fo);
     set(sd+'Shoulder',lean);set(sd+'Arm',qa);set(sd+'ForeArm',qf);set(sd+'Hand',qf)}
   const drop=(L1+L2)-(L1*Math.cos(a)+L2*Math.cos(b)),back=L1*Math.sin(a)-L2*Math.sin(b);   // guggolás: a csípő le és hátra, a talp a helyén
   const hb=P.B.Hips,hp=P.G.localToWorld(P.hipL.clone().add(new V(0,-drop/P.G.scale.y+Math.abs(step)*.02,-back/P.G.scale.y)));hb.position.copy(hb.parent.worldToLocal(hp));hb.updateMatrixWorld(true)}
-function catPose(T){const K=kidState(T),front=new V(0,0,.3).applyQuaternion(wq(kid.G)).add(new V(KX,0,KZ)),startP=new V(KX-1.0,0,KZ+.2);
+function catPose(T){const K=kidState(T),KP=new V(KX+K.ox,0,KZ),front=new V(0,0,.3).applyQuaternion(wq(kid.G)).add(KP),startP=new V(KX-1.0,0,KZ+.2),u=K.u;
   let mode='sit',pos,yaw;
-  if(T<3.6){const u=seg(T,0,3.6);pos=startP.clone().lerp(front,u);yaw=Math.atan2(front.x-startP.x,front.z-startP.z);mode=u<1?'walk':'sit'}
-  else if(T>=26.5){const u=seg(T,26.5,32);pos=front.clone().lerp(startP,u);yaw=Math.atan2(startP.x-front.x,startP.z-front.z);mode='walk'}
-  else{pos=new V(KX,0,KZ+.3);yaw=Math.PI+.15*Math.sin(T*.5);mode=K.pet>.3?'stand':'sit'}
+  if(u<7.5){const w=sm(T/(B0+7.5*BP));pos=startP.clone().lerp(front,w);yaw=Math.atan2(front.x-startP.x,front.z-startP.z);mode=w<1?'walk':'sit'}
+  else if(u>=57){const w=sm((T-(B0+57*BP))/(31.52-(B0+57*BP)));pos=front.clone().lerp(startP,w);yaw=Math.atan2(startP.x-front.x,startP.z-front.z);mode='walk'}
+  else{pos=KP.clone().add(new V(0,0,.3));yaw=Math.PI+.15*Math.sin(T*.5);mode=K.pet>.3?'stand':'sit'}
   let held=false;if(K.hold>0){const hl=wp(kid.B.LeftHand),hr=wp(kid.B.RightHand),mid=hl.add(hr).multiplyScalar(.5);mid.y-=.11;pos=pos.clone().lerp(mid,K.hold);yaw=kid.G.rotation.y+(Math.PI/2)*K.hold+(1-K.hold)*Math.PI;held=K.hold>.5}
   catG.position.copy(pos);catG.rotation.y=yaw;CAT.update(mode,T,held)}
 function chase(T){kidPose(T);catPose(T)}
-const TOTAL=32;window.TOTAL=TOTAL;
+const TOTAL=31.52;window.TOTAL=TOTAL;
 window.frame=T=>{seqAt(sB,T);apply(boy,srcB);seqAt(sG,T);apply(girl,srcG);chase(T);
   const hb=wp(boy.B.Hips),hg=wp(girl.B.Hips);shB.position.set(hb.x,.006,hb.z);shG.position.set(hg.x,.006,hg.z);
   const a=T/TOTAL*Math.PI*2;cam.position.set(-1.3+Math.sin(a)*.1,1.3+.06*Math.sin(a*2),7.2+.12*Math.cos(a));cam.lookAt(-1.3,.8,-.45);   // a csoport a kép jobb 60%-ában (bal oldalt szöveg)

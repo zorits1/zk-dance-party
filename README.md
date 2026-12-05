@@ -540,3 +540,4 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - Bemutatóvideó újra: élethű figurák (fiú breakdance-szel és zárókombóval, lány hip-hop, gyerek kutyát kerget), a táncos nem lóg ki a képből. Új, természetesebb szöveg. Demó gomb törölve. Emojik eltávolítva a felületről (csak ★ ♥ ✓ ✕ ▶ és hasonló egyszerű jelek maradtak; a beállítások gomb egyszerű menü-ikon).
 - Nyitóoldal: teljes képes bemutatóvideó jobbról (élethű táncosok, a fiú kéz/fej nem süllyed a padlóba; 3–4 éves kislány cicával), bal oldalt cím, leírás, címkék és a csatlakozó QR áttetsző kártyán.
 - Bemutatóvideó saját zenével (Cut The Rug intro, 31,5 mp, AAC a videóban): némán indul, az első kattintás / OK után szól, csak a váró képernyőn; dal közben szünetel.
+- Bemutató: a kislány ütemre táncol (121 BPM): rugózik, karlendít, cicával körbeforog jobbra-balra, két lépés balra, két lépés jobbra, a végén integet.
