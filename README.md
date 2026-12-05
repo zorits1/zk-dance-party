@@ -484,3 +484,11 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - Mérés a beépített lépéseken: a stílus a táncműfaj szerint van súlyozva (pl. Krump → trap/rock/metal, House → house/deep house/edm/techno, Waacking/Locking → disco/funk/retro); a „pop”-ra túl sok, nem odaillő hozzárendelés a felhőből tanult lépéseknél lehet – ezek a könyvtárban átsorolhatók.
 - **Manager telefonon (2026-12-05):** füles felépítés (➕ Új · ⏳ Folyamat · 📚 Könyvtár · 🎬 Átnézés · ⚙️ Egyéb), egyszerre egy szakasz; telefonon alsó „lap” (64 vh, átnézésnél 46 vh, hogy a 3D figura látszódjon fölötte), 44 px-es érintési célok, 16 px-es mezők (nincs iOS-nagyítás).
 - **Mixamo – ami hiányzik:** a `mixamo/README.md` szerint csak az AIST++-műfajokra leképezhető táncok (hip hop, breakdance/uprock, locking, house, twerk) kerültek be (47 nyolcas); a latin, swing és szórakoztató animációk (Chicken Dance, Macarena, Gangnam…) és a belépő/kilépő mozdulatok (fejpörgés) nincsenek betöltve, és a játékban nincs „belépő / kilépő” szerep. Újrafeldolgozáshoz az FBX-fájlok kellenek.
+
+## 2026-12-05 – Mixamo import bővítve (vicces, latin, swing/retro, breakdance belépő/kilépő)
+
+- Új építő: `tools/mixamo_build.py` (`node mixamo/fk.mjs <fbx> <fk>` → `python3 tools/mixamo_build.py <fk>`). Engedékeny ablakolás (nincs AIST-szűrő), hurokba zárt nyolcasok; `role: intro|outro` egyszeri belépő/kilépő.
+- Új csoportok: **gFN** vicces (Csirketánc, Macarena, Gangnam, Hokey Pokey, Thriller…), **gLT** latin (Salsa, Szamba), **gRT** retro/swing (Twist, Moonwalk, Swing), **gPW** power (belépő: Breakdance Ready; kilépő: fagyasztások, záró pózok, padlókombó).
+- Játék: a vicces/latin/retro lépés csak akkor kerül egy dalba, ha a stílus-súlya ≥0,5 (nem szivárog komoly stílusba); `GENRE_BAN` kizárja házból/technóból/hip-hopból. Belépő = a tánc első nyolcasa, kilépő = az utolsó (`buildPro0` → `entryExit`, dalonként állandó, külön véletlen-sorozat, a `lockPlan` tárolja). Kisgyerek és Dance Central módban nincs.
+- Lépéskönyvtár: a sorok mutatják a szerepet (▶ belépő / ⏹ kilépő / 😄 vicces / 💃 latin / 🕺 retro); minden lépés kizárható stílusonként is.
+- Importjelentés: `data/mixamo_report.json` (fájlonként: bekerült-e, miért nem). Összesen +67 lépés, a régi feldolgozás 6 klipjét (Twerk, House, Locking, Snake, Tut, Uprock 1) nem duplikálja.
