@@ -501,3 +501,9 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - **NaN-javítás** (`scoreBeat`, `scoreFree`, `rangeOf`): a hiányos, null, NaN és végtelen ízületi minta kimarad a számításból (előző + aktuális minta is ellenőrzött); nem lehet NaN pontszám. Teszt: `tests/scoring.test.cjs` (a régi kódon 4 teszt elbukik).
 - **Firebase-szabályok**: `users/$uid` és `mocap/$id` olvasása csak belépve (anonim token is elég). A kulcsok továbbra sem listázhatók. Szabályteszt: `tests/rules.test.mjs` (Firebase Emulator Suite; `firebase.json`), a GitHub Action `rules-test.yml` futtatja minden szabály-/index-módosításnál. **A módosított `firebase-rules.json`-t újra közzé kell tenni a Firebase Console → Realtime Database → Rules alatt.**
 - Ismert korlát: a `users/$uid` kulcs egy 128 bites, linkkel megosztott titok (nem Firebase-fiókhoz kötött), a `songs/$id` alatti `plans`, a `moves`/`movemeta` új bejegyzés és a `relay` (token nélküli EventSource) a kliens mai működése miatt nyitott marad; tulajdonoshoz kötésük a regisztráció / szerveroldali pontszám (P1–P2) feladata.
+
+## 2026-12-05 – Relay-forgalom csökkentése (audit P1/6)
+- Telefon → TV pózküldés Firebase-relén át, DAL KÖZBEN: ~10 Hz (korábban ~16), a testpontok (sziluett) csak minden 3. csomagban, 2 tizedesre kerekítve; a pontozás szögei (`f`) minden csomagban. Becslés (13 pont, 1 játékos): ~5,0 → ~1,9 kB/s (≈ −63 %). A közvetlen WebRTC-csatorna változatlan (~16 Hz, teljes csomag).
+- Teljes sűrűség marad: beállás (`tvInfo.lineup`), taps-szinkron (`tvInfo.sync`, új mező a TV állapotüzenetében), tanuló mód, és minden nem-dal állapot.
+- TV: `pl.kp` csak akkor frissül, ha a csomag hozott testpontot.
+- Nincs még megvalósítva: pontozás áthelyezése a telefonra (a telefonnak ismernie kellene a koreográfia időzítését és a dal óráját; külön, nagyobb feladat), és a valós hálózati mérés (staging).
