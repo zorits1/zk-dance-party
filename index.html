@@ -592,7 +592,7 @@ body.ytl-on{overflow:hidden}
         </div>
       </div>
       <div class="camframe" id="camframe"><div class="kicker">Kamera-keret</div><canvas id="lobcam" width="360" height="460"></canvas><div class="camhint" id="camhint">Állj a kamera elé, tetőtől talpig</div></div>
-      <div class="quick" id="quick"><div class="pitch"><h1>Táncolj a kedvenc dalodra – <em>profi koreográfiával.</em></h1><p>Bármelyik zeneklip a YouTube-ról – a telefonod rivaldafénybe állít, minden mozdulatod pontot ér. Hívd ki a barátaidat vagy az egész világot, és légy te a Cut The Rug királya!</p></div>
+      <div class="quick" id="quick"><div class="pitch"><h1>Táncolj a kedvenc dalodra – <em>profi koreográfiával.</em></h1><p>Bármelyik zeneklip a YouTube-ról – a telefonod figyel, a TV-n te vagy a sztár. Hívd ki a barátaidat vagy az egész világot, és légy te a Cut The Rug királya!</p></div>
         <div class="pvid"><video id="promo" src="promo-28b07d39.mp4" poster="promo-28b07d39.jpg" autoplay muted loop playsinline preload="auto" disablepictureinpicture></video></div>
         <div class="pchips"><span><svg viewBox="0 0 24 24" width="1.25em" height="1.25em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4"/><path d="m10 9 5 3-5 3z" fill="currentColor"/></svg>Bármelyik YouTube-dal</span><span><svg viewBox="0 0 24 24" width="1.25em" height="1.25em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg>Profi koreográfia</span><span><svg viewBox="0 0 24 24" width="1.25em" height="1.25em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="4.5" r="2"/><path d="M12 7v6l-3 7M12 13l3 7M7 10l5-2 5 2"/></svg>Valódi táncosok mozdulatai</span><span><svg viewBox="0 0 24 24" width="1.25em" height="1.25em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 6h3a3 3 0 0 1-3 4M7 6H4a3 3 0 0 0 3 4"/></svg>Világranglista</span></div><div class="qgrid" id="quickgrid" hidden></div></div>
       <div class="nowq" id="nowq">
@@ -1217,6 +1217,29 @@ function jsonp(url,ms){return new Promise((res,rej)=>{const cb='zkcb'+Math.rando
   const tm=setTimeout(()=>{if(!done){end();rej(new Error('timeout'))}},ms||7000);
   s.src=url+(url.includes('?')?'&':'?')+'callback='+cb;document.head.appendChild(s)})}
 const normBpm=b=>{if(!(b>0))return 0;while(b<78)b*=2;while(b>165)b/=2;return Math.round(b*100)/100};
+/* ZENEKLIP-SZŰRŐ (2026-12-05): csak zene kerülhet a játékba. Nem kell pontos egyezés – remix, mix, live, extended, DJ set,
+   lyric/audio videó, feldolgozás is mehet. Sorrend: (1) a cím / csatorna egyértelmű zenei jelei (VEVO, „– Topic”, Official Video,
+   remix, mix…), (2) zenei adatbázis: iTunes, Deezer, MusicBrainz – hasonlóság alapján (nem betű szerinti egyezés).
+   Ha egyik adatbázis sem elérhető (hálózati hiba), nem tiltunk. Admin (PIN-nel feloldva) mindent betölthet (tanítás oktatóvideóból). */
+const MUSIC_POS=/\b(official\s*(music\s*)?(video|audio|visuali[sz]er|lyric)|lyrics?|lyric\s*video|audio|remix|re-?mix|mix|mixed|megamix|mashup|bootleg|edit|extended|radio\s*edit|club|dub|vip|live\s*(at|in|from|session|performance)?|acoustic|unplugged|cover|karaoke|instrumental|feat\.?|ft\.?|prod\.?|dj\s*set|set\b|music\s*video|mv|videoclip|klip|zene|dal|sl?owed|sped\s*up|nightcore|choreograph|dance\s*(video|practice|cover))\b/i;
+const MUSIC_CH=/(vevo|\s-\s*topic$|records|recordings|music|musik|zene|official|entertainment|label|tunes|beats|sound|audio|productions?)/i;
+const MUSIC_NEG=/\b(vlog|unboxing|review|gameplay|let'?s\s*play|walkthrough|podcast|interview|news|híradó|reaction|trailer|teaser|asmr|minecraft|fortnite|roblox|recipe|recept|how\s*to|tutorial|lecture|webinar|stream\s*highlights|prank|challenge(?!.*dance)|shorts?\s*compilation)\b/i;
+async function musicCheck(id,title,author){
+  const key='zk_mus_'+id;try{const c=localStorage.getItem(key);if(c)return JSON.parse(c)}catch(e){}
+  const done=r=>{try{localStorage.setItem(key,JSON.stringify(r))}catch(e){}return r};
+  title=String(title||'');author=String(author||'');
+  const neg=MUSIC_NEG.test(title);
+  if(!neg&&(MUSIC_POS.test(title)||MUSIC_CH.test(author)))return done({ok:true,why:'jel'});
+  let netOk=0,hit=false;
+  try{const m=await songMeta(title);netOk++;if(m&&m.src&&m.src.length)hit=true}catch(e){}
+  if(!hit){try{const ct=cleanTitle(title),q=ct.q||title;
+      const ctl=window.AbortController?new AbortController():null,tm=setTimeout(()=>ctl&&ctl.abort(),6000);
+      const r=await fetch('https://musicbrainz.org/ws/2/recording?fmt=json&limit=8&query='+encodeURIComponent(q),{signal:ctl?ctl.signal:undefined});clearTimeout(tm);
+      if(r.ok){netOk++;const j=await r.json();for(const x of j.recordings||[]){const s=simScore(q,((x['artist-credit']||[]).map(a=>a.name).join(' ')+' '+(x.title||'')));if(s>.45&&(x.score||0)>=70){hit=true;break}}}}catch(e){}}
+  if(hit&&!neg)return done({ok:true,why:'adatbázis'});
+  if(hit&&neg)return done({ok:MUSIC_POS.test(title),why:'vegyes'});
+  if(!netOk)return{ok:true,why:'nincs hálózat'};   // nem tudtuk ellenőrizni – nem tiltunk (és nem is mentjük)
+  return done({ok:false,why:neg?'nem zene':'nem találtuk zeneként'})}
 async function songMeta(title){
   const ct=cleanTitle(title),out={q:ct.q,artist:ct.artist,track:ct.track,genres:[],bpm:0,year:0,previews:[],src:[]};if(!ct.q)return out;
   const pick=(list,f)=>{let best=null,bs=.55;for(const r of list||[]){const s=simScore(ct.q,f(r));if(s>bs){bs=s;best=r}}return best};
@@ -3105,6 +3128,9 @@ function initTV(){
     const saved=lib.get(curVid);$('#songinfo').innerHTML='Kiválasztva: <b></b>';$('#songinfo b').textContent=saved?saved.title:curVid;$('#b-analyze').disabled=false;sendState();
     if(saved)return useSaved(saved,'saved');
     if(fbUrl()){try{const g=await fbGet('songs/'+curVid);if(g&&g.bpm&&g.t0!=null)return useSaved({id:curVid,title:g.title,bpm:g.bpm,t0:g.t0,energy:g.energy||2,dur:g.dur,style:g.style,plans:g.plans,map:g.map,chz:Array.isArray(g.chz)?g.chz:null},'global')}catch(e){}}
+    {let adm=false;try{adm=localStorage.getItem('zk_admin_ok')===ADMIN_PIN_H}catch(e){}
+      if(!adm){const vid=curVid,vd=(player&&player.getVideoData&&player.getVideoData())||{};const mc=await musicCheck(vid,vd.title||vidTitle,vd.author||'');
+        if(vid!==curVid)return;if(!mc.ok){try{player.stopVideo()}catch(e){}toast('Ez nem zeneklip – a játékba csak zene kerülhet. Válassz egy dalt!');curVid=null;choreo=null;analysis=null;$('#songinfo').textContent='';setState('lobby');sendState();try{sendQueue()}catch(e){}return}}}
     setTimeout(()=>analyze(),300)}
   async function useSaved(s,src){
     if(analyzing)return;analyzing=true;
