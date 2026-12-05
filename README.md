@@ -536,3 +536,4 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - **Nyitóoldal (TV)**: nincs dallista és nincs belépés; QR + leírás + könnyű 2D bemutató animáció (`#promo`). A belépés a telefonon van (Fiók kártya).
 - Kamera: ha a játékos kilóg a keretből, halvány „Nem látlak jól – menj távolabb” (váró + játékos-panel). Eltávolítva: „Élő zene-szinkron”, „fotód alapján öltözött”, „Felismertem…” feliratok. Kamerás külső (fotó, ruhaszín, haj/bőr) alapból kikapcsolva (localStorage zk_lookauto=1 visszakapcsolja); csak a gyerek-felismerés marad: gyerek → kisgyerek táncos.
 - A „REFRÉN” jelzés és a „Hangtérkép frissítve” üzenet nem jelenik meg.
+- **Nyitóoldal újratervezve**: jobb oldalon cím („Táncolj úgy, mint a profik.”), rövid leírás, 32 mp-es bemutatóvideó (`promo.mp4`, 2,9 MB, valódi Mixamo breakdance-mozgásrögzítés 3D táncosokon – `tools/promo_render/`), jellemző-címkék; bal oldalon QR + 3 lépés.

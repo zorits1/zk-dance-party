@@ -1,0 +1,55 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/","@pixiv/three-vrm":"./node_modules/@pixiv/three-vrm/lib/three-vrm.module.js"}}</script></head><body>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {FBXLoader} from 'three/addons/loaders/FBXLoader.js';
+import {VRMLoaderPlugin,VRMUtils} from '@pixiv/three-vrm';
+const W=1280,H=720;
+const rd=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});rd.setSize(W,H);rd.setPixelRatio(1);rd.outputColorSpace=THREE.SRGBColorSpace;document.body.appendChild(rd.domElement);
+const sc=new THREE.Scene();sc.background=new THREE.Color(0x07040f);sc.fog=new THREE.Fog(0x07040f,6,16);
+const cam=new THREE.PerspectiveCamera(32,W/H,.1,100);
+sc.add(new THREE.HemisphereLight(0xb9a6ff,0x220818,1.1));
+const key=new THREE.DirectionalLight(0xffffff,1.6);key.position.set(1.5,4,4);sc.add(key);
+const rimP=new THREE.DirectionalLight(0xff3ea5,2.2);rimP.position.set(-4,3,-3);sc.add(rimP);
+const rimC=new THREE.DirectionalLight(0x22d3ee,2.0);rimC.position.set(4,2.5,-3);sc.add(rimC);
+// padló: sötét fényes lap + neon rács + spot-korongok
+const floor=new THREE.Mesh(new THREE.CircleGeometry(9,64),new THREE.MeshStandardMaterial({color:0x0c0816,roughness:.35,metalness:.6}));floor.rotation.x=-Math.PI/2;sc.add(floor);
+const grid=new THREE.GridHelper(18,36,0xec4899,0x5b1a4a);grid.material.transparent=true;grid.material.opacity=.45;grid.position.y=.002;sc.add(grid);
+const disks=[];for(const[x,c]of[[0,0xec4899],[-1.7,0x22d3ee],[1.7,0xfacc15]]){const d=new THREE.Mesh(new THREE.CircleGeometry(.95,48),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.22,blending:THREE.AdditiveBlending,depthWrite:false}));d.rotation.x=-Math.PI/2;d.position.set(x,.004,x?-.9:0);sc.add(d);disks.push(d)}
+// fénynyalábok
+const beams=[];for(let i=0;i<5;i++){const c=[0xec4899,0x22d3ee,0xfacc15][i%3];const g=new THREE.ConeGeometry(1.2,9,32,1,true);g.translate(0,-4.5,0);const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.07,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));m.position.set(-4+2*i,7,-4);sc.add(m);beams.push(m)}
+const MAP={mixamorigHips:'hips',mixamorigSpine:'spine',mixamorigSpine1:'chest',mixamorigSpine2:'upperChest',mixamorigNeck:'neck',mixamorigHead:'head',
+ mixamorigLeftShoulder:'leftShoulder',mixamorigLeftArm:'leftUpperArm',mixamorigLeftForeArm:'leftLowerArm',mixamorigLeftHand:'leftHand',
+ mixamorigRightShoulder:'rightShoulder',mixamorigRightArm:'rightUpperArm',mixamorigRightForeArm:'rightLowerArm',mixamorigRightHand:'rightHand',
+ mixamorigLeftUpLeg:'leftUpperLeg',mixamorigLeftLeg:'leftLowerLeg',mixamorigLeftFoot:'leftFoot',mixamorigLeftToeBase:'leftToes',
+ mixamorigRightUpLeg:'rightUpperLeg',mixamorigRightLeg:'rightLowerLeg',mixamorigRightFoot:'rightFoot',mixamorigRightToeBase:'rightToes'};
+const fbxL=new FBXLoader(),gl=new GLTFLoader();gl.register(p=>new VRMLoaderPlugin(p));
+const fbxCache={};
+async function clipFor(name,vrm){const asset=fbxCache[name]||(fbxCache[name]=await fbxL.loadAsync('fbx/'+encodeURIComponent(name)+'.fbx'));
+  const src=asset.animations[0],tracks=[],ri=new THREE.Quaternion(),pr=new THREE.Quaternion(),q=new THREE.Quaternion(),v=new THREE.Vector3();
+  const mh=asset.getObjectByName('mixamorigHips').position.y,vh=Math.abs(vrm.humanoid.getNormalizedBoneNode('hips').getWorldPosition(v).y-vrm.scene.getWorldPosition(new THREE.Vector3()).y),s=vh/mh;
+  for(const tr0 of src.tracks){const tr=tr0.clone(),[rig,prop]=tr.name.split('.'),bn=MAP[rig],node=vrm.humanoid.getNormalizedBoneNode(bn),mr=asset.getObjectByName(rig);if(!node||!mr)continue;
+    mr.getWorldQuaternion(ri).invert();mr.parent.getWorldQuaternion(pr);const v0=vrm.meta.metaVersion==='0';
+    if(prop==='quaternion'){const vals=tr.values.slice();for(let i=0;i<vals.length;i+=4){q.fromArray(vals,i).premultiply(pr).multiply(ri).toArray(vals,i)}
+      tracks.push(new THREE.QuaternionKeyframeTrack(node.name+'.quaternion',tr.times,vals.map((x,i)=>v0&&i%2===0?-x:x)))}
+    else if(prop==='position'&&bn==='hips'){const vals=tr.values.map((x,i)=>(v0&&i%3!==1?-x:x)*s),x0=vals[0],z0=vals[2];for(let i=0;i<vals.length;i+=3){vals[i]-=x0;vals[i+2]-=z0}
+      tracks.push(new THREE.VectorKeyframeTrack(node.name+'.position',tr.times,vals))}}
+  return new THREE.AnimationClip(name,src.duration,tracks)}
+async function dancer(file,x,z,seq,ry){const g=await gl.loadAsync('av/'+file);const vrm=g.userData.vrm;VRMUtils.rotateVRM0(vrm);vrm.scene.position.set(x,0,z);vrm.scene.rotation.y+=ry||0;sc.add(vrm.scene);
+  vrm.scene.traverse(o=>{o.frustumCulled=false});
+  const mx=new THREE.AnimationMixer(vrm.scene),clips=[];for(const n of seq)clips.push(await clipFor(n,vrm));return{vrm,mx,clips,seq}}
+// sorrend: lead = breakdance, mellettük hip-hop
+const LEAD=['Breakdance Ready','Breakdance Uprock Var 2','Bboy Hip Hop Move','Northern Soul Floor Combo','Breakdance Freeze Var 4','Breakdance Uprock Var 1','Breakdance Ending 1'];
+const RP=a=>Array(6).fill(a).flat();const D=[await dancer('208_Cyberpal.vrm',0,0,LEAD),await dancer('069_Kyle.vrm',-1.7,-.9,RP(['Hip Hop Dancing (5)','Hip Hop Dancing (2)']),.25),await dancer('038_Kate.vrm',1.7,-.9,RP(['Hip Hop Dancing (6)','Hip Hop Dancing (3)']),-.25)];
+// idővonal: klipek egymás után, 0,35 s átúsztatással
+for(const d of D){let t=0;d.plan=d.clips.map(c=>{const a=d.mx.clipAction(c);a.setLoop(THREE.LoopOnce);a.clampWhenFinished=true;const p={a,t,dur:c.duration};t+=c.duration-.35;return p});d.total=t+.35}
+const TOTAL=D[0].total;window.TOTAL=TOTAL;
+function setTime(T){for(const d of D){const tt=Math.min(T,d.total-.01);for(const p of d.plan){const lt=tt-p.t;if(lt<0||lt>p.dur){p.a.stop();continue}if(!p.a.isRunning())p.a.play();p.a.time=lt;const first=p===d.plan[0],last=p===d.plan[d.plan.length-1],w=Math.min(1,first?1:lt/.35,last?1:(p.dur-lt)/.35);p.a.setEffectiveWeight(Math.max(.001,w))}
+    d.mx.update(0);d.vrm.update(1/30)}
+  const a=T/TOTAL*Math.PI*2;cam.position.set(Math.sin(a)*1.1,1.05+.12*Math.sin(a*2),4.1+.35*Math.cos(a));cam.lookAt(0,.75,-.35);
+  beams.forEach((b,i)=>{b.rotation.z=Math.sin(T*.7+i)*.35;b.rotation.x=Math.cos(T*.5+i)*.15});const pulse=.5+.5*Math.sin(T*Math.PI*2*120/60);disks.forEach((d,i)=>d.material.opacity=.14+.16*(i?pulse:1-pulse));
+  rd.render(sc,cam)}
+window.frame=T=>{setTime(T);return rd.domElement.toDataURL('image/jpeg',.9)};
+window.D=D;window.READY=true;
+</script></body></html>

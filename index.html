@@ -346,8 +346,16 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:12px}
 .acct-box{position:relative;background:var(--panel,#111);border:1.5px solid var(--pink,#EC4899);border-radius:18px;padding:1.4em 1.6em;width:min(480px,94vw);max-height:92vh;overflow:auto;font-size:16px}
 .acct-box h3{margin:0 0 .6em}.acct-box input[type=email],.acct-box input:not([type]){width:100%;padding:.7em;border-radius:10px;border:1.5px solid var(--line2,#333);background:#0a0a14;color:#fff;font-size:1em}.acct-x{position:absolute;right:.6em;top:.5em;background:none;border:0;color:#fff;font-size:1.3em;cursor:pointer}
 #quick #quickgrid,#quick .hint,#quick .kicker{display:none!important}
-#promo{width:100%;height:auto;aspect-ratio:8/5;border-radius:12px;display:block;background:#07070d}
-#p-lobby.hasquick:not(.paired) .quick{padding:.5em;justify-content:center;overflow:hidden}
+#p-lobby.hasquick:not(.paired) .quick{padding:0;background:none;border:0;box-shadow:none;justify-content:center;overflow:visible;gap:1.1vh}
+.pitch .pk{font:800 .78em/1 Inter,sans-serif;letter-spacing:.32em;text-transform:uppercase;color:var(--cyan,#22D3EE);margin-bottom:.5em}
+.pitch h1{margin:0;font:italic 900 clamp(26px,3.6vw,64px)/1.02 Inter,system-ui,sans-serif;color:#fff;letter-spacing:-.02em;text-shadow:0 0 28px rgba(236,72,153,.35)}
+.pitch h1 em{font-style:italic;background:linear-gradient(90deg,#EC4899,#FACC15);-webkit-background-clip:text;background-clip:text;color:transparent}
+.pitch p{margin:.55em 0 0;color:#d9d9ea;font-size:clamp(13px,1.15vw,21px);line-height:1.45;max-width:40em}
+.pvid{position:relative;border-radius:16px;overflow:hidden;border:2px solid var(--pink,#EC4899);box-shadow:0 0 34px rgba(236,72,153,.45),0 0 90px rgba(34,211,238,.12);background:#07040f;aspect-ratio:16/9;max-height:46vh}
+#promo{width:100%;height:100%;object-fit:cover;display:block}
+.plive{position:absolute;left:.8em;top:.7em;font:700 .72em/1 Inter,sans-serif;color:#fff;background:rgba(5,5,5,.6);border:1px solid rgba(255,255,255,.2);padding:.45em .7em;border-radius:99px;letter-spacing:.04em}
+.pchips{display:flex;flex-wrap:wrap;gap:.5em}.pchips span{font:700 clamp(11px,.95vw,17px)/1 Inter,sans-serif;color:#fff;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);padding:.6em .9em;border-radius:99px}
+#p-lobby.paired .pitch,#p-lobby.paired .pchips{display:none}
 /* ===== TELEFON ===== */
 .phone{padding-bottom:30px}
 .ph-head{position:sticky;top:0;z-index:5;background:#050505;padding:6px 0;margin:-6px 0 8px}
@@ -567,14 +575,16 @@ body.ytl-on{overflow:hidden}
       <div class="join" id="joinbox">
         <div id="qr"></div>
         <div class="joincol">
-          <div class="kicker">Csatlakoztasd a telefonod</div>
+          <div class="kicker">Kezdjük! Csatlakoztasd a telefonod</div>
           <div class="code" id="code">····</div>
           <small class="mut" id="joinurl"></small>
-          <ol class="steps"><li>Olvasd be a QR-kódot a telefonnal</li><li>A telefonon: <b>Kamera indítása</b></li><li>Válassz dalt – a többit a telefon intézi</li></ol>
+          <ol class="steps"><li>Olvasd be a QR-kódot</li><li>Tedd le a telefont a TV elé, <b>kamerával feléd</b></li><li>Válassz dalt – és táncolj!</li></ol>
         </div>
       </div>
       <div class="camframe" id="camframe"><div class="kicker">Kamera-keret</div><canvas id="lobcam" width="360" height="460"></canvas><div class="camhint" id="camhint">Állj a kamera elé, tetőtől talpig</div></div>
-      <div class="quick" id="quick"><canvas id="promo" width="960" height="600" aria-label="Cut The Rug – bemutató"></canvas><div class="qgrid" id="quickgrid" hidden></div></div>
+      <div class="quick" id="quick"><div class="pitch"><div class="pk">Táncjáték a nappaliban</div><h1>Táncolj úgy, mint a&nbsp;<em>profik.</em></h1><p>A TV a színpad, a telefonod a kamera. Bármelyik YouTube-dalra koreográfiát rak össze, és ütemről ütemre pontoz.</p></div>
+        <div class="pvid"><video id="promo" src="promo.mp4" poster="promo.jpg" autoplay muted loop playsinline preload="auto" disablepictureinpicture></video><span class="plive">● Valódi mozgásrögzítés</span></div>
+        <div class="pchips"><span>🎵 Bármelyik dal</span><span>💃 Profi lépések</span><span>📱 Nincs kontroller</span><span>🏆 Ranglista</span></div><div class="qgrid" id="quickgrid" hidden></div></div>
       <div class="nowq" id="nowq">
         <div class="kicker">Lejátszási lista</div>
         <div id="songinfo" class="songinfo"></div>
@@ -1394,28 +1404,7 @@ setTimeout(acctInit,300);
 
 setTimeout(()=>{try{const b=document.getElementById('b-acct');if(b)b.onclick=acctOpen}catch(e){}acctInit()},300);
 
-/* ---- Nyitóoldali bemutató: könnyű 2D animáció (3 neon táncos), bármilyen TV-n lefut; csak a váró képernyőn rajzol ---- */
-(function(){const cv=document.getElementById('promo');if(!cv)return;const cx=cv.getContext('2d');if(!cx)return;
-  const COL=['#EC4899','#22D3EE','#FACC15'],W=cv.width,H=cv.height;let last=0;
-  const fig=(x,y,s,c,ph,k)=>{const b=Math.sin(ph*2),b2=Math.sin(ph),h=s*.5,sw=Math.sin(ph+k)*.9,up=Math.abs(Math.sin(ph))*s*.12;
-    const hx=x+Math.sin(ph*.5+k)*s*.25,hy=y-up;cx.strokeStyle=c;cx.fillStyle=c;cx.lineWidth=s*.07;cx.lineCap='round';cx.shadowColor=c;cx.shadowBlur=s*.25;
-    const neck=[hx,hy-h*1.0],hip=[hx,hy-h*.1],sh=[hx+b2*s*.04,hy-h*.95+0];
-    const L=(a,b)=>{cx.beginPath();cx.moveTo(a[0],a[1]);cx.lineTo(b[0],b[1]);cx.stroke()};
-    L([hx,hy-h*.95],hip);
-    const arm=(sg,ang)=>{const e=[sh[0]+sg*Math.cos(ang)*s*.3,sh[1]+Math.sin(ang)*s*.3],f=[e[0]+sg*Math.cos(ang+sw*sg)*s*.28,e[1]+Math.sin(ang+sw*sg)*s*.28];L(sh,e);L(e,f)};
-    arm(1,-.4-b*.9+(k%2?-.8:0));arm(-1,-.4+b*.9+(k%2?0:-.8));
-    const leg=(sg,ph2)=>{const kx=hip[0]+sg*s*.12+Math.sin(ph2)*s*.1,ky=hip[1]+s*.32,fx=kx+sg*s*.06+Math.sin(ph2+.8)*s*.08,fy=Math.min(y+s*.0,ky+s*.34+Math.max(0,Math.cos(ph2))*-s*.06);L(hip,[kx,ky]);L([kx,ky],[fx,y+h*.0+s*.0+h*.62-up*.5])};
-    leg(1,ph);leg(-1,ph+Math.PI);
-    cx.beginPath();cx.arc(hx,hy-h*1.18,s*.11,0,7);cx.fill();cx.shadowBlur=0};
-  function frame(t){requestAnimationFrame(frame);const pl=document.getElementById('p-lobby');if(!pl||!pl.classList.contains('on')&&!pl.offsetParent)return;if(t-last<33)return;last=t;
-    const s=t/1000,beat=s*2*Math.PI*2;   // 120 BPM
-    const g=cx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0a0a18');g.addColorStop(1,'#1a0a24');cx.fillStyle=g;cx.fillRect(0,0,W,H);
-    cx.save();cx.globalAlpha=.16;for(let i=0;i<4;i++){const x=W*(.2+.2*i)+Math.sin(s*.8+i)*W*.08;const gr=cx.createLinearGradient(x,0,x+W*.1,H);gr.addColorStop(0,COL[i%3]);gr.addColorStop(1,'transparent');cx.fillStyle=gr;cx.beginPath();cx.moveTo(x,0);cx.lineTo(x+W*.14,H);cx.lineTo(x-W*.14,H);cx.fill()}cx.restore();
-    cx.strokeStyle='rgba(236,72,153,.35)';cx.lineWidth=1.5;const fy=H*.74;for(let i=-8;i<=8;i++){cx.beginPath();cx.moveTo(W/2+i*40,fy);cx.lineTo(W/2+i*180,H);cx.stroke()}for(let i=0;i<5;i++){const yy=fy+Math.pow(i/4,2)*(H-fy);cx.beginPath();cx.moveTo(0,yy);cx.lineTo(W,yy);cx.stroke()}
-    [[.27,.8,.4],[.5,.84,.5],[.73,.8,.4]].forEach((p,i)=>fig(W*p[0],H*p[1],H*p[2],COL[i],beat*(i===1?1:.5)+i,i));
-    cx.textAlign='center';cx.fillStyle='#fff';cx.shadowColor='#EC4899';cx.shadowBlur=18;cx.font='800 '+Math.round(H*.1)+'px system-ui,sans-serif';cx.fillText('CUT THE RUG',W/2,H*.14);cx.shadowBlur=0;
-    cx.fillStyle='#22D3EE';cx.font='600 '+Math.round(H*.045)+'px system-ui,sans-serif';cx.fillText('Táncolj a TV előtt – a telefonod a kamera',W/2,H*.22)}
-  requestAnimationFrame(frame)})();
+/* Nyitóoldali bemutató: promo.mp4 (Mixamo breakdance + hip-hop VRM-táncosokon, tools/promo_render – offline renderelt) */
 window.fetch=async function(input,init){
   if(typeof input!=='string'||!FIREBASE_API_KEY||!FIREBASE_URL||!input.startsWith(FIREBASE_URL+'/')||input.startsWith(FIREBASE_URL+'/relay/'))return _fbFetch(input,init);
   const go=t=>_fbFetch(t?input+(input.includes('?')?'&':'?')+'auth='+encodeURIComponent(t):input,init);
