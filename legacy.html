@@ -8520,8 +8520,7 @@ function initTV() {
         const ps = (d.ps || []).slice(0, 2), ab = (p) => p.age === "child" || p.a && p.a < 14 ? "k" : p.a >= 50 ? "o" : "y", key = JSON.stringify(ps.map((p) => [p.sex, ab(p)]));
         if (key === whoKey) break;
         whoKey = key;
-        V3D.want = ps.map((p) => ({ sex: p.sex || "", age: p.age || "", a: p.a || 0, man: !!p.man }));
-        if (ps.length) toast((ps[0].man ? "📱 Beállítva: " : "📷 Felismertem: ") + ps.map((p) => (p.a ? "kb. " + p.a + " éves " : "") + (p.age === "child" ? p.sex === "m" ? "fiú" : p.sex === "f" ? "lány" : "gyerek" : p.sex === "m" ? "férfi" : p.sex === "f" ? "nő" : "felnőtt")).join(" + ") + " – a vezető táncos hozzád igazodik (nem, kor, ruhaszín).");
+        V3D.want = ps.map((p) => ({ sex: p.man ? p.sex || "" : "", age: p.age === "child" || p.a && p.a < 14 ? "child" : p.man ? p.age || "" : "", a: p.a || 0, man: !!p.man }));
         if (ps[0] && ps[0].man && teamMode !== "real") {
           teamMode = "real";
           store.set("zk_teammode4", teamMode);
@@ -8539,6 +8538,15 @@ function initTV() {
         anaRes = d.res;
         break;
       case "body": {
+        if (!LOOKAUTO) {
+          const pl0 = players[d.id];
+          if (pl0) {
+            pl0.body = d.b;
+            pl0.col = d.col;
+            pl0.bodyAt = performance.now();
+          }
+          break;
+        }
         const pl = players[d.id];
         if (pl) {
           pl.body = d.b;
@@ -8557,9 +8565,11 @@ function initTV() {
         break;
       }
       case "photo":
+        if (!LOOKAUTO) break;
         if (typeof d.img === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(d.img) && d.img.length < 4e6 && Array.isArray(d.lm)) setSkin(d.id | 0, d.img, d.lm, true, { look: d.look, prof: d.prof });
         break;
       case "look": {
+        if (!LOOKAUTO) break;
         const pl = players[d.id | 0];
         if (pl && d.look) {
           pl.look = Object.assign({}, pl.look || {}, d.look);
@@ -9624,7 +9634,7 @@ function initTV() {
     });
   }
   function startLearn() {
-    if (!choreo || !analysis2 || analysis2.t0 == null) return toast("Előbb álljon be az ütem: indítsd el egyszer a táncot (tapsos szinkron), vagy használd a mikrofonos szinkront.");
+    if (!choreo || !analysis2 || analysis2.t0 == null) return toast("Előbb álljon be az ütem: indítsd el egyszer a táncot, vagy használd a mikrofonos szinkront.");
     if (!conn || !conn.open || !caps.cam) return toast("A telefon kamerája kell – fordítsd a TV felé.");
     stopRun(true);
     conn.send({ t: "mode", m: "learn" });
@@ -12178,6 +12188,20 @@ Ez nem vonható vissza.`)) return;
     cx.fill();
     cx.restore();
   }
+  function camOut(kp) {
+    if (!kp || !kp.length) return false;
+    let lo = 1, hi = 0, miss = 0;
+    for (const q of kp) {
+      if (!q || !isFinite(q[0]) || !isFinite(q[1])) {
+        miss++;
+        continue;
+      }
+      if (q[0] < 0.03 || q[0] > 0.97 || q[1] < 0.02 || q[1] > 0.985) miss++;
+      lo = Math.min(lo, q[1]);
+      hi = Math.max(hi, q[1]);
+    }
+    return miss >= 2 || hi - lo < 0.45;
+  }
   let lobT = 0;
   function drawLobCam() {
     const now = performance.now();
@@ -12220,7 +12244,11 @@ Ez nem vonható vissza.`)) return;
       g.fill();
       g.restore();
     });
-    if (hint) hint.textContent = vis.length > 1 ? "Ketten vagytok – mehet!" : "Látlak – válassz dalt a telefonon!";
+    if (hint) {
+      const bad = vis.some((p) => camOut(p.kp));
+      hint.textContent = bad ? "Nem látlak jól – lépj kicsit távolabb, hogy tetőtől talpig látszódj" : vis.length > 1 ? "Ketten vagytok – mehet!" : "Látlak – válassz dalt a telefonon!";
+      hint.style.opacity = bad ? 0.6 : 1;
+    }
   }
   function neonRect(x, y, w, h, r, col, lw, glowA) {
     rr(x, y, w, h, r);
@@ -12261,8 +12289,17 @@ Ez nem vonható vissza.`)) return;
       cx.font = `italic 700 ${h * 0.06}px ${FD}`;
       cx.fillText("×" + pl.combo + " KOMBÓ", x + w * 0.07, y + h * 0.29);
     }
-    if (act && pl.kp) drawPuppetKP(null, pl.kp, pl.a, x + w * 0.08, y + h * 0.37, w * 0.84, h * 0.59, col, true);
-    else {
+    if (act && pl.kp) {
+      drawPuppetKP(null, pl.kp, pl.a, x + w * 0.08, y + h * 0.37, w * 0.84, h * 0.59, col, true);
+      if (camOut(pl.kp)) {
+        cx.fillStyle = "rgba(255,255,255,.45)";
+        cx.font = `600 ${h * 0.04}px Inter,sans-serif`;
+        cx.textAlign = "center";
+        cx.textBaseline = "bottom";
+        cx.fillText("Nem látlak jól – menj távolabb", x + w / 2, y + h * 0.97, w * 0.92);
+        cx.textAlign = "left";
+      }
+    } else {
       cx.fillStyle = "rgba(255,255,255,.4)";
       cx.font = `600 ${h * 0.05}px Inter,sans-serif`;
       cx.textAlign = "center";
@@ -12353,7 +12390,7 @@ Ez nem vonható vissza.`)) return;
       cx.textBaseline = "top";
       cx.font = `700 ${H * 0.016}px Inter,sans-serif`;
       cx.fillStyle = r.brk ? "#ffd23f" : "rgba(61,255,154,.85)";
-      cx.fillText(r.brk ? "⏸ Kiállás – a zene megállt" : "🎤 Élő zene-szinkron", SC || W2 / 2, H * 0.075 + H * 0.03);
+      if (r.brk) cx.fillText("⏸ Kiállás – a zene megállt", SC || W2 / 2, H * 0.075 + H * 0.03);
       cx.restore();
     }
     if (!r.sync) {
@@ -12373,7 +12410,7 @@ Ez nem vonható vissza.`)) return;
       cx.font = `600 ${H * 0.018}px Inter,sans-serif`;
       cx.textAlign = "center";
       cx.textBaseline = "top";
-      cx.fillText(USEVRM && V3D.ready() && (V3D.leadFile || "").startsWith("my:") ? "🧑 A fő táncos a saját 3D avatarod" : ns ? USEVRM && V3D.ready() ? players[0] && players[0].look ? "📸 A fő táncos a fotód alapján öltözött" : "" : V3D.failed ? "📸 A figurák a játékosok fotójából készültek" : "" : conn && conn.open && caps.cam ? "📸 Tipp: telefon → ⚙ Beállítások → Profil → fotó vagy saját 3D avatar" : "", SC || W2 / 2, H * 0.15, SPL.sw || W2);
+      cx.fillText(USEVRM && V3D.ready() && (V3D.leadFile || "").startsWith("my:") ? "🧑 A fő táncos a saját 3D avatarod" : "", SC || W2 / 2, H * 0.15, SPL.sw || W2);
     }
     if (r.kind === "song" && vidTitle) {
       cx.fillStyle = "#fff";
@@ -17668,6 +17705,7 @@ Ez nem vonható vissza.`)) return;
   const USE3D = qs.has("coach3d");
   if (USE3D) R3.init();
   const USEVRM = !qs.has("coach2d");
+  const LOOKAUTO = store.get("zk_lookauto", "0") === "1";
   let teamMode = store.get("zk_teammode4", "real");
   function newTeam(keep) {
     if (!V3D.ok) return;
@@ -21205,7 +21243,7 @@ function initPhone() {
     $("#now-sx").innerHTML = "";
     const s = $("#now-sx");
     const b = document.createElement("b");
-    b.textContent = d.live ? "🎤 Élő zene-szinkron ✓" : "♪ Ütemre";
+    b.textContent = "♪ Ütemre";
     s.appendChild(b);
     s.appendChild(document.createTextNode(" · " + Math.round(60 / d.p) + " BPM" + (sec ? " · " + sec : "") + (d.mv ? " · " + d.mv : "")));
     clearTimeout(el._h);
