@@ -35,6 +35,14 @@ Böngészős táncjáték TV-re (Android TV-n is), telefonkamerás pontozással 
 7. Indulhat a tánc, vagy előbb a **Lépések begyakorlása** fél tempóban.
 8. A telefon kamerája figyeli a mozgást (max. 2 játékos), a TV pontoz: Perfect / Szuper / Jó / Hoppá.
 
+## Stílushoz illő tánc, tanult lépések kikapcsolva (2026. december 5.)
+- **Mérés előbb:** a koreográfia-építőt fejléc nélkül (Playwright) lefuttattuk a saját dalokkal. Eredmény: hip-hop felismerés esetén 100% „Middle Hip-hop” lépés (jazz nem), de
+  Pop / Magyar / R&B felismerésnél (110 BPM alatt) a Pop = 100% street jazz, a „Dance Central” módban pedig slágermozdulatok (Thriller-zombi, menetelés) is bekeveredtek hip-hop dalokba.
+- **Javítás:** a stílus MINDEN rokon műfaja együtt szerepel (hip-hop: Middle + LA + popping + breaking toprock; pop: jazz + LA + waacking; R&B: LA + jazz + Middle), nem egyetlen zárt műfaj.
+  Ha a stílus nem derült ki (alap = Pop), vegyes keverék jön (LA, jazz, Middle, house), nem 100% jazz. A slágermozdulatok csak akkor kerülnek be, ha legalább félig illenek a stílushoz.
+- **Tanult lépések:** a videóból tanult lépések alapból NEM kerülnek a táncba (eddig 25–35%); csak az admin oldalon beállított aránnyal („Tanult mozdulatok aránya stílusonként”).
+  Ok: mind a 139 tanult lépés „Pop” címkét kapott, 33 féle névre oszlanak (oldallépés / lép-zár / térdemelés / ugrás + karlendítés), és az automatikus osztályzat 66-ot „kiváló”-nak minősített.
+
 ## Firebase-biztonság: belépés és szigorított szabályok (2026. december 5.)
 - **Mi változik:** eddig az adatbázist bárki írhatta (pl. bármelyik mozdulatot letilthatta, bármelyik dal koreográfiáját felülírhatta).
   Most minden eszköz **névtelenül belép** (a játékos semmit nem lát belőle), az admin pedig **e-maillel + jelszóval** az admin oldalon.
