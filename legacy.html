@@ -5571,6 +5571,14 @@ function loadPro2() {
       const r = yield fetch("data/pro_moves.json", { cache: "no-cache" });
       if (!r.ok) return 0;
       const j = yield r.json(), K = j.keys || [];
+      try {
+        const rm = yield fetch("data/mixamo_moves.json", { cache: "no-cache" });
+        if (rm.ok) {
+          const jm = yield rm.json();
+          if (JSON.stringify(jm.keys) === JSON.stringify(K)) j.moves = (j.moves || []).concat(jm.moves || []);
+        }
+      } catch (e) {
+      }
       PRO2 = (j.moves || []).map((o) => Object.assign({
         id: o.id,
         name: o.n,
