@@ -529,3 +529,8 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - Mozgás: a vízszintes csípő-elmozdulás tompítva/korlátozva, a törzs oldaldőlése csökkentve (poseRot). Valódi eszközön ellenőrizendő.
 - Fiók: a „Regisztráció befejezése” duplikált ID miatt a rejtett jelölőnégyzeteket olvasta – javítva (saját elemek).
 - Főoldali Belépés gomb: belépve nem nyit ablakot (csak a nevet mutatja); kezelés a telefon profiljában.
+
+## 2026-12-05 – stílus-felismerés, tánclépés-kategorizálás, nyitóoldal
+- **Stílus-felismerés**: „alternative/indie” többé nem jelent automatikusan Rockot (indie pop, alternative dance → Pop/EDM); „rap” csak szóként; Rock&Roll/oldies → Retro; ABBA/Boney M/Bee Gees → Disco; hangelemzésből Rock csak magas biztonsággal. `tests/style.test.cjs` – 36 dalos benchmark (CI-ben is fut).
+- **Tánclépések újrakategorizálása**: `node tools/retag_moves.mjs` → `data/move_tags.json` (stílus-címkék + intenzitás-osztály: nyugodt/közepes/heves a mozdulat amplitúdója, ugrása, helyváltoztatása alapján) + `data/style_benchmark.md` (stílusonként: hány mozdulat érhető el, hibásan besorolt = heves mozdulat nyugodt stílusban / nyugodt heves stílusban). Betöltéskor a `loadPro2` felülírja az `st` címkét; `r2StyleW` a nem illő intenzitást ×0,6-ra veszi.
+- **Nyitóoldal (TV)**: nincs dallista és nincs belépés; QR + leírás + könnyű 2D bemutató animáció (`#promo`). A belépés a telefonon van (Fiók kártya).

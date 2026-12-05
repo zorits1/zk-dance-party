@@ -15,7 +15,9 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
       - name: Pontozási regresszió (NaN, hiányos minta)
-        run: node tests/scoring.test.cjs
+        run: |
+          node tests/scoring.test.cjs
+          node tests/style.test.cjs
       - name: Firebase Emulator Suite – szabályok
         run: |
           mkdir -p /tmp/rt && cd /tmp/rt && npm init -y >/dev/null && npm i --no-save @firebase/rules-unit-testing firebase firebase-tools >/dev/null
