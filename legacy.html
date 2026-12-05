@@ -5837,6 +5837,7 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
   const L = LV[level] || LV.halado, tag = L.tag, p = 60 / bpm;
   let code = STY2[normStyle(style)] || "pop";
   for (const m of PRO2) delete m._nm2;
+  const weak = typeof analysis !== "undefined" && !!analysis && typeof curVid !== "undefined" && curVid === vid && analysis.styleSrc === "alap";
   if (code === "pop" && bpm >= 118 && bpm <= 132 && !/gyerek|kids/i.test(style || "")) code = "house";
   const R = rng(hashStr(vid + "|" + Math.round(bpm) + "|" + level + "|" + (style || "") + "|v3"));
   const f = bpm >= Math.min(tag === "k" ? 118 : tag === "j" ? 130 : L.ht, 142) ? 2 : 1, bd = p * f, dbpm = 60 / bd;
@@ -5861,8 +5862,12 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
   const fbw = (m) => 1;
   {
     const gs = [...new Set(teach.concat(free).map((m) => m.g))], gw = (g) => r2StyleW(PRO2.find((q) => q.g === g), code), best = Math.max(...gs.map(gw));
-    let home = gs.filter((g) => gw(g) >= Math.max(0.5, best * 0.85));
+    let home = gs.filter((g) => gw(g) >= Math.max(0.5, best * 0.55));
     if (!home.length) home = gs.filter((g) => gw(g) === best);
+    if (weak && code === "pop") {
+      const mix = gs.filter((g) => ["gJS", "gLH", "gMH", "gHO"].includes(g));
+      if (mix.length >= 2) home = mix;
+    }
     const rest = gs.filter((g) => !home.includes(g)).sort((a, b) => gw(b) - gw(a));
     while (teach.filter((m) => home.includes(m.g)).length < 8 && rest.length) home.push(rest.shift());
     teach = teach.filter((m) => home.includes(m.g));
@@ -6002,7 +6007,7 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
   else for (let i = 0; i < nV; i++) V22.push(pickFrom(teach, pro ? Math.min(3, eS + 1) : eS, 0.4));
   const Pm = jr ? C[0] : pickFrom(teach, Math.min(3, eS + 1), 1), B = tag === "k" ? [pickFrom(teach, eS, 0.8), pickFrom(teach, eS, 0.6)] : jr ? V2.slice() : [pickFrom(teach, eS, 0.8), pickFrom(teach, Math.max(1, eS - 1), 0.6)];
   if (!RAW) {
-    const IC = MOVES2.filter((m) => m.icon && m.lv.includes(tag) && !adminBanned(m.id, code)).map((m) => Object.assign(r2Inst(m, code, tag), { kind: "m", g: "icon", bpm: dbpm, amp: 1, per: 1, jump: 0, trav: m.travel ? 0.9 : 0.2, sig: 3, e: m.e, st: m.st, fam: "icon_" + m.fam, icon: 1 })).map((m) => ({ m, w: r2StyleW(m, code) * (0.6 + 0.8 * R()) })).filter((x) => x.w > 0.15).sort((a, b) => b.w - a.w).map((x) => x.m);
+    const IC = MOVES2.filter((m) => m.icon && m.lv.includes(tag) && r2StyleW(m, code) >= 0.5 && !adminBanned(m.id, code)).map((m) => Object.assign(r2Inst(m, code, tag), { kind: "m", g: "icon", bpm: dbpm, amp: 1, per: 1, jump: 0, trav: m.travel ? 0.9 : 0.2, sig: 3, e: m.e, st: m.st, fam: "icon_" + m.fam, icon: 1 })).map((m) => ({ m, w: r2StyleW(m, code) * (0.6 + 0.8 * R()) })).filter((x) => x.w > 0.15).sort((a, b) => b.w - a.w).map((x) => x.m);
     if (IC[0] && tag !== "k") C[Math.min(1, C.length - 1)] = IC[0];
     if (IC[1]) {
       if (pro && C.length > 3) C[3] = IC[1];
@@ -6050,7 +6055,7 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
   }
   const own = LEARNED.filter((m) => m.src === vid && m.lv.includes(tag) && j3Stand(m) === 1).slice(0, 2);
   {
-    const mc = mixCode(style), mx = LEARNMIX[mc], autoQ = RAW && mx == null, pct = mx == null ? RAW ? 0.25 : 0.35 : clamp(mx, 0, 100) / 100;
+    const mc = mixCode(style), mx = LEARNMIX[mc], autoQ = RAW && mx == null, pct = mx == null ? 0 : clamp(mx, 0, 100) / 100;
     const okL = (m) => m.j3 && m.k && m.k.length >= 4 && m.src !== vid && String(m.st || "").split(",")[0] === mc && !adminBanned(m.id, code) && learnQ(m) > (autoQ ? 3 : 2) && j3Stand(m) === 1;
     let LP = LEARNED.filter((m) => okL(m) && String(m.lv || "").includes(tag));
     if (!LP.length && tag !== "k") LP = LEARNED.filter(okL);
@@ -7039,10 +7044,10 @@ function initTV() {
   const tv = $("#tv");
   tv.hidden = false;
   let whoKey = "", actx = null, peer = null, conn = null, room = "", roomTries = 0, caps = { cam: false, mic: false };
-  let player = null, ytReady = false, pendingVid = null, curVid = null, vidDur = 0, vidTitle = "";
+  let player = null, ytReady = false, pendingVid = null, curVid2 = null, vidDur = 0, vidTitle = "";
   let lvAt = +store.get("zk_lvl_at", 0) || 0;
   let state = "splash", level = LV[store.get("zk_lvl", "halado")] ? store.get("zk_lvl", "halado") : "halado", calibMs = store.get("zk_calib", 0);
-  let choreo = null, analysis = null, run = null, analyzing = false, recFlag = false, anaRes = null, clk = [], micPeak = 0;
+  let choreo = null, analysis2 = null, run = null, analyzing = false, recFlag = false, anaRes = null, clk = [], micPeak = 0;
   let topScope = "tv", topStyle = "Mind", topCC = detectCountry();
   const newPl = (i) => ({ i, score: 0, raw: 0, max: 0, n: 0, combo: 0, best: 0, cnt: [0, 0, 0, 0], samples: [], kp: null, a: 4 / 3, lastSeen: -1e9, pop: null, bar: -1, bh: 0, bn: 0, tally: 0, x2: -1, fives: 0 });
   let players = [newPl(0), newPl(1)];
@@ -7108,14 +7113,14 @@ function initTV() {
   function sendState() {
     if (!(conn && conn.open)) return;
     try {
-      const sv = curVid ? lib.get(curVid) : null;
+      const sv = curVid2 ? lib.get(curVid2) : null;
       conn.send({ t: "state", s: state, info: {
         title: prettyTitle(vidTitle || sv && sv.title || ""),
-        vid: curVid,
-        bpm: analysis ? analysis.bpm : null,
+        vid: curVid2,
+        bpm: analysis2 ? analysis2.bpm : null,
         level,
         lvAt,
-        style: curVid && analysis ? curStyle() : null,
+        style: curVid2 && analysis2 ? curStyle() : null,
         styleSrc: sv && sv.styleSrc,
         hasCh: !!choreo,
         team: V3D.ok ? V3D.team.map((e) => ({ n: e.a.name, th: e.a.thumb || "" })) : [],
@@ -7123,7 +7128,7 @@ function initTV() {
         cmode: CMODE,
         backd: BACKD,
         rot: ROT,
-        custom: !!(curVid && CUSTOM[curVid]),
+        custom: !!(curVid2 && CUSTOM[curVid2]),
         lineup: run && run.lineup ? { n: run.lineup.seenN || 0 } : null,
         locked: run && run.locked || 0,
         teamMode,
@@ -7184,13 +7189,13 @@ function initTV() {
     $("#lvdesc").textContent = LV[level].desc;
   }
   function curStyle() {
-    const s = lib.get(curVid);
-    return normStyle(s && s.style || analysis && analysis.style || "Pop");
+    const s = lib.get(curVid2);
+    return normStyle(s && s.style || analysis2 && analysis2.style || "Pop");
   }
   function rebuild(st) {
     var _a2;
-    if (!analysis || !curVid) return choreo;
-    choreo = buildChoreo({ vid: curVid, bpm: analysis.bpm || 120, t0: (_a2 = analysis.t0) != null ? _a2 : 0, duration: vidDur, energy: analysis.energy || 2, level, style: st || curStyle(), chz: analysis.chz || (lib.get(curVid) || {}).chz });
+    if (!analysis2 || !curVid2) return choreo;
+    choreo = buildChoreo({ vid: curVid2, bpm: analysis2.bpm || 120, t0: (_a2 = analysis2.t0) != null ? _a2 : 0, duration: vidDur, energy: analysis2.energy || 2, level, style: st || curStyle(), chz: analysis2.chz || (lib.get(curVid2) || {}).chz });
     return choreo;
   }
   let tapWait = 0;
@@ -7365,10 +7370,10 @@ function initTV() {
     lvAt = Date.now();
     store.set("zk_lvl_at", lvAt);
     paintLevel();
-    if (analysis && curVid) rebuild();
+    if (analysis2 && curVid2) rebuild();
     const r = run;
     if (r && r.kind === "song" && !r.sync && choreo && r.ch !== choreo) {
-      const tc = r.clock(), P2 = choreo.p || analysis.p, t0 = analysis.t0 || 0, next = t0 + Math.ceil((tc - t0) / (8 * P2) + 0.05) * 8 * P2;
+      const tc = r.clock(), P2 = choreo.p || analysis2.p, t0 = analysis2.t0 || 0, next = t0 + Math.ceil((tc - t0) / (8 * P2) + 0.05) * 8 * P2;
       r.ch = choreo;
       r.ji = choreo.judges.findIndex((j) => j.t > next);
       if (r.ji < 0) r.ji = choreo.judges.length;
@@ -7431,18 +7436,18 @@ function initTV() {
     loadMoveBan();
     setInterval(loadMoveBan, 10 * 6e4);
     loadLearnMix().then(() => {
-      if (choreo && analysis && !run) rebuild();
+      if (choreo && analysis2 && !run) rebuild();
     });
     setInterval(loadLearnMix, 10 * 6e4);
     loadAdminData();
     setInterval(loadAdminData, 10 * 6e4);
     loadPro2().then((n) => {
-      if (n && choreo && analysis) {
+      if (n && choreo && analysis2) {
         rebuild();
         if (state === "ready") showReady();
       }
       if (n) Promise.all([loadProRot(), loadProPhrases()]).then(([a, b]) => {
-        if ((a || b) && choreo && analysis && !run) {
+        if ((a || b) && choreo && analysis2 && !run) {
           rebuild();
           if (state === "ready") showReady();
         }
@@ -7451,7 +7456,7 @@ function initTV() {
     loadPro().then((n) => {
       if (n) {
         $("#prosrc").textContent = `${n} profi mozdulat betöltve · Forrás: AIST++ (Google LLC, CC BY 4.0)`;
-        if (choreo && analysis) rebuild();
+        if (choreo && analysis2) rebuild();
       }
     });
     setState("lobby");
@@ -7708,7 +7713,7 @@ function initTV() {
     sendQueue();
   }
   function sendQueue() {
-    if (conn && conn.open) conn.send({ t: "queue", items: queue.slice(0, 80), cur: curVid ? { id: curVid, title: vidTitle || (lib.get(curVid) || {}).title || "" } : null });
+    if (conn && conn.open) conn.send({ t: "queue", items: queue.slice(0, 80), cur: curVid2 ? { id: curVid2, title: vidTitle || (lib.get(curVid2) || {}).title || "" } : null });
   }
   function renderQueue() {
     const b = $("#qbox");
@@ -7720,10 +7725,10 @@ function initTV() {
       if (c) d.className = c;
       b.appendChild(d);
     };
-    if (curVid) add("▶ " + (prettyTitle(vidTitle) || curVid), "now");
+    if (curVid2) add("▶ " + (prettyTitle(vidTitle) || curVid2), "now");
     queue.slice(0, 7).forEach((q, i) => add(i + 1 + ". " + (prettyTitle(q.title) || q.id)));
     if (queue.length > 7) add(`… és még ${queue.length - 7} dal`);
-    if (!curVid && !queue.length) add("Még nincs dal – add hozzá a telefonról!");
+    if (!curVid2 && !queue.length) add("Még nincs dal – add hozzá a telefonról!");
   }
   function clearTimers() {
     const was = autoT;
@@ -7758,10 +7763,10 @@ function initTV() {
     switch (d.op) {
       case "add":
         if (!id) return toast("Ez nem YouTube-link.");
-        if (id !== curVid && !queue.some((q) => q.id === id)) queue.push({ id, title: String(d.title || "").slice(0, 150) });
+        if (id !== curVid2 && !queue.some((q) => q.id === id)) queue.push({ id, title: String(d.title || "").slice(0, 150) });
         saveQueue();
         toast("➕ Sorba állítva: " + (d.title || id));
-        if (!curVid && state === "lobby" && !analyzing) playNext();
+        if (!curVid2 && state === "lobby" && !analyzing) playNext();
         break;
       case "now":
         if (!id) return toast("Ez nem YouTube-link.");
@@ -7851,7 +7856,7 @@ function initTV() {
       case "hello":
         caps = d.caps || caps;
         phoneUI();
-        if (curVid && state === "lobby" && !choreo && !analyzing) analyze();
+        if (curVid2 && state === "lobby" && !choreo && !analyzing) analyze();
         break;
       case "video":
         onQueue({ op: "now", url: d.url, title: d.title });
@@ -7974,7 +7979,7 @@ function initTV() {
         if (d.c === "cmode" && ["dc", "cur", "raw", "oct23"].includes(d.v)) {
           CMODE = d.v;
           store.set("zk_cmode4", CMODE);
-          if (analysis && curVid && !run) {
+          if (analysis2 && curVid2 && !run) {
             rebuild();
             if (state === "ready") showReady();
           }
@@ -8024,8 +8029,8 @@ function initTV() {
         else if (d.c === "top") openTop();
         else if (d.c === "learn") startLearn();
         else if (d.c === "style") {
-          if (curVid && analysis && STYLES.includes(d.v)) {
-            lib.put({ id: curVid, style: d.v, styleSrc: "user" });
+          if (curVid2 && analysis2 && STYLES.includes(d.v)) {
+            lib.put({ id: curVid2, style: d.v, styleSrc: "user" });
             rebuild(d.v);
             if (state === "ready") showReady();
             sendLib();
@@ -8145,38 +8150,38 @@ function initTV() {
     if (last != null && m.t - last < 0.22) return;
     S.claps.push(m.t);
     S.lastClap = performance.now();
-    const lk = clapPhase(S.claps, analysis && analysis.bpm);
+    const lk = clapPhase(S.claps, analysis2 && analysis2.bpm);
     S.q = lk ? lk.r : 0;
     if (lk && lk.n >= 6 && lk.r > 0.75) lockSync(lk);
   }
   function lockSync(lk, weak) {
     const r = run;
     if (!r || !r.sync) return;
-    const known = analysis.bpm && !analysis.bpmGuess;
-    analysis.bpm = known ? analysis.bpm : lk.bpm;
-    analysis.bpmGuess = false;
-    analysis.p = 60 / analysis.bpm;
-    analysis.t0 = lk.t0;
-    analysis.energy = analysis.energy || (analysis.bpm < 95 ? 1 : analysis.bpm < 118 ? 2 : 3);
+    const known = analysis2.bpm && !analysis2.bpmGuess;
+    analysis2.bpm = known ? analysis2.bpm : lk.bpm;
+    analysis2.bpmGuess = false;
+    analysis2.p = 60 / analysis2.bpm;
+    analysis2.t0 = lk.t0;
+    analysis2.energy = analysis2.energy || (analysis2.bpm < 95 ? 1 : analysis2.bpm < 118 ? 2 : 3);
     rebuild();
-    const tc = r.clock(), P2 = analysis.p, startAt = analysis.t0 + Math.ceil((tc - analysis.t0) / (4 * P2) + 0.25) * 4 * P2;
+    const tc = r.clock(), P2 = analysis2.p, startAt = analysis2.t0 + Math.ceil((tc - analysis2.t0) / (4 * P2) + 0.25) * 4 * P2;
     r.ch = choreo;
     r.ji = choreo.judges.findIndex((j) => j.t > startAt);
     if (r.ji < 0) r.ji = choreo.judges.length;
     r.danceFrom = startAt;
     r.sync = null;
-    lib.put({ id: curVid, bpm: analysis.bpm, t0: analysis.t0, energy: analysis.energy, syncSrc: weak ? "becslés" : "taps" });
+    lib.put({ id: curVid2, bpm: analysis2.bpm, t0: analysis2.t0, energy: analysis2.energy, syncSrc: weak ? "becslés" : "taps" });
     sendLib();
     blip(1320, 0.12, 0.3);
-    toast(weak ? "Kevés tapsot láttam – becsült ütemmel megy. Ha csúszik: Újraelemzés vagy a csúszka." : `Megvan az ütem (${Math.round(analysis.bpm)} BPM)! A következő nyolcastól indul a tánc – elmentve, legközelebb már nem kell tapsolni.`);
+    toast(weak ? "Kevés tapsot láttam – becsült ütemmel megy. Ha csúszik: Újraelemzés vagy a csúszka." : `Megvan az ütem (${Math.round(analysis2.bpm)} BPM)! A következő nyolcastól indul a tánc – elmentve, legközelebb már nem kell tapsolni.`);
   }
   function syncTimeout() {
     const r = run;
     if (!r || !r.sync) return;
     const S = r.sync;
-    const lk = analysis.bpm ? clapPhase(S.claps, analysis.bpm, 3) : null;
-    if (lk && analysis.bpm) return lockSync(lk, true);
-    if (analysis.bpm) return lockSync({ bpm: analysis.bpm, t0: 0, r: 0 }, true);
+    const lk = analysis2.bpm ? clapPhase(S.claps, analysis2.bpm, 3) : null;
+    if (lk && analysis2.bpm) return lockSync(lk, true);
+    if (analysis2.bpm) return lockSync({ bpm: analysis2.bpm, t0: 0, r: 0 }, true);
     S.deadline = performance.now() + 15e3;
     toast("Nem látom a tapsot – álljatok a kamera elé, és tapsoljatok a zene ütemére!");
   }
@@ -8252,9 +8257,9 @@ function initTV() {
     }
     stopRun(true);
     clearTimers();
-    curVid = id;
+    curVid2 = id;
     choreo = null;
-    analysis = null;
+    analysis2 = null;
     vidTitle = title || (lib.get(id) || {}).title || "";
     vidDur = 0;
     renderQueue();
@@ -8290,29 +8295,29 @@ function initTV() {
   function videoLoaded() {
     return __async(this, null, function* () {
       {
-        const vid = curVid;
+        const vid = curVid2;
         fbGet("custom/" + vid).then((c) => {
-          if (vid !== curVid) return;
+          if (vid !== curVid2) return;
           const had = JSON.stringify(CUSTOM[vid] || null);
           if (c) CUSTOM[vid] = c;
           else delete CUSTOM[vid];
-          if (JSON.stringify(c || null) !== had && analysis && !run) {
+          if (JSON.stringify(c || null) !== had && analysis2 && !run) {
             rebuild();
             if (state === "ready") showReady();
           }
         }).catch(() => {
         });
       }
-      const saved = lib.get(curVid);
+      const saved = lib.get(curVid2);
       $("#songinfo").innerHTML = "Kiválasztva: <b></b>";
-      $("#songinfo b").textContent = saved ? saved.title : curVid;
+      $("#songinfo b").textContent = saved ? saved.title : curVid2;
       $("#b-analyze").disabled = false;
       sendState();
       if (saved) return useSaved(saved, "saved");
       if (fbUrl()) {
         try {
-          const g = yield fbGet("songs/" + curVid);
-          if (g && g.bpm && g.t0 != null) return useSaved({ id: curVid, title: g.title, bpm: g.bpm, t0: g.t0, energy: g.energy || 2, dur: g.dur, style: g.style, chz: Array.isArray(g.chz) ? g.chz : null }, "global");
+          const g = yield fbGet("songs/" + curVid2);
+          if (g && g.bpm && g.t0 != null) return useSaved({ id: curVid2, title: g.title, bpm: g.bpm, t0: g.t0, energy: g.energy || 2, dur: g.dur, style: g.style, chz: Array.isArray(g.chz) ? g.chz : null }, "global");
         } catch (e) {
         }
       }
@@ -8330,21 +8335,21 @@ function initTV() {
         anStep("Mentett elemzés betöltése…", 30);
         if (!(yield preload())) throw new Error("A videó nem indult el (lehet, hogy nem beágyazható).");
         vidDur = player.getDuration() || s.dur || 0;
-        vidTitle = s.title || (player.getVideoData() || {}).title || curVid;
-        analysis = { bpm: s.bpm || 0, bpmGuess: !s.bpm, t0: (_a2 = s.t0) != null ? _a2 : null, energy: s.energy || 2, p: 60 / (s.bpm || 120), conf: 1, src, bpmSrc: s.bpmSrc, chz: (lib.get(curVid) || {}).chz || s.chz };
+        vidTitle = s.title || (player.getVideoData() || {}).title || curVid2;
+        analysis2 = { bpm: s.bpm || 0, bpmGuess: !s.bpm, t0: (_a2 = s.t0) != null ? _a2 : null, energy: s.energy || 2, p: 60 / (s.bpm || 120), conf: 1, src, bpmSrc: s.bpmSrc, chz: (lib.get(curVid2) || {}).chz || s.chz };
         {
-          const an = analysis;
+          const an = analysis2;
           songMeta(vidTitle).then((m) => m && m.previews.length ? analyzePreview(m.previews, actx) : null).then((a) => {
-            if (a && a.cref && analysis === an) an.cref = a.cref;
+            if (a && a.cref && analysis2 === an) an.cref = a.cref;
           }).catch(() => {
           });
         }
-        if (!lib.get(curVid)) lib.put({ id: curVid, title: vidTitle, bpm: s.bpm, t0: s.t0, energy: analysis.energy, dur: vidDur, style: s.style || guessStyle(vidTitle), analyzedAt: Date.now() });
+        if (!lib.get(curVid2)) lib.put({ id: curVid2, title: vidTitle, bpm: s.bpm, t0: s.t0, energy: analysis2.energy, dur: vidDur, style: s.style || guessStyle(vidTitle), analyzedAt: Date.now() });
         rebuild();
         anStep("Kész!", 100);
         showReady();
         sendLib();
-        if (analysis.t0 == null && conn && conn.open && caps.mic) {
+        if (analysis2.t0 == null && conn && conn.open && caps.mic) {
           autoMic = true;
           toast("Az ütemet a telefon mikrofonjával mérem – nem kell tapsolni.");
         }
@@ -8451,7 +8456,7 @@ function initTV() {
   function analyze() {
     return __async(this, null, function* () {
       if (analyzing) return;
-      if (!player || !curVid) return toast("Előbb válassz dalt.");
+      if (!player || !curVid2) return toast("Előbb válassz dalt.");
       const resumeFrom = resumePoint();
       analyzing = true;
       stopRun(true);
@@ -8463,7 +8468,7 @@ function initTV() {
         if (!(yield preload())) throw new Error("A videó nem indult el (lehet, hogy nem beágyazható).");
         vidDur = player.getDuration() || vidDur;
         const vd = player.getVideoData ? player.getVideoData() : null;
-        vidTitle = vd && vd.title || vidTitle || curVid;
+        vidTitle = vd && vd.title || vidTitle || curVid2;
         $("#an-title").textContent = vidTitle;
         $("#songinfo").innerHTML = "Kiválasztva: <b></b>";
         $("#songinfo b").textContent = vidTitle;
@@ -8485,7 +8490,7 @@ function initTV() {
           }
         }
         anStep("Stílus és koreográfia…", 85);
-        const prev = lib.get(curVid), fs = fineStyle({ title: vidTitle, meta, audio });
+        const prev = lib.get(curVid2), fs = fineStyle({ title: vidTitle, meta, audio });
         let bpm = audio ? audio.bpm : normBpm(meta && meta.bpm), bpmSrc = audio ? "előzene" : bpm ? "Deezer" : "";
         if (audio && meta && meta.bpm > 0) {
           const r = normBpm(meta.bpm) / audio.bpm;
@@ -8498,7 +8503,7 @@ function initTV() {
         }
         const keepT0 = prev && prev.t0 != null && prev.bpm && bpm && Math.abs(prev.bpm - bpm) < 0.6;
         const energy = audio ? audio.energy : bpm ? bpm < 95 ? 1 : bpm < 118 ? 2 : 3 : 2;
-        analysis = {
+        analysis2 = {
           bpm: bpm || 0,
           bpmGuess: !bpm,
           conf: audio ? audio.conf : 0,
@@ -8515,18 +8520,18 @@ function initTV() {
           cref: audio && audio.cref,
           chz: prev && prev.chz
         };
-        lib.put({ id: curVid, title: vidTitle, bpm: bpm || 0, bpmSrc, t0: analysis.t0, energy, dur: vidDur, style, styleSrc, genre: analysis.genre || "", analyzedAt: Date.now() });
+        lib.put({ id: curVid2, title: vidTitle, bpm: bpm || 0, bpmSrc, t0: analysis2.t0, energy, dur: vidDur, style, styleSrc, genre: analysis2.genre || "", analyzedAt: Date.now() });
         sendLib();
         rebuild();
         yield sleep(300);
         cueStart();
         {
-          const willMic = analysis.t0 == null && conn && conn.open && caps.mic, fs0 = freshSong;
+          const willMic = analysis2.t0 == null && conn && conn.open && caps.mic, fs0 = freshSong;
           if (willMic) freshSong = false;
           showReady();
           if (willMic) freshSong = fs0;
         }
-        if (analysis.t0 == null && conn && conn.open && caps.mic) {
+        if (analysis2.t0 == null && conn && conn.open && caps.mic) {
           autoMic = true;
           autoResume = resumeFrom;
           toast(!meta || !meta.src.length ? "Ez a dal nincs a zene-adatbázisokban – a telefon mikrofonjával mérem meg az ütemet, nem kell tapsolni." : "Az ütemet a telefon mikrofonjával mérem – nem kell tapsolni.");
@@ -8567,13 +8572,13 @@ function initTV() {
   }
   function backAfterFail() {
     cueStart();
-    if (choreo && analysis && curVid) showReady();
+    if (choreo && analysis2 && curVid2) showReady();
     else setState("lobby");
   }
   function analyzeMic(auto) {
     return __async(this, null, function* () {
       if (analyzing) return;
-      if (!player || !curVid) return toast("Előbb válassz dalt.");
+      if (!player || !curVid2) return toast("Előbb válassz dalt.");
       if (!conn || !conn.open) return toast("Csatlakoztasd a telefont a QR-kóddal.");
       if (!caps.mic) return toast("A telefonon nyomd meg az „Indítás” gombot (kamera + mikrofon).");
       const resumeFrom = auto ? autoResume : resumePoint();
@@ -8594,7 +8599,7 @@ function initTV() {
         if (!(yield preload())) throw new Error("A videó nem indult el (lehet, hogy nem beágyazható).");
         vidDur = player.getDuration() || vidDur;
         const vd = player.getVideoData ? player.getVideoData() : null;
-        vidTitle = vd && vd.title || curVid;
+        vidTitle = vd && vd.title || curVid2;
         $("#an-title").textContent = "Hallgatom: " + vidTitle;
         $("#songinfo").innerHTML = "Kiválasztva: <b></b>";
         $("#songinfo b").textContent = vidTitle;
@@ -8612,7 +8617,7 @@ function initTV() {
         }
         if (!res) throw new Error(errText(lastErr));
         const p = 60 / res.bpm, bar = res.beatVT + res.down * p, t0 = bar - Math.floor(bar / (4 * p)) * 4 * p;
-        const prev = lib.get(curVid);
+        const prev = lib.get(curVid2);
         let style, styleSrc;
         if (prev && prev.styleSrc === "user") {
           style = prev.style;
@@ -8625,8 +8630,8 @@ function initTV() {
           style = fs.style;
           styleSrc = fs.src;
         }
-        analysis = { bpm: res.bpm, conf: res.conf, energy: res.energy, t0, p, src: "new", bpmSrc: "mikrofon", anchor: res.anchor, style, styleSrc, genre: prev && prev.genre };
-        lib.put({ id: curVid, title: vidTitle, bpm: res.bpm, bpmSrc: "mikrofon", t0, energy: res.energy, dur: vidDur, style, styleSrc, analyzedAt: Date.now() });
+        analysis2 = { bpm: res.bpm, conf: res.conf, energy: res.energy, t0, p, src: "new", bpmSrc: "mikrofon", anchor: res.anchor, style, styleSrc, genre: prev && prev.genre };
+        lib.put({ id: curVid2, title: vidTitle, bpm: res.bpm, bpmSrc: "mikrofon", t0, energy: res.energy, dur: vidDur, style, styleSrc, analyzedAt: Date.now() });
         sendLib();
         anStep("Koreográfia írása…", 95);
         rebuild();
@@ -8647,7 +8652,7 @@ function initTV() {
           player.pauseVideo();
         } catch (_) {
         }
-        if (auto && analysis && choreo) {
+        if (auto && analysis2 && choreo) {
           toast("A mikrofonos ütemmérés nem sikerült (" + (e.message || e) + ") – indításkor tapssal áll be.");
           cueStart();
           showReady();
@@ -8715,7 +8720,7 @@ function initTV() {
   }
   let pendingLearn = null;
   function showReady() {
-    if (pendingLearn && pendingLearn === curVid && analysis && analysis.t0 != null && !run) {
+    if (pendingLearn && pendingLearn === curVid2 && analysis2 && analysis2.t0 != null && !run) {
       pendingLearn = null;
       setTimeout(() => {
         if (!run) startLearn();
@@ -8725,7 +8730,7 @@ function initTV() {
       V3D.teamStale = false;
       setTimeout(newTeam, 50);
     }
-    const uniq = new Set(choreo.segs.map((s2) => s2.m.id)).size, s = lib.get(curVid);
+    const uniq = new Set(choreo.segs.map((s2) => s2.m.id)).size, s = lib.get(curVid2);
     $("#rd-title").textContent = prettyTitle(vidTitle);
     {
       const ch = $("#rd-chips");
@@ -8736,10 +8741,10 @@ function initTV() {
         e.textContent = t;
         ch.appendChild(e);
       };
-      add(normStyle(s && s.style || analysis.style), "pk");
-      add(analysis.bpm ? Math.round(analysis.bpm) + " BPM" : "BPM tapsból", "hl");
+      add(normStyle(s && s.style || analysis2.style), "pk");
+      add(analysis2.bpm ? Math.round(analysis2.bpm) + " BPM" : "BPM tapsból", "hl");
       add(LV[level].name);
-      add("energia: " + ["", "laza", "közepes", "pörgős"][analysis.energy || 2]);
+      add("energia: " + ["", "laza", "közepes", "pörgős"][analysis2.energy || 2]);
       const rt = $("#rd-routine");
       rt.innerHTML = "";
       const names = choreo.chorusNames || [...new Set(choreo.segs.map((q) => q.m.name))].slice(0, 5);
@@ -8758,14 +8763,14 @@ function initTV() {
         rt.appendChild(mv);
       }
     }
-    $("#rd-bpm").textContent = analysis.bpm ? Math.round(analysis.bpm) + " BPM" : "BPM tapsból";
+    $("#rd-bpm").textContent = analysis2.bpm ? Math.round(analysis2.bpm) + " BPM" : "BPM tapsból";
     $("#rd-info").textContent = `${uniq} különböző ${level === "torna" ? "gyakorlat" : "mozdulat"} · ${choreo.segs.length} nyolcas`;
-    const g = analysis.genre || s && s.genre || "", ss = s && s.styleSrc;
-    const srcTxt = { user: "te választottad", "cím": "a cím alapján", "zeneadatbázis": "zeneadatbázis" + (g ? ": " + g : "") + (analysis.bpm ? ", " + Math.round(analysis.bpm) + " BPM" : ""), "hangelemzés": "a zene hangzása alapján", audio: "a zene ritmusa alapján", title: "a cím alapján", alap: "alapértelmezés" }[ss] || "";
-    const bs = analysis.bpmSrc || s && s.bpmSrc, bpmTxt = analysis.bpmGuess ? "Tempó: tapsból áll be" : bs === "előzene" ? "Tempó: az előzenéből elemezve" : bs === "Deezer" ? "Tempó: Deezer-adatbázis" : bs === "mikrofon" ? "Tempó: telefon-mikrofon" : "";
-    const syncTxt = analysis.t0 == null ? "Ütem: indításkor 8 tapssal áll be (a telefon kamerája látja), és elmentjük." : "";
+    const g = analysis2.genre || s && s.genre || "", ss = s && s.styleSrc;
+    const srcTxt = { user: "te választottad", "cím": "a cím alapján", "zeneadatbázis": "zeneadatbázis" + (g ? ": " + g : "") + (analysis2.bpm ? ", " + Math.round(analysis2.bpm) + " BPM" : ""), "hangelemzés": "a zene hangzása alapján", audio: "a zene ritmusa alapján", title: "a cím alapján", alap: "alapértelmezés" }[ss] || "";
+    const bs = analysis2.bpmSrc || s && s.bpmSrc, bpmTxt = analysis2.bpmGuess ? "Tempó: tapsból áll be" : bs === "előzene" ? "Tempó: az előzenéből elemezve" : bs === "Deezer" ? "Tempó: Deezer-adatbázis" : bs === "mikrofon" ? "Tempó: telefon-mikrofon" : "";
+    const syncTxt = analysis2.t0 == null ? "Ütem: indításkor 8 tapssal áll be (a telefon kamerája látja), és elmentjük." : "";
     $("#rd-src").textContent = [
-      analysis.src === "saved" ? "Mentett elemzés." : analysis.src === "global" ? "Más játékosok elemzése a globális adatbázisból." : "Most felismerve és elmentve.",
+      analysis2.src === "saved" ? "Mentett elemzés." : analysis2.src === "global" ? "Más játékosok elemzése a globális adatbázisból." : "Most felismerve és elmentve.",
       s && s.style ? `Stílus: ${normStyle(s.style)}${srcTxt ? " (" + srcTxt + ")" : ""}` : "",
       bpmTxt,
       syncTxt
@@ -8782,7 +8787,7 @@ function initTV() {
       autoStartCountdown(3);
     }
     if (V3D.ok && !V3D.team.length) {
-      readyVid = curVid;
+      readyVid = curVid2;
       newTeam();
     } else renderTeam();
     try {
@@ -8797,7 +8802,7 @@ function initTV() {
       b.textContent = st;
       b.classList.toggle("on", cur === st);
       b.onclick = () => {
-        lib.put({ id: curVid, style: st, styleSrc: "user" });
+        lib.put({ id: curVid2, style: st, styleSrc: "user" });
         rebuild(st);
         showReady();
         sendLib();
@@ -8858,7 +8863,7 @@ function initTV() {
       };
       box.appendChild(b);
     }
-    if (L.length && state === "lobby" && !(conn && conn.open) && !curVid) {
+    if (L.length && state === "lobby" && !(conn && conn.open) && !curVid2) {
       const f = document.activeElement;
       if (!f || f === document.body || f.id === "b-enter2" || f.id === "b-enter") setTimeout(() => {
         try {
@@ -8917,7 +8922,7 @@ function initTV() {
     });
   }
   function startLearn() {
-    if (!choreo || !analysis || analysis.t0 == null) return toast("Előbb álljon be az ütem: indítsd el egyszer a táncot (tapsos szinkron), vagy használd a mikrofonos szinkront.");
+    if (!choreo || !analysis2 || analysis2.t0 == null) return toast("Előbb álljon be az ütem: indítsd el egyszer a táncot (tapsos szinkron), vagy használd a mikrofonos szinkront.");
     if (!conn || !conn.open || !caps.cam) return toast("A telefon kamerája kell – fordítsd a TV felé.");
     stopRun(true);
     conn.send({ t: "mode", m: "learn" });
@@ -9004,10 +9009,10 @@ function initTV() {
         player.pauseVideo();
       } catch (e) {
       }
-      const moves = learnMoves(was.samples, { t0: analysis.t0, p: analysis.p }, { vid: curVid, title: vidTitle, style: curStyle(), dur: vidDur });
+      const moves = learnMoves(was.samples, { t0: analysis2.t0, p: analysis2.p }, { vid: curVid2, title: vidTitle, style: curStyle(), dur: vidDur });
       let n3 = 0;
       for (const m of moves) {
-        const j = buildJ3(was.samples, m._sts || [], analysis.p);
+        const j = buildJ3(was.samples, m._sts || [], analysis2.p);
         delete m._sts;
         if (j) {
           m.j3 = j;
@@ -9018,19 +9023,19 @@ function initTV() {
       }
       if (!moves.length) {
         toast(was.samples.length < 40 ? "Nem láttam a táncost – a telefon kamerája a TV-t vette?" : "Nem találtam ismétlődő, ütemes mozdulatot ebben a részben.");
-        if (conn && conn.open) conn.send({ t: "learned", vid: curVid, items: [], n: was.samples.length });
+        if (conn && conn.open) conn.send({ t: "learned", vid: curVid2, items: [], n: was.samples.length });
         showReady();
         return;
       }
       {
-        const st = curStyle(), bpm = Math.round(analysis.bpm || 60 / analysis.p);
+        const st = curStyle(), bpm = Math.round(analysis2.bpm || 60 / analysis2.p);
         for (const m of moves) {
           m.srcBpm = bpm;
           m.name = suggestMoveName(m, st);
         }
         if (conn && conn.open) {
           LPEND = moves;
-          conn.send({ t: "learned", vid: curVid, title: prettyTitle(vidTitle || ""), style: st, bpm, items: moves.map((m) => ({ id: m.id, name: m.name, reps: m.reps, e: m.e, j3: !!m.j3 })) });
+          conn.send({ t: "learned", vid: curVid2, title: prettyTitle(vidTitle || ""), style: st, bpm, items: moves.map((m) => ({ id: m.id, name: m.name, reps: m.reps, e: m.e, j3: !!m.j3 })) });
           toast(`🎓 ${moves.length} lépést tanultam – nézd meg őket a figurán, és a telefonon mentsd, ami jól sikerült.`);
           startReview();
           return;
@@ -9041,7 +9046,7 @@ function initTV() {
       const keys = Object.keys(loc);
       if (keys.length > 150) for (const k of keys.slice(0, keys.length - 150)) delete loc[k];
       store.set("zk_moves", loc);
-      setLearned([...LEARNED.filter((m) => m.src !== curVid), ...moves]);
+      setLearned([...LEARNED.filter((m) => m.src !== curVid2), ...moves]);
       for (const m of moves) fbPatch("moves/" + m.id, packMove(m)).catch((e) => console.warn("mozdulat mentés", e));
       rebuild();
       showReady();
@@ -9057,7 +9062,7 @@ function initTV() {
     }
     let k = Math.max(0, L.findIndex((m) => m.id === fromId));
     const order = L.slice(k).concat(L.slice(0, k));
-    const bdOf = (m) => clamp(m.srcBpm ? 60 / m.srcBpm * (m.srcBpm > 135 ? 2 : 1) : analysis && analysis.p || 0.5, 0.42, 0.8), bd = bdOf(order[0]), segs = [];
+    const bdOf = (m) => clamp(m.srcBpm ? 60 / m.srcBpm * (m.srcBpm > 135 ? 2 : 1) : analysis2 && analysis2.p || 0.5, 0.42, 0.8), bd = bdOf(order[0]), segs = [];
     let t = 2;
     for (let rep = 0; rep < 12; rep++) for (const m of order) {
       const b2 = bdOf(m);
@@ -9853,20 +9858,20 @@ function initTV() {
   }
   function recordPlay() {
     return __async(this, null, function* () {
-      if (!curVid || !analysis) return;
+      if (!curVid2 || !analysis2) return;
       const n = Math.max(1, players.filter((p) => p.n > 0).length), best = Math.max(0, ...players.map((p) => p.score));
-      const s = lib.get(curVid) || {};
+      const s = lib.get(curVid2) || {};
       const style = s.style || guessStyle(vidTitle);
-      lib.put({ id: curVid, title: vidTitle, plays: (s.plays || 0) + 1, dancers: (s.dancers || 0) + n, best: Math.max(s.best || 0, best), lastPlayed: Date.now(), style });
+      lib.put({ id: curVid2, title: vidTitle, plays: (s.plays || 0) + 1, dancers: (s.dancers || 0) + n, best: Math.max(s.best || 0, best), lastPlayed: Date.now(), style });
       sendLib();
       if (!fbUrl()) return;
       const base = { title: (vidTitle || "").slice(0, 150), style: normStyle(style), plays: inc(1), dancers: inc(n), updated: { ".sv": "timestamp" } };
-      if (analysis.bpm >= 60 && analysis.bpm <= 200 && !analysis.bpmGuess) base.bpm = analysis.bpm;
-      const extra = { energy: analysis.energy || 2, dur: Math.round(vidDur) };
-      if (analysis.t0 != null && base.bpm) extra.t0 = analysis.t0;
+      if (analysis2.bpm >= 60 && analysis2.bpm <= 200 && !analysis2.bpmGuess) base.bpm = analysis2.bpm;
+      const extra = { energy: analysis2.energy || 2, dur: Math.round(vidDur) };
+      if (analysis2.t0 != null && base.bpm) extra.t0 = analysis2.t0;
       try {
-        yield fbPatch("songs/" + curVid, Object.assign(extra, base));
-        yield fbPatch("country/" + detectCountry() + "/" + curVid, base);
+        yield fbPatch("songs/" + curVid2, Object.assign(extra, base));
+        yield fbPatch("country/" + detectCountry() + "/" + curVid2, base);
       } catch (e) {
         console.warn("toplista mentés", e);
       }
@@ -10025,7 +10030,7 @@ function initTV() {
     cx.restore();
   }
   function startGame(ev, from) {
-    if (!choreo) return toast(curVid ? "Előbb elemezzük a dalt." : "Előbb válassz dalt.");
+    if (!choreo) return toast(curVid2 ? "Előbb elemezzük a dalt." : "Előbb válassz dalt.");
     from = +from || 0;
     stopRun(true);
     player.seekTo(from, true);
@@ -10049,12 +10054,12 @@ function initTV() {
       run.snapping = true;
       requestPhoto(4200);
     }
-    if (analysis.t0 == null) {
+    if (analysis2.t0 == null) {
       if (conn && conn.open && caps.cam) {
         run.sync = { claps: [], hist: {}, q: 0, deadline: performance.now() + 3200 + 1e4 };
         run.ji = choreo.judges.length;
       } else {
-        analysis.t0 = 0;
+        analysis2.t0 = 0;
         toast("Telefonkamera nélkül nem tudok tapsból szinkronizálni – becsült ütemmel megy. Csatlakoztasd a telefont a pontos ütemhez.");
       }
     }
@@ -10114,9 +10119,9 @@ function initTV() {
   let rateReq = null, rateT = 0;
   function askRating(was, early) {
     const ch = was && was.ch;
-    if (!ch || !curVid) return;
+    if (!ch || !curVid2) return;
     const moves = [...new Set(ch.segs.filter((q) => !q.free && q.m && (q.m.pro2 || q.m.designed || q.m.pro || q.m.learned)).map((q) => String(q.m.id).replace(/p$/, "")))], gen = [...new Set(ch.segs.filter((q) => q.m && q.m.g).map((q) => q.m.g))];
-    rateReq = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), vid: curVid, title: prettyTitle(vidTitle || ""), style: curStyle(), code: ch.code || STY2[normStyle(curStyle())] || "pop", level, early: !!early, moves, gen, stars: 0, why: [] };
+    rateReq = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), vid: curVid2, title: prettyTitle(vidTitle || ""), style: curStyle(), code: ch.code || STY2[normStyle(curStyle())] || "pop", level, early: !!early, moves, gen, stars: 0, why: [] };
     renderRate();
     clearTimeout(rateT);
     rateT = setTimeout(() => {
@@ -10330,7 +10335,7 @@ function initTV() {
       const fr = (r.aud || []).filter((f) => f.t >= s.start && f.t < s.start + 6 * s.bd);
       if (fr.length < 6) return;
       const E = fr.reduce((a, f) => a + f.r, 0) / fr.length, W3 = cbin(fr, s.start, 0.5, Math.ceil(6 * s.bd / 0.5));
-      const cref = analysis && analysis.cref;
+      const cref = analysis2 && analysis2.cref;
       if (cref && !ct.cref) ct.cref = cbin(cref.map((f, j) => ({ t: j * 0.25, c: f.c })), 0, 0.5, Math.ceil(cref.length * 0.25 / 0.5));
       let S = ct.cref ? seqSim(W3, ct.cref, 0) : 0;
       for (const rf of ct.refs) S = Math.max(S, seqSim(W3, rf, 2));
@@ -10458,7 +10463,7 @@ function initTV() {
   }
   function chorusSave(r) {
     const ct = r && r.ct, ch = r && r.ch;
-    if (!ct || !ch || !curVid) return;
+    if (!ct || !ch || !curVid2) return;
     const ev = Object.keys(ct.lab).length;
     if (!ct.man.length && ev < ch.segs.length * 0.45) return;
     const iv = [];
@@ -10469,9 +10474,9 @@ function initTV() {
       else iv.push([a, b]);
     });
     if (!iv.length) return;
-    lib.put({ id: curVid, chz: iv });
-    if (analysis) analysis.chz = iv;
-    if (fbUrl()) fbPatch("songs/" + curVid, { chz: iv }).catch(() => {
+    lib.put({ id: curVid2, chz: iv });
+    if (analysis2) analysis2.chz = iv;
+    if (fbUrl()) fbPatch("songs/" + curVid2, { chz: iv }).catch(() => {
     });
   }
   function finishRun() {
@@ -11082,7 +11087,7 @@ function initTV() {
     if (r.kind === "song" && vidTitle) {
       cx.fillStyle = "#fff";
       cx.font = `700 ${SPL.port ? H * 0.022 : H * 0.036}px Inter,sans-serif`;
-      cx.fillText(prettyTitle(vidTitle) + (r.sync && !analysis.bpm ? "" : " • " + Math.round(ch.bpm) + " BPM"), SPL.port ? W2 * 0.52 : W2 / 2, SPL.port ? H * 0.045 : H * 0.035, SPL.port ? W2 * 0.42 : W2 * 0.5);
+      cx.fillText(prettyTitle(vidTitle) + (r.sync && !analysis2.bpm ? "" : " • " + Math.round(ch.bpm) + " BPM"), SPL.port ? W2 * 0.52 : W2 / 2, SPL.port ? H * 0.045 : H * 0.035, SPL.port ? W2 * 0.42 : W2 * 0.5);
     }
     if (r.kind === "song" && ch.torna && !r.cd) {
       const i = segIndexAt(ch, tc), s = i >= 0 ? ch.segs[i] : null;
@@ -13282,7 +13287,7 @@ function initTV() {
       const dt = Math.min(0.1, (now - last) / 1e3);
       last = now;
       const r = run, songing = r && r.ch && (r.kind === "song" || r.kind === "practice" || r.kind === "demo") && !r.cd;
-      const k = curVid || "lobby";
+      const k = curVid2 || "lobby";
       if (k !== key) {
         key = k;
         lastSec = "";
@@ -16686,11 +16691,11 @@ function initTV() {
     cur: () => choreo,
     show: (k, e) => showResults(k, e),
     rate: { ask: (e) => askRating({ ch: choreo }, e), req: () => rateReq, fbk: () => FBK },
-    chorus: { dyn: (r, ch, tc, now) => dynTick(r, ch, tc, now), inBreak: (r, t) => inBreak(r, t), tick: (r, ch, tc) => chorusTick(r, ch, tc), mark: chorusMark, save: (r) => chorusSave(r), an: () => analysis },
+    chorus: { dyn: (r, ch, tc, now) => dynTick(r, ch, tc, now), inBreak: (r, t) => inBreak(r, t), tick: (r, ch, tc) => chorusTick(r, ch, tc), mark: chorusMark, save: (r) => chorusSave(r), an: () => analysis2 },
     setLevel: (v) => setLevel(v),
     skel: () => SKEL,
     players: () => players,
-    analysis: () => analysis,
+    analysis: () => analysis2,
     run: () => run,
     vt: () => vclock.now(),
     fakePhone: () => {
@@ -16702,11 +16707,11 @@ function initTV() {
       sendState();
     },
     fakeReady: (title, style, bpm) => {
-      curVid = "testvid0001";
+      curVid2 = "testvid0001";
       vidTitle = title;
       vidDur = 200;
-      analysis = { bpm, t0: 0.4, energy: 2, p: 60 / bpm, src: "new", bpmSrc: "előzene", style, genre: "Dance" };
-      lib.put({ id: curVid, title, bpm, style, styleSrc: "zeneadatbázis", genre: "Dance" });
+      analysis2 = { bpm, t0: 0.4, energy: 2, p: 60 / bpm, src: "new", bpmSrc: "előzene", style, genre: "Dance" };
+      lib.put({ id: curVid2, title, bpm, style, styleSrc: "zeneadatbázis", genre: "Dance" });
       rebuild();
       showReady();
     },
@@ -16984,7 +16989,7 @@ function initTV() {
     cx.fillText("👏 TAPSOLJATOK A ZENÉRE!", W2 / 2, H * 0.67, W2 * 0.48);
     cx.fillStyle = "rgba(255,255,255,.85)";
     cx.font = `600 ${H * 0.026}px Inter,sans-serif`;
-    const need = analysis.bpm ? 8 : 16;
+    const need = analysis2.bpm ? 8 : 16;
     cx.fillText(`Az ütemre, kézzel a kamera felé – kb. ${need} taps, és indul a koreográfia.`, W2 / 2, H * 0.74, W2 * 0.48);
     for (let i = 0; i < need; i++) {
       cx.beginPath();
