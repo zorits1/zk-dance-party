@@ -528,3 +528,4 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - Főoldali „👤 Belépés” gomb + ablak (ugyanaz a fiók-felület, mint a telefonon).
 - Mozgás: a vízszintes csípő-elmozdulás tompítva/korlátozva, a törzs oldaldőlése csökkentve (poseRot). Valódi eszközön ellenőrizendő.
 - Fiók: a „Regisztráció befejezése” duplikált ID miatt a rejtett jelölőnégyzeteket olvasta – javítva (saját elemek).
+- Főoldali Belépés gomb: belépve nem nyit ablakot (csak a nevet mutatja); kezelés a telefon profiljában.
