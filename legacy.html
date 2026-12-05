@@ -7233,6 +7233,7 @@ function initTV() {
         rot: ROT,
         custom: !!(curVid2 && CUSTOM[curVid2]),
         lineup: run && run.lineup ? { n: run.lineup.seenN || 0 } : null,
+        sync: !!(run && run.sync && !run.cd),
         locked: run && run.locked || 0,
         teamMode,
         photos: SKINS.filter(Boolean).length,
@@ -8263,7 +8264,7 @@ function initTV() {
     for (const p of d.ps || []) {
       const pl = players[p.id];
       if (!pl) continue;
-      pl.kp = p.kp;
+      if (p.kp) pl.kp = p.kp;
       pl.a = p.a || pl.a;
       pl.lastSeen = now;
       if (tc != null && p.f) {
@@ -17852,7 +17853,7 @@ function initPhone() {
     return id ? { id, title: (qs.get("title") || "").slice(0, 150) } : null;
   })();
   let ppeer = null, pconn = null, stream = null, micStream = null, pactx = null, procNode = null, rec = null, micRms = 0;
-  let lm = null, facing = store.get("zk_facing", "") === "environment" ? "environment" : "user", learnPrevFacing = null, lastDet = 0, lastSend = 0, looping = false, wakeLock = null, busy = false, learnMode = false, VIS = null, FSR = null, lmSeg = null, snapping = false;
+  let lm = null, facing = store.get("zk_facing", "") === "environment" ? "environment" : "user", learnPrevFacing = null, lastDet = 0, lastSend = 0, relayN = 0, looping = false, wakeLock = null, busy = false, learnMode = false, VIS = null, FSR = null, lmSeg = null, snapping = false;
   const tracks = [{ x: null, t: 0 }, { x: null, t: 0 }], smooth = [{}, {}], bodyS = [[], []], lastBody = [0, 0], colS = [[], []];
   let lastAsg = [];
   const KP_IDX = [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
@@ -19365,9 +19366,15 @@ function initPhone() {
       }
       ps.push(item);
     }
-    if (now - lastSend > 60) {
-      lastSend = now;
-      psend({ t: "pose", ps, ts: now });
+    {
+      const relay = !!(pconn && pconn.relay), full = !relay || learnMode || tvS !== "song" || tvInfo && (tvInfo.lineup || tvInfo.sync);
+      if (now - lastSend > (full ? 60 : 100)) {
+        lastSend = now;
+        relayN = relayN + 1 | 0;
+        let out = ps;
+        if (!full) out = ps.map((it) => relayN % 3 ? { id: it.id, f: it.f, a: it.a } : Object.assign({}, it, { kp: it.kp.map((q) => [Math.round(q[0] * 100) / 100, Math.round(q[1] * 100) / 100]) }));
+        psend({ t: "pose", ps: out, ts: full ? now : Math.round(now) });
+      }
     }
   }
   function measureBody(id, l, W2, H, now) {
