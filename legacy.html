@@ -5604,6 +5604,7 @@ function loadPro2() {
         kind: o.kind,
         g: o.g,
         role: o.role || "",
+        nxId: o.nx || "",
         st: o.st,
         e: o.e,
         bpm: o.bpm,
@@ -5620,6 +5621,16 @@ function loadPro2() {
         fam: o.g + "_" + String(o.src || o.id).split("_").pop(),
         k: o.k.map((a) => [a[0], P(Object.fromEntries(K.slice(1).map((f, i) => [f, a[i + 1]])))])
       }, decodeJ3(o.j3)));
+      {
+        const by = new Map(PRO2.map((m) => [m.id, m]));
+        for (const m of PRO2) {
+          const x = m.nxId && by.get(m.nxId);
+          if (x) {
+            m.nx = x;
+            x.pv = m;
+          }
+        }
+      }
       PRO2RAW = PRO2.map((m) => Object.assign({}, m, { j3: m.j3 ? m.j3.slice() : m.j3, k: m.k.slice() }));
       for (const m of PRO2) try {
         calmArms(m, m.kind === "f" ? 0.8 : 0.72, 1.3);
@@ -5860,13 +5871,22 @@ function buildPro(a) {
   }
   return buildPro0(a, false);
 }
+function planPv(vid) {
+  const r = typeof lib !== "undefined" && lib.get(vid) || {};
+  let v = +r.pv || 0;
+  for (const k of Object.keys(r.plans || {})) {
+    const m = k.match(/_p(\d+)$/);
+    if (m) v = Math.max(v, +m[1]);
+  }
+  return v;
+}
 function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, DC) {
   const L = LV[level] || LV.halado, tag = L.tag, p = 60 / bpm;
   let code = STY2[normStyle(style)] || "pop";
   for (const m of PRO2) delete m._nm2;
   const weak = typeof analysis !== "undefined" && !!analysis && typeof curVid !== "undefined" && curVid === vid && analysis.styleSrc === "alap";
   if (code === "pop" && bpm >= 118 && bpm <= 132 && !/gyerek|kids/i.test(style || "")) code = "house";
-  const R = rng(hashStr(vid + "|" + Math.round(bpm) + "|" + level + "|" + (style || "") + "|v3"));
+  const pv0 = planPv(vid), R = rng(hashStr(vid + "|" + Math.round(bpm) + "|" + level + "|" + (style || "") + "|v3" + (pv0 ? "|p" + pv0 : "")));
   const f = bpm >= Math.min(tag === "k" ? 118 : tag === "j" ? 130 : L.ht, 142) ? 2 : 1, bd = p * f, dbpm = 60 / bd;
   const tfit = (m) => {
     const r = Math.log(dbpm / m.bpm);
@@ -6173,11 +6193,14 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
       t += 8 * bd;
     }
   };
+  let chainNx = null;
   const fill = (list, n, pairs, back) => {
     if (pro) pairs = true;
     let k = 0;
+    chainNx = null;
     while (n > 0) {
-      const m = list[k % list.length], c = Math.min(n, pairs ? 2 : 1);
+      const m = chainNx || list[k % list.length], c = Math.min(n, pairs && !(m.nx || m.pv) ? 2 : 1);
+      const cn = m.nx && !m.role && !adminBanned(m.nx.id, code) && n - c > 0 && (teach.includes(m.nx) || free.includes(m.nx)) ? m.nx : null;
       const ca = calmAmp(m), mc = BU && m.rq && !m.phrase ? simpleOf(m, ca, "", 1.4) : m;
       if (BU && !shown.has(m.id) && m.j3 && !m.phrase) {
         if (c >= 2) {
@@ -6195,7 +6218,11 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
         }
       } else push(mc, c, false, back);
       n -= c;
-      k++;
+      if (cn) chainNx = cn;
+      else {
+        chainNx = null;
+        k++;
+      }
     }
   };
   const show = (n, back) => {
@@ -6249,7 +6276,7 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
   const entryExit = (() => {
     const info = { in: null, out: null };
     if (tag === "k" || DC || segs.length < 5) return info;
-    const R2 = rng(hashStr(vid + "|io"));
+    const R2 = rng(hashStr(vid + "|io" + (pv0 ? "|p" + pv0 : "")));
     const pick = (L2) => {
       const c = L2.filter((m) => !adminBanned(m.id, code) && r2StyleW(m, code) >= 0.3);
       if (!c.length) return null;
@@ -7285,7 +7312,7 @@ function initTV() {
     return choreo;
   }
   function planKey(st) {
-    return [level, st || "", Math.round(analysis2 && analysis2.bpm || 0), Math.round((analysis2 && analysis2.t0 || 0) * 50), Math.round(vidDur), "m" + Math.min(3, ((lib.get(curVid2) || {}).map || {}).n || 0)].join("_").replace(/[^\w]/g, "_");
+    return [level, st || "", Math.round(analysis2 && analysis2.bpm || 0), Math.round((analysis2 && analysis2.t0 || 0) * 50), Math.round(vidDur), "m" + Math.min(3, ((lib.get(curVid2) || {}).map || {}).n || 0)].join("_").replace(/[^\w]/g, "_") + (planPv(curVid2) ? "_p" + planPv(curVid2) : "");
   }
   function lockPlan(ch, st) {
     if (!ch || ch.custom || ch.torna || !curVid2 || !analysis2 || !ch.segs || !ch.segs.length || !(vidDur > 0) || analysis2.t0 == null) return;
@@ -10705,6 +10732,13 @@ Ez nem vonható vissza.`)) return;
       L.push(rec);
       localStorage.setItem("zk_ratings", JSON.stringify(L.slice(-400)));
     } catch (e) {
+    }
+    if (q.stars <= 2 && q.why.some((w) => w === "style" || w === "beat")) {
+      try {
+        lib.put({ id: q.vid, pv: planPv(q.vid) + 1 });
+        toast("A dal zárolt koreográfiája feloldva – a következő lejátszásnál új készül.");
+      } catch (e) {
+      }
     }
     fbkAdd(rec);
     {
