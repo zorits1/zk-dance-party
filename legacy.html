@@ -388,6 +388,9 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:12px}
 #p-lobby.paired .pitch,#p-lobby.paired .pchips{display:none}
 #quickgrid{display:none!important}
 @media (max-width:1100px){#p-lobby .pitch,#p-lobby .pchips{display:none}#p-lobby .quick .pvid{margin:0;width:100%}}   /* keskeny ablakban csak a videó (ne takarja a csatlakozó kártyát) */   /* a nyitóoldalon nincs dallista (csak a bemutatóvideó) */
+body:not(.isadmin) .adm{display:none!important}   /* adminos / fejlesztői funkciók: átlagfelhasználó nem látja */
+body:not(.devgate) .devgate{display:none!important}
+#b-top[hidden]{display:none!important}
 /* ===== TELEFON ===== */
 .phone{padding-bottom:30px}
 .ph-head{position:sticky;top:0;z-index:5;background:#050505;padding:6px 0;margin:-6px 0 8px}
@@ -707,7 +710,7 @@ body.ytl-on{overflow:hidden}
       </div>
     </div>
     <div class="enterbar" id="enterbar"><button class="btn big-btn" id="b-enter2">Belépés ▶</button><small class="mut">Egy kattintás / OK gomb – utána egész este nem kell. Hogy ez se kelljen: Edge-ben <b>edge://settings/content/mediaAutoplay</b> → Engedélyezés → <b>https://zorits1.github.io</b> hozzáadása.</small></div>
-    <div class="tvfoot"><div class="fact" id="fact1"></div><div class="foot-btns"><button class="btn ghost" id="b-top">Toplista</button></div></div>
+    <div class="tvfoot"><div class="fact" id="fact1"></div><div class="foot-btns"><button class="btn ghost" id="b-top" hidden>Toplista</button></div></div>
     <div hidden><input id="i-url" type="url"><button id="b-load"></button><button id="b-analyze" disabled></button><div id="prosrc"></div><div class="seg" id="seg-level"></div><div id="lvdesc"></div>
       <div class="box libbox" id="libbox"><div class="songs" id="lib"></div></div></div>
   </section>
@@ -785,12 +788,12 @@ body.ytl-on{overflow:hidden}
       <div class="sa"><button class="btn" id="su-cam-b">Kamera + mikrofon indítása</button></div><div class="meter"><div id="su-micm"></div></div></div></div>
     <div class="su" id="su-me"><div class="sn">3</div><div class="sb"><div class="st">Ki táncol?</div><div class="sd">A fő táncos hozzád igazodik.</div>
       <div class="seg wrap full" id="su-me-seg"><button data-v="b">Fiú</button><button data-v="g">Lány</button><button data-v="m">Férfi</button><button data-v="f">Nő</button></div></div></div>
-    <div class="su" id="su-photo"><div class="sn">4</div><div class="sb"><div class="st">A fotód <small>(nem kötelező)</small></div><div class="sd" id="su-ph-d">Egy kép rólad (lehetőleg egész alakos, szemből) – ebből lesz a bőrtónus és a ruhád színe a táncosodon. Csak a TV-dre megy, sehova máshova.</div>
+    <div class="su adm" id="su-photo"><div class="sn">+</div><div class="sb"><div class="st">A fotód <small>(nem kötelező)</small></div><div class="sd" id="su-ph-d">Egy kép rólad (lehetőleg egész alakos, szemből) – ebből lesz a bőrtónus és a ruhád színe a táncosodon. Csak a TV-dre megy, sehova máshova.</div>
       <div class="phrow"><div class="phimg" id="su-ph-img"></div><div class="phbtns"><label class="btn alt" for="su-file" id="su-ph-b">Fotó készítése / feltöltése</label><input type="file" id="su-file" accept="image/*" hidden><button class="btn alt" id="su-ph-clr" hidden>Fotó törlése</button></div></div>
       <div class="lbl2" style="margin-top:12px">Bőrtónus <small id="su-skin-src">(a fotóból becsüljük – itt pontosíthatod)</small></div><div class="skins" id="su-skins"></div></div></div>
-    <div class="su" id="su-av"><div class="sn">5</div><div class="sb"><div class="st">A te táncosod</div><div class="sd" id="su-av-d">Válassz figurát – vagy készíts saját 3D avatart a fotóidból.</div>
+    <div class="su" id="su-av"><div class="sn">4</div><div class="sb"><div class="st">A te táncosod</div><div class="sd" id="su-av-d">Válassz figurát.</div>
       <div class="avpick" id="su-avpick"></div></div></div>
-    <div class="su" id="su-lv"><div class="sn">6</div><div class="sb"><div class="st">Nehézség</div><div class="seg wrap full" id="su-lv-seg"></div><div class="sd" id="su-lv-d"></div></div></div>
+    <div class="su" id="su-lv"><div class="sn">5</div><div class="sb"><div class="st">Nehézség</div><div class="seg wrap full" id="su-lv-seg"></div><div class="sd" id="su-lv-d"></div></div></div>
     <button class="btn" id="su-review" style="width:100%;min-height:60px;font-size:17px">✓ Kész – áttekintés</button>
     <div class="confirm" id="su-confirm" hidden><h3>Minden rendben?</h3><ul id="su-sum"></ul>
       <div class="grid2"><button class="btn" id="su-save">✓ Rendben, mentés</button><button class="btn alt" id="su-edit">✎ Módosítom</button></div></div>
@@ -833,7 +836,7 @@ body.ytl-on{overflow:hidden}
       <div class="grid2" style="margin-top:8px"><button class="btn alt" id="b-qnext">Következő</button><button class="btn alt" id="b-qclear">Lista ürítése</button></div>
       <button class="btn alt" id="b-qsave" style="width:100%;margin-top:8px">Mentés saját listaként</button>
     </div>
-  <div class="grid2" id="av-row" style="margin-bottom:10px"><button class="btn alt" id="b-avcam">Táncos a kamerámból</button><button class="btn alt" id="b-avmy">Saját 3D avatar (fotókból)</button></div>
+  <div class="grid2 adm" id="av-row" style="margin-bottom:10px"><button class="btn alt" id="b-avcam">Táncos a kamerámból</button><button class="btn alt" id="b-avmy">Saját 3D avatar (fotókból)</button></div>
   <button class="btn alt" id="b-learnmode" hidden style="width:100%;margin-bottom:10px">Tanító mód – lépések YouTube-videóból</button>
   <div class="phint" id="p-studiohint" hidden style="margin:-4px 0 10px">Profi minőséghez (oldalra lépés, forgás): számítógépen a <b>Tanuló stúdió</b> – zorits1.github.io/zk-dance-party/?studio</div>
   <!-- TANÍTÓ MÓD egy képernyőn: link → a TV középen lejátssza → a telefon (hátsó kamerával) a TV-t nézi → átnézés 3D figurán → mentés névvel, stílussal -->
@@ -878,21 +881,21 @@ body.ytl-on{overflow:hidden}
     <div class="avpick strip" id="p-avpick"></div>
   </div>
     <div class="card"><h3>Beállítás</h3><button class="btn" id="b-wiz" style="width:100%">Minden beállítás egy oldalon (profil)</button></div>
-    <div class="card"><h3>Stílus <small id="p-stylesrc"></small></h3><div class="chipsel" id="p-styles"></div><div class="phint">A koreográfia a stílushoz igazodik – a felismerést itt felülírhatod.</div></div>
+    <div class="card adm"><h3>Stílus <small id="p-stylesrc"></small></h3><div class="chipsel" id="p-styles"></div><div class="phint">A koreográfia a stílushoz igazodik – a felismerést itt felülírhatod.</div></div>
     <div class="card"><h3>Táncosok</h3>
       <div class="lbl2">Ki táncol? <small>(a vezető táncos hozzád igazodik)</small></div>
       <div class="seg wrap full" id="p-me"><button data-v="">Automatikus</button><button data-v="m">Férfi</button><button data-v="f">Nő</button><button data-v="b">Fiú</button><button data-v="g">Lány</button></div>
-      <div class="phint" id="p-whoinfo">A kamera az arc alapján becsli (a kép nem hagyja el a telefont).</div>
+      <div class="phint adm" id="p-whoinfo">A kamera az arc alapján becsli (a kép nem hagyja el a telefont).</div>
       <div class="pteam" id="p-team"></div>
       <div class="lbl2">Háttértáncosok <small>(kikapcsolva gyorsabb, és a fő táncos részletesebb)</small></div>
       <div class="seg full" id="p-backd" style="margin-bottom:10px"><button data-v="0">Ki – csak a fő táncos</button><button data-v="1">Be</button></div>
-      <div class="lbl2">Mozgás <small>(új: a profi táncosok valódi ízületi forgásai, talpzárral)</small></div>
-      <div class="seg full" id="p-rot" style="margin-bottom:10px"><button data-v="1">Új – élethű</button><button data-v="0">Régi</button></div>
-      <div class="grid2"><button class="btn alt" data-cmd="team">Másik csapat</button><button class="btn alt" id="pb-teammode">Csapat típusa</button></div>
-      <div class="grid2" style="margin-top:8px"><button class="btn alt" data-cmd="photo">Fotó a figurához</button><button class="btn alt" data-cmd="photoclr" id="b-photoclr">Fotók törlése</button></div></div>
+      <div class="lbl2 adm">Mozgás <small>(új: a profi táncosok valódi ízületi forgásai, talpzárral)</small></div>
+      <div class="seg full adm" id="p-rot" style="margin-bottom:10px"><button data-v="1">Új – élethű</button><button data-v="0">Régi</button></div>
+      <div class="grid2"><button class="btn alt" data-cmd="team">Másik csapat</button><button class="btn alt adm" id="pb-teammode">Csapat típusa</button></div>
+      <div class="grid2 adm" style="margin-top:8px"><button class="btn alt" data-cmd="photo">Fotó a figurához</button><button class="btn alt" data-cmd="photoclr" id="b-photoclr">Fotók törlése</button></div></div>
     <div class="card"><h3>Még</h3><div class="grid2">
-      <button class="btn alt" data-cmd="practice">Gyakorlás (fél tempó)</button><button class="btn alt" data-cmd="learn">Tanulás a videóból</button>
-      <button class="btn alt" data-cmd="demo">Demó zene nélkül</button><button class="btn alt" data-cmd="back">↩ Másik dal</button></div></div>
+      <button class="btn alt" data-cmd="practice">Gyakorlás (fél tempó)</button><button class="btn alt adm" data-cmd="learn">Tanulás a videóból</button>
+      <button class="btn alt adm" data-cmd="demo">Demó zene nélkül</button><button class="btn alt" data-cmd="back">↩ Másik dal</button></div></div>
     <div class="card"><h3>Toplista a TV-n</h3>
       <div class="seg full" id="p-topscope"><button data-v="tv">Ez a TV</button><button data-v="world">Világ</button><button data-v="country">Ország</button></div>
       <select id="p-topcc" style="margin-top:8px;width:100%"></select>
@@ -909,7 +912,7 @@ body.ytl-on{overflow:hidden}
       <div class="tvstate" id="camstat">A mikrofon a TV hangját hallgatja az elemzéshez, a kamera a mozgásotokat figyeli.</div>
     </div>
     <div class="card"><h3>TV váltása</h3><div class="grid2"><button class="btn alt" id="b-newtv">Másik TV-kód</button><button class="btn alt" id="b-reconnect">Újracsatlakozás</button></div></div>
-    <div class="card" id="c-devlock"><h3>Fejlesztői eszközök</h3><div class="phint">Koreográfia-motor, szinkron (ms), tanulás videóból, TV-napló, API-kulcs, Firebase – csak admin PIN-nel.</div>
+    <div class="card devgate" id="c-devlock"><h3>Fejlesztői eszközök</h3><div class="phint">Koreográfia-motor, szinkron (ms), tanulás videóból, TV-napló, API-kulcs, Firebase – csak admin PIN-nel.</div>
       <div class="row" style="margin-top:8px"><input id="p-pin" type="password" inputmode="numeric" placeholder="Admin PIN" autocomplete="off"><button class="btn alt" id="b-pin">Feloldás</button></div></div>
     <div id="devtools" hidden>
     <div class="lbl2 devlbl">Fejlesztői eszközök <button class="btn alt" id="b-devlock" style="min-height:34px;padding:4px 10px;font-size:12px;float:right">Lezárás</button></div>
@@ -20187,6 +20190,8 @@ function initPhone() {
       ok = localStorage.getItem("zk_admin_ok") === ADMIN_PIN_H;
     } catch (e) {
     }
+    document.body.classList.toggle("isadmin", ok);
+    if (/[?&](dev|admin)\b/.test(location.search)) document.body.classList.add("devgate");
     $("#devtools").hidden = !ok;
     $("#c-devlock").hidden = ok;
     $("#b-learnmode").hidden = !ok;
