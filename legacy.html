@@ -2093,14 +2093,14 @@ const GENRE_W = {
   "Hip-hop / Rap": { gMH: 5, gLH: 4.5, gBR: 2.2, gKR: 2, gPO: 2, gLO: 1.5 },
   "Trap": { gKR: 4, gMH: 4, gLH: 3.5, gPO: 3 },
   "R&B": { gLH: 5, gJS: 5, gMH: 3 },
-  "Pop": { gJS: 4.5, gLH: 3.5, gHO: 3, gMH: 2.5, gWA: 2, gLO: 1.5 },
+  "Pop": { gJS: 4.5, gLH: 3.5, gHO: 3, gMH: 2.5, gWA: 2, gLO: 1.5, gFN: 2, gRT: 1.5, gLT: 1 },
   "Rock": { gKR: 4, gBR: 2, gMH: 1.5 },
   "Metal": { gKR: 5, gBR: 2 },
-  "Latin / Reggaeton": { gJS: 3, gLH: 2.5, gWA: 2 },
+  "Latin / Reggaeton": { gLT: 5, gJS: 3, gLH: 2.5, gWA: 2, gFN: 1.5 },
   "Disco / Funk": { gLO: 5, gWA: 5, gJS: 1.5 },
-  "Retro": { gLO: 4, gWA: 4, gJS: 2 },
+  "Retro": { gRT: 5, gLO: 4, gWA: 4, gJS: 2, gFN: 1.5 },
   "Magyar": { gJS: 4, gLH: 3, gHO: 3, gWA: 2.5, gLO: 2 },
-  "Gyerekdal": { gJS: 3, gWA: 2.5, gLO: 2.5, gHO: 2 }
+  "Gyerekdal": { gFN: 5, gJS: 3, gWA: 2.5, gLO: 2.5, gHO: 2 }
 };
 function styleWeight(m, style) {
   if (m.pro && m.g) {
@@ -5305,17 +5305,17 @@ function buildDesigned({ vid, bpm, t0, duration, energy, level, style, chz }) {
   return ch;
 }
 const GENRE_BAN = {
-  house: ["gKR", "gJB", "gBR", "gLO", "gWA"],
-  deephouse: ["gKR", "gJB", "gBR", "gLO", "gWA"],
-  techno: ["gJB", "gWA", "gLO", "gJS"],
-  edm: ["gJB", "gWA", "gLO"],
-  hiphop: ["gJB", "gWA", "gHO"],
-  rap: ["gJB", "gWA", "gHO"],
-  trap: ["gJB", "gWA", "gHO", "gLO", "gJS"],
-  rnb: ["gKR", "gBR", "gJB", "gLO"],
+  house: ["gKR", "gJB", "gBR", "gLO", "gWA", "gFN", "gLT", "gRT"],
+  deephouse: ["gKR", "gJB", "gBR", "gLO", "gWA", "gFN", "gLT", "gRT"],
+  techno: ["gJB", "gWA", "gLO", "gJS", "gFN", "gLT", "gRT"],
+  edm: ["gJB", "gWA", "gLO", "gFN", "gLT", "gRT"],
+  hiphop: ["gJB", "gWA", "gHO", "gFN", "gLT", "gRT"],
+  rap: ["gJB", "gWA", "gHO", "gFN", "gLT", "gRT"],
+  trap: ["gJB", "gWA", "gHO", "gLO", "gJS", "gFN", "gLT", "gRT"],
+  rnb: ["gKR", "gBR", "gJB", "gLO", "gFN", "gLT", "gRT"],
   pop: ["gKR", "gBR", "gJB"],
-  rock: ["gJB", "gWA", "gHO"],
-  metal: ["gJB", "gWA", "gHO", "gJS", "gLO"],
+  rock: ["gJB", "gWA", "gHO", "gFN", "gLT", "gRT"],
+  metal: ["gJB", "gWA", "gHO", "gJS", "gLO", "gFN", "gLT", "gRT"],
   latin: ["gKR", "gBR", "gJB", "gLO"],
   disco: ["gKR", "gBR", "gJB"],
   funk: ["gKR", "gBR", "gJB"],
@@ -5603,6 +5603,7 @@ function loadPro2() {
         tip: o.tip || "",
         kind: o.kind,
         g: o.g,
+        role: o.role || "",
         st: o.st,
         e: o.e,
         bpm: o.bpm,
@@ -5871,7 +5872,8 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
     const r = Math.log(dbpm / m.bpm);
     return Math.exp(-r * r / (2 * 0.07 * 0.07));
   };
-  let teach = PRO2.filter((m) => m.kind === "m"), free = PRO2.filter((m) => m.kind === "f");
+  const ENTRY = PRO2.filter((m) => m.role === "intro"), EXIT = PRO2.filter((m) => m.role === "outro");
+  let teach = PRO2.filter((m) => m.kind === "m" && !m.role), free = PRO2.filter((m) => m.kind === "f" && !m.role);
   {
     const ban = new Set(GENRE_BAN[code] || ["gJB"]);
     ban.add("gJB");
@@ -5887,7 +5889,7 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
   }
   const fbw = (m) => 1;
   {
-    const gs = [...new Set(teach.concat(free).map((m) => m.g))], gw = (g) => r2StyleW(PRO2.find((q) => q.g === g), code), best = Math.max(...gs.map(gw));
+    const gs = [...new Set(teach.concat(free).map((m) => m.g))], gw = (g) => Math.max(...PRO2.filter((q) => q.g === g && !q.role).map((q) => r2StyleW(q, code))), best = Math.max(...gs.map(gw));
     let home = gs.filter((g) => gw(g) >= Math.max(0.5, best * 0.55));
     if (!home.length) home = gs.filter((g) => gw(g) === best);
     if (weak && code === "pop") {
@@ -5898,6 +5900,14 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
     while (teach.filter((m) => home.includes(m.g)).length < 8 && rest.length) home.push(rest.shift());
     teach = teach.filter((m) => home.includes(m.g));
     free = free.filter((m) => home.includes(m.g));
+    {
+      const NG = /^g(FN|LT|RT)$/, okN = (m) => !NG.test(m.g) || r2StyleW(m, code) >= 0.5;
+      const t2 = teach.filter(okN);
+      if (t2.length >= 6) {
+        teach = t2;
+        free = free.filter(okN);
+      }
+    }
   }
   {
     const big = teach.filter((m) => m.amp >= (tag === "s" ? 0.6 : 0.75));
@@ -6236,7 +6246,47 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
       else for (let e = 0; e < n; e++) push(FR[fi++ % FR.length], 1, true, "same");
     }
   }
+  const entryExit = (() => {
+    const info = { in: null, out: null };
+    if (tag === "k" || DC || segs.length < 5) return info;
+    const R2 = rng(hashStr(vid + "|io"));
+    const pick = (L2) => {
+      const c = L2.filter((m) => !adminBanned(m.id, code) && r2StyleW(m, code) >= 0.3);
+      if (!c.length) return null;
+      let tot = 0;
+      const ws = c.map((m) => {
+        const w = Math.pow(r2StyleW(m, code) + 0.05, 2) * (0.3 + (tag === "p" || m.e <= 2 ? 1 : 0));
+        return tot += w, w;
+      });
+      let r = R2() * tot;
+      for (let i = 0; i < c.length; i++) {
+        r -= ws[i];
+        if (r <= 0) return c[i];
+      }
+      return c[0];
+    };
+    const a = pick(ENTRY), z = pick(EXIT);
+    if (a) {
+      segs[0].m = a;
+      segs[0].nm = a.name;
+      segs[0].role = "intro";
+      segs[0].free = true;
+      if (bsegs[0]) bsegs[0].m = a;
+      info.in = a.id;
+    }
+    if (z) {
+      const k = segs.length - 1;
+      segs[k].m = z;
+      segs[k].nm = z.name;
+      segs[k].role = "outro";
+      segs[k].free = true;
+      if (bsegs[k]) bsegs[k].m = z;
+      info.out = z.id;
+    }
+    return info;
+  })();
   const ch = finalizeChoreo({ segs, bd, p, t0, bpm, level, pro2: true, plan, chorusNames: C.map((m) => m._nm2 || m.name) });
+  ch.entryExit = entryExit;
   ch.pal = { C, N: V22.concat(B), FR, ci: 0, ni: 0 };
   ch.code = code;
   ch.back = backTrack(ch, bsegs);
@@ -9914,7 +9964,7 @@ Ez nem vonható vissza.`)) return;
         for (const m of L.slice(0, 120)) {
           const r = mkE("div", "st-item" + (banned(m) ? " dropped" : "")), tt = mkE("b", "", String(m.name || m.id).slice(0, 60));
           const sty = mvSty(m), ban = MOVEBAN[base(m)] || {};
-          const sm2 = mkE("small", "", `${SRC_LBL[mvSrc(m)]} · energia ${"●".repeat(Math.max(1, Math.min(3, +m.e || 1)))} · `);
+          const sm2 = mkE("small", "", `${SRC_LBL[mvSrc(m)]}${m.role === "intro" ? " · ▶ belépő" : m.role === "outro" ? " · ⏹ kilépő" : m.g === "gFN" ? " · 😄 vicces" : m.g === "gLT" ? " · 💃 latin" : m.g === "gRT" ? " · 🕺 retro/swing" : ""} · energia ${"●".repeat(Math.max(1, Math.min(3, +m.e || 1)))} · `);
           for (const [cc, w] of sty) {
             const chip = mkE("button", "btn alt", (ban.codes && ban.codes[cc] ? "✕ " : "") + styLbl(cc) + (w > 1 ? " " + w : ""));
             chip.style.cssText = "min-height:28px;padding:2px 8px;font-size:.8em;margin:2px";
