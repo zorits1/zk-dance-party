@@ -216,6 +216,9 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:12px}
 /* érintőképernyőn (telefon / tablet mint TV): a lejátszást csak a videóra koppintás indíthatja el – kis felirat fent, a videó szabadon koppintható */
 .touch #tapplay{top:9vh;bottom:auto;pointer-events:none;background:rgba(5,5,5,.82)}.touch #b-tapplay{display:none}.touch #taptxt{color:#fff;font-weight:700;font-size:1em}
 .tv.needtap #ytwrap{pointer-events:auto;z-index:30}
+.tv.needtap #ytwrap::before,.tv.needtap #ytwrap::after{content:'';position:absolute;left:0;right:0;z-index:2;pointer-events:auto;background:transparent}
+.tv.needtap #ytwrap::before{top:0;height:26%}.tv.needtap #ytwrap::after{bottom:0;height:24%}   /* a cím és a „Megtekintés itt: YouTube” sáv nem nyitja meg a YouTube-ot; marad a középső lejátszó gomb */
+#an-micbox{display:none!important}
 .tv.needtap #dim{background:rgba(5,5,5,.25)}
 .tv.needtap #toast{bottom:auto;top:5vh}
 #snapov{position:absolute;top:0;right:0;bottom:0;left:0;z-index:45;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.4em;background:rgba(5,5,5,.55);pointer-events:none;text-align:center}
@@ -368,6 +371,9 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:12px}
 #p-lobby .quick .hint{margin-top:.8em;font-size:.78em}
 #p-lobby.hasquick:not(.paired) .tvfoot{margin-top:.3em}
 @media (max-width:1100px){#p-lobby.hasquick:not(.paired) .lobbyhero{grid-template-columns:minmax(0,1fr);overflow-y:auto}#p-lobby.hasquick:not(.paired) .join{flex-direction:column;text-align:center;align-items:center}}
+#acct-modal{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(5,5,5,.78);display:none;align-items:center;justify-content:center;z-index:10000;padding:3vh 3vw}#acct-modal.on{display:flex}
+.acct-box{position:relative;background:var(--panel,#111);border:1.5px solid var(--pink,#EC4899);border-radius:18px;padding:1.4em 1.6em;width:94vw;max-height:92vh;overflow:auto;font-size:16px}
+.acct-box h3{margin:0 0 .6em}.acct-box input[type=email],.acct-box input:not([type]){width:100%;padding:.7em;border-radius:10px;border:1.5px solid var(--line2,#333);background:#0a0a14;color:#fff;font-size:1em}.acct-x{position:absolute;right:.6em;top:.5em;background:none;border:0;color:#fff;font-size:1.3em;cursor:pointer}
 /* ===== TELEFON ===== */
 .phone{padding-bottom:30px}
 .ph-head{position:sticky;top:0;z-index:5;background:#050505;padding:6px 0;margin:-6px 0 8px}
@@ -659,7 +665,7 @@ body.ytl-on{overflow:hidden}
 
   <section id="p-lobby" class="panel">
     <div class="tvtop"><img class="logoimg tvlogo" src="logo-sm.jpg" alt="Cut The Rug" width="560" height="402">
-      <div class="pills"><span class="pill"><span class="dot" id="dot-phone"></span><span id="t-phone">Nincs telefon</span></span><span class="pill"><span class="dot" id="dot-cam"></span><span id="t-cam">Kamera + mikrofon</span></span></div></div>
+      <div class="pills"><button class="pill" id="b-acct" style="cursor:pointer;color:inherit;font:inherit">👤 Belépés</button><span class="pill"><span class="dot" id="dot-phone"></span><span id="t-phone">Nincs telefon</span></span><span class="pill"><span class="dot" id="dot-cam"></span><span id="t-cam">Kamera + mikrofon</span></span></div></div>
     <div class="lobbyhero">
       <div class="join" id="joinbox">
         <div id="qr"></div>
@@ -2697,6 +2703,193 @@ function acctDelete() {
     acctOut();
   });
 }
+function acctUI() {
+  return __async(this, null, function* () {
+    for (const id of ["c-acct-body", "acct-modal-body"]) {
+      const b = document.getElementById(id);
+      if (b) yield acctDraw(b);
+    }
+    acctPill();
+  });
+}
+function acctToast(t) {
+  const e = document.createElement("div");
+  e.textContent = t;
+  e.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#050505;border:1.5px solid #EC4899;color:#fff;padding:.7em 1.2em;border-radius:12px;z-index:10001;font:600 15px system-ui,sans-serif;max-width:90vw;text-align:center";
+  document.body.appendChild(e);
+  setTimeout(() => e.remove(), 3500);
+}
+function acctPill() {
+  const b = document.getElementById("b-acct");
+  if (!b) return;
+  b.textContent = acctIn() && ACCT.prof && ACCT.prof.nick ? "👤 " + ACCT.prof.nick : "👤 Belépés";
+}
+function acctOpen() {
+  let m = document.getElementById("acct-modal");
+  if (!m) {
+    m = document.createElement("div");
+    m.id = "acct-modal";
+    m.innerHTML = '<div class="acct-box"><button class="acct-x" aria-label="Bezár">✕</button><h3>Fiók <small>(ranglista, versenyek)</small></h3><div id="acct-modal-body"></div></div>';
+    document.body.appendChild(m);
+    m.onclick = (e) => {
+      if (e.target === m || e.target.classList.contains("acct-x")) m.classList.remove("on");
+    };
+  }
+  m.classList.add("on");
+  acctUI();
+}
+function acctDraw(box) {
+  return __async(this, null, function* () {
+    const E = (t, c2, x) => {
+      const e = document.createElement(t);
+      if (c2) e.className = c2;
+      if (x != null) e.textContent = x;
+      return e;
+    }, msg = E("div", "phint", "");
+    const say = (t, bad) => {
+      msg.textContent = t || "";
+      msg.style.color = bad ? "#ff6b6b" : "";
+    };
+    box.innerHTML = "";
+    if (!FIREBASE_API_KEY || !fbUrl()) {
+      box.append(E("div", "phint", "A fiókhoz a Firebase-kapcsolat szükséges."));
+      return;
+    }
+    if (!acctIn()) {
+      box.append(E("div", "phint", "Regisztrálj becenévvel a globális ranglistához és a versenyekhez (16 éves kortól). Regisztráció nélkül is játszhatsz."));
+      const em = E("input");
+      em.type = "email";
+      em.placeholder = "e-mail-cím";
+      em.autocomplete = "email";
+      em.style.width = "100%";
+      const b1 = E("button", "btn", "✉️ Belépő link küldése e-mailben"), b2 = E("button", "btn alt", "Belépés Google-fiókkal");
+      b1.style.cssText = b2.style.cssText = "width:100%;margin-top:8px";
+      b1.onclick = () => __async(this, null, function* () {
+        b1.disabled = true;
+        say("Küldés…");
+        try {
+          const m = yield acctSendLink(em.value);
+          say("Elküldtük a belépő linket ide: " + m + ". Nyisd meg ezen az eszközön (nézd meg a spamet is).");
+        } catch (e) {
+          say(/OPERATION_NOT_ALLOWED/.test(e.message) ? "Az e-mailes belépés még nincs bekapcsolva a Firebase-ben." : /UNAUTHORIZED_DOMAIN|INVALID_CONTINUE_URI/.test(e.message) ? "Ez a webcím nincs a Firebase engedélyezett tartományai között." : e.message, 1);
+        }
+        b1.disabled = false;
+      });
+      b2.onclick = () => __async(this, null, function* () {
+        b2.disabled = true;
+        say("Megnyílik a Google-belépés…");
+        try {
+          yield acctGoogle();
+          acctUI();
+        } catch (e) {
+          say(/operation-not-allowed/.test(e.message) ? "A Google-belépés még nincs bekapcsolva a Firebase-ben." : /unauthorized-domain/.test(e.message) ? "Ez a webcím nincs a Firebase engedélyezett tartományai között." : /popup/.test(e.message) ? "A belépő ablakot a böngésző letiltotta – engedélyezd, és próbáld újra." : e.message, 1);
+        }
+        b2.disabled = false;
+      });
+      box.append(em, b1, b2, msg);
+      return;
+    }
+    const p = yield acctLoad();
+    if (!p) {
+      box.append(E("div", "phint", "Belépve: " + (ACCT.s.email || "") + ". Már csak egy becenév kell."));
+      const nk = E("input");
+      nk.placeholder = "becenév (3–16 karakter)";
+      nk.maxLength = 16;
+      nk.autocapitalize = "off";
+      nk.style.width = "100%";
+      const lab = (t, id) => {
+        const l = E("label");
+        l.style.cssText = "display:flex;gap:8px;align-items:flex-start;margin-top:8px;font-size:.9em";
+        const c2 = E("input");
+        c2.type = "checkbox";
+        c2.id = id;
+        c2.style.marginTop = "3px";
+        const s = E("span");
+        s.innerHTML = t;
+        l.append(c2, s);
+        return l;
+      };
+      const a16 = lab("Elmúltam 16 éves.", "ac-16"), tm = lab("Elfogadom a szolgáltatási feltételeket, és hogy a fiókomról, a ranglistáról, versenyekről és biztonságról <b>szolgáltatási üzeneteket</b> kapok (ezekről a fiók törlésével lehet leiratkozni).", "ac-tm"), nl2 = lab("Szeretnék hírlevelet az újdonságokról (nem kötelező, bármikor visszavonható).", "ac-nl");
+      const go = E("button", "btn", "Regisztráció befejezése");
+      go.style.cssText = "width:100%;margin-top:10px";
+      go.onclick = () => __async(this, null, function* () {
+        go.disabled = true;
+        say("Mentés…");
+        try {
+          yield acctRegister({ nick: nk.value, age16: document.getElementById("ac-16").checked, terms: document.getElementById("ac-tm").checked, nl: document.getElementById("ac-nl").checked });
+          acctToast("✓ Üdv, " + nk.value + "!");
+          acctUI();
+        } catch (e) {
+          say(e.message, 1);
+        }
+        go.disabled = false;
+      });
+      const out2 = E("button", "btn alt", "Kilépés");
+      out2.style.cssText = "width:100%;margin-top:6px";
+      out2.onclick = () => {
+        acctOut();
+        acctUI();
+      };
+      box.append(nk, a16, tm, nl2, go, out2, msg);
+      return;
+    }
+    box.append(E("div", "pinfo", "")), box.lastChild.innerHTML = `<b>${p.nick.replace(/[<>&]/g, "")}</b><br><small>${(p.em || "").replace(/[<>&]/g, "")}</small>`;
+    const nl = E("label");
+    nl.style.cssText = "display:flex;gap:8px;align-items:center;margin-top:10px;font-size:.9em";
+    const c = E("input");
+    c.type = "checkbox";
+    c.checked = !!p.nl;
+    c.onchange = () => __async(this, null, function* () {
+      try {
+        yield acctSetNl(c.checked);
+        say(c.checked ? "Hírlevél bekapcsolva." : "Leiratkoztál a hírlevélről.");
+      } catch (e) {
+        c.checked = !c.checked;
+        say(e.message, 1);
+      }
+    });
+    nl.append(c, E("span", "", "Hírlevél az újdonságokról"));
+    const out = E("button", "btn alt", "Kilépés"), del = E("button", "btn alt", "🗑 Fiók és adataim törlése");
+    out.style.cssText = del.style.cssText = "width:100%;margin-top:8px";
+    out.onclick = () => {
+      acctOut();
+      acctUI();
+    };
+    del.onclick = () => __async(this, null, function* () {
+      if (!confirm("Törlöd a fiókodat, a becenevedet és az adataidat? Ez nem vonható vissza.")) return;
+      try {
+        yield acctDelete();
+        acctToast("Fiók törölve.");
+        acctUI();
+      } catch (e) {
+        say(/CREDENTIAL_TOO_OLD/.test(e.message) ? "Biztonsági okból lépj ki, lépj be újra, és próbáld újra a törlést." : e.message, 1);
+      }
+    });
+    box.append(nl, out, del, msg);
+  });
+}
+function acctInit() {
+  return __async(this, null, function* () {
+    try {
+      if (yield acctFinishLink()) acctToast("✓ Beléptél");
+    } catch (e) {
+      try {
+        acctToast("Belépés sikertelen: " + (/INVALID_OOB_CODE|EXPIRED/.test(e.message) ? "a link lejárt vagy már használt – kérj újat" : e.message));
+      } catch (e2) {
+      }
+    }
+    acctUI();
+  });
+}
+setTimeout(acctInit, 300);
+setTimeout(() => {
+  try {
+    const b = document.getElementById("b-acct");
+    if (b) b.onclick = acctOpen;
+  } catch (e) {
+  }
+  acctInit();
+}, 300);
 window.fetch = function(input, init) {
   return __async(this, null, function* () {
     if (typeof input !== "string" || !FIREBASE_API_KEY || !FIREBASE_URL || !input.startsWith(FIREBASE_URL + "/") || input.startsWith(FIREBASE_URL + "/relay/")) return _fbFetch(input, init);
@@ -7431,7 +7624,7 @@ function initTV() {
     }
   }
   function anStep(t, pct) {
-    $("#an-step").textContent = t;
+    $("#an-step").textContent = /\b(OK|kattint|koppints|nyomd)/i.test(t) ? t : "Dal előkészítése…";
     $("#an-bar").style.width = clamp(pct, 0, 100) + "%";
     const n = performance.now();
     if (n - lastAnSend > 600) {
@@ -8668,8 +8861,8 @@ function initTV() {
         setState("analyzing");
         $("#an-title").textContent = s.title || "Betöltés…";
         anStep("Mentett elemzés betöltése…", 30);
-        if (!(yield preload())) throw new Error("A videó nem indult el (lehet, hogy nem beágyazható).");
-        vidDur = player.getDuration() || s.dur || 0;
+        if (!(s.dur > 0) && !(yield preload())) throw new Error("A videó nem indult el (lehet, hogy nem beágyazható).");
+        vidDur = s.dur || player.getDuration() || 0;
         vidTitle = s.title || (player.getVideoData() || {}).title || curVid2;
         analysis2 = { bpm: s.bpm || 0, bpmGuess: !s.bpm, t0: (_a2 = s.t0) != null ? _a2 : null, energy: s.energy || 2, p: 60 / (s.bpm || 120), conf: 1, src, bpmSrc: s.bpmSrc, chz: (lib.get(curVid2) || {}).chz || s.chz };
         {
@@ -8689,7 +8882,6 @@ function initTV() {
         mapSync();
         if (analysis2.t0 == null && conn && conn.open && caps.mic) {
           autoMic = true;
-          toast("Az ütemet a telefon mikrofonjával mérem – nem kell tapsolni.");
         }
       } catch (e) {
         toast(e.message || String(e));
@@ -15944,18 +16136,21 @@ Ez nem vonható vissza.`)) return;
       const ratio = R.legLen / Math.max(0.3, F.legS), g0 = G(0);
       W3("hips", g0);
       {
-        const o = B.hips, lm = new T2.Vector3(F.root[0] * ratio, R.footY + F.root[1] * ratio, F.root[2] * ratio), pos = lm.add(R.hipsOff.clone().applyQuaternion(g0));
+        const o = B.hips, SC2 = (v) => 0.32 * Math.tanh(v * 0.55 / 0.32), lm = new T2.Vector3(SC2(F.root[0] * ratio), R.footY + F.root[1] * ratio, SC2(F.root[2] * ratio)), pos = lm.add(R.hipsOff.clone().applyQuaternion(g0));
         R.grp.updateWorldMatrix(true, false);
         const wpos = R.grp.localToWorld(pos.clone());
         o.parent.updateWorldMatrix(true, false);
         o.position.copy(o.parent.worldToLocal(wpos));
         o.updateWorldMatrix(false, false);
       }
-      W3("spine", 3);
-      if (B.upperChest) {
-        W3("chest", 6);
-        W3("upperChest", 9);
-      } else W3("chest", G(6).slerp(G(9), 0.5));
+      {
+        const UP2 = (j) => G(j).slerp(g0, 0.35);
+        W3("spine", UP2(3));
+        if (B.upperChest) {
+          W3("chest", UP2(6));
+          W3("upperChest", UP2(9));
+        } else W3("chest", UP2(6).slerp(UP2(9), 0.5));
+      }
       W3("neck", 12);
       W3("head", 15);
       W3("leftShoulder", 13);
@@ -20518,152 +20713,6 @@ function initPhone() {
   };
   $("#b-prof").onclick = openSetup;
   $("#b-wiz").onclick = openSetup;
-  function acctUI() {
-    return __async(this, null, function* () {
-      const box = document.getElementById("c-acct-body");
-      if (!box) return;
-      const E = (t, c2, x) => {
-        const e = document.createElement(t);
-        if (c2) e.className = c2;
-        if (x != null) e.textContent = x;
-        return e;
-      }, msg = E("div", "phint", "");
-      const say = (t, bad) => {
-        msg.textContent = t || "";
-        msg.style.color = bad ? "#ff6b6b" : "";
-      };
-      box.innerHTML = "";
-      if (!FIREBASE_API_KEY || !fbUrl()) {
-        box.append(E("div", "phint", "A fiókhoz a Firebase-kapcsolat szükséges."));
-        return;
-      }
-      if (!acctIn()) {
-        box.append(E("div", "phint", "Regisztrálj becenévvel a globális ranglistához és a versenyekhez (16 éves kortól). Regisztráció nélkül is játszhatsz."));
-        const em = E("input");
-        em.type = "email";
-        em.placeholder = "e-mail-cím";
-        em.autocomplete = "email";
-        em.style.width = "100%";
-        const b1 = E("button", "btn", "✉️ Belépő link küldése e-mailben"), b2 = E("button", "btn alt", "Belépés Google-fiókkal");
-        b1.style.cssText = b2.style.cssText = "width:100%;margin-top:8px";
-        b1.onclick = () => __async(this, null, function* () {
-          b1.disabled = true;
-          say("Küldés…");
-          try {
-            const m = yield acctSendLink(em.value);
-            say("Elküldtük a belépő linket ide: " + m + ". Nyisd meg ezen az eszközön (nézd meg a spamet is).");
-          } catch (e) {
-            say(/OPERATION_NOT_ALLOWED/.test(e.message) ? "Az e-mailes belépés még nincs bekapcsolva a Firebase-ben." : /UNAUTHORIZED_DOMAIN|INVALID_CONTINUE_URI/.test(e.message) ? "Ez a webcím nincs a Firebase engedélyezett tartományai között." : e.message, 1);
-          }
-          b1.disabled = false;
-        });
-        b2.onclick = () => __async(this, null, function* () {
-          b2.disabled = true;
-          say("Megnyílik a Google-belépés…");
-          try {
-            yield acctGoogle();
-            acctUI();
-          } catch (e) {
-            say(/operation-not-allowed/.test(e.message) ? "A Google-belépés még nincs bekapcsolva a Firebase-ben." : /unauthorized-domain/.test(e.message) ? "Ez a webcím nincs a Firebase engedélyezett tartományai között." : /popup/.test(e.message) ? "A belépő ablakot a böngésző letiltotta – engedélyezd, és próbáld újra." : e.message, 1);
-          }
-          b2.disabled = false;
-        });
-        box.append(em, b1, b2, msg);
-        return;
-      }
-      const p = yield acctLoad();
-      if (!p) {
-        box.append(E("div", "phint", "Belépve: " + (ACCT.s.email || "") + ". Már csak egy becenév kell."));
-        const nk = E("input");
-        nk.placeholder = "becenév (3–16 karakter)";
-        nk.maxLength = 16;
-        nk.autocapitalize = "off";
-        nk.style.width = "100%";
-        const lab = (t, id) => {
-          const l = E("label");
-          l.style.cssText = "display:flex;gap:8px;align-items:flex-start;margin-top:8px;font-size:.9em";
-          const c2 = E("input");
-          c2.type = "checkbox";
-          c2.id = id;
-          c2.style.marginTop = "3px";
-          const s = E("span");
-          s.innerHTML = t;
-          l.append(c2, s);
-          return l;
-        };
-        const a16 = lab("Elmúltam 16 éves.", "ac-16"), tm = lab("Elfogadom a szolgáltatási feltételeket, és hogy a fiókomról, a ranglistáról, versenyekről és biztonságról <b>szolgáltatási üzeneteket</b> kapok (ezekről a fiók törlésével lehet leiratkozni).", "ac-tm"), nl2 = lab("Szeretnék hírlevelet az újdonságokról (nem kötelező, bármikor visszavonható).", "ac-nl");
-        const go = E("button", "btn", "Regisztráció befejezése");
-        go.style.cssText = "width:100%;margin-top:10px";
-        go.onclick = () => __async(this, null, function* () {
-          go.disabled = true;
-          say("Mentés…");
-          try {
-            yield acctRegister({ nick: nk.value, age16: document.getElementById("ac-16").checked, terms: document.getElementById("ac-tm").checked, nl: document.getElementById("ac-nl").checked });
-            toastP("✓ Üdv, " + nk.value + "!");
-            acctUI();
-          } catch (e) {
-            say(e.message, 1);
-          }
-          go.disabled = false;
-        });
-        const out2 = E("button", "btn alt", "Kilépés");
-        out2.style.cssText = "width:100%;margin-top:6px";
-        out2.onclick = () => {
-          acctOut();
-          acctUI();
-        };
-        box.append(nk, a16, tm, nl2, go, out2, msg);
-        return;
-      }
-      box.append(E("div", "pinfo", "")), box.lastChild.innerHTML = `<b>${p.nick.replace(/[<>&]/g, "")}</b><br><small>${(p.em || "").replace(/[<>&]/g, "")}</small>`;
-      const nl = E("label");
-      nl.style.cssText = "display:flex;gap:8px;align-items:center;margin-top:10px;font-size:.9em";
-      const c = E("input");
-      c.type = "checkbox";
-      c.checked = !!p.nl;
-      c.onchange = () => __async(this, null, function* () {
-        try {
-          yield acctSetNl(c.checked);
-          say(c.checked ? "Hírlevél bekapcsolva." : "Leiratkoztál a hírlevélről.");
-        } catch (e) {
-          c.checked = !c.checked;
-          say(e.message, 1);
-        }
-      });
-      nl.append(c, E("span", "", "Hírlevél az újdonságokról"));
-      const out = E("button", "btn alt", "Kilépés"), del = E("button", "btn alt", "🗑 Fiók és adataim törlése");
-      out.style.cssText = del.style.cssText = "width:100%;margin-top:8px";
-      out.onclick = () => {
-        acctOut();
-        acctUI();
-      };
-      del.onclick = () => __async(this, null, function* () {
-        if (!confirm("Törlöd a fiókodat, a becenevedet és az adataidat? Ez nem vonható vissza.")) return;
-        try {
-          yield acctDelete();
-          toastP("Fiók törölve.");
-          acctUI();
-        } catch (e) {
-          say(/CREDENTIAL_TOO_OLD/.test(e.message) ? "Biztonsági okból lépj ki, lépj be újra, és próbáld újra a törlést." : e.message, 1);
-        }
-      });
-      box.append(nl, out, del, msg);
-    });
-  }
-  function acctInit() {
-    return __async(this, null, function* () {
-      try {
-        if (yield acctFinishLink()) toastP("✓ Beléptél");
-      } catch (e) {
-        try {
-          toastP("Belépés sikertelen: " + (/INVALID_OOB_CODE|EXPIRED/.test(e.message) ? "a link lejárt vagy már használt – kérj újat" : e.message));
-        } catch (e2) {
-        }
-      }
-      acctUI();
-    });
-  }
-  setTimeout(acctInit, 300);
   function toastP(t) {
     let el = $("#ptoast");
     if (!el) {
