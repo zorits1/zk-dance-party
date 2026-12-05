@@ -520,3 +520,10 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 
 ## 2026-12-05 – Kezdőképernyő (TV, telefon nélkül) újrarendezve
 - A csatlakozó-kártya kompakt (bal), a „Táncolj most” dallista széles, kétoszlopos, a címek teljesek (2 sorig törnek, nem „Majk…”); a panel belül görgethető, a lábléc (Toplista / Demó) nem lóg ki. Nyilas navigáció az oszlopszámhoz igazodik. Kis ablakban (<1100 px) egy oszlopba rendeződik. Fejetlen Chrome képernyőképpel ellenőrizve (1846×901, 1280×720).
+
+## 2026-12-05 – hibajavítások (TV)
+- A YouTube-beágyazás cím- és „Megtekintés itt” sávja nem kattintható (érintésre váró állapotban).
+- Ismert hosszú mentett dalnál nincs előlejátszás → nem ragad be a „Mentett elemzés betöltése…”.
+- A háttérfolyamatok szövegei nem látszanak (csak „Dal előkészítése…”), a mikrofon-sáv rejtve.
+- Főoldali „👤 Belépés” gomb + ablak (ugyanaz a fiók-felület, mint a telefonon).
+- Mozgás: a vízszintes csípő-elmozdulás tompítva/korlátozva, a törzs oldaldőlése csökkentve (poseRot). Valódi eszközön ellenőrizendő.

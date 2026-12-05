@@ -187,6 +187,9 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:12px}
 /* érintőképernyőn (telefon / tablet mint TV): a lejátszást csak a videóra koppintás indíthatja el – kis felirat fent, a videó szabadon koppintható */
 .touch #tapplay{top:9vh;bottom:auto;pointer-events:none;background:rgba(5,5,5,.82)}.touch #b-tapplay{display:none}.touch #taptxt{color:#fff;font-weight:700;font-size:1em}
 .tv.needtap #ytwrap{pointer-events:auto;z-index:30}
+.tv.needtap #ytwrap::before,.tv.needtap #ytwrap::after{content:'';position:absolute;left:0;right:0;z-index:2;pointer-events:auto;background:transparent}
+.tv.needtap #ytwrap::before{top:0;height:26%}.tv.needtap #ytwrap::after{bottom:0;height:24%}   /* a cím és a „Megtekintés itt: YouTube” sáv nem nyitja meg a YouTube-ot; marad a középső lejátszó gomb */
+#an-micbox{display:none!important}
 .tv.needtap #dim{background:rgba(5,5,5,.25)}
 .tv.needtap #toast{bottom:auto;top:5vh}
 #snapov{position:absolute;inset:0;z-index:45;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.4em;background:rgba(5,5,5,.55);pointer-events:none;text-align:center}
@@ -339,6 +342,9 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:12px}
 #p-lobby .quick .hint{margin-top:.8em;font-size:.78em}
 #p-lobby.hasquick:not(.paired) .tvfoot{margin-top:.3em}
 @media (max-width:1100px){#p-lobby.hasquick:not(.paired) .lobbyhero{grid-template-columns:minmax(0,1fr);overflow-y:auto}#p-lobby.hasquick:not(.paired) .join{flex-direction:column;text-align:center;align-items:center}}
+#acct-modal{position:fixed;inset:0;background:rgba(5,5,5,.78);display:none;align-items:center;justify-content:center;z-index:10000;padding:3vh 3vw}#acct-modal.on{display:flex}
+.acct-box{position:relative;background:var(--panel,#111);border:1.5px solid var(--pink,#EC4899);border-radius:18px;padding:1.4em 1.6em;width:min(480px,94vw);max-height:92vh;overflow:auto;font-size:16px}
+.acct-box h3{margin:0 0 .6em}.acct-box input[type=email],.acct-box input:not([type]){width:100%;padding:.7em;border-radius:10px;border:1.5px solid var(--line2,#333);background:#0a0a14;color:#fff;font-size:1em}.acct-x{position:absolute;right:.6em;top:.5em;background:none;border:0;color:#fff;font-size:1.3em;cursor:pointer}
 /* ===== TELEFON ===== */
 .phone{padding-bottom:30px}
 .ph-head{position:sticky;top:0;z-index:5;background:#050505;padding:6px 0;margin:-6px 0 8px}
@@ -553,7 +559,7 @@ body.ytl-on{overflow:hidden}
 
   <section id="p-lobby" class="panel">
     <div class="tvtop"><img class="logoimg tvlogo" src="logo-sm.jpg" alt="Cut The Rug" width="560" height="402">
-      <div class="pills"><span class="pill"><span class="dot" id="dot-phone"></span><span id="t-phone">Nincs telefon</span></span><span class="pill"><span class="dot" id="dot-cam"></span><span id="t-cam">Kamera + mikrofon</span></span></div></div>
+      <div class="pills"><button class="pill" id="b-acct" style="cursor:pointer;color:inherit;font:inherit">👤 Belépés</button><span class="pill"><span class="dot" id="dot-phone"></span><span id="t-phone">Nincs telefon</span></span><span class="pill"><span class="dot" id="dot-cam"></span><span id="t-cam">Kamera + mikrofon</span></span></div></div>
     <div class="lobbyhero">
       <div class="join" id="joinbox">
         <div id="qr"></div>
@@ -1346,6 +1352,44 @@ async function acctDelete(){const t=await acctToken(),p=await acctLoad(true),uid
   if(p&&p.nick)try{await acctDb('DELETE','nicks/'+p.nick.toLowerCase())}catch(e){}
   try{await acctDb('DELETE','accounts/'+uid)}catch(e){}
   await fbaPost('https://identitytoolkit.googleapis.com/v1/accounts:delete?key='+encodeURIComponent(FIREBASE_API_KEY),{idToken:t});acctOut()}
+/* FIÓK felület: a telefon „Fiók” kártyája és a főoldali „Belépés” ablak ugyanazt rajzolja */
+async function acctUI(){for(const id of['c-acct-body','acct-modal-body']){const b=document.getElementById(id);if(b)await acctDraw(b)}acctPill()}
+function acctToast(t){const e=document.createElement('div');e.textContent=t;e.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#050505;border:1.5px solid #EC4899;color:#fff;padding:.7em 1.2em;border-radius:12px;z-index:10001;font:600 15px system-ui,sans-serif;max-width:90vw;text-align:center';document.body.appendChild(e);setTimeout(()=>e.remove(),3500)}
+function acctPill(){const b=document.getElementById('b-acct');if(!b)return;b.textContent=acctIn()&&ACCT.prof&&ACCT.prof.nick?'👤 '+ACCT.prof.nick:'👤 Belépés'}
+function acctOpen(){let m=document.getElementById('acct-modal');if(!m){m=document.createElement('div');m.id='acct-modal';m.innerHTML='<div class="acct-box"><button class="acct-x" aria-label="Bezár">✕</button><h3>Fiók <small>(ranglista, versenyek)</small></h3><div id="acct-modal-body"></div></div>';document.body.appendChild(m);m.onclick=e=>{if(e.target===m||e.target.classList.contains('acct-x'))m.classList.remove('on')}}m.classList.add('on');acctUI()}
+async function acctDraw(box){
+  const E=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e},msg=E('div','phint','');
+  const say=(t,bad)=>{msg.textContent=t||'';msg.style.color=bad?'#ff6b6b':''};
+  box.innerHTML='';
+  if(!FIREBASE_API_KEY||!fbUrl()){box.append(E('div','phint','A fiókhoz a Firebase-kapcsolat szükséges.'));return}
+  if(!acctIn()){
+    box.append(E('div','phint','Regisztrálj becenévvel a globális ranglistához és a versenyekhez (16 éves kortól). Regisztráció nélkül is játszhatsz.'));
+    const em=E('input');em.type='email';em.placeholder='e-mail-cím';em.autocomplete='email';em.style.width='100%';
+    const b1=E('button','btn','✉️ Belépő link küldése e-mailben'),b2=E('button','btn alt','Belépés Google-fiókkal');b1.style.cssText=b2.style.cssText='width:100%;margin-top:8px';
+    b1.onclick=async()=>{b1.disabled=true;say('Küldés…');try{const m=await acctSendLink(em.value);say('Elküldtük a belépő linket ide: '+m+'. Nyisd meg ezen az eszközön (nézd meg a spamet is).')}catch(e){say(/OPERATION_NOT_ALLOWED/.test(e.message)?'Az e-mailes belépés még nincs bekapcsolva a Firebase-ben.':/UNAUTHORIZED_DOMAIN|INVALID_CONTINUE_URI/.test(e.message)?'Ez a webcím nincs a Firebase engedélyezett tartományai között.':e.message,1)}b1.disabled=false};
+    b2.onclick=async()=>{b2.disabled=true;say('Megnyílik a Google-belépés…');try{await acctGoogle();acctUI()}catch(e){say(/operation-not-allowed/.test(e.message)?'A Google-belépés még nincs bekapcsolva a Firebase-ben.':/unauthorized-domain/.test(e.message)?'Ez a webcím nincs a Firebase engedélyezett tartományai között.':/popup/.test(e.message)?'A belépő ablakot a böngésző letiltotta – engedélyezd, és próbáld újra.':e.message,1)}b2.disabled=false};
+    box.append(em,b1,b2,msg);return}
+  const p=await acctLoad();
+  if(!p){   // belépve, de még nincs profil: regisztráció befejezése
+    box.append(E('div','phint','Belépve: '+(ACCT.s.email||'')+'. Már csak egy becenév kell.'));
+    const nk=E('input');nk.placeholder='becenév (3–16 karakter)';nk.maxLength=16;nk.autocapitalize='off';nk.style.width='100%';
+    const lab=(t,id)=>{const l=E('label');l.style.cssText='display:flex;gap:8px;align-items:flex-start;margin-top:8px;font-size:.9em';const c=E('input');c.type='checkbox';c.id=id;c.style.marginTop='3px';const s=E('span');s.innerHTML=t;l.append(c,s);return l};
+    const a16=lab('Elmúltam 16 éves.','ac-16'),tm=lab('Elfogadom a szolgáltatási feltételeket, és hogy a fiókomról, a ranglistáról, versenyekről és biztonságról <b>szolgáltatási üzeneteket</b> kapok (ezekről a fiók törlésével lehet leiratkozni).','ac-tm'),nl=lab('Szeretnék hírlevelet az újdonságokról (nem kötelező, bármikor visszavonható).','ac-nl');
+    const go=E('button','btn','Regisztráció befejezése');go.style.cssText='width:100%;margin-top:10px';
+    go.onclick=async()=>{go.disabled=true;say('Mentés…');try{await acctRegister({nick:nk.value,age16:document.getElementById('ac-16').checked,terms:document.getElementById('ac-tm').checked,nl:document.getElementById('ac-nl').checked});acctToast('✓ Üdv, '+nk.value+'!');acctUI()}catch(e){say(e.message,1)}go.disabled=false};
+    const out=E('button','btn alt','Kilépés');out.style.cssText='width:100%;margin-top:6px';out.onclick=()=>{acctOut();acctUI()};
+    box.append(nk,a16,tm,nl,go,out,msg);return}
+  box.append(E('div','pinfo','')),box.lastChild.innerHTML=`<b>${p.nick.replace(/[<>&]/g,'')}</b><br><small>${(p.em||'').replace(/[<>&]/g,'')}</small>`;
+  const nl=E('label');nl.style.cssText='display:flex;gap:8px;align-items:center;margin-top:10px;font-size:.9em';const c=E('input');c.type='checkbox';c.checked=!!p.nl;c.onchange=async()=>{try{await acctSetNl(c.checked);say(c.checked?'Hírlevél bekapcsolva.':'Leiratkoztál a hírlevélről.')}catch(e){c.checked=!c.checked;say(e.message,1)}};nl.append(c,E('span','','Hírlevél az újdonságokról'));
+  const out=E('button','btn alt','Kilépés'),del=E('button','btn alt','🗑 Fiók és adataim törlése');out.style.cssText=del.style.cssText='width:100%;margin-top:8px';
+  out.onclick=()=>{acctOut();acctUI()};
+  del.onclick=async()=>{if(!confirm('Törlöd a fiókodat, a becenevedet és az adataidat? Ez nem vonható vissza.'))return;try{await acctDelete();acctToast('Fiók törölve.');acctUI()}catch(e){say(/CREDENTIAL_TOO_OLD/.test(e.message)?'Biztonsági okból lépj ki, lépj be újra, és próbáld újra a törlést.':e.message,1)}};
+  box.append(nl,out,del,msg)}
+async function acctInit(){try{if(await acctFinishLink())acctToast('✓ Beléptél')}catch(e){try{acctToast('Belépés sikertelen: '+(/INVALID_OOB_CODE|EXPIRED/.test(e.message)?'a link lejárt vagy már használt – kérj újat':e.message))}catch(e2){}}acctUI()}
+
+setTimeout(acctInit,300);
+
+setTimeout(()=>{try{const b=document.getElementById('b-acct');if(b)b.onclick=acctOpen}catch(e){}acctInit()},300);
 window.fetch=async function(input,init){
   if(typeof input!=='string'||!FIREBASE_API_KEY||!FIREBASE_URL||!input.startsWith(FIREBASE_URL+'/')||input.startsWith(FIREBASE_URL+'/relay/'))return _fbFetch(input,init);
   const go=t=>_fbFetch(t?input+(input.includes('?')?'&':'?')+'auth='+encodeURIComponent(t):input,init);
@@ -2721,7 +2765,8 @@ function initTV(){
       an:state==='analyzing'?{step:$('#an-step').textContent,pct:parseFloat($('#an-bar').style.width)||0,title:$('#an-title').textContent}:null,
       top:{scope:topScope,style:topStyle,cc:topCC},res:state==='results'?players.filter(p=>p.n>0).map(p=>({i:p.i,score:p.score,pct:Math.round(100*p.raw/Math.max(1,p.max))})):null,
       learn:run&&run.kind==='learn'?{n:run.samples.length,seen:performance.now()-players[0].lastSeen<1500,t:Math.round(vclock.now()),dur:Math.round(vidDur||0),cd:!!run.cd}:null,lrev:!!(run&&run.review),muted:mutedFallback,gate:!!gateCb,lpend:pendingLearn||'',rate:rateReq?{id:rateReq.id,title:rateReq.title,early:rateReq.early,stars:rateReq.stars,why:rateReq.why}:null,chorus:choreo&&choreo.chorusNames?choreo.chorusNames:null,needtap:tv.classList.contains('needtap')}})}catch(e){console.warn('state',e)}}
-  function anStep(t,pct){$('#an-step').textContent=t;$('#an-bar').style.width=clamp(pct,0,100)+'%';const n=performance.now();if(n-lastAnSend>600){lastAnSend=n;sendState()}}
+  function anStep(t,pct){$('#an-step').textContent=/\b(OK|kattint|koppints|nyomd)/i.test(t)?t:'Dal előkészítése…';   /* 2026-12-05: a háttérben zajló lépéseket (elemzés, igazítás, mikrofon) nem írjuk ki – csak ha a felhasználónak tennie kell valamit */
+    $('#an-bar').style.width=clamp(pct,0,100)+'%';const n=performance.now();if(n-lastAnSend>600){lastAnSend=n;sendState()}}
 
   // nehézség
   function paintLvSel(){for(const id of['#rd-lv','#res-lv']){const box=$(id);if(!box)continue;if(!box.children.length){const l=document.createElement('span');l.className='lbl3';l.textContent='Szint';box.appendChild(l);
@@ -3022,8 +3067,8 @@ function initTV(){
   async function useSaved(s,src){
     if(analyzing)return;analyzing=true;
     try{setState('analyzing');$('#an-title').textContent=s.title||'Betöltés…';anStep('Mentett elemzés betöltése…',30);
-      if(!await preload())throw new Error('A videó nem indult el (lehet, hogy nem beágyazható).');
-      vidDur=player.getDuration()||s.dur||0;vidTitle=s.title||((player.getVideoData()||{}).title)||curVid;
+      if(!(s.dur>0)&&!await preload())throw new Error('A videó nem indult el (lehet, hogy nem beágyazható).');   /* ismert hossznál nincs előlejátszás: nem kell koppintani, nem akad el */
+      vidDur=s.dur||player.getDuration()||0;vidTitle=s.title||((player.getVideoData()||{}).title)||curVid;
       analysis={bpm:s.bpm||0,bpmGuess:!s.bpm,t0:s.t0??null,energy:s.energy||2,p:60/(s.bpm||120),conf:1,src,bpmSrc:s.bpmSrc,chz:(lib.get(curVid)||{}).chz||s.chz};
       {const an=analysis;songMeta(vidTitle).then(m=>m&&m.previews.length?analyzePreview(m.previews,actx):null).then(a=>{if(a&&a.cref&&analysis===an)an.cref=a.cref}).catch(()=>{})}   // refrén-minta a háttérben
       if(!lib.get(curVid))lib.put({id:curVid,title:vidTitle,bpm:s.bpm,t0:s.t0,energy:analysis.energy,dur:vidDur,style:s.style||guessStyle(vidTitle),analyzedAt:Date.now()});
@@ -3031,7 +3076,7 @@ function initTV(){
       if(s.plans&&typeof s.plans==='object')lib.put({id:curVid,plans:Object.assign({},s.plans,(lib.get(curVid)||{}).plans||{})});
       rebuild();
       anStep('Kész!',100);showReady();sendLib();mapSync();
-      if(analysis.t0==null&&conn&&conn.open&&caps.mic){autoMic=true;toast('Az ütemet a telefon mikrofonjával mérem – nem kell tapsolni.')}
+      if(analysis.t0==null&&conn&&conn.open&&caps.mic){autoMic=true}
     }catch(e){toast(e.message||String(e));setState('lobby')}finally{analyzing=false;if(autoMic){autoMic=false;setTimeout(()=>analyzeMic(true),700)}}}
   function ytErr(c){const m={2:'Hibás videóazonosító.',5:'A videó nem játszható le ebben a böngészőben.',100:'A videó nem található vagy privát.',101:'A feltöltő letiltotta a beágyazást – próbáld egy másik feltöltéssel (pl. lyric video).',150:'A feltöltő letiltotta a beágyazást – próbáld egy másik feltöltéssel (pl. lyric video).'};
     toast(m[c]||('YouTube hiba: '+c));analyzing=false;stopRun(true);setState('lobby')}
@@ -4932,8 +4977,9 @@ function initTV(){
       const W=(n,j)=>{if(!B[n]||!rest[n])return;const g=typeof j==='number'?G(j):j;const q=g.clone();if(A[n])q.multiply(A[n]);q.multiply(rest[n].q);setW(n,q)};
       const ratio=R.legLen/Math.max(.3,F.legS),g0=G(0);
       W('hips',g0);
-      {const o=B.hips,lm=new T.Vector3(F.root[0]*ratio,R.footY+F.root[1]*ratio,F.root[2]*ratio),pos=lm.add(R.hipsOff.clone().applyQuaternion(g0));R.grp.updateWorldMatrix(true,false);const wpos=R.grp.localToWorld(pos.clone());o.parent.updateWorldMatrix(true,false);o.position.copy(o.parent.worldToLocal(wpos));o.updateWorldMatrix(false,false)}
-      W('spine',3);if(B.upperChest){W('chest',6);W('upperChest',9)}else W('chest',G(6).slerp(G(9),.5));W('neck',12);W('head',15);
+      {const o=B.hips,SC=v=>.32*Math.tanh(v*.55/.32),lm=new T.Vector3(SC(F.root[0]*ratio),R.footY+F.root[1]*ratio,SC(F.root[2]*ratio)),pos=lm.add(R.hipsOff.clone().applyQuaternion(g0));R.grp.updateWorldMatrix(true,false);const wpos=R.grp.localToWorld(pos.clone());o.parent.updateWorldMatrix(true,false);o.position.copy(o.parent.worldToLocal(wpos));o.updateWorldMatrix(false,false)}
+      {const UP=j=>G(j).slerp(g0,.35);   /* a törzs oldalra dőlése a csípő felé húzva */
+      W('spine',UP(3));if(B.upperChest){W('chest',UP(6));W('upperChest',UP(9))}else W('chest',UP(6).slerp(UP(9),.5))}W('neck',12);W('head',15);
       W('leftShoulder',13);W('rightShoulder',14);W('leftUpperArm',16);W('rightUpperArm',17);W('leftLowerArm',18);W('rightLowerArm',19);W('leftHand',20);W('rightHand',21);
       W('leftUpperLeg',1);W('rightUpperLeg',2);W('leftLowerLeg',4);W('rightLowerLeg',5);W('leftFoot',7);W('rightFoot',8);
       // talaj: a lejjebb lévő láb oda kerül, ahol a forrásban volt (ugrásnál a magasság megmarad) – ugyanaz a szabály, mint a mai úton
@@ -6115,38 +6161,6 @@ function initPhone(){
     syncedConn=pconn;profSync(true);renderSetup();renderAvGrids();window.scrollTo({top:0,behavior:'smooth'});
     camstat(ok?'✓ Elmentve – legközelebb csak dalt kell választanod.':'Elmentve (a fotó nélkül).');toastP('✓ Beállítások elmentve')};
   $('#b-prof').onclick=openSetup;$('#b-wiz').onclick=openSetup;
-  /* FIÓK-kártya (telefon): belépés / regisztráció / fiók kezelése */
-  async function acctUI(){const box=document.getElementById('c-acct-body');if(!box)return;
-    const E=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e},msg=E('div','phint','');
-    const say=(t,bad)=>{msg.textContent=t||'';msg.style.color=bad?'#ff6b6b':''};
-    box.innerHTML='';
-    if(!FIREBASE_API_KEY||!fbUrl()){box.append(E('div','phint','A fiókhoz a Firebase-kapcsolat szükséges.'));return}
-    if(!acctIn()){
-      box.append(E('div','phint','Regisztrálj becenévvel a globális ranglistához és a versenyekhez (16 éves kortól). Regisztráció nélkül is játszhatsz.'));
-      const em=E('input');em.type='email';em.placeholder='e-mail-cím';em.autocomplete='email';em.style.width='100%';
-      const b1=E('button','btn','✉️ Belépő link küldése e-mailben'),b2=E('button','btn alt','Belépés Google-fiókkal');b1.style.cssText=b2.style.cssText='width:100%;margin-top:8px';
-      b1.onclick=async()=>{b1.disabled=true;say('Küldés…');try{const m=await acctSendLink(em.value);say('Elküldtük a belépő linket ide: '+m+'. Nyisd meg ezen az eszközön (nézd meg a spamet is).')}catch(e){say(/OPERATION_NOT_ALLOWED/.test(e.message)?'Az e-mailes belépés még nincs bekapcsolva a Firebase-ben.':/UNAUTHORIZED_DOMAIN|INVALID_CONTINUE_URI/.test(e.message)?'Ez a webcím nincs a Firebase engedélyezett tartományai között.':e.message,1)}b1.disabled=false};
-      b2.onclick=async()=>{b2.disabled=true;say('Megnyílik a Google-belépés…');try{await acctGoogle();acctUI()}catch(e){say(/operation-not-allowed/.test(e.message)?'A Google-belépés még nincs bekapcsolva a Firebase-ben.':/unauthorized-domain/.test(e.message)?'Ez a webcím nincs a Firebase engedélyezett tartományai között.':/popup/.test(e.message)?'A belépő ablakot a böngésző letiltotta – engedélyezd, és próbáld újra.':e.message,1)}b2.disabled=false};
-      box.append(em,b1,b2,msg);return}
-    const p=await acctLoad();
-    if(!p){   // belépve, de még nincs profil: regisztráció befejezése
-      box.append(E('div','phint','Belépve: '+(ACCT.s.email||'')+'. Már csak egy becenév kell.'));
-      const nk=E('input');nk.placeholder='becenév (3–16 karakter)';nk.maxLength=16;nk.autocapitalize='off';nk.style.width='100%';
-      const lab=(t,id)=>{const l=E('label');l.style.cssText='display:flex;gap:8px;align-items:flex-start;margin-top:8px;font-size:.9em';const c=E('input');c.type='checkbox';c.id=id;c.style.marginTop='3px';const s=E('span');s.innerHTML=t;l.append(c,s);return l};
-      const a16=lab('Elmúltam 16 éves.','ac-16'),tm=lab('Elfogadom a szolgáltatási feltételeket, és hogy a fiókomról, a ranglistáról, versenyekről és biztonságról <b>szolgáltatási üzeneteket</b> kapok (ezekről a fiók törlésével lehet leiratkozni).','ac-tm'),nl=lab('Szeretnék hírlevelet az újdonságokról (nem kötelező, bármikor visszavonható).','ac-nl');
-      const go=E('button','btn','Regisztráció befejezése');go.style.cssText='width:100%;margin-top:10px';
-      go.onclick=async()=>{go.disabled=true;say('Mentés…');try{await acctRegister({nick:nk.value,age16:document.getElementById('ac-16').checked,terms:document.getElementById('ac-tm').checked,nl:document.getElementById('ac-nl').checked});toastP('✓ Üdv, '+nk.value+'!');acctUI()}catch(e){say(e.message,1)}go.disabled=false};
-      const out=E('button','btn alt','Kilépés');out.style.cssText='width:100%;margin-top:6px';out.onclick=()=>{acctOut();acctUI()};
-      box.append(nk,a16,tm,nl,go,out,msg);return}
-    box.append(E('div','pinfo','')),box.lastChild.innerHTML=`<b>${p.nick.replace(/[<>&]/g,'')}</b><br><small>${(p.em||'').replace(/[<>&]/g,'')}</small>`;
-    const nl=E('label');nl.style.cssText='display:flex;gap:8px;align-items:center;margin-top:10px;font-size:.9em';const c=E('input');c.type='checkbox';c.checked=!!p.nl;c.onchange=async()=>{try{await acctSetNl(c.checked);say(c.checked?'Hírlevél bekapcsolva.':'Leiratkoztál a hírlevélről.')}catch(e){c.checked=!c.checked;say(e.message,1)}};nl.append(c,E('span','','Hírlevél az újdonságokról'));
-    const out=E('button','btn alt','Kilépés'),del=E('button','btn alt','🗑 Fiók és adataim törlése');out.style.cssText=del.style.cssText='width:100%;margin-top:8px';
-    out.onclick=()=>{acctOut();acctUI()};
-    del.onclick=async()=>{if(!confirm('Törlöd a fiókodat, a becenevedet és az adataidat? Ez nem vonható vissza.'))return;try{await acctDelete();toastP('Fiók törölve.');acctUI()}catch(e){say(/CREDENTIAL_TOO_OLD/.test(e.message)?'Biztonsági okból lépj ki, lépj be újra, és próbáld újra a törlést.':e.message,1)}};
-    box.append(nl,out,del,msg)}
-  async function acctInit(){try{if(await acctFinishLink())toastP('✓ Beléptél')}catch(e){try{toastP('Belépés sikertelen: '+(/INVALID_OOB_CODE|EXPIRED/.test(e.message)?'a link lejárt vagy már használt – kérj újat':e.message))}catch(e2){}}acctUI()}
-
-  setTimeout(acctInit,300);
   function toastP(t){let el=$('#ptoast');if(!el){el=document.createElement('div');el.id='ptoast';el.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#050505;border:1.5px solid var(--grn);color:#fff;padding:10px 16px;border-radius:12px;z-index:90;font-weight:700;transition:opacity .3s';document.body.appendChild(el)}
     el.textContent=t;el.style.opacity=1;clearTimeout(el._t);el._t=setTimeout(()=>{el.style.opacity=0},2600)}
   // ---- profilfotó: kép a galériából vagy a kamerával – kivágás, bőrtónus és ruhaszín a telefonon ----
