@@ -33,7 +33,7 @@ import gvhmr  # noqa: E402
 PIPE = None
 
 
-FB_API_KEY = os.environ.get('FB_API_KEY') or ''  # Firebase Web API Key (nem titkos)
+FB_API_KEY = os.environ.get('FB_API_KEY') or 'AIzaSyBaw3zePXoLyQkOvRDwh9XaMDUUNYEisug'  # Firebase Web API Key (nem titkos)
 
 
 _TOK = {'t': '', 'exp': 0}

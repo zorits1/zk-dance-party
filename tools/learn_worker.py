@@ -50,7 +50,7 @@ def note(msg):
 # ---------------- Firebase (REST, a szabályok szerint) ----------------
 # Belépés (2026-12-05): ha a GitHub-titkokban megvan az admin fiók (FB_ADMIN_EMAIL / FB_ADMIN_PASSWORD), azzal lép be
 # (a régi lépések leminősítése és az osztályzat csak adminnak engedett); különben névtelenül; API-kulcs nélkül token nélkül.
-FB_API_KEY = os.environ.get('FB_API_KEY') or ''
+FB_API_KEY = os.environ.get('FB_API_KEY') or 'AIzaSyBaw3zePXoLyQkOvRDwh9XaMDUUNYEisug'
 _TOK = {'t': '', 'exp': 0.0, 'fail': 0.0}
 
 

@@ -17,7 +17,7 @@ $YT = Join-Path $D 'yt-dlp.exe'
 $DENO = Join-Path $D 'deno.exe'
 
 # Firebase-belépés (2026-12-05): névtelenül lép be, a token a kérések végére kerül (?auth=…); API-kulcs nélkül token nélkül megy.
-$FB_API_KEY = ''   # Firebase Web API Key (nem titkos)
+$FB_API_KEY = 'AIzaSyBaw3zePXoLyQkOvRDwh9XaMDUUNYEisug'   # Firebase Web API Key (nem titkos)
 $script:Tok = ''; $script:TokExp = [DateTime]::MinValue
 function Fb-Token {
   if (-not $FB_API_KEY -or $env:CUTRUG_FB) { return '' }
