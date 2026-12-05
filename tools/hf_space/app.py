@@ -33,8 +33,26 @@ import gvhmr  # noqa: E402
 PIPE = None
 
 
+FB_API_KEY = os.environ.get('FB_API_KEY') or ''  # Firebase Web API Key (nem titkos)
+
+
+_TOK = {'t': '', 'exp': 0}
+def fb_token():
+    """Névtelen Firebase-belépés (a szabályok csak belépve engednek írni); API-kulcs nélkül token nélkül megy."""
+    if not FB_API_KEY: return ''
+    if _TOK['t'] and time.time() < _TOK['exp'] - 120: return _TOK['t']
+    try:
+        req = urllib.request.Request('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=' + FB_API_KEY, data=b'{"returnSecureToken":true}', headers={'Content-Type': 'application/json'})
+        j = json.loads(urllib.request.urlopen(req, timeout=30).read())
+        _TOK.update(t=j['idToken'], exp=time.time() + int(j.get('expiresIn', 3600)))
+    except Exception as e:
+        print('Firebase-belépés sikertelen:', e); _TOK['t'] = ''
+    return _TOK['t']
+
+
 def put(path, val):
-    req = urllib.request.Request(f'{FIREBASE}/{path}.json', data=json.dumps(val).encode(), method='PUT', headers={'Content-Type': 'application/json'})
+    t = fb_token()
+    req = urllib.request.Request(f"{FIREBASE}/{path}.json" + (f"?auth={t}" if t else ''), data=json.dumps(val).encode(), method='PUT', headers={'Content-Type': 'application/json'})
     urllib.request.urlopen(req, timeout=60).read()
 
 

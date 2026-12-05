@@ -35,6 +35,18 @@ Böngészős táncjáték TV-re (Android TV-n is), telefonkamerás pontozással 
 7. Indulhat a tánc, vagy előbb a **Lépések begyakorlása** fél tempóban.
 8. A telefon kamerája figyeli a mozgást (max. 2 játékos), a TV pontoz: Perfect / Szuper / Jó / Hoppá.
 
+## Firebase-biztonság: belépés és szigorított szabályok (2026. december 5.)
+- **Mi változik:** eddig az adatbázist bárki írhatta (pl. bármelyik mozdulatot letilthatta, bármelyik dal koreográfiáját felülírhatta).
+  Most minden eszköz **névtelenül belép** (a játékos semmit nem lát belőle), az admin pedig **e-maillel + jelszóval** az admin oldalon.
+- **Szabályok** (`firebase-rules.json`): írni csak belépve lehet; a mozdulat-tiltás (`moveban`), az osztályzat (`movemeta`), a koreográfia (`custom`)
+  és a tanulási arány (`learnmix`) csak adminnak (`admins/<uid> = true`); a mozdulatokat (`moves`) bárki létrehozhatja, felülírni csak az admin.
+  Az olvasás és a telefon–TV relé változatlan.
+- **Hogyan:** a játék egyetlen helyen, a `fetch` körül teszi a saját adatbázis hívásaira az `?auth=<token>` paramétert (`FIREBASE_API_KEY`, `fbToken`);
+  lejárt tokennél egyszer újrapróbál. API-kulcs nélkül, vagy ha a belépés nem sikerül, a hívás token nélkül megy – a régi szabályokkal így semmi nem áll le.
+  A felhős tanító (GitHub-titkok: `FB_ADMIN_EMAIL`, `FB_ADMIN_PASSWORD`) adminként, a Colab, a Hugging Face-tér és a laptopos segéd névtelenül lép be.
+- **Bekapcsolás sorrendje:** Firebase-konzolban Anonymous + Email/Password belépés, admin fiók → API-kulcs a kódba → admin-belépés az admin oldalon,
+  az uid felvétele az `admins` ág alá → GitHub-titkok → **csak ezután** az új szabályok közzététele.
+
 ## Gyerekmese, élethű torna, egyenletes tempó, pont a szabad részekért (2026. december 4. este)
 - **Kisgyerek = mese a zenére:** a táncosok is gyerekek (Panni, Tomi, Bazsi), a versszakok egy kis történetet mesélnek el sorban:
   két lépés jobbra a **kiskutyához**, leguggolás és simogatás, integetés; ugyanez balra a **cicával**; a cicát **ölbe veszi** és ringatja jobbra-balra,

@@ -16,10 +16,24 @@ if (-not $created) { Log 'már fut egy példány'; exit }
 $YT = Join-Path $D 'yt-dlp.exe'
 $DENO = Join-Path $D 'deno.exe'
 
+# Firebase-belépés (2026-12-05): névtelenül lép be, a token a kérések végére kerül (?auth=…); API-kulcs nélkül token nélkül megy.
+$FB_API_KEY = ''   # Firebase Web API Key (nem titkos)
+$script:Tok = ''; $script:TokExp = [DateTime]::MinValue
+function Fb-Token {
+  if (-not $FB_API_KEY -or $env:CUTRUG_FB) { return '' }
+  if ($script:Tok -and (Get-Date) -lt $script:TokExp) { return $script:Tok }
+  try {
+    $j = Invoke-RestMethod -Method Post -Uri "https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=$FB_API_KEY" -Body '{"returnSecureToken":true}' -ContentType 'application/json' -TimeoutSec 30
+    $script:Tok = $j.idToken; $script:TokExp = (Get-Date).AddSeconds([int]$j.expiresIn - 120)
+  } catch { Log "Firebase-belépés sikertelen: $_"; $script:Tok = '' }
+  return $script:Tok
+}
+function Fb-Uri($path) { $t = Fb-Token; if ($t) { "$FB/$path.json?auth=$t" } else { "$FB/$path.json" } }
+
 function Cut($s, $n) { $s = [string]$s; if ($s.Length -gt $n) { $s.Substring(0, $n) } else { $s } }
 function Put-Json($path, $obj, $method) {
   $json = $obj | ConvertTo-Json -Compress
-  Invoke-RestMethod -Method $method -Uri "$FB/$path.json" -Body ([Text.Encoding]::UTF8.GetBytes($json)) -ContentType 'application/json; charset=utf-8' -TimeoutSec 60 | Out-Null
+  Invoke-RestMethod -Method $method -Uri (Fb-Uri $path) -Body ([Text.Encoding]::UTF8.GetBytes($json)) -ContentType 'application/json; charset=utf-8' -TimeoutSec 60 | Out-Null
 }
 function NowMs { [long]([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) }
 
@@ -64,7 +78,7 @@ function Do-Job($key) {
     $b64 = [Convert]::ToBase64String($bytes, $i * $cs, $len)
     $ok = $false
     for ($t = 0; $t -lt 3 -and -not $ok; $t++) {
-      try { Invoke-RestMethod -Method Put -Uri "$FB/mocap/c_${id}_$i.json" -Body ([Text.Encoding]::ASCII.GetBytes('"' + $b64 + '"')) -ContentType 'application/json' -TimeoutSec 180 | Out-Null; $ok = $true }
+      try { Invoke-RestMethod -Method Put -Uri (Fb-Uri "mocap/c_${id}_$i") -Body ([Text.Encoding]::ASCII.GetBytes('"' + $b64 + '"')) -ContentType 'application/json' -TimeoutSec 180 | Out-Null; $ok = $true }
       catch { Start-Sleep -Seconds 3 }
     }
     if (-not $ok) { throw "feltöltés megszakadt ($i/$n)" }
@@ -80,7 +94,7 @@ $lastTools = Get-Date
 while ($true) {
   try {
     Put-Json 'mocap_idx/h_helper' @{ title = ('laptop-segéd: ' + $env:COMPUTERNAME); ts = (NowMs) } 'Put'   # „él a segéd” jelzés a telefonnak / adminnak
-    $idx = Invoke-RestMethod -Uri "$FB/mocap_idx.json" -TimeoutSec 30
+    $idx = Invoke-RestMethod -Uri (Fb-Uri 'mocap_idx') -TimeoutSec 30
     if ($idx) {
       foreach ($p in $idx.PSObject.Properties) {
         $v = $p.Value

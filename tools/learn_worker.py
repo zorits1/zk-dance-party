@@ -47,17 +47,54 @@ def note(msg):
     print('::notice::' + str(msg).replace('\n', ' ')[:900], flush=True)
 
 
-# ---------------- Firebase (nyilvános REST, a szabályok szerint) ----------------
+# ---------------- Firebase (REST, a szabályok szerint) ----------------
+# Belépés (2026-12-05): ha a GitHub-titkokban megvan az admin fiók (FB_ADMIN_EMAIL / FB_ADMIN_PASSWORD), azzal lép be
+# (a régi lépések leminősítése és az osztályzat csak adminnak engedett); különben névtelenül; API-kulcs nélkül token nélkül.
+FB_API_KEY = os.environ.get('FB_API_KEY') or ''
+_TOK = {'t': '', 'exp': 0.0, 'fail': 0.0}
+
+
+def fb_token(force=False):
+    if not FB_API_KEY or not FB.startswith('https://zk-dance-party-'): return ''
+    now = time.time()
+    if not force and _TOK['t'] and now < _TOK['exp'] - 120: return _TOK['t']
+    if not force and now < _TOK['fail']: return ''
+    em, pw = os.environ.get('FB_ADMIN_EMAIL', ''), os.environ.get('FB_ADMIN_PASSWORD', '')
+    body = {'returnSecureToken': True}
+    if em and pw: body.update(email=em, password=pw)
+    url = 'https://identitytoolkit.googleapis.com/v1/accounts:' + ('signInWithPassword' if em and pw else 'signUp') + '?key=' + urllib.parse.quote(FB_API_KEY)
+    try:
+        req = urllib.request.Request(url, data=json.dumps(body).encode(), headers={'Content-Type': 'application/json'})
+        with urllib.request.urlopen(req, timeout=30) as r: j = json.loads(r.read())
+        _TOK.update(t=j['idToken'], exp=now + int(j.get('expiresIn', 3600)))
+        if not _TOK.get('said'): print('Firebase-belépés:', 'admin' if em and pw else 'névtelen'); _TOK['said'] = 1
+        return _TOK['t']
+    except Exception as e:
+        print('Firebase-belépés sikertelen:', e); _TOK.update(t='', fail=now + 60); return ''
+
+
+def _fb_url(path, query=''):
+    t = fb_token()
+    q = '&'.join(x for x in (query, ('auth=' + urllib.parse.quote(t)) if t else '') if x)
+    return f'{FB}/{path}.json' + ('?' + q if q else '')
+
+
+def _fb_open(make, timeout):
+    try:
+        with urllib.request.urlopen(make(), timeout=timeout) as r: return json.loads(r.read() or b'null')
+    except urllib.error.HTTPError as e:
+        if e.code != 401 or not _TOK['t']: raise
+        _TOK.update(t='', exp=0); fb_token(force=True)          # lejárt token: egyszer újra, frissel
+        with urllib.request.urlopen(make(), timeout=timeout) as r: return json.loads(r.read() or b'null')
+
+
 def fb(method, path, data=None):
-    req = urllib.request.Request(f'{FB}/{path}.json', method=method, data=None if data is None else json.dumps(data).encode(),
-                                 headers={'Content-Type': 'application/json'})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return json.loads(r.read() or b'null')
+    return _fb_open(lambda: urllib.request.Request(_fb_url(path), method=method, data=None if data is None else json.dumps(data).encode(),
+                                                   headers={'Content-Type': 'application/json'}), 30)
 
 
 def fb_q(path, query):
-    with urllib.request.urlopen(f'{FB}/{path}.json?{query}', timeout=60) as r:
-        return json.loads(r.read() or b'null')
+    return _fb_open(lambda: _fb_url(path, query), 60)
 
 
 def fetch_chunks(vid, out):

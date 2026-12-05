@@ -61,7 +61,7 @@ button{font:inherit;cursor:pointer}
 .btn:focus-visible,.btn:hover{transform:scale(1.05);outline:3px solid var(--cyan);outline-offset:3px}
 .btn.alt:focus-visible,.btn.alt:hover{border-color:var(--cyan)}
 .btn:disabled{opacity:.35;transform:none;outline:none}
-input[type=text],input[type=url],input[type=search]{-webkit-appearance:none;appearance:none;width:100%;min-width:0;flex:1;background:rgba(255,255,255,.04);border:1.5px solid var(--line2);color:var(--txt);border-radius:10px;padding:.75em 1em;font:inherit;outline:none}
+input[type=text],input[type=url],input[type=search],input[type=email],input[type=password]{-webkit-appearance:none;appearance:none;width:100%;min-width:0;flex:1;background:rgba(255,255,255,.04);border:1.5px solid var(--line2);color:var(--txt);border-radius:10px;padding:.75em 1em;font:inherit;outline:none}
 input:focus{border-color:var(--cyan)}
 .seg{display:inline-flex;background:rgba(5,5,5,.6);border:1.5px solid var(--line);border-radius:12px;padding:4px;gap:4px}
 .seg button{background:transparent;border:0;color:var(--mut);padding:.45em 1em;border-radius:8px;font-weight:700;outline:none}
@@ -1240,6 +1240,42 @@ const lib={all(){return store.get('zk_lib',{})},get(id){return this.all()[id]||n
   list(){return Object.values(this.all())}};
 const fbOk=u=>typeof u==='string'&&/^https:\/\/[\w.-]+\.(firebasedatabase\.app|firebaseio\.com)\/?$/.test(u.trim());
 const fbUrl=()=>{const u=store.get('zk_fb','');return((fbOk(u)?u.trim():'')||FIREBASE_URL||'').replace(/\/+$/,'')};
+/* ---------- Firebase-belépés (2026-12-05): minden eszköz névtelenül belép, az admin e-maillel + jelszóval ----------
+   A saját adatbázisunk minden REST-hívása kap egy ?auth=<token> paramétert – egyetlen helyen, a fetch körül, így a hívások helyén semmi nem változik.
+   Ha nincs API-kulcs, vagy a belépés nem sikerül, a hívás token nélkül megy (a régi, nyitott szabályokkal így minden működik tovább).
+   A telefon–TV relé (relay/…, EventSource) token nélkül marad: ott a véletlen szobakód véd, és nem szakad meg a token óránkénti cseréjekor.
+   A szabályok (firebase-rules.json): írás csak belépve; mozdulat-tiltás, osztályzat, koreográfia, tanulási arány csak adminnak (admins/<uid> = true). */
+const FIREBASE_API_KEY='';   // Firebase-konzol → Project settings → General → Web API Key (nem titkos)
+const FBA={tok:'',exp:0,p:null,fail:0};
+const _fbFetch=window.fetch.bind(window);
+async function fbaPost(url,body){const r=await _fbFetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&j.error.message)||('belépés: HTTP '+r.status));return j}
+function fbaKeep(j,admin){const t=j.idToken||j.id_token,rt=j.refreshToken||j.refresh_token,uid=j.localId||j.user_id,s=store.get('zk_fba',{});
+  FBA.tok=t;FBA.exp=Date.now()+(+(j.expiresIn||j.expires_in)||3600)*1000;
+  store.set('zk_fba',{rt,uid,admin:admin==null?!!s.admin:admin,email:admin===false?'':(j.email||s.email||'')});return t}
+function fbToken(force){if(!FIREBASE_API_KEY)return Promise.resolve('');
+  if(!force&&FBA.tok&&Date.now()<FBA.exp-120000)return Promise.resolve(FBA.tok);
+  if(!force&&Date.now()<FBA.fail)return Promise.resolve('');
+  if(FBA.p)return FBA.p;
+  const k=encodeURIComponent(FIREBASE_API_KEY),s=store.get('zk_fba',{});
+  FBA.p=(async()=>{try{
+      if(s.rt){try{return fbaKeep(await fbaPost('https://securetoken.googleapis.com/v1/token?key='+k,{grant_type:'refresh_token',refresh_token:s.rt}))}
+        catch(e){if(s.admin){FBA.fail=Date.now()+60000;return''}}}       // az admin belépést nem cseréljük le csendben névtelenre
+      return fbaKeep(await fbaPost('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key='+k,{returnSecureToken:true}),false)}
+    catch(e){console.warn('Firebase-belépés sikertelen:',e.message);FBA.fail=Date.now()+60000;return''}
+    finally{FBA.p=null}})();
+  return FBA.p}
+async function fbAdminLogin(email,pw){if(!FIREBASE_API_KEY)throw new Error('A játékban még nincs beállítva a Firebase API-kulcs.');
+  const j=await fbaPost('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+encodeURIComponent(FIREBASE_API_KEY),{email,password:pw,returnSecureToken:true});
+  FBA.fail=0;fbaKeep(j,true);return store.get('zk_fba',{})}
+function fbDenied(st){return st===401||st===403?'nincs jogosultság (HTTP '+st+') – lépj be adminként az admin oldalon (index.html?admin) ezen az eszközön':'HTTP '+st}
+function fbAdminLogout(){store.set('zk_fba',{});FBA.tok='';FBA.exp=0;FBA.fail=0}
+window.fetch=async function(input,init){
+  if(typeof input!=='string'||!FIREBASE_API_KEY||!FIREBASE_URL||!input.startsWith(FIREBASE_URL+'/')||input.startsWith(FIREBASE_URL+'/relay/'))return _fbFetch(input,init);
+  const go=t=>_fbFetch(t?input+(input.includes('?')?'&':'?')+'auth='+encodeURIComponent(t):input,init);
+  let t=await fbToken(),r=await go(t);
+  if(r.status===401&&t){FBA.tok='';FBA.exp=0;t=await fbToken(true);r=await go(t)}   // lejárt / visszavont token: egyszer újrapróbáljuk frissel
+  return r};
 async function fbGet(path,query){const u=fbUrl();if(!u)throw new Error('nofb');const r=await fetch(`${u}/${path}.json${query?'?'+query:''}`);if(!r.ok)throw new Error('fb '+r.status);return r.json()}
 async function fbPost(path,body){const u=fbUrl();if(!u)return;const r=await fetch(`${u}/${path}.json`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw new Error('fb '+r.status);return r.json()}
 async function fbkLoadRemote(){if(!fbUrl())return;try{const g=await fbGet('ratings','orderBy=%22ts%22&limitToLast=800')||{};fbkLoadLocal();const own=new Set(JSON.parse(localStorage.getItem('zk_ratings')||'[]').map(r=>r.id));
@@ -3169,8 +3205,8 @@ function initTV(){
       r.append(t,sm,bb);box.appendChild(r)}}
   /* ---------- TANULÁS MANAGER: a felhős tanítások állapota, átnézés a 3D figurán, törlés / értékelés, értesítés ---------- */
   const NTFY='cutrug-683683966fb7';let cloudSeen={},stJobC=null;
-  async function metaPatch(id,o){try{const r=await fetch(`${fbUrl()}/movemeta/${encodeURIComponent(id)}.json`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)});if(!r.ok)throw new Error('HTTP '+r.status);MOVEMETA[id]=Object.assign(MOVEMETA[id]||{},o);store.set('zk_movemeta',MOVEMETA);return true}catch(e){toast('Nem sikerült menteni: '+e.message);return false}}
-  async function banSet(id,v){try{const r=await fetch(`${fbUrl()}/moveban/${encodeURIComponent(id)}.json`,{method:v?'PUT':'DELETE',headers:{'Content-Type':'application/json'},body:v?JSON.stringify(v):undefined});if(!r.ok)throw new Error('HTTP '+r.status);if(v)MOVEBAN[id]=v;else delete MOVEBAN[id];store.set('zk_moveban',MOVEBAN);return true}catch(e){toast('Nem sikerült: '+e.message);return false}}
+  async function metaPatch(id,o){try{const r=await fetch(`${fbUrl()}/movemeta/${encodeURIComponent(id)}.json`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)});if(!r.ok)throw new Error(fbDenied(r.status));MOVEMETA[id]=Object.assign(MOVEMETA[id]||{},o);store.set('zk_movemeta',MOVEMETA);return true}catch(e){toast('Nem sikerült menteni: '+e.message);return false}}
+  async function banSet(id,v){try{const r=await fetch(`${fbUrl()}/moveban/${encodeURIComponent(id)}.json`,{method:v?'PUT':'DELETE',headers:{'Content-Type':'application/json'},body:v?JSON.stringify(v):undefined});if(!r.ok)throw new Error(fbDenied(r.status));if(v)MOVEBAN[id]=v;else delete MOVEBAN[id];store.set('zk_moveban',MOVEBAN);return true}catch(e){toast('Nem sikerült: '+e.message);return false}}
   async function studioCloud(){const box=$('#st-cj');if(!box)return;let L=[];try{L=await cloudJobs()}catch(e){box.innerHTML='<div class="phint">A Firebase most nem érhető el.</div>';return}
     for(const j of L){const pv=cloudSeen[j.id];if(pv!=null&&pv<=0&&j.n>0){toast('🔔 Kész a tanulás: '+j.n+' új lépés – '+String(j.title||'').slice(0,40));try{if(window.Notification&&Notification.permission==='granted')new Notification('Cut The Rug – kész a tanulás',{body:j.n+' új lépés: '+(j.title||'')})}catch(e){}}cloudSeen[j.id]=j.n}
     {const a=$('#st-alive'),wait=L.some(j=>j.n===0&&j.bpm===-1),alive=cloudAlive()||L.some(j=>j.n===-1&&Date.now()-(j.ts||0)<45*60000);if(a){a.innerHTML='';a.append(alive?'☁️ A felhő most figyel – a feltöltött videókat azonnal feldolgozza.':wait?'☁️ A felhő most alszik – a feltöltött videókat a következő ébredésekor dolgozza fel (a GitHub időzítője ébreszti: ez lehet pár perc, de néha több óra). Azonnal: ':'☁️ A felhő pihen – feltöltés után magától ébred (a GitHub időzítőjével).');
@@ -5940,6 +5976,28 @@ async function initAdmin(){
   const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
   const head=el('header');head.innerHTML='<span class="logo"><img class="logoimg" src="logo-sm.jpg" alt="Cut The Rug" width="560" height="402"></span><span class="pill">🛠 Admin</span>';
   {const lo=el('button','btn alt','🔒 Kilépés');lo.style.cssText='min-height:36px;padding:6px 12px';lo.onclick=()=>{try{localStorage.removeItem('zk_admin_ok')}catch(e){}location.reload()};head.appendChild(lo)}root.appendChild(head);
+  /* Firebase admin-belépés: e-mail + jelszó (a Firebase-konzolban létrehozott admin fiók). Ezen az eszközön a stúdió is ezzel ír. */
+  {const box=el('div','card');box.style.marginBottom='14px';root.appendChild(box);
+    const draw=()=>{const s=store.get('zk_fba',{});box.innerHTML='';
+      box.appendChild(el('h3',null,'🔑 Firebase admin-belépés'));
+      if(!FIREBASE_API_KEY){box.appendChild(el('div','phint','A játékban még nincs beállítva a Firebase API-kulcs (FIREBASE_API_KEY) – addig az adatbázis a régi, nyitott szabályokkal működik.'));return}
+      if(s.admin&&s.uid){
+        box.appendChild(el('div','phint','✓ Belépve adminként: '+(s.email||'')+'. A mozdulat-tiltás, az osztályzat, a koreográfia és a tanulási arány mentése ezen az eszközön engedélyezett (a Tanuló stúdióban is).'));
+        const u=el('div','phint','Admin-azonosító (uid): '+s.uid);u.style.cssText='user-select:all;word-break:break-all;margin-top:6px';box.appendChild(u);
+        box.appendChild(el('div','phint','Ha a mentés „Permission denied” hibát ad: a Firebase-konzolban (Realtime Database → Data) az admins ág alá vedd fel ezt az azonosítót true értékkel.'));
+        const g=el('div','grid2');g.style.marginTop='8px';
+        const cp=el('button','btn alt','📋 Azonosító másolása');cp.onclick=()=>{try{navigator.clipboard.writeText(s.uid);cp.textContent='✓ Kimásolva'}catch(e){}};
+        const out=el('button','btn alt','Kilépés (vissza névtelenre)');out.onclick=()=>{fbAdminLogout();draw()};g.append(cp,out);box.appendChild(g);return}
+      box.appendChild(el('div','phint','Az admin-mentésekhez (tiltás, osztályzat, koreográfia, tanulási arány) lépj be a Firebase-ben létrehozott admin fiókkal. Ezen az eszközön megmarad.'));
+      const em=el('input');em.type='email';em.placeholder='E-mail';em.autocomplete='username';
+      const pw=el('input');pw.type='password';pw.placeholder='Jelszó';pw.autocomplete='current-password';
+      const go=el('button','btn','Belépés');const msg=el('div','phint');
+      go.onclick=async()=>{go.disabled=true;msg.textContent='Belépés…';try{await fbAdminLogin(em.value.trim(),pw.value);draw()}
+        catch(e){msg.textContent='Nem sikerült: '+({INVALID_LOGIN_CREDENTIALS:'hibás e-mail vagy jelszó',INVALID_PASSWORD:'hibás jelszó',EMAIL_NOT_FOUND:'nincs ilyen fiók',OPERATION_NOT_ALLOWED:'az e-mail + jelszavas belépés nincs bekapcsolva a Firebase-ben'}[e.message]||e.message)}
+        go.disabled=false};
+      pw.addEventListener('keydown',e=>{if(e.key==='Enter')go.onclick()});
+      for(const x of[em,pw]){x.style.cssText='width:100%;margin:4px 0'}box.append(em,pw,go,msg)};
+    draw()}
   // fülek: Jelzések · Tanult mozdulatok · Koreográfia-szerkesztő
   const tabs=el('div','seg wrap full');tabs.style.margin='0 0 14px';root.appendChild(tabs);
   const secFb=el('div'),secL=el('div'),secE=el('div');root.append(secFb,secL,secE);
@@ -5980,9 +6038,9 @@ async function initAdmin(){
     requestAnimationFrame(drawAll)}
   requestAnimationFrame(drawAll);
   async function setBan(id,val){const u=fbUrl();if(!u){alert('Nincs Firebase beállítva.');return false}
-    try{const r=await fetch(`${u}/moveban/${encodeURIComponent(id)}.json`,{method:val?'PUT':'DELETE',headers:{'Content-Type':'application/json'},body:val?JSON.stringify(val):undefined});if(!r.ok)throw new Error('HTTP '+r.status);
+    try{const r=await fetch(`${u}/moveban/${encodeURIComponent(id)}.json`,{method:val?'PUT':'DELETE',headers:{'Content-Type':'application/json'},body:val?JSON.stringify(val):undefined});if(!r.ok)throw new Error(fbDenied(r.status));
       if(val)MOVEBAN[id]=val;else delete MOVEBAN[id];store.set('zk_moveban',MOVEBAN);return true}
-    catch(e){alert('Nem sikerült menteni a Firebase-be ('+e.message+'). Valószínűleg a Firebase-szabályokban még nincs „moveban” ág – a firebase-rules.json frissített változatát kell közzétenni.');return false}}
+    catch(e){alert('Nem sikerült menteni a Firebase-be: '+e.message);return false}}
   function render(){list.innerHTML='';for(let i=cvs.length-1;i>=0;i--)if(!cvs[i].isConnected)cvs.splice(i,1);
     let L=Object.values(A);for(const id of Object.keys(MOVEBAN))if(!A[id])L.push({id,n:0,sum:0,low:0,why:{},codes:{},last:0,levels:{}});
     L=L.filter(o=>F.only==='ban'?!!MOVEBAN[o.id]:F.only==='low'?o.low>0:true).filter(o=>!F.code||o.codes[F.code]).filter(o=>{if(!F.q)return true;const m=byId(o.id);return String(m&&m.name||o.id).toLowerCase().includes(F.q)});
@@ -6004,7 +6062,7 @@ async function initAdmin(){
       body.appendChild(g2);list.appendChild(c)}}
   render();
   /* ---------- Tanult mozdulatok (a videókból tanult saját mozdulatok) ---------- */
-  const putFb=async(path,val)=>{const u=fbUrl();if(!u)throw new Error('nincs Firebase');const r=await fetch(`${u}/${path}.json`,{method:val==null?'DELETE':'PUT',headers:{'Content-Type':'application/json'},body:val==null?undefined:JSON.stringify(val)});if(!r.ok)throw new Error('HTTP '+r.status+' – a Firebase-szabályokat (firebase-rules.json) közzé kell tenni')};
+  const putFb=async(path,val)=>{const u=fbUrl();if(!u)throw new Error('nincs Firebase');const r=await fetch(`${u}/${path}.json`,{method:val==null?'DELETE':'PUT',headers:{'Content-Type':'application/json'},body:val==null?undefined:JSON.stringify(val)});if(!r.ok)throw new Error(fbDenied(r.status))};
   let LM=[];{const loc=store.get('zk_moves',{});LM=Object.entries(loc).map(([id,o])=>unpackMove(id,o));
     try{const g=await fbGet('moves','orderBy=%22$key%22&limitToLast=300')||{};for(const[id,o]of Object.entries(g))if(!LM.some(m=>m.id===id))LM.push(unpackMove(id,o))}catch(e){}}
   try{const mm=await fbGet('movemeta');if(mm){MOVEMETA=mm;store.set('zk_movemeta',mm)}}catch(e){}

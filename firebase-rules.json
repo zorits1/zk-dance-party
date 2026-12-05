@@ -1,5 +1,10 @@
 {
   "rules": {
+    "admins": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid"
+      }
+    },
     "songs": {
       ".read": true,
       ".indexOn": [
@@ -7,7 +12,7 @@
         "plays"
       ],
       "$id": {
-        ".write": "$id.length === 11",
+        ".write": "auth != null && $id.length === 11",
         ".validate": "newData.hasChildren(['title', 'plays', 'dancers'])",
         "title": {
           ".validate": "newData.isString() && newData.val().length <= 150"
@@ -56,7 +61,7 @@
           "plays"
         ],
         "$id": {
-          ".write": "$cc.length === 2 && $id.length === 11",
+          ".write": "auth != null && $cc.length === 2 && $id.length === 11",
           ".validate": "newData.hasChildren(['title', 'plays', 'dancers'])",
           "title": {
             ".validate": "newData.isString() && newData.val().length <= 150"
@@ -85,7 +90,7 @@
     "moves": {
       ".read": true,
       "$id": {
-        ".write": "!data.exists() && $id.length <= 40",
+        ".write": "$id.length <= 40 && ((auth != null && !data.exists()) || (auth != null && root.child('admins').child(auth.uid).val() === true))",
         ".validate": "newData.hasChildren(['n', 'lv', 'st', 'e', 'k'])",
         "n": {
           ".validate": "newData.isString() && newData.val().length <= 80"
@@ -146,7 +151,7 @@
         "ts"
       ],
       "$k": {
-        ".write": "!data.exists() && newData.exists()",
+        ".write": "auth != null && !data.exists() && newData.exists()",
         ".validate": "newData.hasChildren(['id','vid','code','stars','ts'])",
         "id": {
           ".validate": "newData.isString() && newData.val().length <= 16"
@@ -189,7 +194,7 @@
     "moveban": {
       ".read": true,
       "$id": {
-        ".write": "$id.length <= 40",
+        ".write": "auth != null && root.child('admins').child(auth.uid).val() === true && $id.length <= 40",
         ".validate": "newData.hasChildren(['all']) || newData.hasChildren(['codes'])",
         "all": {
           ".validate": "newData.isBoolean()"
@@ -207,7 +212,7 @@
     "custom": {
       ".read": true,
       "$vid": {
-        ".write": "$vid.length === 11",
+        ".write": "auth != null && root.child('admins').child(auth.uid).val() === true && $vid.length === 11",
         ".validate": "newData.hasChildren(['seq'])",
         "seq": {
           ".validate": "newData.isString() && newData.val().length <= 6000"
@@ -235,7 +240,7 @@
     "movemeta": {
       ".read": true,
       "$id": {
-        ".write": "$id.length <= 40",
+        ".write": "auth != null && root.child('admins').child(auth.uid).val() === true && $id.length <= 40",
         ".validate": "newData.hasChildren(['n'])",
         "n": {
           ".validate": "newData.isString() && newData.val().length <= 80"
@@ -251,28 +256,28 @@
     "learnmix": {
       ".read": true,
       "$c": {
-        ".write": "$c.length <= 12",
+        ".write": "auth != null && root.child('admins').child(auth.uid).val() === true && $c.length <= 12",
         ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
       }
     },
     "users": {
       "$uid": {
         ".read": "$uid.length === 22",
-        ".write": "$uid.length === 22",
+        ".write": "auth != null && $uid.length === 22",
         ".validate": "newData.isString() && newData.val().length < 60000"
       }
     },
     "mocap": {
       "$id": {
         ".read": "$id.length <= 40",
-        ".write": "$id.length <= 40",
+        ".write": "auth != null && $id.length <= 40",
         ".validate": "newData.isString() && newData.val().length < 900000"
       }
     },
     "mocap_idx": {
       ".read": true,
       "$id": {
-        ".write": "$id.length <= 40",
+        ".write": "auth != null && $id.length <= 40",
         ".validate": "newData.hasChildren(['title','ts'])",
         "title": {
           ".validate": "newData.isString() && newData.val().length <= 150"

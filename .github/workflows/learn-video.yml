@@ -69,6 +69,9 @@ jobs:
         if: steps.q.outputs.go == '1'
         env:
           TEST_YT: ${{ github.event.inputs.yt }}
+          # Firebase admin fiók (GitHub → Settings → Secrets and variables → Actions); ha hiányzik, a tanító névtelenül lép be
+          FB_ADMIN_EMAIL: ${{ secrets.FB_ADMIN_EMAIL }}
+          FB_ADMIN_PASSWORD: ${{ secrets.FB_ADMIN_PASSWORD }}
         run: |
           python tools/learn_synth_test.py   # gyors önellenőrzés videó nélkül: ha a tanító kód elromlott, itt megáll (nem ment rossz lépést)
           if [ -n "$TEST_YT" ]; then python tools/learn_worker.py --yt "$TEST_YT" --dry
