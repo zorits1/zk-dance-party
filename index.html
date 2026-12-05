@@ -3795,7 +3795,7 @@ function initTV(){
     if(o&&o.e&&Math.abs(o.e.length-m.e.length)<=2){const w=Math.min(n0,4),mg=k=>m[k].map((v,i)=>o[k]&&o[k][i]!=null?Math.round((o[k][i]*w+v)/(w+1)):v);M={n:Math.min(n0+1,1000),e:mg('e'),p:mg('p'),cs:mg('cs')}}
     else M={n:1,e:m.e,p:m.p,cs:m.cs};
     lib.put({id:curVid,map:M});if(fbUrl())fbPatch('songs/'+curVid,{map:M}).catch(()=>{});
-    const S=mapSections(M,analysis&&analysis.bpm,analysis&&analysis.t0);if(S)toast(`🎧 Hangtérkép frissítve (${M.n}. lejátszás): ${S.chz.length} refrén, ${S.brk.length} kiállás, ${S.fast.length} gyors és ${S.slow.length} lassú rész – a következő indításkor ebből áll össze a koreográfia.`)}
+    const S=mapSections(M,analysis&&analysis.bpm,analysis&&analysis.t0);if(false)toast(`🎧 Hangtérkép frissítve (${M.n}. lejátszás): ${S.chz.length} refrén, ${S.brk.length} kiállás, ${S.fast.length} gyors és ${S.slow.length} lassú rész – a következő indításkor ebből áll össze a koreográfia.`)}
   function mapSections(M,bpm,t0){if(!M||!M.e||M.e.length<30)return null;const N=M.e.length;
     const sm=(a,k)=>a.map((_,i)=>{let s=0,c=0;for(let j=Math.max(0,i-k);j<=Math.min(N-1,i+k);j++){s+=a[j];c++}return s/c});
     const med=a=>{const q=[...a].sort((x,y)=>x-y);return q[q.length>>1]};
@@ -5555,7 +5555,7 @@ function initTV(){
     if(!r.cd&&!r.sync&&curFree){const si=segIndexAt(ch,tc);let k=si;while(k>=0&&k<ch.segs.length&&ch.segs[k].free)k++;const fe=k<ch.segs.length?ch.segs[k].start:null,left=fe!=null?(fe-tc)/ch.bd:-1,n=Math.ceil(left);cx.save();cx.textAlign='center';cx.textBaseline='middle';
       const fx=SC||W/2,fw=Math.min(W*.4,SPL.sw||W);cx.fillStyle='rgba(5,5,5,.55)';rr(fx-fw/2,H*.62,fw,H*.13,14);cx.fill();cx.fillStyle='#ffd23f';cx.font=`italic 700 ${H*.05}px ${FD}`;cx.fillText('FREESTYLE',fx,H*.665);
       cx.fillStyle='#fff';cx.font=`600 ${H*.024}px Inter,sans-serif`;cx.fillText(left>0&&n<=4?`Mozogj szabadon – a koreográfia ${n} ütem múlva folytatódik`:'Mozogj szabadon a zenére – az energiádért kapsz pontot',fx,H*.72,fw*.95);cx.restore()}
-    if(!r.cd&&hypeS>.05){cx.save();cx.globalAlpha=Math.min(1,hypeS)*(.75+.25*BEATP);cx.textAlign='center';cx.textBaseline='middle';cx.font=`italic 700 ${H*.03}px ${FD}`;
+    if(false&&!r.cd&&hypeS>.05){cx.save();cx.globalAlpha=Math.min(1,hypeS)*(.75+.25*BEATP);   /* 2026-12-05: a „REFRÉN” jelzés nem látszik */cx.textAlign='center';cx.textBaseline='middle';cx.font=`italic 700 ${H*.03}px ${FD}`;
       const bw=H*.2,bx=(SC||W/2)-bw/2,by=r.kind==='song'?H*.115:H*.235;rr(bx,by,bw,H*.045,8);cx.fillStyle='#ff3ea5';cx.fill();cx.fillStyle='#050505';cx.fillText('REFRÉN',SC||W/2,by+H*.0235);cx.restore()}
     if(r.sync&&!r.cd)drawSync(r.sync,now);
     if(r.lineup)drawLineup(r,now);
