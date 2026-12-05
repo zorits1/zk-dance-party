@@ -2635,12 +2635,12 @@ function initTV(){
   function paintLevel(){paintLvSel();document.querySelectorAll('#seg-level button').forEach(b=>b.classList.toggle('on',b.dataset.v===level));$('#lvdesc').textContent=LV[level].desc}
   function curStyle(){const s=lib.get(curVid);return normStyle((s&&s.style)||(analysis&&analysis.style)||'Pop')}
   // koreográfia újraírása – ha még nincs ütemfázis (tapssal áll be indításkor), ideiglenes rácsra
-  function rebuild(st){if(!analysis||!curVid)return choreo;choreo=buildChoreo({vid:curVid,bpm:analysis.bpm||120,t0:analysis.t0??0,duration:vidDur,energy:analysis.energy||2,level,style:st||curStyle(),chz:analysis.chz||((lib.get(curVid)||{}).chz)});
+  function rebuild(st){if(!analysis||!curVid)return choreo;try{applyMap()}catch(e){console.warn('hangtérkép',e)}choreo=buildChoreo({vid:curVid,bpm:analysis.bpm||120,t0:analysis.t0??0,duration:vidDur,energy:analysis.energy||2,level,style:st||curStyle(),chz:analysis.chz||((lib.get(curVid)||{}).chz)});
     try{lockPlan(choreo,st||curStyle())}catch(e){console.warn('terv-zár',e)}return choreo}
   /* ÁLLANDÓ KOREOGRÁFIA (2026-12-05): a dal terve az első összeállításkor elmentődik (lib + Firebase songs/<id>/plans), és onnantól MINDEN lejátszásnál
      ugyanaz marad – nem változik, ha új mozdulat kerül a könyvtárba (korábban a tervező magja a mozdulatkészlet méretétől függött). A kulcs: szint, stílus,
      tempó, első ütem, hossz; ha ezek változnak (pl. újramért ütem), új terv készül. Ha egy mentett mozdulat már nem létezik, friss terv készül. */
-  function planKey(st){return [level,st||'',Math.round((analysis&&analysis.bpm)||0),Math.round(((analysis&&analysis.t0)||0)*50),Math.round(vidDur)].join('_').replace(/[^\w]/g,'_')}
+  function planKey(st){return [level,st||'',Math.round((analysis&&analysis.bpm)||0),Math.round(((analysis&&analysis.t0)||0)*50),Math.round(vidDur),'m'+Math.min(3,(((lib.get(curVid)||{}).map)||{}).n||0)].join('_').replace(/[^\w]/g,'_')}
   function lockPlan(ch,st){if(!ch||ch.custom||ch.torna||!curVid||!analysis||!ch.segs||!ch.segs.length||!(vidDur>0)||analysis.t0==null)return;
     const k=planKey(st),rec=lib.get(curVid)||{},pl=(rec.plans||{})[k],code=STY2[normStyle(st)]||'pop',tag=(LV[level]||LV.halado).tag;
     if(pl&&pl.v===1&&Array.isArray(pl.s)&&pl.s.length){
@@ -2920,7 +2920,7 @@ function initTV(){
       if(JSON.stringify(c||null)!==had&&analysis&&!run){rebuild();if(state==='ready')showReady()}}).catch(()=>{})}   // az adminban összeállított koreográfia ehhez a dalhoz
     const saved=lib.get(curVid);$('#songinfo').innerHTML='Kiválasztva: <b></b>';$('#songinfo b').textContent=saved?saved.title:curVid;$('#b-analyze').disabled=false;sendState();
     if(saved)return useSaved(saved,'saved');
-    if(fbUrl()){try{const g=await fbGet('songs/'+curVid);if(g&&g.bpm&&g.t0!=null)return useSaved({id:curVid,title:g.title,bpm:g.bpm,t0:g.t0,energy:g.energy||2,dur:g.dur,style:g.style,plans:g.plans,chz:Array.isArray(g.chz)?g.chz:null},'global')}catch(e){}}
+    if(fbUrl()){try{const g=await fbGet('songs/'+curVid);if(g&&g.bpm&&g.t0!=null)return useSaved({id:curVid,title:g.title,bpm:g.bpm,t0:g.t0,energy:g.energy||2,dur:g.dur,style:g.style,plans:g.plans,map:g.map,chz:Array.isArray(g.chz)?g.chz:null},'global')}catch(e){}}
     setTimeout(()=>analyze(),300)}
   async function useSaved(s,src){
     if(analyzing)return;analyzing=true;
@@ -2930,9 +2930,10 @@ function initTV(){
       analysis={bpm:s.bpm||0,bpmGuess:!s.bpm,t0:s.t0??null,energy:s.energy||2,p:60/(s.bpm||120),conf:1,src,bpmSrc:s.bpmSrc,chz:(lib.get(curVid)||{}).chz||s.chz};
       {const an=analysis;songMeta(vidTitle).then(m=>m&&m.previews.length?analyzePreview(m.previews,actx):null).then(a=>{if(a&&a.cref&&analysis===an)an.cref=a.cref}).catch(()=>{})}   // refrén-minta a háttérben
       if(!lib.get(curVid))lib.put({id:curVid,title:vidTitle,bpm:s.bpm,t0:s.t0,energy:analysis.energy,dur:vidDur,style:s.style||guessStyle(vidTitle),analyzedAt:Date.now()});
+      if(s.map&&s.map.e&&(s.map.n||0)>((((lib.get(curVid)||{}).map)||{}).n||0))lib.put({id:curVid,map:{n:s.map.n||1,e:[].concat(s.map.e),p:[].concat(s.map.p||[]),cs:[].concat(s.map.cs||[])}});
       if(s.plans&&typeof s.plans==='object')lib.put({id:curVid,plans:Object.assign({},s.plans,(lib.get(curVid)||{}).plans||{})});
       rebuild();
-      anStep('Kész!',100);showReady();sendLib();
+      anStep('Kész!',100);showReady();sendLib();mapSync();
       if(analysis.t0==null&&conn&&conn.open&&caps.mic){autoMic=true;toast('Az ütemet a telefon mikrofonjával mérem – nem kell tapsolni.')}
     }catch(e){toast(e.message||String(e));setState('lobby')}finally{analyzing=false;if(autoMic){autoMic=false;setTimeout(()=>analyzeMic(true),700)}}}
   function ytErr(c){const m={2:'Hibás videóazonosító.',5:'A videó nem játszható le ebben a böngészőben.',100:'A videó nem található vagy privát.',101:'A feltöltő letiltotta a beágyazást – próbáld egy másik feltöltéssel (pl. lyric video).',150:'A feltöltő letiltotta a beágyazást – próbáld egy másik feltöltéssel (pl. lyric video).'};
@@ -3407,7 +3408,7 @@ function initTV(){
     // valódi kattintásnál (gesztus) „megnyitjuk” a lejátszót, hogy a visszaszámlálás után biztosan legyen hang
     if(ev&&ev.isTrusted)player.playVideo();else player.pauseVideo();
     if(rateReq)closeRate();
-    run={kind:'song',ch:choreo,ji:0,cd:performance.now()+3200,lastCd:4,end:vidDur-.3,clock:()=>vclock.now()+calibMs/1000,prime:!!(ev&&ev.isTrusted),from};
+    run={kind:'song',ch:choreo,brks:(analysis&&analysis.mapSec?analysis.mapSec.brk.map(b=>[b[0],b[1]]):[]),ji:0,cd:performance.now()+3200,lastCd:4,end:vidDur-.3,clock:()=>vclock.now()+calibMs/1000,prime:!!(ev&&ev.isTrusted),from};
     if(from){run.ji=choreo.judges.findIndex(j=>j.t>=from);if(run.ji<0)run.ji=choreo.judges.length;run.cd=performance.now()+2200;run.lastCd=3;if(lockN)run.locked=lockN}
     else if(conn&&conn.open&&caps.cam&&!qs.has('nolineup'))run.lineup={t0:performance.now(),n:0,seenN:0,hf:0,hist:[]};   // beállás: hányan táncoltok? – pacsi / taps indítja a zenét
     else if(conn&&conn.open&&caps.cam&&!SKINS[0]&&!SKINS[1]&&!photoTried){photoTried=true;run.cd=performance.now()+5600;run.snapping=true;requestPhoto(4200)}   // első indításkor fotó a karikatúrához
@@ -3513,10 +3514,52 @@ function initTV(){
     const ct=r.ct||(r.ct={S:[],E:[],state:null,lab:{},refs:[],man:[]});ct.state='c';ct.lab[si]='c';ct.man.push(tc);ct.manual=si;
     const s=ch.segs[si],fr=(r.aud||[]).filter(f=>f.t>=s.start-2*s.bd&&f.t<tc);if(fr.length>=6)ct.refs.push(cbin(fr,s.start-2*s.bd,.5,Math.ceil((tc-s.start+2*s.bd)/.5)));
     const nx=ch.segs[si+1];if(nx&&nx.sec!=='chorus')chorusSet(r,ch,si+1,'chorus',tc);toast('🎤 Refrén megjelölve – a következő nyolcastól a refrén-koreográfia jön, és megjegyzem.');sendState()}
+  /* ===== HANGTÉRKÉP (2026-12-05) =====
+     A telefon mikrofonja minden lejátszás közben ~4×/mp küldi a hang energiáját, ütős (percussive) részét és 12 hangmagasság-sávját (run.aud).
+     Ebből másodpercenkénti térkép készül: e = hangerő/energia, p = ütem-sűrűség, cs = ismétlődés (a refrén többször ugyanúgy szól: kroma-önhasonlóság).
+     A térkép minden lejátszással összeolvad az eddigivel (lib + Firebase songs/<id>/map), így a dal szerkezete egyre pontosabb – és mindenkié közös.
+     Szakaszok (mapSections): refrén, kiállás (szinte csend), gyors és lassú rész. A YouTube hangját nem töltjük le. */
+  function mapBuild(aud,dur){const N=Math.ceil(dur);if(!(N>=30)||!aud||aud.length<60)return null;
+    const E=new Array(N).fill(0),P=new Array(N).fill(0),K=new Array(N).fill(0),C=Array.from({length:N},()=>new Float32Array(12));
+    for(const f of aud){const i=Math.floor(f.t);if(i<0||i>=N||!(f.r>=0)||!f.c)continue;E[i]+=f.r;P[i]+=f.p||0;K[i]++;for(let j=0;j<12;j++)C[i][j]+=f.c[j]}
+    let have=0;for(let i=0;i<N;i++)if(K[i]>=2)have++;if(have<N*.6)return null;
+    const fill=a=>{let last=NaN;for(let i=0;i<N;i++){if(isFinite(a[i]))last=a[i];else if(isFinite(last))a[i]=last}last=NaN;for(let i=N-1;i>=0;i--){if(isFinite(a[i]))last=a[i];else a[i]=isFinite(last)?last:0}return a};
+    const e=[],p=[];for(let i=0;i<N;i++){if(K[i]>=2){e.push(E[i]/K[i]);p.push(P[i]/K[i]);for(let j=0;j<12;j++)C[i][j]/=K[i]}else{e.push(NaN);p.push(NaN)}}
+    fill(e);fill(p);
+    const norm=a=>{const s=[...a].sort((x,y)=>x-y),q=s[Math.floor(s.length*.9)]||0;return q>1e-9?a.map(v=>Math.max(0,Math.min(150,Math.round(100*v/q)))):a.map(()=>0)};
+    // ismétlődés: 8 mp-es ablakok (2 mp-es lépés) kroma-vektorai közti koszinusz-hasonlóság; ablakonként a 3 legjobb TÁVOLI (≥8 mp) egyezés átlaga
+    const W=8,H=2,vec=[],st=[];for(let a=0;a+W<=N;a+=H){const v=new Float32Array(12);for(let i=a;i<a+W;i++)for(let j=0;j<12;j++)v[j]+=C[i][j];let nn=0;for(let j=0;j<12;j++)nn+=v[j]*v[j];nn=Math.sqrt(nn)||1;for(let j=0;j<12;j++)v[j]/=nn;vec.push(v);st.push(a)}
+    const rep=vec.map((v,i)=>{const sims=[];for(let k=0;k<vec.length;k++){if(Math.abs(st[k]-st[i])<W)continue;let d=0;for(let j=0;j<12;j++)d+=v[j]*vec[k][j];sims.push(d)}sims.sort((x,y)=>y-x);const t=sims.slice(0,3);return t.length?t.reduce((x,y)=>x+y,0)/t.length:0});
+    const cs=new Array(N).fill(0),cn=new Array(N).fill(0);rep.forEach((r,i)=>{for(let b=st[i];b<st[i]+W&&b<N;b++){cs[b]+=r;cn[b]++}});
+    const cv=cs.map((v,i)=>cn[i]?v/cn[i]:0),lo=Math.min(...cv),hi=Math.max(...cv);
+    return{e:norm(e),p:norm(p),cs:cv.map(v=>hi>lo?Math.round(100*(v-lo)/(hi-lo)):0)}}
+  function mapSave(r){if(!r||r.kind!=='song'||!curVid||!(vidDur>=30))return;const m=mapBuild(r.aud,vidDur);if(!m)return;
+    const rec=lib.get(curVid)||{},o=rec.map,n0=(o&&o.n)||0;let M;
+    if(o&&o.e&&Math.abs(o.e.length-m.e.length)<=2){const w=Math.min(n0,4),mg=k=>m[k].map((v,i)=>o[k]&&o[k][i]!=null?Math.round((o[k][i]*w+v)/(w+1)):v);M={n:Math.min(n0+1,1000),e:mg('e'),p:mg('p'),cs:mg('cs')}}
+    else M={n:1,e:m.e,p:m.p,cs:m.cs};
+    lib.put({id:curVid,map:M});if(fbUrl())fbPatch('songs/'+curVid,{map:M}).catch(()=>{});
+    const S=mapSections(M,analysis&&analysis.bpm,analysis&&analysis.t0);if(S)toast(`🎧 Hangtérkép frissítve (${M.n}. lejátszás): ${S.chz.length} refrén, ${S.brk.length} kiállás, ${S.fast.length} gyors és ${S.slow.length} lassú rész – a következő indításkor ebből áll össze a koreográfia.`)}
+  function mapSections(M,bpm,t0){if(!M||!M.e||M.e.length<30)return null;const N=M.e.length;
+    const sm=(a,k)=>a.map((_,i)=>{let s=0,c=0;for(let j=Math.max(0,i-k);j<=Math.min(N-1,i+k);j++){s+=a[j];c++}return s/c});
+    const med=a=>{const q=[...a].sort((x,y)=>x-y);return q[q.length>>1]};
+    const eS=sm(M.e,1),pS=sm(M.p||M.e,2),cS=sm(M.cs||M.e.map(()=>0),1),mE=med(eS)||1;
+    const runs=(f,minLen,gap)=>{const o=[];let a=-1;for(let i=0;i<=N;i++){const on=i<N&&f(i);if(on&&a<0)a=i;else if(!on&&a>=0){o.push([a,i]);a=-1}}
+      const m=[];for(const r of o){const l=m[m.length-1];if(l&&r[0]-l[1]<=gap)l[1]=r[1];else m.push(r.slice())}return m.filter(r=>r[1]-r[0]>=minLen)};
+    const brk=runs(i=>eS[i]<.3*mE&&i>Math.max(12,N*.15)&&i<N-6,2,1);
+    const z=a=>{const m=a.reduce((x,y)=>x+y,0)/N,sd=Math.sqrt(a.reduce((x,y)=>x+(y-m)*(y-m),0)/N)||1;return a.map(v=>(v-m)/sd)};
+    const ze=z(eS),zc=z(cS),sc=ze.map((v,i)=>.6*v+.4*zc[i]);
+    let chz=runs(i=>sc[i]>.35,9,3).filter(r=>!brk.some(b=>b[0]<=r[0]&&b[1]>=r[1]));
+    if(bpm>0&&t0!=null){const q=8*60/bpm;chz=chz.map(([a,b])=>[+(t0+Math.round((a-t0)/q)*q).toFixed(2),+(t0+Math.max(1,Math.round((b-t0)/q))*q).toFixed(2)]).map(r=>[r[0],Math.min(r[1],+N.toFixed(2))]).filter(r=>r[1]-r[0]>=q*.9&&r[0]>=0)}
+    const dn=eS.map((v,i)=>(v+pS[i])/2),mD=med(dn)||1;
+    const inB=i=>brk.some(b=>i>=b[0]&&i<b[1]);
+    return{chz,brk,fast:runs(i=>dn[i]>1.2*mD&&!inB(i),8,2),slow:runs(i=>dn[i]<.75*mD&&!inB(i)&&i>6,8,2)}}
+  function applyMap(){if(!analysis||!curVid)return;const M=(lib.get(curVid)||{}).map;if(!M)return;const S=mapSections(M,analysis.bpm,analysis.t0);if(!S)return;analysis.mapSec=S;
+    if(S.chz.length&&((M.n||0)>=2||!(analysis.chz&&analysis.chz.length)))analysis.chz=S.chz}
+  function mapSync(){const id=curVid;if(!id||!fbUrl())return;fbGet('songs/'+id+'/map').then(g=>{if(id!==curVid||!g||!g.e)return;const l=(lib.get(id)||{}).map;if((g.n||0)>((l&&l.n)||0)){lib.put({id,map:{n:g.n||1,e:[].concat(g.e),p:[].concat(g.p||[]),cs:[].concat(g.cs||[])}});if(!run&&analysis){rebuild();if(state==='ready')showReady()}}}).catch(()=>{})}
   function chorusSave(r){const ct=r&&r.ct,ch=r&&r.ch;if(!ct||!ch||!curVid)return;const ev=Object.keys(ct.lab).length;if(!ct.man.length&&ev<ch.segs.length*.45)return;
     const iv=[];ch.segs.forEach((q,i)=>{if(ct.lab[i]!=='c')return;const a=+q.start.toFixed(2),b=+(q.start+q.m.len*q.bd).toFixed(2),l=iv[iv.length-1];if(l&&Math.abs(l[1]-a)<.05)l[1]=b;else iv.push([a,b])});
     if(!iv.length)return;lib.put({id:curVid,chz:iv});if(analysis)analysis.chz=iv;if(fbUrl())fbPatch('songs/'+curVid,{chz:iv}).catch(()=>{})}
-  function finishRun(){const was=run;if(!was)return;run=null;try{if(was.kind==='song')askRating(was,false)}catch(e){console.warn('értékelés',e)}try{if(was.kind==='song')chorusSave(was)}catch(e){console.warn('refrén',e)}
+  function finishRun(){const was=run;if(!was)return;run=null;try{if(was.kind==='song')askRating(was,false)}catch(e){console.warn('értékelés',e)}try{if(was.kind==='song')chorusSave(was)}catch(e){console.warn('refrén',e)}try{if(was.kind==='song')mapSave(was)}catch(e){console.warn('hangtérkép-mentés',e)}
     if(was.kind==='learn'){finishLearn(was);return}try{if(was.kind==='song'){player.pauseVideo();recordPlay()}}catch(e){}
     if(was.kind==='practice'&&was.review){startReview();return}
     if(was.kind==='practice'){showReady();toast('Gyakorlás kész – jöhet a dal!');return}showResults(was.kind)}
