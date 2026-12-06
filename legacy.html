@@ -16690,78 +16690,114 @@ Ez nem vonható vissza.`)) return;
     cx.restore();
   }
   function duoGeo() {
-    const cw = W2 * 0.115, cy = H * 0.25, hc = Math.min(H * 0.15, cw * 0.9), hn = Math.min(H * 0.095, cw * 0.62), cb = cy + hc + H * 0.03 + hn, bw = Math.max(SPL.vw, W2 * 0.19), by = Math.max(SPL.vy + SPL.vh, cb) + H * 0.085, bh = Math.max(H * 0.12, Math.min(H * 0.24, H * 0.9 - by));
+    const cw = W2 * 0.115, cy = H * 0.25, hc = Math.min(H * 0.15, cw * 0.9), hn = Math.min(H * 0.095, cw * 0.62), cb = cy + hc + H * 0.03 + hn, bw = Math.max(W2 * 0.15, SPL.vw * 0.62), by = Math.max(SPL.vy + SPL.vh, cb) + H * 0.1, bh = Math.max(H * 0.1, Math.min(H * 0.14, H * 0.9 - by));
     return { cw, cy, hc, hn, bw, by, bh };
   }
   function drawDuoHUD(pl, side, now) {
-    const G = duoGeo(), R = side === "R", w = G.bw, x = R ? W2 * 0.985 - w : SPL.vx, by = G.by, bh = G.bh, col = PCOL[pl.i], act = now - pl.lastSeen < 3e3, mx = x + w / 2, my = by + bh / 2, sc = 1 + (act ? 0.012 * BEATP : 0);
+    const G = duoGeo(), R = side === "R", w = G.bw, x = R ? W2 * 0.985 - w : SPL.vx, by = G.by, bh = G.bh, col = PCOL[pl.i], act = now - pl.lastSeen < 3e3, mx = x + w / 2, my = by + bh / 2;
+    if (pl.hudS == null || pl.score < pl.hudS) {
+      pl.hudS = pl.score;
+      pl.hudD = pl.score;
+      pl.hudG = null;
+    }
+    if (pl.score > pl.hudS) {
+      pl.hudG = { v: pl.score - pl.hudS, t: now };
+      pl.hudS = pl.score;
+    }
+    const dt = Math.min(0.1, (now - (pl.hudT || now)) / 1e3);
+    pl.hudT = now;
+    pl.hudD += (pl.hudS - pl.hudD) * Math.min(1, dt * 7);
+    if (pl.hudS - pl.hudD < 0.5) pl.hudD = pl.hudS;
+    const gk = pl.hudG ? (now - pl.hudG.t) / 1500 : 9, pulse = gk < 1 ? Math.max(0, 1 - gk * 3.2) : 0, sc = 1 + 0.045 * pulse;
     cx.save();
-    const nm = plName(pl.i) || pl.i + 1 + ". játékos";
+    const nm = plName(pl.i) || pl.i + 1 + ". játékos", nf = H * 0.056;
+    cx.textAlign = "center";
     cx.textBaseline = "alphabetic";
-    cx.textAlign = R ? "right" : "left";
-    cx.font = `400 ${H * 0.058}px ${FG}`;
+    cx.font = `400 ${nf}px ${FG}`;
     cx.lineJoin = "round";
-    cx.lineWidth = H * 0.012;
+    const ny = by - H * 0.026;
+    cx.lineWidth = nf * 0.34;
     cx.strokeStyle = "#050505";
-    const nx = R ? x + w - H * 4e-3 : x + H * 4e-3, ny = by - H * 0.014;
-    cx.strokeText(nm, nx, ny, w);
+    cx.strokeText(nm, mx, ny, w * 1.1);
+    cx.lineWidth = nf * 0.12;
+    cx.strokeStyle = "rgba(255,255,255,.85)";
+    cx.strokeText(nm, mx, ny, w * 1.1);
     cx.shadowColor = col;
-    cx.shadowBlur = H * 0.02;
+    cx.shadowBlur = H * 0.022;
     cx.fillStyle = col;
-    cx.fillText(nm, nx, ny, w);
+    cx.fillText(nm, mx, ny, w * 1.1);
     cx.shadowBlur = 0;
     cx.translate(mx, my);
     cx.scale(sc, sc);
     cx.translate(-mx, -my);
-    rr(x, by, w, bh, 12);
-    cx.fillStyle = "rgba(5,5,12,.8)";
+    rr(x, by, w, bh, 10);
+    cx.fillStyle = "rgba(5,5,12,.78)";
     cx.fill();
-    neonRect(x, by, w, bh, 12, act ? col : "rgba(255,255,255,.25)", 2, act ? 0.1 + 0.14 * BEATP : 0);
-    const sw = w * 0.42, sxx = R ? x + w - sw : x, sTxt = pl.score.toLocaleString(window.ZK_LANG === "en" ? "en-GB" : "hu-HU");
-    cx.textAlign = "center";
+    neonRect(x, by, w, bh, 10, act ? col : "rgba(255,255,255,.25)", 2, act ? 0.06 + 0.3 * pulse : 0);
+    const pw = w * 0.4;
+    cx.save();
+    rr(x + 2, by + 2, w - 4, bh - 4, 8);
+    cx.clip();
+    if (act && pl.kp) {
+      cx.globalAlpha = 0.28;
+      drawPuppetKP(null, pl.kp, pl.a, x + w * 0.04, by + bh * 0.08, pw, bh * 0.86, col, true);
+      cx.globalAlpha = 1;
+    } else {
+      cx.fillStyle = "rgba(255,255,255,.35)";
+      cx.font = `600 ${bh * 0.13}px Inter,sans-serif`;
+      cx.textAlign = "center";
+      cx.textBaseline = "middle";
+      cx.fillText("nem látlak", x + w * 0.04 + pw / 2, my, pw);
+    }
+    if (gk < 1) {
+      cx.globalAlpha = gk < 0.7 ? 1 : 1 - (gk - 0.7) / 0.3;
+      const gf = bh * 0.3;
+      cx.textAlign = "left";
+      cx.textBaseline = "top";
+      cx.font = `italic 800 ${gf}px ${FD}`;
+      cx.lineWidth = gf * 0.16;
+      cx.strokeStyle = "#050505";
+      const gy0 = by + bh * 0.08 - gk * bh * 0.06, gt = "+" + pl.hudG.v;
+      cx.strokeText(gt, x + w * 0.05, gy0);
+      cx.fillStyle = "#3dff9a";
+      cx.fillText(gt, x + w * 0.05, gy0);
+      cx.globalAlpha = 1;
+    }
+    cx.restore();
+    const sw = w * 0.55, sxx = x + w - sw, sTxt = Math.round(pl.hudD).toLocaleString(window.ZK_LANG === "en" ? "en-GB" : "hu-HU");
+    cx.textAlign = "right";
     cx.textBaseline = "middle";
-    let fs = Math.min(bh * 0.34, H * 0.075);
+    let fs = Math.min(bh * 0.5, H * 0.07);
     cx.font = `italic 800 ${fs}px ${FD}`;
     const tw = cx.measureText(sTxt).width;
-    if (tw > sw * 0.86) {
-      fs *= sw * 0.86 / tw;
+    if (tw > sw * 0.9) {
+      fs *= sw * 0.9 / tw;
       cx.font = `italic 800 ${fs}px ${FD}`;
     }
-    const gy = cx.createLinearGradient(0, my - fs * 0.5, 0, my + fs * 0.5);
+    const tx = x + w - w * 0.06, ty = my - bh * 0.05, gy = cx.createLinearGradient(0, ty - fs * 0.5, 0, ty + fs * 0.5);
     gy.addColorStop(0, "#fff3b0");
     gy.addColorStop(0.45, "#ffd23f");
     gy.addColorStop(1, "#ff8a1f");
     cx.lineWidth = fs * 0.12;
     cx.strokeStyle = "#1a0a00";
-    cx.strokeText(sTxt, sxx + sw / 2, my, sw * 0.9);
-    cx.shadowColor = "rgba(255,170,40,.65)";
-    cx.shadowBlur = H * 0.018;
+    cx.strokeText(sTxt, tx, ty);
+    cx.shadowColor = "rgba(255,170,40,.6)";
+    cx.shadowBlur = H * 0.012 * (1 + pulse);
     cx.fillStyle = gy;
-    cx.fillText(sTxt, sxx + sw / 2, my, sw * 0.9);
+    cx.fillText(sTxt, tx, ty);
     cx.shadowBlur = 0;
-    cx.font = `700 ${H * 0.016}px Inter,sans-serif`;
-    cx.fillStyle = "rgba(255,210,63,.75)";
-    cx.fillText("PONT", sxx + sw / 2, my + fs * 0.62, sw * 0.9);
-    const px = R ? x + H * 0.01 : x + sw, pw = w - sw - H * 0.01, py = by + bh * 0.05, ph = bh * 0.9;
-    cx.save();
-    rr(x + 2, by + 2, w - 4, bh - 4, 10);
-    cx.clip();
-    if (act && pl.kp) drawPuppetKP(null, pl.kp, pl.a, px + pw * 0.08, py, pw * 0.84, ph, col, true);
-    else {
-      cx.fillStyle = "rgba(255,255,255,.45)";
-      cx.font = `600 ${bh * 0.1}px Inter,sans-serif`;
-      cx.fillText("nem látlak", px + pw / 2, my, pw * 0.9);
-    }
-    cx.restore();
+    cx.font = `700 ${H * 0.014}px Inter,sans-serif`;
+    cx.fillStyle = "rgba(255,210,63,.7)";
+    cx.fillText("PONT", tx, ty + fs * 0.6);
     cx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (pl.combo > 1) {
       cx.textAlign = R ? "right" : "left";
       cx.textBaseline = "top";
       cx.fillStyle = "#ffd23f";
-      cx.font = `italic 700 ${H * 0.026}px ${FD}`;
+      cx.font = `italic 700 ${H * 0.024}px ${FD}`;
       cx.fillText("×" + pl.combo + " KOMBÓ", R ? x + w : x, by + bh + H * 8e-3);
     }
-    if (pl.rh && now - pl.rh.t < 2600 && act) drawRhythmTag(pl, now, mx, Math.min(by + bh + H * 0.05, H * 0.965), w, H * 0.034);
+    if (pl.rh && now - pl.rh.t < 2600 && act) drawRhythmTag(pl, now, mx, Math.min(by + bh + H * 0.05, H * 0.965), w, H * 0.032);
     cx.restore();
   }
   function drawPlayerHUD(pl, side, now) {

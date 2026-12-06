@@ -679,3 +679,8 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 
 ### 2026-12-06 (7) – Kész-képernyő: Játékosok
 - A „Táncosok” helyén „Játékosok”: csak a két játékos, keret nélkül – név (graffitis betű, a játékos színében) és annak a 3D táncosnak az arca, aki a parketten képviseli. A 2. játékos akkor jelenik meg, ha a telefonon kiválasztották. Háttértáncos és profilfotós figura itt nem látszik.
+
+### 2026-12-06 (8) – Két játékos doboza, finomítva
+- Kisebb doboz; a dal pontszáma jobb oldalt arany színnel, pontszerzéskor felpörög az új összegig.
+- Pontszerzéskor bal felül zöld „+N” (1,5 mp alatt eltűnik, új pontnál azonnal cserélődik), és a doboz csak ekkor villan (nem az ütemre).
+- A név középre igazítva a doboz fölött, erősebb körvonallal; a kamera-sziluett halvány.
