@@ -3178,14 +3178,14 @@ function initTV(){
      az első kattintás / OK gomb után szól; csak a váró képernyőn megy, dal közben szünetel. */
   /* Nyitóoldali bemutató zenével: hanggal próbál indulni (ha a böngésző engedi), a gombbal bármikor ki/bekapcsolható
      (a választás megmarad); csak a látható váró képernyőn szól – más lapra váltáskor, bezáráskor, dal közben leáll. */
-  {const pv=()=>document.getElementById('promo'),btn=()=>document.getElementById('promo-snd');let off=false,tried=false,want=false;try{off=localStorage.getItem('zk_promo_mute')==='1'}catch(e){}
+  {const pv=()=>document.getElementById('promo'),btn=()=>document.getElementById('promo-snd');let off=false,tried=false,want=false;try{localStorage.removeItem('zk_promo_mute')}catch(e){}   /* 2026-12-06: a némítás csak az adott oldalbetöltésre szól – új megnyitáskor mindig hanggal indul (a régi, eltárolt némítás törlődik) */
     const lobbyOn=()=>{const l=document.getElementById('p-lobby');return !!(l&&l.classList.contains('on')&&!l.classList.contains('paired')&&!run&&!document.hidden)};
     const draw=()=>{const b=btn(),v=pv();if(!b||!v)return;const on=!v.muted&&!v.paused;b.querySelector('svg').innerHTML=on?'<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>':'<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m22 9-6 6M16 9l6 6"/>';b.querySelector('span').textContent=on?'Hang kikapcsolása':'Hang bekapcsolása';b.title=on?'Hang kikapcsolása':'Hang bekapcsolása'};
     const loud=()=>{const v=pv();if(!v)return;v.muted=false;v.volume=.8;const pr=v.play();if(pr&&pr.then)pr.then(draw).catch(()=>{v.muted=true;v.play().catch(()=>{});draw()});draw()};
     const quiet=()=>{const v=pv();if(v){v.muted=true}draw()};
     addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('#promo-snd'))return;if(!off&&lobbyOn()&&pv()&&pv().muted)loud()},true);
     addEventListener('keydown',()=>{if(!off&&lobbyOn()&&pv()&&pv().muted)loud()},true);
-    setTimeout(()=>{const b=btn();if(b)b.onclick=e=>{e.stopPropagation();ZS.ev('promo_hang');const v=pv();if(!v)return;if(!v.getAttribute('src')){v.src=v.getAttribute(matchMedia('(max-width:760px), (max-height:500px)').matches?'data-msrc':'data-src');v.preload='auto'}if(!v.muted&&!v.paused){off=true;quiet()}else{off=false;loud()}try{localStorage.setItem('zk_promo_mute',off?'1':'0')}catch(_){}}},0);
+    setTimeout(()=>{const b=btn();if(b)b.onclick=e=>{e.stopPropagation();ZS.ev('promo_hang');const v=pv();if(!v)return;if(!v.getAttribute('src')){v.src=v.getAttribute(matchMedia('(max-width:760px), (max-height:500px)').matches?'data-msrc':'data-src');v.preload='auto'}if(!v.muted&&!v.paused){off=true;quiet()}else{off=false;loud()}}},0);
     const stop=()=>{const v=pv();if(v){v.muted=true;v.pause()}};
     document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});addEventListener('pagehide',stop);addEventListener('blur',()=>{});
     setInterval(()=>{const v=pv();if(!v)return;if(lobbyOn()){if(!tried){tried=true;if(!off)loud();else{v.muted=true;v.play().catch(()=>{})}}else if(v.paused)v.play().catch(()=>{})}else if(!v.paused||!v.muted)stop();draw()},400)}
