@@ -13076,6 +13076,12 @@ Ez nem vonható vissza.`)) return;
     }
   }
   const rhythmPct = (p) => p.rhN >= 6 ? Math.round(100 * p.rhOk / p.rhN) : null;
+  const eRate = (E, tol) => E < 14 * tol ? 0 : E < 23 * tol ? 1 : E < 35 * tol ? 2 : 3, eLog = (pl, E) => {
+    if (Number.isFinite(E)) {
+      (pl.eAll = pl.eAll || []).push(Math.round(E * 10) / 10);
+      if (pl.eAll.length > 600) pl.eAll.shift();
+    }
+  };
   function judge(j) {
     const now = performance.now(), tol = LV[level].tol, ch = run && run.ch;
     if (!ch) return;
@@ -13096,7 +13102,8 @@ Ez nem vonható vissza.`)) return;
         const b = scoreBeat(ch, j, pl.samples);
         if (!b) continue;
         b0 = b;
-        r = b.E < 13 * tol ? 0 : b.E < 21 * tol ? 1 : b.E < 31 * tol ? 2 : 3;
+        r = eRate(b.E, tol);
+        eLog(pl, b.E);
       }
       judgeApply(pl, j, ch, r, b0 ? b0.L : null, now);
     }
@@ -13246,7 +13253,8 @@ Ez nem vonható vissza.`)) return;
         }
         const a = pl.pres.splice(k, 1)[0];
         if (a[3] == null) return false;
-        const rr2 = a[2] === 1 ? freeRate(a[3], tol) : a[3] < 13 * tol ? 0 : a[3] < 21 * tol ? 1 : a[3] < 31 * tol ? 2 : 3;
+        const rr2 = a[2] === 1 ? freeRate(a[3], tol) : eRate(a[3], tol);
+        if (a[2] !== 1) eLog(pl, a[3]);
         judgeApply(pl, q.j, q.ch, rr2, a[2] === 1 ? null : a[4], now);
         return false;
       });
@@ -13290,7 +13298,12 @@ Ez nem vonható vissza.`)) return;
       const title = pct >= 90 ? "Táncparkett-legenda" : pct >= 75 ? "Diszkógömb-sztár" : pct >= 55 ? "Buli-motor" : pct >= 35 ? "Lelkes bemelegítő" : "A lelkesedés a lényeg!";
       const d = document.createElement("div");
       d.className = "rcard";
-      d.innerHTML = `<div class="disp" style="color:${PCOL[p.i]};font-size:1.3em">${p.i + 1}. játékos</div><div class="big" style="font-size:2.6em">${p.score}</div><div class="stars">${"★".repeat(stars)}${"☆".repeat(5 - stars)}</div><div>${title}</div><small class="mut" data-p="${p.i}">${pct}% pontosság · ${p.cnt[0]} perfect · legjobb kombó ${p.best}${rhythmPct(p) != null ? ` · ritmus ${rhythmPct(p)}%` : ""}</small>${rhythmTip(p)}`;
+      d.innerHTML = `<div class="disp" style="color:${PCOL[p.i]};font-size:1.3em">${p.i + 1}. játékos</div><div class="big" style="font-size:2.6em">${p.score}</div><div class="stars">${"★".repeat(stars)}${"☆".repeat(5 - stars)}</div><div>${title}</div><small class="mut" data-p="${p.i}">${pct}% pontosság · ${p.cnt[0]} perfect · legjobb kombó ${p.best}${rhythmPct(p) != null ? ` · ritmus ${rhythmPct(p)}%` : ""}</small>${(() => {
+        const e = (p.eAll || []).slice().sort((x, y) => x - y);
+        if (e.length < 5) return "";
+        const q = (f) => e[Math.min(e.length - 1, Math.floor(f * e.length))];
+        return `<div class="adm mut" style="font-size:.7em;margin-top:4px">E (hiba, fok): n=${e.length} · p10 ${q(0.1)} · p25 ${q(0.25)} · medián ${q(0.5)} · p75 ${q(0.75)} · p90 ${q(0.9)}</div>`;
+      })()}${rhythmTip(p)}`;
       if (curVid2) {
         const lk = `${location.origin}${location.pathname}?ch=${curVid2}&cs=${p.score}&cn=${encodeURIComponent(p.i + 1 + ". játékos")}`;
         const cb = document.createElement("button");
@@ -16300,24 +16313,9 @@ Ez nem vonható vissza.`)) return;
       return;
     }
     const R = RATE[bigPop.r];
-    cx.save();
-    cx.globalAlpha = k < 0.65 ? 1 : 1 - (k - 0.65) / 0.35;
-    cx.textAlign = "center";
-    cx.textBaseline = "middle";
-    const fr = curFree && !FREE_OLD && run && !run.cd, fw = Math.min(W2 * 0.4, SPL.sw || W2), sc = (k < 0.12 ? 1.6 - k * 5 : 1) * (fr ? 0.62 : 1);
-    if (fr) cx.translate((SC || W2 / 2) + fw * 0.27, figBase() + H * 0.035 - k * H * 0.02);
-    else cx.translate(SC || W2 * 0.48, H * 0.86 - k * H * 0.035);
-    cx.scale(sc, sc);
-    cx.transform(1, 0, -0.12, 1, 0, 0);
-    const t = R.t + (bigPop.r === 0 ? "!" : "");
-    cx.font = `italic 700 ${H * 0.1}px ${FD}`;
-    cx.lineJoin = "round";
-    cx.lineWidth = H * 0.014;
-    cx.strokeStyle = "#050505";
-    cx.strokeText(t, 0, 0);
-    cx.fillStyle = R.c;
-    cx.fillText(t, 0, 0);
-    cx.restore();
+    const fr = curFree && !FREE_OLD && run && !run.cd, fw = Math.min(W2 * 0.4, SPL.sw || W2), t = R.t + (bigPop.r === 0 ? "!" : "");
+    const x = fr ? (SC || W2 / 2) + fw * 0.27 : SC || W2 * 0.48, y = fr ? figBase() + H * 0.035 - k * H * 0.02 : H * 0.86 - k * H * 0.035;
+    drawTag(t, x, y, H * 0.1 * (fr ? 0.62 : 1), R.c, W2 * 0.5, { k, rot: -0.05, sh: "#050505", a: k < 0.65 ? 1 : 1 - (k - 0.65) / 0.35 });
   }
   function drawPictos(ch, tc) {
     const L = pictoList(ch);
@@ -19792,17 +19790,6 @@ Ez nem vonható vissza.`)) return;
     drawHUD(r, tc, now);
     drawBigPop(now);
     drawX2(now);
-    if (!r.cd && !r.lineup && vidTitle) {
-      cx.save();
-      cx.textAlign = "center";
-      cx.textBaseline = "middle";
-      cx.shadowColor = "rgba(0,0,0,.85)";
-      cx.shadowBlur = H * 0.012;
-      cx.fillStyle = "rgba(255,255,255,.88)";
-      cx.font = `700 ${H * 0.026}px Inter,sans-serif`;
-      cx.fillText(prettyTitle(vidTitle), SC || W2 / 2, Math.max(H * 0.03, (SPL.sy || 0) + H * 0.025), Math.min(W2 * 0.5, (SPL.sw || W2) * 0.95));
-      cx.restore();
-    }
     if (!r.cd && !r.sync && curFree) {
       const si = segIndexAt(ch, tc);
       let k = si;
@@ -20093,8 +20080,16 @@ function initPhone() {
   const STATE_HU = { splash: "kezdőképernyő", lobby: "dalválasztás", analyzing: "elemzés…", ready: "kész az indulásra", song: "tánc közben", practice: "gyakorlás", demo: "demó", results: "eredmények", top: "toplista", learn: "tanuló mód" };
   let tvInfo = {}, queueN = 0;
   const cmd = (c, v) => psend({ t: "cmd", c, v });
+  let rateHide = null;
   function renderNow() {
     const i = tvInfo, st = tvS, on = !!(pconn && pconn.open);
+    {
+      const nc = $("#nowcard"), tab = $("#tab-songs"), top = on && st && st !== "lobby" && st !== "splash";
+      if (nc && tab && tab.parentNode === nc.parentNode) {
+        if (top && nc.nextElementSibling !== tab) tab.parentNode.insertBefore(nc, tab);
+        else if (!top && tab.nextElementSibling !== nc) tab.after(nc);
+      }
+    }
     $("#tvstate").textContent = on ? "TV · " + (STATE_HU[st] || st || "–") : "Nincs kapcsolat a TV-vel";
     const title = st === "analyzing" && i.an ? i.an.title : i.title;
     $("#now-title").textContent = !on ? "Csatlakozz a TV-hez" : st === "splash" ? "A TV-n nyomd meg a Belépés gombot" : st === "lobby" && !i.vid ? "Válassz dalt" : title || "Válassz dalt";
@@ -20133,7 +20128,7 @@ function initPhone() {
       } else mh.textContent = "A TV-n nincs hang (a böngésző tiltja) – egy kattintás vagy OK a TV-n bekapcsolja. Végleg: indítsd a TV-t a „Cut The Rug TV” parancsikonnal.";
     }
     {
-      const B = $("#now-rate"), q = on && i.rate;
+      const B = $("#now-rate"), q = on && i.rate && i.rate.id !== rateHide ? i.rate : null;
       B.hidden = !q;
       B.innerHTML = "";
       if (q) {
@@ -20147,7 +20142,12 @@ function initPhone() {
         const sr = el("div", "stars2");
         for (let k = 1; k <= 5; k++) {
           const b = el("button", k <= st2 ? "on" : "", "★");
-          b.onclick = () => send({ stars: k });
+          b.onclick = () => {
+            if (k >= 4) rateHide = q.id;
+            else q.stars = k;
+            renderNow();
+            send({ stars: k });
+          };
           sr.appendChild(b);
         }
         B.appendChild(sr);
@@ -20160,6 +20160,8 @@ function initPhone() {
               const w = (q.why || []).slice(), j = w.indexOf(k);
               if (j >= 0) w.splice(j, 1);
               else w.push(k);
+              q.why = w;
+              renderNow();
               send({ why: w });
             };
             cs.appendChild(b);
@@ -20169,11 +20171,19 @@ function initPhone() {
         const ra = el("div", "ract");
         if (st2 && st2 <= 3) {
           const b = el("button", "btn", "Küldés");
-          b.onclick = () => send({ send: 1, stars: st2, why: q.why || [] });
+          b.onclick = () => {
+            rateHide = q.id;
+            renderNow();
+            send({ send: 1, stars: st2, why: q.why || [] });
+          };
           ra.appendChild(b);
         }
         const sk = el("button", "btn alt", st2 ? "Ok nélkül" : "Kihagyom");
-        sk.onclick = () => st2 ? send({ send: 1, stars: st2 }) : send({ skip: 1 });
+        sk.onclick = () => {
+          rateHide = q.id;
+          renderNow();
+          st2 ? send({ send: 1, stars: st2 }) : send({ skip: 1 });
+        };
         ra.appendChild(sk);
         if (!st2) sk.style.gridColumn = "1/-1";
         B.appendChild(ra);
@@ -21508,18 +21518,18 @@ function initPhone() {
     o = nrm({ x: o.x - d.x * pr, y: o.y - d.y * pr });
     const ol = { x: -o.x, y: -o.y };
     const f = { lean: deg(Math.atan2(d.x, d.y)) };
-    if (Math.min(vis(R.s), vis(R.e), vis(R.w)) > 0.55) {
+    if (Math.min(vis(R.s), vis(R.e), vis(R.w)) > 0.45) {
       f.rU = ang(v(rs, pt(R.e)), d, o);
       f.rF = ang(v(pt(R.e), pt(R.w)), d, o);
     }
-    if (Math.min(vis(L.s), vis(L.e), vis(L.w)) > 0.55) {
+    if (Math.min(vis(L.s), vis(L.e), vis(L.w)) > 0.45) {
       f.lU = ang(v(ls, pt(L.e)), d, ol);
       f.lF = ang(v(pt(L.e), pt(L.w)), d, ol);
     }
     const WD = { x: 0, y: 1 };
-    if (Math.min(vis(R.h), vis(R.k)) > 0.55) f.rT = ang(v(rh, pt(R.k)), WD, { x: -1, y: 0 });
-    if (Math.min(vis(L.h), vis(L.k)) > 0.55) f.lT = ang(v(lh, pt(L.k)), WD, { x: 1, y: 0 });
-    if (Math.min(vis(R.k), vis(R.a)) > 0.55) f.rS = ang(v(pt(R.k), pt(R.a)), WD, { x: -1, y: 0 });
+    if (Math.min(vis(R.h), vis(R.k)) > 0.45) f.rT = ang(v(rh, pt(R.k)), WD, { x: -1, y: 0 });
+    if (Math.min(vis(L.h), vis(L.k)) > 0.45) f.lT = ang(v(lh, pt(L.k)), WD, { x: 1, y: 0 });
+    if (Math.min(vis(R.k), vis(R.a)) > 0.45) f.rS = ang(v(pt(R.k), pt(R.a)), WD, { x: -1, y: 0 });
     if (Math.min(vis(L.k), vis(L.a)) > 0.4) f.lS = ang(v(pt(L.k), pt(L.a)), WD, { x: 1, y: 0 });
     return f;
   }
@@ -23037,18 +23047,18 @@ function gFeatures(l, W2, H) {
   o = nrm({ x: o.x - d.x * pr, y: o.y - d.y * pr });
   const ol = { x: -o.x, y: -o.y };
   const f = { lean: deg(Math.atan2(d.x, d.y)) };
-  if (Math.min(vis(R.s), vis(R.e), vis(R.w)) > 0.55) {
+  if (Math.min(vis(R.s), vis(R.e), vis(R.w)) > 0.45) {
     f.rU = ang(v(rs, pt(R.e)), d, o);
     f.rF = ang(v(pt(R.e), pt(R.w)), d, o);
   }
-  if (Math.min(vis(L.s), vis(L.e), vis(L.w)) > 0.55) {
+  if (Math.min(vis(L.s), vis(L.e), vis(L.w)) > 0.45) {
     f.lU = ang(v(ls, pt(L.e)), d, ol);
     f.lF = ang(v(pt(L.e), pt(L.w)), d, ol);
   }
   const WD = { x: 0, y: 1 };
-  if (Math.min(vis(R.h), vis(R.k)) > 0.55) f.rT = ang(v(rh, pt(R.k)), WD, { x: -1, y: 0 });
-  if (Math.min(vis(L.h), vis(L.k)) > 0.55) f.lT = ang(v(lh, pt(L.k)), WD, { x: 1, y: 0 });
-  if (Math.min(vis(R.k), vis(R.a)) > 0.55) f.rS = ang(v(pt(R.k), pt(R.a)), WD, { x: -1, y: 0 });
+  if (Math.min(vis(R.h), vis(R.k)) > 0.45) f.rT = ang(v(rh, pt(R.k)), WD, { x: -1, y: 0 });
+  if (Math.min(vis(L.h), vis(L.k)) > 0.45) f.lT = ang(v(lh, pt(L.k)), WD, { x: 1, y: 0 });
+  if (Math.min(vis(R.k), vis(R.a)) > 0.45) f.rS = ang(v(pt(R.k), pt(R.a)), WD, { x: -1, y: 0 });
   if (Math.min(vis(L.k), vis(L.a)) > 0.4) f.lS = ang(v(pt(L.k), pt(L.a)), WD, { x: 1, y: 0 });
   return f;
 }
