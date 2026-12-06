@@ -948,6 +948,9 @@ body.ytl-on{overflow:hidden}
       <div class="phint" id="p-hint">Tipp: a YouTube appban <b>Megosztás → Cut The Rug</b>, vagy másold a linket és nyomd meg a gombot.</div>
       <div class="plist" id="psearch"></div>
     </div>
+  <div class="card" id="c-charts"><div class="lbl2">Slágerlista <small id="ch-upd"></small></div>
+    <div class="row"><div class="seg" id="ch-seg"><button data-v="own"></button><button data-v="GLOBAL">Világ</button></div><select id="ch-cc" title="Ország"></select></div>
+    <div class="plist" id="ch-list" style="max-height:340px"><div class="phint">Betöltés…</div></div></div>
   <div class="card" id="c-gyors"><div class="lbl2">Gyors dalok <small>(koppints – indul a TV-n)</small></div><div class="qcards" id="pquick"><div class="phint">Betöltés…</div></div></div>
   </div>
   <div class="card lv3"><div class="lbl2">Nehézség</div>
@@ -2737,6 +2740,7 @@ function clapPhase(ev, bpm, minN) {
 function detectCountry() {
   const o = store.get("zk_cc", null);
   if (o) return o;
+  if (window.ZK_IPCC) return window.ZK_IPCC;
   try {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
     const M = { "Europe/Budapest": "HU", "Europe/Vienna": "AT", "Europe/Berlin": "DE", "Europe/London": "GB", "Europe/Bratislava": "SK", "Europe/Bucharest": "RO", "Europe/Belgrade": "RS", "Europe/Zagreb": "HR", "Europe/Ljubljana": "SI", "Europe/Warsaw": "PL", "Europe/Prague": "CZ", "Europe/Paris": "FR", "Europe/Rome": "IT", "Europe/Madrid": "ES", "Europe/Amsterdam": "NL", "Europe/Brussels": "BE", "Europe/Zurich": "CH", "Europe/Dublin": "IE", "Europe/Stockholm": "SE", "Europe/Oslo": "NO", "Europe/Copenhagen": "DK", "Europe/Helsinki": "FI", "Europe/Athens": "GR", "Europe/Kiev": "UA", "Europe/Kyiv": "UA", "America/New_York": "US", "America/Chicago": "US", "America/Denver": "US", "America/Los_Angeles": "US", "America/Toronto": "CA", "Australia/Sydney": "AU" };
@@ -4056,6 +4060,13 @@ const ZS = /* @__PURE__ */ (() => {
     }, true);
     visitor();
     ipCountry().then((c) => {
+      if (c) {
+        window.ZK_IPCC = c;
+        try {
+          dispatchEvent(new Event("zk-ipcc"));
+        } catch (e) {
+        }
+      }
       if (S && c) {
         S.rec.c = c;
         S.rec.cs = "ip";
@@ -20354,6 +20365,91 @@ function initPhone() {
       }
     });
   }
+  const CH = { cc: store.get("zk_chcc", "") || "", idx: null, cache: {} };
+  function chGet(cc) {
+    return __async(this, null, function* () {
+      if (CH.cache[cc]) return CH.cache[cc];
+      try {
+        const r = yield fetch("data/charts/" + cc + ".json", { cache: "no-cache" });
+        if (!r.ok) return null;
+        const j = yield r.json();
+        if (j && Array.isArray(j.items)) return CH.cache[cc] = j;
+      } catch (e) {
+      }
+      return null;
+    });
+  }
+  function chRender() {
+    return __async(this, null, function* () {
+      const box = $("#ch-list");
+      if (!box) return;
+      const cc = CH.cc || detectCountry();
+      box.innerHTML = '<div class="phint">Betöltés…</div>';
+      const j = yield chGet(cc);
+      if (cc !== (CH.cc || detectCountry())) return;
+      box.innerHTML = "";
+      if (!j || !j.items.length) {
+        box.innerHTML = '<div class="phint">Ehhez az országhoz még nincs heti lista. Válassz másikat, vagy nyisd meg a Világ listát.</div>';
+        return;
+      }
+      $("#ch-upd").textContent = "frissítve: " + j.updated;
+      j.items.forEach((s, i) => qrow(box, { id: s.id, title: i + 1 + ". " + s.t, sub: s.a, thumb: "https://i.ytimg.com/vi/" + s.id + "/default.jpg", btns: songBtns(s.id, s.t) }));
+    });
+  }
+  function chInit() {
+    return __async(this, null, function* () {
+      const card = $("#c-charts");
+      if (!card) return;
+      if (!store.get("zk_cc", null) && !window.ZK_IPCC) yield new Promise((res) => {
+        addEventListener("zk-ipcc", res, { once: true });
+        setTimeout(res, 2200);
+      });
+      try {
+        const r = yield fetch("data/charts/index.json", { cache: "no-cache" });
+        if (r.ok) CH.idx = yield r.json();
+      } catch (e) {
+      }
+      if (!CH.idx || !CH.idx.countries || !CH.idx.countries.length) {
+        card.hidden = true;
+        return;
+      }
+      const own = detectCountry(), list = CH.idx.countries, sel = $("#ch-cc");
+      sel.innerHTML = "";
+      const mk = (v, t) => {
+        const o = document.createElement("option");
+        o.value = v;
+        o.textContent = t;
+        sel.appendChild(o);
+      };
+      mk("", "Más ország…");
+      for (const cc of list.slice().sort((a, b) => countryName(a).localeCompare(countryName(b), window.ZK_LANG === "en" ? "en" : "hu"))) mk(cc, countryName(cc));
+      const hasOwn = list.includes(own);
+      const segOwn = document.querySelector("#ch-seg [data-v=own]");
+      segOwn.textContent = hasOwn ? countryName(own) : "Saját ország";
+      segOwn.hidden = !hasOwn;
+      if (!CH.cc) CH.cc = hasOwn ? own : "GLOBAL";
+      const mark = () => {
+        document.querySelectorAll("#ch-seg button").forEach((b) => b.classList.toggle("on", (b.dataset.v === "own" ? own : b.dataset.v) === CH.cc));
+        sel.value = list.includes(CH.cc) && CH.cc !== own ? CH.cc : "";
+      };
+      document.querySelectorAll("#ch-seg button").forEach((b) => b.onclick = () => {
+        CH.cc = b.dataset.v === "own" ? own : b.dataset.v;
+        store.set("zk_chcc", CH.cc);
+        mark();
+        chRender();
+      });
+      sel.onchange = () => {
+        if (!sel.value) return;
+        CH.cc = sel.value;
+        store.set("zk_chcc", CH.cc);
+        mark();
+        chRender();
+      };
+      mark();
+      chRender();
+    });
+  }
+  setTimeout(chInit, 600);
   function renderQuick() {
     const box = $("#pquick");
     if (!box) return;
@@ -22538,10 +22634,10 @@ function initPhone() {
           camstat("A saját avatar nincs meg ezen a telefonon.");
           return;
         }
-        const b = ab2b64(buf), CH = 18e4, n = Math.ceil(b.length / CH);
+        const b = ab2b64(buf), CH2 = 18e4, n = Math.ceil(b.length / CH2);
         for (let i = 0; i < n; i++) {
           if (!(pconn && pconn.open)) throw new Error("megszakadt a kapcsolat");
-          psend({ t: "myavc", id, i, n, b: b.slice(i * CH, (i + 1) * CH) });
+          psend({ t: "myavc", id, i, n, b: b.slice(i * CH2, (i + 1) * CH2) });
           camstat(`Avatar küldése a TV-re… ${Math.round((i + 1) / n * 100)}%`);
           const dc = pconn.dataChannel;
           let w = 0;
