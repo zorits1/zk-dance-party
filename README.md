@@ -684,3 +684,9 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - Kisebb doboz; a dal pontszáma jobb oldalt arany színnel, pontszerzéskor felpörög az új összegig.
 - Pontszerzéskor bal felül zöld „+N” (1,5 mp alatt eltűnik, új pontnál azonnal cserélődik), és a doboz csak ekkor villan (nem az ütemre).
 - A név középre igazítva a doboz fölött, erősebb körvonallal; a kamera-sziluett halvány.
+
+### 2026-12-06 (9) – Két játékos: teljes színpad, értékelés játékosonként, cím
+- Ketten a 3D vászon a teljes képernyő (eddig a klip és a kártyák közötti sáv volt – ez vágta le a korongokat); nagyobb, lejjebb álló táncosok.
+- A pontdobozok lejjebb; az értékelés („ÜGYES VAGY!”, „MAJDNEM!”…) játékosonként a saját doboza alatt, graffiti-grafikával, kisebben; középen nincs közös felirat.
+- Szünet / Kilépés ketten jobbra fent.
+- Dal indulásakor a cím graffitiként fent (~4 mp), utána a sima cím + a nehézségi szint sárgával (tempó nélkül).
