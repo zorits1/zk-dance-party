@@ -696,3 +696,8 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - Ritkább feliratok: dicséret (PERFECT, ÜGYES VAGY…) csak 2 egymás utáni találat után, játékosonként legalább 2,6 mp szünettel; a szélső feliratok nem lógnak ki a képből.
 - Ketten a táncosok a klip és a kártyák közötti sáv közepére igazodnak (képernyőmérettől függően, nem ütköznek a klippel).
 - A beálláskor nincs középen graffitis cím.
+
+### 2026-12-06 (11) – Eredménykártyák, főcím
+- Az eredménykártyák gombjai a kártya alján, egy sorban – két játékosnál egy vonalban; a ritmus-tipp a közös sorok után, így a sorok is egy vonalban vannak.
+- „Kihívás küldése” egyelőre szürke, nem aktív – egy játékosnál is látszik.
+- Főcím: „TÁNCOLJ A KEDVENC DALODRA / PROFI KOREOGRÁFIÁVAL” – nagybetűs, dőlt display-betű, pont nélkül.
