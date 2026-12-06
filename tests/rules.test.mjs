@@ -86,4 +86,20 @@ await t('accounts: gyökér listázás tiltva', assertFails(adm.ref('accounts').
 await t('accounts: saját fiók törölhető', assertSucceeds(ga.ref('accounts/g1').remove()));
 await t('nicks: a tulajdonos felszabadíthatja', assertSucceeds(ga.ref('nicks/zori').remove()));
 console.log(fail ? `\n${fail} teszt BUKOTT` : '\nminden szabályteszt rendben');
+// --- stats (használati statisztika, 2026-12-06): névtelenül csak a saját (titkos kulcsú) rekord írható, olvasni / törölni csak admin
+{const D='2026-12-06',SID='abcdefghijk2',REC={k:'k'.repeat(16),st:1765000000000,r:'tv',c:'HU',l:'hu-HU',lg:'hu',d:'asztali',h:21,wd:6,du:120,f:{dal_betoltes:2,t_kereses:1},sg:1,sf:1,sc:900,pl:1,src:'qr',t:0};
+await t('stats: névtelen új rekordot ír', assertSucceeds(anon.ref(`stats/s/${D}/${SID}`).set(REC)));
+await t('stats: ugyanazzal a kulccsal frissít', assertSucceeds(anon.ref(`stats/s/${D}/${SID}`).set({...REC,du:180})));
+await t('stats: más kulccsal nem írja felül', assertFails(anon.ref(`stats/s/${D}/${SID}`).set({...REC,k:'x'.repeat(16)})));
+await t('stats: névtelen nem töröl', assertFails(anon.ref(`stats/s/${D}/${SID}`).remove()));
+await t('stats: idegen mező tiltva', assertFails(anon.ref(`stats/s/${D}/bbbbbbbbbbb2`).set({...REC,ip:'1.2.3.4'})));
+await t('stats: rossz szerep tiltva', assertFails(anon.ref(`stats/s/${D}/cccccccccccc`).set({...REC,r:'x'})));
+await t('stats: túl hosszú funkciónév tiltva', assertFails(anon.ref(`stats/s/${D}/dddddddddddd`).set({...REC,f:{['a'.repeat(30)]:1}})));
+await t('stats: rossz napkulcs tiltva', assertFails(anon.ref(`stats/s/2026-1-6/${SID}`).set(REC)));
+await t('stats: rossz azonosító-hossz tiltva', assertFails(anon.ref(`stats/s/${D}/rovid`).set(REC)));
+await t('stats: névtelen nem olvas', assertFails(anon.ref('stats/s').get()));
+await t('stats: belépett (nem admin) nem olvas', assertFails(u1.ref(`stats/s/${D}`).get()));
+await t('stats: admin olvas', assertSucceeds(adm2.ref(`stats/s/${D}`).get()));
+await t('stats: admin törli a régi napot', assertSucceeds(adm2.ref(`stats/s/${D}`).remove()));}
+
 await env.cleanup(); process.exit(fail ? 1 : 0);

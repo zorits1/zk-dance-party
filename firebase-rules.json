@@ -386,6 +386,75 @@
         ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && $n.matches(/^[a-z0-9_.-]{3,16}$/) && ((!data.exists() && newData.val() === auth.uid) || (data.val() === auth.uid && !newData.exists()))",
         ".validate": "newData.isString() && newData.val().length <= 40"
       }
+    },
+    "stats": {
+      "s": {
+        ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+        "$day": {
+          ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+          ".validate": "$day.matches(/^20[0-9][0-9]-[01][0-9]-[0-3][0-9]$/)",
+          "$sid": {
+            ".write": "$sid.length === 12 && newData.exists() && (!data.exists() || data.child('k').val() === newData.child('k').val())",
+            ".validate": "newData.hasChildren(['k','st','r'])",
+            "k": {
+              ".validate": "newData.isString() && newData.val().length === 16"
+            },
+            "st": {
+              ".validate": "newData.isNumber() && newData.val() >= 1700000000000 && newData.val() <= 4102444800000"
+            },
+            "r": {
+              ".validate": "newData.val() === 'tv' || newData.val() === 'ph'"
+            },
+            "c": {
+              ".validate": "newData.isString() && newData.val().length <= 2"
+            },
+            "l": {
+              ".validate": "newData.isString() && newData.val().length <= 8"
+            },
+            "lg": {
+              ".validate": "newData.isString() && newData.val().length <= 5"
+            },
+            "d": {
+              ".validate": "newData.isString() && newData.val().length <= 10"
+            },
+            "src": {
+              ".validate": "newData.isString() && newData.val().length <= 12"
+            },
+            "h": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 23"
+            },
+            "wd": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 6"
+            },
+            "du": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 172800"
+            },
+            "sg": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000"
+            },
+            "sf": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000"
+            },
+            "sc": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000000"
+            },
+            "pl": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10"
+            },
+            "t": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1"
+            },
+            "f": {
+              "$fk": {
+                ".validate": "$fk.length <= 24 && newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000"
+              }
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        }
+      }
     }
   }
 }

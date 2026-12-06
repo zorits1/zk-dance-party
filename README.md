@@ -583,3 +583,10 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - Bekapcsolás: egyszer `?teszt` a cím végére (megmarad), vagy admin-PIN-nel belépett eszközön magától. Normál játékos nem látja; a ✕ kikapcsolja.
 - „TV + telefon egy eszközön”: a lap keret lesz, benne egyszerre fut a TV (1280×720, kicsinyítve, `?tvframe=1`) és a telefon (`?phone=<a TV kódja>`); a „TV” / „Telefon” gomb csak azt váltja, melyik van elöl. A ✕ kilép a kettős módból.
 - Kapcsolat nélkül a telefon gombjai jeleznek („Nincs kapcsolat a TV-vel”); a koreográfia-motor kapcsolat nélkül a TV alapértékét mutatja (Eredeti profi).
+
+### 2026-12-06 – Használati statisztika
+- **Gyűjtés** (`ZS` az index.html-ben): látogatásonként egy névtelen rekord a Firebase-ben: `stats/s/<UTC-nap>/<véletlen 12 kar.>` – TV/telefon, becsült ország (időzónából, különben a böngésző nyelvéből), nyelvek, eszköztípus, helyi óra/nap, aktív (látható) idő, funkciók számlálói (`ZS.ev('név')`), elindított/végigtáncolt dalok, legjobb pont, honnan jött. Nincs IP, név, fiók- vagy készülék-azonosító, nincs süti / localStorage hozzá. Írás 30 mp-enként és az oldal elhagyásakor, hitelesítés nélkül (nem hoz létre névtelen fiókot). Teszt/admin forgalom: `t:1`.
+- **Szabály** (firebase-rules.json `stats`): bárki írhatja a saját rekordját (titkos kulccsal, szigorú mezőellenőrzéssel), olvasni és törölni csak admin. Tesztek: tests/rules.test.mjs. **Élesítés:** a Firebase-konzolban a Realtime Database → Rules alá be kell másolni a frissített firebase-rules.json-t (Publish).
+- **Megtekintés:** `index.html?stats` (admin PIN + Firebase admin-belépés; az admin oldalon „Statisztika ↗”). Időszak, TV/telefon, teszt-forgalom szűrő; CSV-export; 13 hónapnál régebbi adatok törlése.
+- **Új funkció mérése:** a funkció kódjában `ZS.ev('rovid_nev')` (a–z, 0–9, _ – max. 24 karakter), a statisztika-oldal `FN` táblájában magyar felirat.
+- Jogi oldal (legal.html) adatkezelési táblázata kiegészítve (HU/EN), megőrzés: 13 hónap.
