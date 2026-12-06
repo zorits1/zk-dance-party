@@ -8715,6 +8715,7 @@ function initTV() {
   };
   function setLevel(v) {
     if (!LV[v]) return;
+    if (autoT && state === "ready") clearTimers();
     ZS.ev("szint_" + v);
     const wasKid = level === "kid";
     level = v;
@@ -10387,7 +10388,7 @@ function initTV() {
       autoStartCountdown();
     } else if (freshSong && !pendingLearn && !qs.has("noauto")) {
       freshSong = false;
-      autoStartCountdown(3);
+      autoStartCountdown(conn && conn.open ? 10 : 3);
     }
     if (V3D.ok && !V3D.team.length) {
       readyVid = curVid2;
@@ -11937,7 +11938,10 @@ Ez nem vonható vissza.`)) return;
       duoSince = 0;
       V3D.setDuo(duoMode);
     }
-    const ph = now - L.t0 < LINEUP_POS ? "pos" : "go";
+    const dtp = Math.min(120, now - (L.lt || now));
+    L.lt = now;
+    L.pt = (L.pt || 0) + dtp;
+    const ph = L.pt < LINEUP_POS ? "pos" : "go";
     if (ph !== L.ph) {
       L.ph = ph;
       if (ph === "go") {
@@ -12054,9 +12058,9 @@ Ez nem vonható vissza.`)) return;
     if (!L) return;
     const n = L.seenN, X = SC || W2 / 2, MW = Math.min(W2 * 0.6, (SPL.sw || W2) * 1.05), B = figBase(), pos = L.ph !== "go", k0 = (now - (pos ? L.t0 : L.goT || L.t0)) / 1e3;
     if (pos) {
-      const left = Math.max(1, Math.ceil((LINEUP_POS - (now - L.t0)) / 1e3));
+      const left = Math.max(1, Math.ceil((LINEUP_POS - (L.pt || 0)) / 1e3));
       {
-        const ta = (now - L.t0) / 1e3;
+        const ta = (L.pt || 0) / 1e3;
         if (ta < 3.6) drawTag(L.title || "Indul a dal", X, H * 0.4, H * 0.1, "#22e4ff", Math.min(W2 * 0.8, (SPL.sw || W2) * 1.6), { k: ta, sh: "#ff3ea5", a: ta > 3 ? Math.max(0, 1 - (ta - 3) / 0.6) : 1 });
       }
       drawSub(n === 2 ? `Ketten vagytok – beállás: ${left} mp` : n === 1 ? `Látlak – beállás: ${left} mp` : `Álljatok a kamera elé, tetőtől talpig – beállás: ${left} mp`, X, B + H * 0.078, H * 0.026, MW, "#ffd23f");
