@@ -429,12 +429,14 @@ html:not(.touch) .tv.needtap #tapplay{display:none}
 .qgrid .song:focus,.qgrid .song:hover{border-color:var(--cyan);background:rgba(6,182,212,.16);transform:scale(1.03)}
 #p-lobby.paired .quick{display:none}
 /* 2026-12-06: párosított lobby = nagy logó + vezető üzenet (a QR, kamera-keret és a lista eltűnik) */
-.stage{display:none}
-#p-lobby.paired .stage{display:flex;flex-direction:column;align-items:center;justify-content:center;align-self:stretch;text-align:center;gap:1.2vh;flex:1;min-width:0}
+.lobstage{display:none}
+#p-lobby.paired .lobstage{display:flex;flex-direction:column;align-items:center;justify-content:center;align-self:stretch;text-align:center;gap:1.2vh;flex:1;min-width:0}
 #p-lobby.paired .tvtop .tvlogo{visibility:hidden}
+#p-lobby.paired .tvfoot .fact{display:none}
+#p-lobby.paired.hasq .biglogo{max-height:26vh}
 #p-lobby.paired .join,#p-lobby.paired .camframe,#p-lobby.paired #libvis,#p-lobby.paired .nowq .hint{display:none}
 #p-lobby.paired .nowq{display:none}#p-lobby.paired.hasq .nowq{display:flex;max-width:30vw}
-#p-lobby .biglogo{margin:0 0 1vh!important;width:600px;max-height:44vh;object-fit:contain;mix-blend-mode:screen}
+#p-lobby .biglogo{margin:0 0 1vh!important;width:600px;max-height:34vh;object-fit:contain;mix-blend-mode:screen}
 .guide{font-size:2.9vh;font-weight:900;font-style:italic;color:#fff;text-shadow:0 0 18px #ff3ea5,0 0 6px #22e4ff;max-width:60vw;line-height:1.25}
 .guide small{display:block;font-size:.55em;font-weight:500;font-style:normal;color:#cfd3ff;text-shadow:none;margin-top:.5em}
 .gsteps{counter-reset:g;list-style:none;display:flex;gap:.8em;flex-wrap:wrap;justify-content:center;margin:1vh 0 0;padding:0}
@@ -757,7 +759,7 @@ body.ytl-on{overflow:hidden}
 .nogap .rd-btns>*{margin:calc(.8em / 2) calc(.8em / 2)}
 .nogap .lvsel>*{margin:calc(.4em / 2) calc(.4em / 2)}
 .nogap .rd-side>*{margin:calc(.8em / 2) calc(.8em / 2)}
-.nogap #p-lobby.paired .stage>*{margin:calc(1.2vh / 2) calc(1.2vh / 2)}
+.nogap #p-lobby.paired .lobstage>*{margin:calc(1.2vh / 2) calc(1.2vh / 2)}
 .nogap .gsteps>*{margin:calc(.8em / 2) calc(.8em / 2)}
 .nogap #p-lobby.hasquick:not(.paired) .join>*{margin:calc(1.6em / 2) calc(1.6em / 2)}
 .nogap /* nyitóoldal: a dallista helyén a bemutatóvideó (a kártya kerete marad) */
@@ -834,7 +836,7 @@ body.ytl-on{overflow:hidden}
     <div class="tvtop"><img class="logoimg tvlogo" src="logo-t.png" alt="Cut The Rug" width="560" height="402">
       <div class="pills"><button class="pill psnd" title="Hang ki / be" id="promo-snd" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg><span class="sr">Hang bekapcsolása</span></button><span class="pill"><span class="dot" id="dot-phone"></span><span id="t-phone">Nincs telefon</span></span><span class="pill"><span class="dot" id="dot-cam"></span><span id="t-cam">Kamera + mikrofon</span></span></div></div>
     <div class="lobbyhero">
-      <div class="stage" id="stage"><img class="logoimg biglogo" src="logo-t.png" alt="Cut The Rug" width="560" height="402"><div class="guide" id="guide"></div><ol class="gsteps" id="gsteps"></ol></div>
+      <div class="lobstage" id="lobstage"><img class="logoimg biglogo" src="logo-t.png" alt="Cut The Rug" width="560" height="402"><div class="guide" id="guide"></div><ol class="gsteps" id="gsteps"></ol></div>
       <div class="join" id="joinbox">
         <div id="qr"></div>
         <div class="joincol">
@@ -8386,6 +8388,50 @@ function classifyStyle(f) {
   s["Pop"] = 1.6;
   const arr = Object.entries(s).sort((x, y) => y[1] - x[1]);
   return { style: arr[0][0], conf: Math.round(cl((arr[0][1] - arr[1][1]) / 1.5, 0, 1) * 100) / 100, scores: s };
+}
+const ZK_ETH_RB = { Male_Adult_15: "mena", Male_Child_02: "black", Female_Party_02: "black" };
+function zkEthTag(L) {
+  for (const a of L) {
+    const m = /(?:^|\/)(AIAN|Asian|Black|Hispanic|MENA|White)_/.exec(a.file || "");
+    a.eth = m ? m[1].toLowerCase() : ZK_ETH_RB[(a.file || "").replace(/^rb\//, "").replace(/\.glb$/, "")] || (a.real ? "white" : "");
+  }
+  return L;
+}
+function zkRegion() {
+  let tz = "";
+  try {
+    tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+  } catch (e) {
+  }
+  const ST2 = (window.ZK_REGION_OVERRIDE || new URLSearchParams(location.search).get("region") || "").toLowerCase();
+  if (ST2) return ST2;
+  if (/^Europe\//.test(tz)) return "eu";
+  if (/^(Asia\/(Dubai|Riyadh|Tehran|Baghdad|Jerusalem|Tel_Aviv|Kuwait|Qatar|Beirut|Amman|Damascus|Muscat|Baku|Tbilisi|Yerevan)|Africa\/(Cairo|Tunis|Algiers|Casablanca|Tripoli))$/.test(tz)) return "mena";
+  if (/^Asia\/(Kolkata|Calcutta|Karachi|Dhaka|Colombo|Kathmandu)$/.test(tz)) return "sas";
+  if (/^Asia\//.test(tz)) return "eas";
+  if (/^Africa\//.test(tz)) return "afr";
+  if (/^(Australia|Pacific)\//.test(tz)) return "oce";
+  if (/^America\/(Argentina|Sao_Paulo|Bogota|Lima|Santiago|Caracas|Mexico_City|Montevideo|La_Paz|Guayaquil|Asuncion|Havana|Panama|Costa_Rica|Guatemala|Bahia|Fortaleza|Manaus|Recife|Belem)/.test(tz)) return "la";
+  if (/^America\//.test(tz) || /^US\//.test(tz)) return "na";
+  for (const l of navigator.languages || [navigator.language || ""]) {
+    const m = String(l).match(/-([A-Za-z]{2})$/);
+    if (m) {
+      const c = m[1].toUpperCase();
+      if ("CN,JP,KR,TW,HK,SG,TH,VN,ID,MY,PH".split(",").includes(c)) return "eas";
+      if ("IN,PK,BD,LK,NP".split(",").includes(c)) return "sas";
+      if ("AE,SA,EG,IL,IR,IQ,JO,KW,QA,MA,DZ,TN".split(",").includes(c)) return "mena";
+      if ("NG,KE,GH,ZA,ET,TZ,SN".split(",").includes(c)) return "afr";
+      if ("US,CA".split(",").includes(c)) return "na";
+      if ("MX,BR,AR,CO,CL,PE".split(",").includes(c)) return "la";
+      if ("AU,NZ".split(",").includes(c)) return "oce";
+      return "eu";
+    }
+  }
+  return "";
+}
+function zkEthAllow() {
+  const T2 = { eu: ["white", "hispanic"], eas: ["asian"], sas: ["mena", "hispanic"], mena: ["mena", "white"], afr: ["black"], na: ["white", "black", "hispanic", "aian"], la: ["hispanic", "white", "aian", "black"], oce: ["white"] }, r = T2[zkRegion()];
+  return r ? new Set(r) : null;
 }
 function initTV() {
   const tv = $("#tv");
@@ -16824,6 +16870,7 @@ Ez nem vonható vissza.`)) return;
           const r = yield fetch("avatars/index.json");
           this.list = (yield r.json()).avatars || [];
           if (!this.list.length) throw new Error("nincs karakter");
+          zkEthTag(this.list);
           this.clock = performance.now();
           this.ok = true;
           this.watchGL();
@@ -17409,8 +17456,10 @@ Ez nem vonható vissza.`)) return;
         return L;
       };
       const heroes = this.list.filter((a) => a.hero), fun = this.list.filter((a) => !a.hero && !a.real);
-      const real = this.list.filter((a) => a.real);
-      const young = this.list.filter((a) => a.valid);
+      const AL = zkEthAllow(), eok = (a) => !AL || !a.eth || AL.has(a.eth);
+      const real = this.list.filter((a) => a.real && eok(a));
+      let young = this.list.filter((a) => a.valid && eok(a));
+      if (young.length < 3) young = this.list.filter((a) => a.valid);
       if ((mode === "real" || !mode) && young.length >= 4) {
         const pal2 = shuf(this.STYLE_PAL.slice()), N = this.duo ? 2 : 3, pick = [], used = /* @__PURE__ */ new Set();
         let pi = 0;
@@ -19565,6 +19614,7 @@ Ez nem vonható vissza.`)) return;
   };
   if (LAB.on) setTimeout(labInit, 300);
   window.__zk = {
+    v3d: () => V3D,
     showResults: (k, e) => showResults(k, e),
     players: () => players,
     setNick: (n) => {
