@@ -4133,7 +4133,7 @@ function initTV(){
      ketten pacsi a fejetek fölött / mellett. (A régi, sötét dobozos változat: drawLineupBox.) */
   function drawLineup(r,now){const L=r.lineup;if(!L)return;const n=L.seenN,X=SC||W/2,MW=Math.min(W*.6,(SPL.sw||W)*1.05),B=figBase(),pos=L.ph!=='go',k0=(now-(pos?L.t0:L.goT||L.t0))/1000;
     if(pos){const left=Math.max(1,Math.ceil((LINEUP_POS-(L.pt||0))/1000));
-      {const ta=(L.pt||0)/1000;if(ta<3.6)drawTag(L.title||'Indul a dal',X,H*.4,H*.1,'#22e4ff',Math.min(W*.8,(SPL.sw||W)*1.6),{k:ta,sh:'#ff3ea5',a:ta>3?Math.max(0,1-(ta-3)/.6):1})}   /* 2026-12-06: a cím graffitiként középen csak az elején látszik, utána eltűnik (a táncos fölött sima felirat marad) */
+      /* 2026-12-06: a beálláskor NINCS középen graffitis cím (a cím a dal indulásakor fent jelenik meg) */   /* 2026-12-06: a cím graffitiként középen csak az elején látszik, utána eltűnik (a táncos fölött sima felirat marad) */
       drawSub(n===2?`Ketten vagytok – beállás: ${left} mp`:n===1?`Látlak – beállás: ${left} mp`:`Álljatok a kamera elé, tetőtől talpig – beállás: ${left} mp`,X,B+H*.078,H*.026,MW,'#ffd23f')}
     else{const t=n===2?'PACSI!':n===1?'KÉT KÉZ FEL!':'ÁLLJATOK BE!',pul=1+.035*Math.sin(now/140);
       cx.save();cx.translate(X,B+H*.034);cx.scale(pul,pul);drawTag(t,0,0,H*.064,n?'#ffd23f':'#22e4ff',MW,{k:k0});cx.restore();
@@ -4425,7 +4425,8 @@ function initTV(){
     if(!j.free&&r<=2&&L!=null)rhythmNote(pl,L,now);
     const dbl=pl.x2===bar,pts=[100,70,40,0][r]*(dbl?2:1);   // az ötödik vonás utáni ütemben dupla pont
     if(r<3){pl.combo++;pl.best=Math.max(pl.best,pl.combo)}else pl.combo=0;
-    pl.n++;pl.cnt[r]++;pl.raw+=Math.min(100,pts);pl.max+=100;pl.score+=Math.round(pts*(1+Math.min(pl.combo,20)*.02));pl.missRun=r===3?(pl.missRun||0)+1:0;const showR=r<3?r:(pl.missRun>=4&&now-(pl.nmT||-1e9)>6000?(pl.nmT=now,pl.missRun=0,3):-1);
+    pl.n++;pl.cnt[r]++;pl.raw+=Math.min(100,pts);pl.max+=100;pl.score+=Math.round(pts*(1+Math.min(pl.combo,20)*.02));pl.missRun=r===3?(pl.missRun||0)+1:0;pl.hitRun=r<3?(pl.hitRun||0)+1:0;const cool=now-(pl.msgT||-1e9)>2600;   /* 2026-12-06: ritkább feliratok – dicséret csak 2 egymás utáni találat után, játékosonként legalább 2,6 mp szünettel */
+    let showR=r<3?(pl.hitRun>=2&&cool?r:-1):(pl.missRun>=4&&now-(pl.nmT||-1e9)>6000&&cool?(pl.nmT=now,pl.missRun=0,3):-1);if(showR>=0){pl.msgT=now;if(r<3)pl.hitRun=0}
     if(showR>=0){pl.pop={r:showR,t:now};if(r<=1)cardHit={t:now,c:RATE[r].c};if(!bigPop||now-bigPop.t>500||pl.i===0)bigPop={r:showR,t:now,i:pl.i}}else if(r<=1)cardHit={t:now,c:RATE[r].c}}
   /* ---- telefonos pontozás – TV oldal ---- */
   let RID=0;const PS_FORCE=qs.has('pscore')||store.get('zk_pscore',0)===1;
@@ -5268,7 +5269,7 @@ function initTV(){
   /* 2026-12-06 (v3): KETTEN – egy sorban, azonos méretű két doboz: 1. játékos BAL oldalt a klip alatt, 2. játékos JOBB oldalt a kártyák alatt.
      A név a doboz fölött graffitis betűvel, a pontszám a dobozban (arany), a kamera-sziluett a dobozba vágva (nem lóg ki). */
   function duoGeo(){const cw=W*.115,cy=H*.25,hc=Math.min(H*.15,cw*.9),hn=Math.min(H*.095,cw*.62),cb=cy+hc+H*.03+hn,
-      bw=Math.max(W*.15,SPL.vw*.62),bh=H*.12,by=Math.max(Math.max(SPL.vy+SPL.vh,cb)+H*.1,H*.735);return{cw,cy,hc,hn,bw,by,bh}}
+      bh=H*.27,bw=Math.max(H*.15,bh*.6),by=Math.max(Math.max(SPL.vy+SPL.vh,cb)+H*.085,H*.875-bh);   /* álló, hosszúkás téglalap – a sziluett nagyobb */return{cw,cy,hc,hn,bw,by,bh}}
   /* 2026-12-06 (v4): kisebb doboz; a dal pontszáma JOBB oldalt, felpörögve; pontszerzéskor bal felül „+N” (1,5 mp, új pontnál azonnal cserélődik)
      és a doboz csak ekkor villan; a név középre igazítva a doboz fölött, erős körvonallal; a kamera-sziluett halvány. */
   function drawDuoHUD(pl,side,now){const G=duoGeo(),R=side==='R',w=G.bw,x=R?W*.985-w:SPL.vx,by=G.by,bh=G.bh,col=PCOL[pl.i],act=now-pl.lastSeen<3000,mx=x+w/2,my=by+bh/2;
@@ -5284,26 +5285,29 @@ function initTV(){
     cx.shadowColor=col;cx.shadowBlur=H*.022;cx.fillStyle=col;cx.fillText(nm,mx,ny,w*1.1);cx.shadowBlur=0;
     cx.translate(mx,my);cx.scale(sc,sc);cx.translate(-mx,-my);
     rr(x,by,w,bh,10);cx.fillStyle='rgba(5,5,12,.78)';cx.fill();neonRect(x,by,w,bh,10,act?col:'rgba(255,255,255,.25)',2,act?.06+.3*pulse:0);
-    /* halvány kamera-sziluett a bal oldalon, a dobozba vágva */
-    const pw=w*.4;cx.save();rr(x+2,by+2,w-4,bh-4,8);cx.clip();
-    if(act&&pl.kp){cx.globalAlpha=.28;drawPuppetKP(null,pl.kp,pl.a,x+w*.04,by+bh*.08,pw,bh*.86,col,true);cx.globalAlpha=1}
-    else{cx.fillStyle='rgba(255,255,255,.35)';cx.font=`600 ${bh*.13}px Inter,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText('nem látlak',x+w*.04+pw/2,my,pw)}
+    /* kamera-sziluett a doboz közepén, nagyobban, a dobozba vágva (kissé erősebb, de nem tolakodó) */
+    cx.save();rr(x+2,by+2,w-4,bh-4,8);cx.clip();
+    if(act&&pl.kp){/* a játékos SAJÁT alakjára nagyít (nem a teljes kameraképre) – simítva, hogy ne ugráljon */
+      const K=pl.kp.slice(0,13).filter(q=>q&&isFinite(q[0])&&isFinite(q[1]));
+      if(K.length>=8){const A=pl.a||4/3,xs=K.map(q=>q[0]),ys=K.map(q=>q[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),hh=Math.max(.05,(y1-y0)*1.18);
+        const tgt={c:(x0+x1)/2,t:y0-(y1-y0)*.12,s:Math.min(bh*.76/hh,w*.9/Math.max(.05,(x1-x0)*A))},S=pl.silS=pl.silS||tgt;for(const k of['c','t','s'])S[k]+=(tgt[k]-S[k])*.25;
+        const sc=S.s,ox=mx-(1-S.c)*sc*A,oy=by+bh*.17-S.t*sc;cx.globalAlpha=.45;drawPuppetKP(null,pl.kp,A,ox,oy,sc*A,sc,col,true);cx.globalAlpha=1}}
+    else{cx.fillStyle='rgba(255,255,255,.35)';cx.font=`600 ${w*.1}px Inter,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText('nem látlak',mx,my,w*.9)}
     /* „+N” bal felül */
-    if(gk<1){cx.globalAlpha=gk<.7?1:1-(gk-.7)/.3;const gf=bh*.3;cx.textAlign='left';cx.textBaseline='top';cx.font=`italic 800 ${gf}px ${FD}`;cx.lineWidth=gf*.16;cx.strokeStyle='#050505';
-      const gy0=by+bh*.08-gk*bh*.06,gt='+'+pl.hudG.v;cx.strokeText(gt,x+w*.05,gy0);cx.fillStyle='#3dff9a';cx.fillText(gt,x+w*.05,gy0);cx.globalAlpha=1}
+    if(gk<1){cx.globalAlpha=gk<.7?1:1-(gk-.7)/.3;const gf=Math.min(H*.032,w*.17);cx.textAlign='left';cx.textBaseline='top';cx.font=`italic 800 ${gf}px ${FD}`;cx.lineWidth=gf*.16;cx.strokeStyle='#050505';
+      const gy0=by+H*.012-gk*H*.006,gt='+'+pl.hudG.v;cx.strokeText(gt,x+w*.07,gy0,w*.5);cx.fillStyle='#3dff9a';cx.fillText(gt,x+w*.07,gy0,w*.5);cx.globalAlpha=1}
     cx.restore();
-    /* dal pontszáma jobb oldalt, arany, felpörögve */
-    const sw=w*.55,sxx=x+w-sw,sTxt=Math.round(pl.hudD).toLocaleString(window.ZK_LANG==='en'?'en-GB':'hu-HU');
-    cx.textAlign='right';cx.textBaseline='middle';let fs=Math.min(bh*.5,H*.07);cx.font=`italic 800 ${fs}px ${FD}`;const tw=cx.measureText(sTxt).width;if(tw>sw*.9){fs*=sw*.9/tw;cx.font=`italic 800 ${fs}px ${FD}`}
-    const tx=x+w-w*.06,ty=my-bh*.05,gy=cx.createLinearGradient(0,ty-fs*.5,0,ty+fs*.5);gy.addColorStop(0,'#fff3b0');gy.addColorStop(.45,'#ffd23f');gy.addColorStop(1,'#ff8a1f');
-    cx.lineWidth=fs*.12;cx.strokeStyle='#1a0a00';cx.strokeText(sTxt,tx,ty);cx.shadowColor='rgba(255,170,40,.6)';cx.shadowBlur=H*.012*(1+pulse);cx.fillStyle=gy;cx.fillText(sTxt,tx,ty);cx.shadowBlur=0;
-    cx.font=`700 ${H*.014}px Inter,sans-serif`;cx.fillStyle='rgba(255,210,63,.7)';cx.fillText('PONT',tx,ty+fs*.6);
+    /* dal pontszáma jobb felül, kisebben, arany, felpörögve */
+    const sTxt=Math.round(pl.hudD).toLocaleString(window.ZK_LANG==='en'?'en-GB':'hu-HU');
+    cx.textAlign='right';cx.textBaseline='top';let fs=Math.min(H*.036,w*.2);cx.font=`italic 800 ${fs}px ${FD}`;const tw=cx.measureText(sTxt).width,mw=w*.5;if(tw>mw){fs*=mw/tw;cx.font=`italic 800 ${fs}px ${FD}`}
+    const tx=x+w-w*.07,ty=by+H*.012,gy=cx.createLinearGradient(0,ty,0,ty+fs);gy.addColorStop(0,'#fff3b0');gy.addColorStop(.45,'#ffd23f');gy.addColorStop(1,'#ff8a1f');
+    cx.lineWidth=fs*.14;cx.strokeStyle='#1a0a00';cx.strokeText(sTxt,tx,ty);cx.shadowColor='rgba(255,170,40,.6)';cx.shadowBlur=H*.01*(1+pulse);cx.fillStyle=gy;cx.fillText(sTxt,tx,ty);cx.shadowBlur=0;
     cx.setTransform(dpr,0,0,dpr,0,0);
-    if(pl.combo>1){cx.textAlign='left';cx.textBaseline='bottom';cx.fillStyle='#ffd23f';cx.font=`italic 700 ${H*.02}px ${FD}`;cx.fillText('×'+pl.combo+' KOMBÓ',x+w*.05,by+bh-H*.008,w*.4)}
+    if(pl.combo>1){cx.textAlign='left';cx.textBaseline='bottom';cx.fillStyle='#ffd23f';cx.font=`italic 700 ${H*.02}px ${FD}`;cx.fillText('×'+pl.combo+' KOMBÓ',x+w*.07,by+bh-H*.008,w*.86)}
     /* értékelés („ÜGYES VAGY!”, „MAJDNEM!”…) játékosonként a doboz alatt, ugyanazzal a graffiti-grafikával, kisebben */
-    const ty2=Math.min(by+bh+H*.052,H*.955);
-    if(pl.pop&&now-pl.pop.t<900&&RATE[pl.pop.r]){const k=(now-pl.pop.t)/900,RR=RATE[pl.pop.r],t=RR.t+(pl.pop.r===0||pl.pop.r===2||pl.pop.r===3?'!':'');drawTag(t,mx,ty2-k*H*.012,H*.052,RR.c,w*1.15,{k,rot:-.05,sh:'#050505',a:k<.65?1:1-(k-.65)/.35})}
-    else if(pl.rh&&now-pl.rh.t<2600&&act)drawRhythmTag(pl,now,mx,ty2,w,H*.03);
+    const ty2=Math.min(by+bh+H*.05,H*.955);
+    if(pl.pop&&now-pl.pop.t<900&&RATE[pl.pop.r]){const k=(now-pl.pop.t)/900,RR=RATE[pl.pop.r],t=RR.t+(pl.pop.r===0||pl.pop.r===2||pl.pop.r===3?'!':'');const tw2=H*.3,tx2=Math.min(Math.max(mx,tw2/2+W*.012),W-tw2/2-W*.012);drawTag(t,tx2,ty2-k*H*.012,H*.05,RR.c,tw2,{k,rot:-.05,sh:'#050505',a:k<.65?1:1-(k-.65)/.35})}
+    else if(pl.rh&&now-pl.rh.t<2600&&act){const tw3=H*.3;drawRhythmTag(pl,now,Math.min(Math.max(mx,tw3/2+W*.012),W-tw3/2-W*.012),ty2,tw3,H*.03)}
     cx.restore()}
   function drawPlayerHUD(pl,side,now){if(duoMode&&!SPL.port)return drawDuoHUD(pl,side,now);
     /* a klip-keret ALATT (nem takarja a klipet): egy játékosnál egy doboz, kettőnél kettő egymás mellett */
@@ -6066,7 +6070,7 @@ function initTV(){
       {const n=this.narrow,solo=!this.duo&&this.dancers.length===1,cx0=n||this.duo?0:solo?.2:.3,dz=this.duo?.7:solo?-.3:0,F=this.stage?(this.duo?[[0,1.0,5.0,0,1.12,-.3,31]]:solo?[[0,1.02,4.3,0,.94,-.2,32]]:[[0,1.15,5.5,0,.98,-.3,38]]):n?[[0,1.2,6.4,0,.92,-.3,42]]:[[cx0,1.2,5.6+dz,cx0,.92,-.3,30],[cx0*.7,1.3,4.5+dz*1.4,cx0*.7,1.02,0,30],[cx0-1.0,1.35,5.3+dz,cx0+.15,.95,-.3,30],[cx0+1.1,1.35,5.3+dz,cx0-.05,.95,-.3,30],[cx0,.75,5.0+dz,cx0,1.05,-.3,32]];
         const t=now/1000;
         const tgt=F[0];if(!this.camS)this.camS=tgt.slice();const a=1-Math.exp(-dt/1.4);for(let i=0;i<7;i++)this.camS[i]+=(tgt[i]-this.camS[i])*a;
-        const c=this.camS,sw=Math.sin(t*.18)*.05;this.cam.position.set(c[0]+sw,c[1],c[2]);this.cam.lookAt(c[3]+sw*.3,c[4],c[5]);this.cam.fov=c[6];this.cam.updateProjectionMatrix();
+        const c=this.camS,sw=Math.sin(t*.18)*.05;this.cam.position.set(c[0]+sw,c[1],c[2]);this.cam.lookAt(c[3]+sw*.3,c[4],c[5]);this.cam.fov=c[6];if(this.offX)this.cam.setViewOffset(W,H,-this.offX,0,W,H);else if(this.cam.view)this.cam.clearViewOffset();this.cam.updateProjectionMatrix();   /* 2026-12-06: ketten a táncosok a klip és a kártyák közötti sáv közepére tolva */
         {const v=new this.T.Vector3(0,0,.15).project(this.cam);this.footY=(1-v.y)/2}}   // 2026-12-06: a talp képernyő-magassága (a színpad arányában) – a feliratok ez alá kerülnek
       const nLead=this.duo?2:1;if(this.rotF){for(const R of this.dancers){try{this.poseRot(R,this.rotF,dt)}catch(e){console.warn(e)}}}
       else for(const R of this.dancers){if(this.noBack&&R.slot>=nLead){if(R.grp.visible){R.grp.visible=false;if(R.shadow)R.shadow.visible=false}continue}else if(!R.grp.visible){R.grp.visible=true;if(R.shadow)R.shadow.visible=true}try{const ld=R.slot<nLead||!Jb,Fq=ld?this.rotL:(Jb?this.rotB:this.rotL);if(Fq&&PROROT&&R.legLen)this.poseQ(R,ld?J:Jb,Fq,dt,now/1000,ld?X:null);else this.pose(R,ld?J:Jb,dt,now/1000,ld?X:null)}catch(e){console.warn(e)}}
@@ -6305,6 +6309,7 @@ function initTV(){
     if(USEVRM&&V3D.ready()){R3.show(false);V3D.show(true);V3D.stage=!!SPL.sw;
       /* új mozgás: ízületi forgások (30 ms előretekintéssel – a forgások rángásvédelme ennyit késleltet); a pozíciók (csípő, boka) a simított pontokból */
       if(ROT&&!idle){try{V3D.rotL=rot3dRaw(ch,tP+.03);V3D.rotB=rawB?rot3dRaw(ch.back,tP+.03):null}catch(e){V3D.rotL=V3D.rotB=null}}
+      {const DG=duoGeo(),tgt=run&&duoMode&&!SPL.port?((SPL.vx+SPL.vw)+(W*.985-DG.cw))/2-W/2:0;V3D.offX=(V3D.offX||0)+(tgt-(V3D.offX||0))*.08;if(Math.abs(V3D.offX)<.5)V3D.offX=0}   /* ketten: a táncosok a klip és a kártyák közötti sáv közepén */
       V3D.draw(raw,pulse,duoMode&&!SPL.port?W:SPL.sw||W,duoMode&&!SPL.port?H:SPL.sh||H,dpr,now,rawB,hypeS,idle?null:ext3At(ch,tP+SMT));V3D.rotL=V3D.rotB=null}   /* osztott színpad: közelebbi, a táncos kitölti a középső sávot */             // 3D VRM táncosok
     else if(USE3D&&R3.ok){V3D.show(false);R3.show(true);updatePersona(now);R3.draw(retarget(raw),pulse,W,H,dpr)}           // 3D próbababa (csak ?coach3d)
     else{V3D.show(false);R3.show(false);updatePersona(now);cx.save();cx.translate((SC||W/2)-W/2,0);drawCoaches(raw,pulse);cx.restore()}                                   // rajzolt edző / karikatúra
