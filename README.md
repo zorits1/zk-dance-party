@@ -660,3 +660,7 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - **Rang:** a pálya- és a karrier-rang a nevekhez kötött (kisbetűs kulcs), így a második dal után sem nullázódik; az eredmény a karrierrangot mutatja, ranglépéskor „RANGUGRÁS” és értesítés a telefonra.
 - **Session:** minden játékos külön pontozva, „SESSION ÁLLÁS” sor; a pontok a globális (karrier) pontokhoz adódnak. Fontos: ez a TV böngészőjének helyi tárolója (`zk_career`), nincs felhős mentés.
 - **2. játékos kinézete:** a második táncos a 2. játékos adataiból (nem, kor, ruha) áll össze, nem az elsőt tükrözi.
+
+### 2026-12-06 (4) – Nyitóoldal jobb oszlopa
+- Cím két sorban: „Táncolj a kedvenc dalodra” / „Profi koreográfiával.” (kötőjel nélkül), közvetlenül a felső jelzők alatt.
+- Cím, bemutató és címkesor azonos szélességű egység: a videó jobb széle pontosan a Világranglista címke jobb széléig ér; alacsony képernyőn az egész oszlop keskenyedik (16:9 marad).
