@@ -475,9 +475,11 @@ html:not(.touch) .tv.needtap #tapplay{display:none}
 .acct-box h3{margin:0 0 .6em}.acct-box input[type=email],.acct-box input:not([type]){width:100%;padding:.7em;border-radius:10px;border:1.5px solid var(--line2,#333);background:#0a0a14;color:#fff;font-size:1em}.acct-x{position:absolute;right:.6em;top:.5em;background:none;border:0;color:#fff;font-size:1.3em;cursor:pointer}
 /* nyitóoldal: a dallista helyén a bemutatóvideó (a kártya kerete marad) */
 #p-lobby.hasquick:not(.paired) .quick{justify-content:center;background:none;border:0;box-shadow:none;padding:0;overflow:visible;gap:1.2vh}
-#p-lobby .quick .pvid{position:relative;height:62vw*.5625;width:auto;max-width:none;align-self:center;margin:-4vh -3vw -3vh;aspect-ratio:16/9;
-  -webkit-mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 70%,transparent 100%);mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 70%,transparent 100%)}   /* nagyobb; fekete hátterű videó „screen” keveréssel – nem látszik az összemosás */
-#p-lobby .quick #promo,#p-lobby .quick #promoc{width:100%;height:100%;object-fit:cover;display:block;mix-blend-mode:screen}
+/* 2026-12-06 (v3): a bemutató KERETBEN van (nincs lágy szél / negatív margó – semmit nem takar), és az állókép már a betöltés előtt ott van háttérként (a TV-n a 5 MB-os videó ~10 mp-ig tölt, addig nem lehet üres hely) */
+#p-lobby .quick .pvid{position:relative;height:56vw*.5625;width:auto;max-width:100%;align-self:center;margin:0;aspect-ratio:16/9;border-radius:16px;overflow:hidden;
+  border:2px solid rgba(236,72,153,.6);box-shadow:0 0 28px rgba(236,72,153,.28),inset 0 0 0 1px rgba(255,255,255,.05);background:#05030b url(promo-28b07d39.jpg) center/cover no-repeat}
+#p-lobby.paired .quick .pvid{border:0;box-shadow:none;background:none;border-radius:0}   /* nagyobb; fekete hátterű videó „screen” keveréssel – nem látszik az összemosás */
+#p-lobby .quick #promo,#p-lobby .quick #promoc{width:100%;height:100%;object-fit:cover;display:block}
 /* 2026-12-06: TV-böngészőkön (LG webOS, Samsung Tizen) a <video> külön hardveres rétegen fut, rá a maszk és a „screen” keverés NEM hat – ott éles fekete téglalap lett belőle, ami eltakarta a szöveget és a címkéket. Ezért a képkockákat vászonra rajzoljuk (a lágy szélt a vászon maga kapja), a vászon pedig úgy keveredik a háttérrel, mint a logó. A videó csak képkocka-forrás (láthatatlan). */
 #promoc{display:none!important}
 #p-lobby .quick .pvid.cv #promoc{display:block!important}
@@ -523,7 +525,7 @@ body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,
   #p-lobby .pitch,#p-lobby .pchips{display:flex!important}
   #p-lobby .pitch{display:block!important}
   .pitch h1{font-size:26px!important;line-height:1.12}.pitch p{font-size:15px}
-  #p-lobby .quick .pvid{width:calc(100% + 32px)!important;height:auto!important;margin:-14px -16px -10px!important}
+  #p-lobby .quick .pvid{width:100%!important;height:auto!important;margin:0!important}
   .pchips{flex-wrap:wrap!important;white-space:normal!important}.pchips span{font-size:12.5px}
   #p-lobby.hasquick:not(.paired) .join{flex-direction:column;align-items:stretch;text-align:left;width:auto;max-width:none;padding:0;font-size:1em;gap:8px}
   #p-lobby:not(.paired) #qr,#p-lobby:not(.paired) .join .steps,#p-lobby:not(.paired) .join .code{display:none}
@@ -870,7 +872,7 @@ body.ytl-on{overflow:hidden}
           function fade(){x.save();x.globalCompositeOperation='destination-in';x.translate(W/2,H/2);x.scale(W/2,H/2);
             var g=x.createRadialGradient(0,0,0,0,0,1);g.addColorStop(0,'#000');g.addColorStop(.7,'#000');g.addColorStop(1,'rgba(0,0,0,0)');
             x.fillStyle=g;x.fillRect(-1,-1,2,2);x.restore()}
-          function paint(src){x.clearRect(0,0,W,H);try{x.drawImage(src,0,0,W,H)}catch(e){return false}fade();return true}
+          function paint(src){x.clearRect(0,0,W,H);try{x.drawImage(src,0,0,W,H)}catch(e){return false}return true}
           function off(){dead=true;pv.classList.remove('cv')}
           function check(){try{tx.clearRect(0,0,32,18);tx.drawImage(v,0,0,32,18);var d=tx.getImageData(0,0,32,18).data,m=0;
               for(var i=0;i<d.length;i+=4)m=Math.max(m,d[i],d[i+1],d[i+2]);return m}catch(e){return -1}}
@@ -960,7 +962,9 @@ body.ytl-on{overflow:hidden}
       <div class="sa" id="su-tv-a"><input id="su-code" type="text" maxlength="4" placeholder="TV-kód, pl. K7QM" style="text-transform:uppercase"><button class="btn" id="su-join">Csatlakozás</button></div></div></div>
     <div class="su" id="su-cam"><div class="sn">2</div><div class="sb"><div class="st">Kamera + mikrofon</div><div class="sd" id="su-cam-d"></div>
       <div class="sa"><button class="btn" id="su-cam-b">Kamera + mikrofon indítása</button></div><div class="meter"><div id="su-micm"></div></div></div></div>
-    <div class="su" id="su-me"><div class="sn">3</div><div class="sb"><div class="st">Ki táncol?</div><div class="sd">A fő táncos hozzád igazodik.</div>
+    <div class="su" id="su-name"><div class="sn">3</div><div class="sb"><div class="st">A neved</div><div class="sd">Ezen a néven szerepelsz az eredményeken, és ehhez gyűlnek a pontjaid és a rangod.</div>
+      <div class="sa"><input id="su-nick" type="text" maxlength="16" autocomplete="off" placeholder="Pl. Zori"></div></div></div>
+    <div class="su" id="su-me"><div class="sn">4</div><div class="sb"><div class="st">Ki táncol?</div><div class="sd">A fő táncos hozzád igazodik.</div>
       <div class="seg wrap full" id="su-me-seg"><button data-v="b">Fiú</button><button data-v="g">Lány</button><button data-v="m">Férfi</button><button data-v="f">Nő</button></div></div></div>
     <div class="su adm" id="su-photo"><div class="sn">+</div><div class="sb"><div class="st">A fotód <small>(nem kötelező)</small></div><div class="sd" id="su-ph-d">Egy kép rólad (lehetőleg egész alakos, szemből) – ebből lesz a bőrtónus és a ruhád színe a táncosodon. Csak a TV-dre megy, sehova máshova.</div>
       <div class="phrow"><div class="phimg" id="su-ph-img"></div><div class="phbtns"><label class="btn alt" for="su-file" id="su-ph-b">Fotó készítése / feltöltése</label><input type="file" id="su-file" accept="image/*" hidden><button class="btn alt" id="su-ph-clr" hidden>Fotó törlése</button></div></div>
@@ -8559,7 +8563,7 @@ function initTV() {
   let players = [newPl(0), newPl(1)];
   const PCOL = ["#22e4ff", "#ff3ea5"];
   const FD = '"Clash Display",Outfit,Impact,sans-serif';
-  const RATE = [{ t: "PERFECT", c: "#22e4ff" }, { t: "SZUPER", c: "#3dff9a" }, { t: "JÓ", c: "#ffd23f" }, { t: "HOPPÁ", c: "#ff5a5a" }];
+  const RATE = [{ t: "PERFECT", c: "#22e4ff" }, { t: "SZUPER", c: "#3dff9a" }, { t: "ÜGYES VAGY", c: "#ffd23f" }, { t: "MAJDNEM", c: "#ff9a3d" }];
   const eq = $("#eq");
   for (let i = 0; i < 14; i++) {
     const b = document.createElement("i");
@@ -8645,7 +8649,7 @@ function initTV() {
         next: queue.length ? queue[0].title || queue[0].id : "",
         run: run ? { kind: run.kind, paused: !!run.pausedAt || run.kind === "song" && !run.cd && !!player && player.getPlayerState() === 2 } : null,
         an: state === "analyzing" ? { step: $("#an-step").textContent, pct: parseFloat($("#an-bar").style.width) || 0, title: $("#an-title").textContent } : null,
-        res: state === "results" ? players.filter((p) => p.n > 0).map((p) => ({ i: p.i, score: p.score, pct: Math.round(100 * p.raw / Math.max(1, p.max)) })) : null,
+        res: state === "results" ? players.filter((p) => p.n > 0).map((p) => ({ i: p.i, nm: plName(p.i), score: p.score, pct: Math.round(100 * p.raw / Math.max(1, p.max)) })) : null,
         learn: run && run.kind === "learn" ? { n: run.samples.length, seen: performance.now() - players[0].lastSeen < 1500, t: Math.round(vclock.now()), dur: Math.round(vidDur || 0), cd: !!run.cd } : null,
         lrev: !!(run && run.review),
         muted: mutedFallback,
@@ -9566,7 +9570,10 @@ function initTV() {
       case "hello":
         caps = d.caps || caps;
         phoneProf = d.pf ? 1 : 0;
-        if (typeof d.nm === "string") phoneNick = d.nm.replace(/[^a-zA-Z0-9_.-]/g, "").slice(0, 16);
+        if (typeof d.nm === "string") {
+          phoneNick = cleanNm(d.nm);
+          resolveNames();
+        }
         phoneUI();
         if (curVid2 && state === "lobby" && !choreo && !analyzing) analyze();
         break;
@@ -9600,11 +9607,14 @@ function initTV() {
         onPose(d);
         break;
       case "p2": {
-        phoneNick2 = typeof d.nm === "string" ? d.nm.replace(/[^a-zA-Z0-9_.-]/g, "").slice(0, 16) : "";
+        phoneNick2 = typeof d.nm === "string" ? cleanNm(d.nm) : "";
+        p2Man = !!(d.me && /^[bgmf]$/.test(d.me));
+        resolveNames();
         if (d.me && /^[bgmf]$/.test(d.me)) {
           const kid = d.me === "b" || d.me === "g", w = (V3D.want || []).slice();
           w[1] = { sex: d.me === "b" || d.me === "m" ? "m" : "f", age: kid ? "child" : "adult", a: kid ? 9 : +d.a >= 14 ? +d.a : 28, man: true };
           V3D.want = w;
+          reTeam2();
         }
         break;
       }
@@ -9613,11 +9623,13 @@ function initTV() {
         const ps = (d.ps || []).slice(0, 2), ab = (p) => p.age === "child" || p.a && p.a < 14 ? "k" : p.a >= 50 ? "o" : "y", key = JSON.stringify(ps.map((p) => [p.sex, ab(p)]));
         if (key === whoKey) break;
         whoKey = key;
-        V3D.want = ps.map((p) => ({ sex: p.man ? p.sex || "" : "", age: p.age === "child" || p.a && p.a < 14 ? "child" : p.man ? p.age || "" : "", a: p.a || 0, man: !!p.man }));
+        const w1 = p2Man && V3D.want && V3D.want[1];
+        V3D.want = ps.map((p, i) => i === 1 && w1 ? w1 : { sex: p.man || i === 1 ? p.sex || "" : "", age: p.age === "child" || p.a && p.a < 14 ? "child" : p.man || i === 1 ? p.age || "" : "", a: p.a || 0, man: !!p.man });
         if (ps[0] && ps[0].man && teamMode !== "real") {
           teamMode = "real";
           store.set("zk_teammode4", teamMode);
         }
+        if (V3D.duo && ps.length >= 2) reTeam2();
         if (teamMode === "real") {
           if (!run) newTeam();
           else V3D.teamStale = true;
@@ -9637,6 +9649,17 @@ function initTV() {
             pl0.body = d.b;
             pl0.col = d.col;
             pl0.bodyAt = performance.now();
+            if (pl0.i === 1 && V3D.duo && d.col && d.col.top) {
+              const q = (c) => c ? String(c).slice(1).match(/../g).map((h) => parseInt(h, 16) >> 5).join("") : "", ck = q(d.col.top) + q(d.col.bot);
+              if (ck !== pl0.colKey) {
+                const first = !pl0.colKey;
+                pl0.colKey = ck;
+                if (first || performance.now() - (pl0.colT || 0) > 2e4) {
+                  pl0.colT = performance.now();
+                  reTeam2();
+                }
+              }
+            }
           }
           break;
         }
@@ -9649,7 +9672,10 @@ function initTV() {
           if (ck && ck !== pl.colKey) {
             const first = !pl.colKey;
             pl.colKey = ck;
-            if (state === "ready" && !run && teamMode === "real" && (first || performance.now() - (pl.colT || 0) > 2e4)) {
+            if (pl.i === 1 && V3D.duo && teamMode === "real" && (first || performance.now() - (pl.colT || 0) > 2e4)) {
+              pl.colT = performance.now();
+              reTeam2();
+            } else if (state === "ready" && !run && teamMode === "real" && (first || performance.now() - (pl.colT || 0) > 2e4)) {
               pl.colT = performance.now();
               newTeam(true);
             }
@@ -12108,6 +12134,16 @@ Ez nem vonható vissza.`)) return;
     const L = r.lineup;
     if (!L) return;
     n = clamp(n || L.seenN || 1, 1, 2);
+    if (n === 2 && !phoneNick2 && why !== "time") {
+      L.pend = true;
+      if (!L.wait) {
+        L.wait = true;
+        L.ext = 9e4;
+        L.askT = 0;
+        diag("2. játékos érkezett – várunk a nevére");
+      }
+      return;
+    }
     r.lineup = null;
     r.locked = n;
     lockN = n;
@@ -12162,7 +12198,18 @@ Ez nem vonható vissza.`)) return;
       }
       sendState();
     }
-    if (now - L.t0 > LINEUP_MAX) {
+    if (L.seenN === 2 && !phoneNick2 && !L.wait && !L.named) {
+      L.wait = true;
+      L.ext = 9e4;
+      L.askT = 0;
+      diag("2. játékos érkezett – várunk a nevére");
+    }
+    if (L.wait && now - (L.askT || 0) > 4e3) {
+      L.askT = now;
+      askName(1);
+    }
+    if (now - L.t0 > LINEUP_MAX + (L.ext || 0)) {
+      L.wait = false;
       lineupGo(r, L.seenN || 1, "time");
       return;
     }
@@ -12303,7 +12350,7 @@ Ez nem vonható vissza.`)) return;
     cx.fillText(n === 2 ? "KETTEN TÁNCOLTOK" : n === 1 ? "EGYEDÜL TÁNCOLSZ" : "ÁLLJATOK BE!", LX, H * 0.715);
     cx.font = `600 ${H * 0.028}px Inter,sans-serif`;
     cx.fillStyle = "#ffd23f";
-    cx.fillText(n === 2 ? "Ketten vagytok – indul!" : n === 1 ? "Látlak – indul! (Ketten? Lépjen be a társad is.)" : "Álljatok a kamera elé, tetőtől talpig – egyedül vagy ketten", LX, H * 0.77, LW * 0.9);
+    cx.fillText(L.wait ? "Ki a 2. játékos? Válassz nevet a telefonon (vagy írd be) – utána indul" : n === 2 ? "Ketten vagytok – indul!" : n === 1 ? "Látlak – indul! (Ketten? Lépjen be a társad is.)" : "Álljatok a kamera elé, tetőtől talpig – egyedül vagy ketten", LX, H * 0.77, LW * 0.9);
     for (let i = 0; i < 2; i++) {
       const on = i < n, x = LX + (i - 0.5) * H * 0.09, y = H * 0.845;
       cx.globalAlpha = on ? 1 : 0.25;
@@ -13291,9 +13338,17 @@ Ez nem vonható vissza.`)) return;
     if (Math.abs(L) <= 0.16) pl.rhOk++;
     if (pl.lags.length >= 4) {
       const m = [...pl.lags].sort((a, b) => a - b), med = (m[2] + m[3]) / 2;
-      if (med >= 0.2) pl.rh = { t: now, k: "late", txt: "Késel" };
-      else if (med <= -0.1) pl.rh = { t: now, k: "early", txt: "Sietsz" };
-      else if (pl.rh && pl.rh.k !== "ok" && Math.abs(med) <= 0.12) pl.rh = { t: now, k: "ok", txt: "Ütemre! ✔" };
+      const st = med >= 0.2 ? "late" : med <= -0.1 ? "early" : "";
+      if (st !== pl.rhSt) {
+        pl.rhSt = st;
+        pl.rhSince = now;
+      }
+      if (st && now - pl.rhSince >= 4e3 && now - (pl.rhShown || -1e9) > 25e3) {
+        pl.rhShown = now;
+        pl.rh = { t: now, k: st, txt: st === "late" ? "Késel" : "Sietsz" };
+      } else if (!st && pl.rh && pl.rh.k !== "ok" && Math.abs(med) <= 0.12) {
+        pl.rh = { t: now, k: "ok", txt: "Ütemre! ✔" };
+      }
     }
   }
   const rhythmPct = (p) => p.rhN >= 6 ? Math.round(100 * p.rhOk / p.rhN) : null;
@@ -13391,9 +13446,13 @@ Ez nem vonható vissza.`)) return;
     pl.raw += Math.min(100, pts);
     pl.max += 100;
     pl.score += Math.round(pts * (1 + Math.min(pl.combo, 20) * 0.02));
-    pl.pop = { r, t: now };
-    if (r <= 1) cardHit = { t: now, c: RATE[r].c };
-    if (!bigPop || now - bigPop.t > 500 || pl.i === 0) bigPop = { r, t: now, i: pl.i };
+    pl.missRun = r === 3 ? (pl.missRun || 0) + 1 : 0;
+    const showR = r < 3 ? r : pl.missRun >= 4 && now - (pl.nmT || -1e9) > 6e3 ? (pl.nmT = now, pl.missRun = 0, 3) : -1;
+    if (showR >= 0) {
+      pl.pop = { r: showR, t: now };
+      if (r <= 1) cardHit = { t: now, c: RATE[r].c };
+      if (!bigPop || now - bigPop.t > 500 || pl.i === 0) bigPop = { r: showR, t: now, i: pl.i };
+    } else if (r <= 1) cardHit = { t: now, c: RATE[r].c };
   }
   let RID = 0;
   const PS_FORCE = qs.has("pscore") || store.get("zk_pscore", 0) === 1;
@@ -13500,6 +13559,37 @@ Ez nem vonható vissza.`)) return;
     return t ? `<div class="mut" style="margin-top:6px;font-size:.85em">${t}</div>` : "";
   }
   let phoneNick = "", phoneNick2 = "", phoneProf = 0;
+  const cleanNm = (t) => String(t || "").replace(/[\u0000-\u001f<>&"'`\\\/{}\[\]$#%^*=+|~;:?!@]/g, "").replace(/\s+/g, " ").trim().slice(0, 16);
+  const plName = (i) => i === 0 ? phoneNick : i === 1 ? phoneNick2 : "";
+  function askName(i) {
+    try {
+      if (conn && conn.open) conn.send({ t: "askname", i });
+    } catch (e) {
+    }
+  }
+  const PEND = [];
+  function resolveNames() {
+    try {
+      for (let k = PEND.length - 1; k >= 0; k--) {
+        const q = PEND[k], nm = plName(q.p.i);
+        if (nm) {
+          PEND.splice(k, 1);
+          q.fill(nm);
+        }
+      }
+    } catch (e) {
+      console.warn("nevek", e);
+    }
+    try {
+      const r = run, L = r && r.lineup;
+      if (L && L.wait && phoneNick2) {
+        L.wait = false;
+        L.named = true;
+        if (L.pend) lineupGo(r, 2, "named");
+      }
+    } catch (e) {
+    }
+  }
   function guideUpdate() {
     try {
       guideUpd();
@@ -13538,11 +13628,40 @@ Ez nem vonható vissza.`)) return;
     }
     return `<svg class="rbadge${i === 4 ? " leg" : ""}" viewBox="0 0 72 84" width="${w}" height="${Math.round(w * 84 / 72)}" aria-hidden="true" style="filter:drop-shadow(0 0 ${i >= 3 ? 10 : 4}px ${c})"><path d="M36 3 66 14v30c0 18-14 30-30 37C20 74 6 62 6 44V14z" fill="#0c0c18" stroke="${c}" stroke-width="3"/>${ch}</svg>`;
   };
+  const careerLvl = (pts) => {
+    let c = 0;
+    for (let i = 0; i < CAR.length; i++) if (pts >= CAR[i].min) c = i;
+    return c;
+  };
+  const SESSK = "zk_sess";
+  const sessAdd = (nm, pts) => {
+    let o = {};
+    try {
+      o = JSON.parse(sessionStorage.getItem(SESSK) || "{}");
+    } catch (e) {
+    }
+    const k = nm.toLowerCase(), c = o[k] || { n: nm, pts: 0, songs: 0 };
+    c.n = nm;
+    c.pts += Math.max(0, pts | 0);
+    c.songs++;
+    o[k] = c;
+    try {
+      sessionStorage.setItem(SESSK, JSON.stringify(o));
+    } catch (e) {
+    }
+    return o;
+  };
   const careerAdd = (key, pts) => {
+    key = String(key || "").toLowerCase();
     let o = {};
     try {
       o = JSON.parse(localStorage.getItem("zk_career") || "{}");
     } catch (e) {
+    }
+    for (const k of Object.keys(o)) if (k !== key && k.toLowerCase() === key) {
+      const a = o[k], b = o[key] || { pts: 0, songs: 0 };
+      o[key] = { pts: a.pts + b.pts, songs: a.songs + b.songs };
+      delete o[k];
     }
     const c = o[key] || { pts: 0, songs: 0 };
     c.pts += Math.max(0, pts | 0);
@@ -13555,6 +13674,29 @@ Ez nem vonható vissza.`)) return;
     return c;
   };
   const escH = (t) => String(t).replace(/[<>&"]/g, "");
+  function renderSessBoard() {
+    const box = $("#res-cards");
+    if (!box) return;
+    let o = {};
+    try {
+      o = JSON.parse(sessionStorage.getItem(SESSK) || "{}");
+    } catch (e) {
+    }
+    const L = Object.values(o).sort((a, b) => b.pts - a.pts);
+    let el = $("#res-sess");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "res-sess";
+    }
+    if (L.length < 2) {
+      el.remove();
+      return;
+    }
+    el.className = "mut";
+    el.style.cssText = "width:100%;flex-basis:100%;text-align:center;margin-top:10px;font-size:.95em";
+    el.innerHTML = "SESSION ÁLLÁS: " + L.map((q, i) => (i ? " · " : "") + `<b style="color:${i ? "#cfd3ff" : "#ffd23f"}">${escH(q.n)}</b> ${q.pts.toLocaleString("hu-HU")}`).join("");
+    box.appendChild(el);
+  }
   function showResults(kind, early) {
     lastKind = kind;
     try {
@@ -13578,24 +13720,64 @@ Ez nem vonható vissza.`)) return;
     if (!act.length) {
       box.innerHTML = conn && conn.open && caps.cam ? '<div class="rcard">Nem láttam táncosokat<br><small class="mut">Ellenőrizd, hogy a telefon kamerája fut-e, és tetőtől talpig látszotok-e.</small></div>' : '<div class="rcard">Most nem volt pontozás<br><small class="mut">A pontokhoz csatlakoztasd a telefont (QR-kód a kezdőképernyőn), és indítsd el rajta a kamerát.</small></div>';
     }
+    PEND.length = 0;
+    let sessO = null;
     for (const p of act) {
-      const pct = Math.round(100 * p.raw / Math.max(1, p.max)), rk = rankOf(pct), R = RANKS[rk], nm = p.i === 0 && phoneNick ? phoneNick : p.i === 1 && phoneNick2 ? phoneNick2 : p.i + 1 + ". játékos";
-      const car = kind === "song" ? careerAdd(nm, p.score) : null;
-      let ci = 0;
-      if (car) {
-        for (let i = 0; i < CAR.length; i++) if (car.pts >= CAR[i].min) ci = i;
-      }
-      const carTxt = car ? `Pályarang: <b>${CAR[ci].n}</b> · ${car.pts.toLocaleString("hu-HU")} pont${ci < CAR.length - 1 ? ` · még ${(CAR[ci + 1].min - car.pts).toLocaleString("hu-HU")} a(z) „${CAR[ci + 1].n}” címig` : ""}` : "";
+      const pct = Math.round(100 * p.raw / Math.max(1, p.max)), rk = rankOf(pct), nm0 = plName(p.i);
       const d = document.createElement("div");
       d.className = "rcard";
-      d.innerHTML = `<div class="disp rname" style="color:${PCOL[p.i]};text-shadow:0 0 16px ${PCOL[p.i]},3px 3px 0 #050505">${escH(nm)}</div><div class="big" style="font-size:2.6em">${p.score}</div><div class="rrank">${rankBadge(rk, Math.round(64))}<div class="rtitle" style="color:${R.c}">${R.n}</div></div><small class="mut" data-p="${p.i}">${pct}% pontosság · ${p.cnt[0]} perfect · legjobb kombó ${p.best}${rhythmPct(p) != null ? ` · ritmus ${rhythmPct(p)}%` : ""}</small>${(() => {
-        const e = (p.eAll || []).slice().sort((x, y) => x - y);
-        if (e.length < 5) return "";
-        const q = (f) => e[Math.min(e.length - 1, Math.floor(f * e.length))];
-        return `<div class="adm mut" style="font-size:.7em;margin-top:4px">E (hiba, fok): n=${e.length} · p10 ${q(0.1)} · p25 ${q(0.25)} · medián ${q(0.5)} · p75 ${q(0.75)} · p90 ${q(0.9)}</div>`;
-      })()}${rhythmTip(p)}${carTxt ? `<div class="mut" style="margin-top:6px;font-size:.85em">${carTxt}</div>` : ""}`;
+      const top = document.createElement("div");
+      top.className = "rtop";
+      d.appendChild(top);
+      let fillDone = false;
+      const fill = (nm) => {
+        let car = null, ci = 0, up = null;
+        if (kind === "song" && !fillDone) {
+          fillDone = true;
+          car = careerAdd(nm, p.score);
+          sessO = sessAdd(nm, p.score);
+          const before = car.pts - Math.max(0, p.score | 0);
+          ci = careerLvl(car.pts);
+          if (ci > careerLvl(before)) up = CAR[ci].n;
+        } else {
+          let o = {};
+          try {
+            o = JSON.parse(localStorage.getItem("zk_career") || "{}");
+          } catch (e) {
+          }
+          car = o[nm.toLowerCase()] || null;
+          if (car) ci = careerLvl(car.pts);
+        }
+        const R = RANKS[Math.min(ci, RANKS.length - 1)], carTxt = car ? `Pályarang: <b>${CAR[ci].n}</b> · ${car.pts.toLocaleString("hu-HU")} pont${ci < CAR.length - 1 ? ` · még ${(CAR[ci + 1].min - car.pts).toLocaleString("hu-HU")} a(z) „${CAR[ci + 1].n}” címig` : ""}` : "";
+        let ss = "";
+        try {
+          const o = JSON.parse(sessionStorage.getItem(SESSK) || "{}"), q = o[nm.toLowerCase()];
+          if (q) ss = `Ebben a sessionben: <b>${q.pts.toLocaleString("hu-HU")}</b> pont · ${q.songs} dal`;
+        } catch (e) {
+        }
+        top.innerHTML = `<div class="disp rname" style="color:${PCOL[p.i]};text-shadow:0 0 16px ${PCOL[p.i]},3px 3px 0 #050505">${escH(nm)}</div><div class="big" style="font-size:2.6em">${p.score}</div><div class="rrank">${rankBadge(ci, Math.round(64))}<div class="rtitle" style="color:${R.c}">${car ? CAR[ci].n : R.n}</div></div>${up ? `<div style="margin:6px 0;font-weight:800;color:#3dff9a">RANGUGRÁS: ${escH(up)}!</div>` : ""}<small class="mut" data-p="${p.i}">${pct}% pontosság · ${p.cnt[0]} perfect · legjobb kombó ${p.best}${rhythmPct(p) != null ? ` · ritmus ${rhythmPct(p)}%` : ""}</small>${(() => {
+          const e = (p.eAll || []).slice().sort((x, y) => x - y);
+          if (e.length < 5) return "";
+          const q = (f) => e[Math.min(e.length - 1, Math.floor(f * e.length))];
+          return `<div class="adm mut" style="font-size:.7em;margin-top:4px">E (hiba, fok): n=${e.length} · p10 ${q(0.1)} · p25 ${q(0.25)} · medián ${q(0.5)} · p75 ${q(0.75)} · p90 ${q(0.9)}</div>`;
+        })()}${rhythmTip(p)}${ss ? `<div class="mut" style="margin-top:6px;font-size:.85em">${ss}</div>` : ""}${carTxt ? `<div class="mut" style="margin-top:6px;font-size:.85em">${carTxt}</div>` : ""}`;
+        if (up) {
+          toast(nm + " rangot lépett: " + up + "!");
+          try {
+            if (conn && conn.open) conn.send({ t: "rankup", nm, rank: up });
+          } catch (e) {
+          }
+        }
+        renderSessBoard();
+      };
+      if (nm0) fill(nm0);
+      else {
+        top.innerHTML = `<div class="disp rname" style="color:${PCOL[p.i]}">${p.i + 1}. játékos</div><div class="big" style="font-size:2.6em">${p.score}</div><div class="mut" style="margin:6px 0;color:#ffd23f">Ki volt ez? Add meg a nevét a telefonon – a pontok és a rang a nevéhez kerülnek.</div>`;
+        PEND.push({ p, fill });
+        askName(p.i);
+      }
       if (curVid2) {
-        const lk = `${location.origin}${location.pathname}?ch=${curVid2}&cs=${p.score}&cn=${encodeURIComponent(nm)}`;
+        const lk = `${location.origin}${location.pathname}?ch=${curVid2}&cs=${p.score}&cn=${encodeURIComponent(plName(p.i) || p.i + 1 + ". játékos")}`;
         const cb = document.createElement("button");
         cb.className = "btn ghost";
         cb.style.marginTop = "8px";
@@ -13966,7 +14148,7 @@ Ez nem vonható vissza.`)) return;
       cx.fillText("nem látlak a kamerán", x + w / 2, y + h * 0.62, w * 0.9);
       cx.textAlign = "left";
     }
-    if (pl.rh && now - pl.rh.t < 2600 && act && !BOXPOP) drawRhythmTag(pl, now, x + w / 2, y + h * 0.47, w, h * 0.085);
+    if (pl.rh && now - pl.rh.t < 2600 && act && !BOXPOP) drawRhythmTag(pl, now, x + w / 2, y + h + h * 0.12, w, h * 0.085);
     if (BOXPOP && pl.pop && now - pl.pop.t < 800) {
       const k = (now - pl.pop.t) / 800, R = RATE[pl.pop.r], ps = k < 0.15 ? 1.7 - k * 4.67 : 1;
       cx.save();
@@ -16409,7 +16591,7 @@ Ez nem vonható vissza.`)) return;
     side = side || "R";
     th = th || PTH[0];
     const st = CST[side];
-    const now = performance.now(), w = duo ? W2 * 0.19 : W2 < H ? W2 * 0.34 : W2 * 0.235, x = side === "R" ? W2 * 0.985 - w : W2 * 0.015, y0 = SPL.port ? SPL.sy + H * 0.07 : duo ? H * 0.36 : H * 0.16, hc = Math.min(duo ? H * 0.24 : H * 0.34, w * 0.9), hn = Math.min(duo ? H * 0.15 : H * 0.2, w * 0.62), gap = H * 0.035;
+    const dd = duoMode || duo, now = performance.now(), w = dd ? W2 * 0.145 : W2 < H ? W2 * 0.34 : W2 * 0.235, x = side === "R" ? W2 * 0.985 - w : W2 * 0.015, y0 = SPL.port ? SPL.sy + H * 0.07 : dd ? H * 0.25 : H * 0.16, hc = Math.min(dd ? H * 0.19 : H * 0.34, w * 0.9), hn = Math.min(dd ? H * 0.12 : H * 0.2, w * 0.62), gap = H * 0.03;
     try {
       silTick(ch, G, gi);
     } catch (e) {
@@ -16522,7 +16704,7 @@ Ez nem vonható vissza.`)) return;
         cx.fillStyle = pl.rh.k === "ok" ? "#3dff9a" : "#ffd23f";
         cx.fillText(pl.rh.txt, mx, ry, w);
         cx.restore();
-      } else drawRhythmTag(pl, now, mx, my - bh * 0.1, w, H * 0.042);
+      } else drawRhythmTag(pl, now, mx, Math.min(by + bh + H * 0.04, H * 0.965), w, H * 0.036);
     }
     if (pl.combo > 1) {
       cx.textAlign = side === "R" ? "right" : "left";
@@ -16618,7 +16800,7 @@ Ez nem vonható vissza.`)) return;
       return;
     }
     const R = RATE[bigPop.r];
-    const fr = curFree && !FREE_OLD && run && !run.cd, fw = Math.min(W2 * 0.4, SPL.sw || W2), t = R.t + (bigPop.r === 0 ? "!" : "");
+    const fr = curFree && !FREE_OLD && run && !run.cd, fw = Math.min(W2 * 0.4, SPL.sw || W2), t = R.t + (bigPop.r === 0 || bigPop.r === 2 || bigPop.r === 3 ? "!" : "");
     const x = fr ? (SC || W2 / 2) + fw * 0.27 : SC || W2 * 0.48, y = fr ? figBase() + H * 0.035 - k * H * 0.02 : H * 0.86 - k * H * 0.035;
     drawTag(t, x, y, H * 0.1 * (fr ? 0.62 : 1), R.c, W2 * 0.5, { k, rot: -0.05, sh: "#050505", a: k < 0.65 ? 1 : 1 - (k - 0.65) / 0.35 });
   }
@@ -17634,7 +17816,7 @@ Ez nem vonható vissza.`)) return;
             c.setHSL(o.h, Math.min(1, o.s * 1.2), Math.min(0.78, Math.max(0.16, o.l)), cs);
             return "#" + c.getHexString();
           };
-          const hair = i === 0 && pc && pc.hair ? pc.hair : null, src = lk && lk.top ? lk : pc && pc.top ? pc : null;
+          const hair = pc && pc.hair ? pc.hair : null, src = lk && lk.top ? lk : pc && pc.top ? pc : null;
           const t = a.valid ? src ? __spreadValues({ top: boost(src.top), bot: boost(src.bot || "#1f2937") }, hair ? { hair } : {}) : pal2[pi++] : null;
           pick.push(ent(a, t));
         }
@@ -17702,8 +17884,8 @@ Ez nem vonható vissza.`)) return;
       const t = this.team.slice();
       let nt;
       if (v) {
-        const ex = this.pickTeam(Date.now() & 4294967295, teamMode).find((e) => !t.some((q) => q.key === e.key)) || { a: t[1] ? t[1].a : t[0].a, key: (t[1] ? t[1].a : t[0].a).file + "#d" };
-        nt = [t[0], t.length === 2 ? t[1] : ex];
+        const pk = this.pickTeam(this.seed || Date.now() & 4294967295, teamMode), ex = pk[1] || pk.find((e) => !t.some((q) => q.key === e.key)) || { a: t[1] ? t[1].a : t[0].a, key: (t[1] ? t[1].a : t[0].a).file + "#d" };
+        nt = [t[0], ex];
       } else {
         nt = this.pickTeam(Date.now() & 4294967295, teamMode);
         if (t[0]) nt[0] = t[0];
@@ -19047,7 +19229,7 @@ Ez nem vonható vissza.`)) return;
         this.chh = chh;
       }
       {
-        const n = this.narrow, solo = !this.duo && this.dancers.length === 1, cx0 = n || this.duo ? 0 : solo ? 0.2 : 0.3, dz = this.duo ? 0.7 : solo ? -0.3 : 0, F = this.stage ? this.duo ? [[0, 1.1, 5.2, 0, 0.98, -0.3, 38]] : solo ? [[0, 1.02, 4.3, 0, 0.94, -0.2, 32]] : [[0, 1.15, 5.5, 0, 0.98, -0.3, 38]] : n ? [[0, 1.2, 6.4, 0, 0.92, -0.3, 42]] : [[cx0, 1.2, 5.6 + dz, cx0, 0.92, -0.3, 30], [cx0 * 0.7, 1.3, 4.5 + dz * 1.4, cx0 * 0.7, 1.02, 0, 30], [cx0 - 1, 1.35, 5.3 + dz, cx0 + 0.15, 0.95, -0.3, 30], [cx0 + 1.1, 1.35, 5.3 + dz, cx0 - 0.05, 0.95, -0.3, 30], [cx0, 0.75, 5 + dz, cx0, 1.05, -0.3, 32]];
+        const n = this.narrow, solo = !this.duo && this.dancers.length === 1, cx0 = n || this.duo ? 0 : solo ? 0.2 : 0.3, dz = this.duo ? 0.7 : solo ? -0.3 : 0, F = this.stage ? this.duo ? [[0, 1.1, 5.2, 0, 0.98, -0.3, 47]] : solo ? [[0, 1.02, 4.3, 0, 0.94, -0.2, 32]] : [[0, 1.15, 5.5, 0, 0.98, -0.3, 38]] : n ? [[0, 1.2, 6.4, 0, 0.92, -0.3, 42]] : [[cx0, 1.2, 5.6 + dz, cx0, 0.92, -0.3, 30], [cx0 * 0.7, 1.3, 4.5 + dz * 1.4, cx0 * 0.7, 1.02, 0, 30], [cx0 - 1, 1.35, 5.3 + dz, cx0 + 0.15, 0.95, -0.3, 30], [cx0 + 1.1, 1.35, 5.3 + dz, cx0 - 0.05, 0.95, -0.3, 30], [cx0, 0.75, 5 + dz, cx0, 1.05, -0.3, 32]];
         const t = now / 1e3;
         const tgt = F[0];
         if (!this.camS) this.camS = tgt.slice();
@@ -19557,6 +19739,27 @@ Ez nem vonható vissza.`)) return;
   const USEVRM = !qs.has("coach2d");
   const LOOKAUTO = store.get("zk_lookauto", "0") === "1";
   let teamMode = store.get("zk_teammode4", "real");
+  let reT2 = 0, p2Man = false;
+  function reTeam2() {
+    if (!V3D.ok || !V3D.duo || run && !run.lineup && !run.cd) return;
+    const now = performance.now();
+    if (now - reT2 < 1500) return;
+    reT2 = now;
+    try {
+      const pk = V3D.pickTeam(V3D.seed || Date.now() & 4294967295, teamMode), t = V3D.team.slice();
+      if (pk[1] && t[0]) {
+        V3D.loadingKey = "";
+        V3D.setTeam([t[0], pk[1]]).then(() => {
+          try {
+            renderTeam();
+          } catch (e) {
+          }
+        });
+      }
+    } catch (e) {
+      console.warn("2. táncos", e);
+    }
+  }
   function newTeam(keep) {
     if (!V3D.ok) return;
     if (!keep || !V3D.seed) V3D.seed = Date.now() & 4294967295;
@@ -20204,6 +20407,7 @@ Ez nem vonható vissza.`)) return;
             } catch (e) {
             }
             toast("Csatlakozott a 2. játékos – mostantól ketten táncoltok!");
+            if (!phoneNick2) askName(1);
             diag("2. játékos csatlakozott tánc közben");
           }
         } else r.j2 = 0;
@@ -20405,7 +20609,7 @@ function initPhone() {
     }
   };
   const hello = () => {
-    psend({ t: "hello", caps: { cam: !!(stream && lm), mic: !!micStream, ps: 1 }, nm: typeof acctIn === "function" && acctIn() && ACCT.prof && ACCT.prof.nick || "", pf: prof && prof.ok ? 1 : 0 });
+    psend({ t: "hello", caps: { cam: !!(stream && lm), mic: !!micStream, ps: 1 }, nm: typeof acctIn === "function" && acctIn() && ACCT.prof && ACCT.prof.nick || prof && prof.nick || "", pf: prof && prof.ok ? 1 : 0 });
     if (store.get("zk_me", "")) setTimeout(() => whoSend(lastWho), 400);
   };
   window.zkHello = () => hello();
@@ -20554,7 +20758,7 @@ function initPhone() {
       if (i.bpm) chip(Math.round(i.bpm) + " BPM");
       if (i.level && LV[i.level]) chip(LV[i.level].name);
     }
-    if (st === "results" && i.res) for (const r of i.res) chip(r.i + 1 + ". játékos: " + r.score + " pont · " + r.pct + "%", 1);
+    if (st === "results" && i.res) for (const r of i.res) chip((r.nm || r.i + 1 + ". játékos") + ": " + r.score + " pont · " + r.pct + "%", 1);
     const pr = $("#now-prog");
     pr.hidden = !(st === "analyzing" && i.an);
     if (!pr.hidden) {
@@ -20901,6 +21105,28 @@ function initPhone() {
       const el = $("#p-diag");
       el.hidden = false;
       el.textContent = ("TV-napló:\n" + d.m + "\n" + el.textContent.replace(/^TV-napló:\n/, "")).split("\n").slice(0, 9).join("\n");
+    }
+    if (d.t === "askname") {
+      try {
+        if ((d.i | 0) === 1) {
+          p2Open(true);
+          toastP("Ki a második játékos? Válaszd ki a listából, vagy írd be a nevét.");
+          const bx = $("#p2box");
+          if (bx && bx.scrollIntoView) bx.scrollIntoView({ block: "center", behavior: "smooth" });
+          if (navigator.vibrate) navigator.vibrate([80, 60, 80]);
+        } else {
+          toastP("Ki táncol? Add meg a neved a profilban.");
+          openSetup();
+        }
+      } catch (e) {
+      }
+    }
+    if (d.t === "rankup") {
+      try {
+        toastP((d.nm || "Játékos") + " rangot lépett: " + (d.rank || "") + "!");
+        if (navigator.vibrate) navigator.vibrate([60, 40, 60, 40, 120]);
+      } catch (e) {
+      }
     }
     if (d.t === "lock") {
       lockN = d.n | 0;
@@ -22818,6 +23044,11 @@ function initPhone() {
     okc("#su-cam", cam);
     $("#su-cam-d").textContent = cam ? "Fut ✓ – a telefon a TV alatt, a kamera felétek nézzen. A mikrofon a TV hangját figyeli (a sáv mozog, ha hallja)." : "Tedd a telefont a TV alá (állva, a kamera felétek), nyomd meg – és engedélyezd a kamerát és a mikrofont.";
     $("#su-cam-b").hidden = cam;
+    {
+      const ni = $("#su-nick");
+      okc("#su-name", prof.nick);
+      if (ni && document.activeElement !== ni) ni.value = prof.nick || "";
+    }
     okc("#su-me", prof.me);
     document.querySelectorAll("#su-me-seg button").forEach((b) => b.classList.toggle("on", b.dataset.v === prof.me));
     okc("#su-photo", prof.photo);
@@ -22962,9 +23193,9 @@ function initPhone() {
       p2Render();
     });
     $("#p2-add").onclick = () => {
-      const n = $("#p2-name").value.replace(/[^a-zA-Z0-9_.-]/g, "").slice(0, 16);
+      const n = cleanNmP($("#p2-name").value);
       if (!n) {
-        camstat("A névben betű vagy szám legyen (ékezet nélkül).");
+        camstat("Írd be a második játékos nevét.");
         return;
       }
       const l = p2List().filter((x) => x.n !== n);
@@ -23130,6 +23361,22 @@ function initPhone() {
     }
   });
   $("#su-cam-b").onclick = () => startCam().then(renderSetup);
+  const cleanNmP = (t) => String(t || "").replace(/[\u0000-\u001f<>&"'`\\\/{}\[\]$#%^*=+|~;:?!@]/g, "").replace(/\s+/g, " ").trim().slice(0, 16);
+  if ($("#su-nick")) $("#su-nick").oninput = (e) => {
+    prof.nick = cleanNmP(e.target.value);
+    try {
+      localStorage.setItem("zk_profile", JSON.stringify(prof));
+    } catch (_) {
+    }
+    clearTimeout(window.__nickT);
+    window.__nickT = setTimeout(() => {
+      try {
+        hello();
+      } catch (_) {
+      }
+      renderSetup();
+    }, 600);
+  };
   document.querySelectorAll("#su-me-seg button").forEach((b) => b.onclick = () => {
     prof.me = b.dataset.v;
     prof.meMan = 1;
