@@ -653,3 +653,10 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - **Ritmus-tipp:** a „Késel / Sietsz” csak ≥4 mp folyamatos késés után jelenik meg, két jelzés között legalább 25 mp telik el, és a sziluett-doboz ALATT áll (nem a sziluetten).
 - **Értékelő feliratok:** JÓ → „ÜGYES VAGY!”; a HOPPÁ nem jelenik meg, csak 4 egymás utáni tévesztés után egyszer (6 mp-es szünettel): „MAJDNEM!”.
 - **Ketten játszva:** kisebb instrukciós kártya (a cím alatt, a színpadon kívül), a 3D kamera távolabbról néz (47°), így a táncosok nem lógnak ki a színpadból.
+
+### 2026-12-06 (3) – Játékosnevek, rang, 2. játékos kinézete
+- **Nevek:** a telefon profiljában új „A neved” mező; a TV és a telefon a valódi nevet mutatja („1. játékos” helyett).
+- **2. játékos:** beálláskor a játék megáll, amíg a telefonon nevet nem választanak/írnak be; ha menet közben csatlakozik, az eredménynél kéri a nevet. A név ékezettel és szóközzel is jó.
+- **Rang:** a pálya- és a karrier-rang a nevekhez kötött (kisbetűs kulcs), így a második dal után sem nullázódik; az eredmény a karrierrangot mutatja, ranglépéskor „RANGUGRÁS” és értesítés a telefonra.
+- **Session:** minden játékos külön pontozva, „SESSION ÁLLÁS” sor; a pontok a globális (karrier) pontokhoz adódnak. Fontos: ez a TV böngészőjének helyi tárolója (`zk_career`), nincs felhős mentés.
+- **2. játékos kinézete:** a második táncos a 2. játékos adataiból (nem, kor, ruha) áll össze, nem az elsőt tükrözi.
