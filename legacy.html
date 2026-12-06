@@ -3068,6 +3068,7 @@ function acctDraw(box) {
       msg.style.color = bad ? "#ff6b6b" : "";
     };
     box.innerHTML = "";
+    const gen = box._ag = (box._ag || 0) + 1;
     if (!FIREBASE_API_KEY || !fbUrl()) {
       box.append(E("div", "phint", "A fiókhoz a Firebase-kapcsolat szükséges."));
       return;
@@ -3107,6 +3108,8 @@ function acctDraw(box) {
       return;
     }
     const p = yield acctLoad();
+    if (box._ag !== gen) return;
+    box.innerHTML = "";
     if (!p) {
       box.append(E("div", "phint", "Belépve: " + (ACCT.s.email || "") + ". Már csak egy becenév kell."));
       const nk = E("input");
@@ -18770,7 +18773,7 @@ Ez nem vonható vissza.`)) return;
           }
         }
       }
-      if (r.kind === "song" && !r.pausedAt && player && player.getPlayerState && player.getPlayerState() === 2 && now - (r.resumeT || 0) > 3e3) {
+      if (r.kind === "song" && !r.pausedAt && player && player.getPlayerState && player.getPlayerState() === 2 && now - (r.resumeT || 0) > (/[?&]tvframe=1\b/.test(location.search) ? 900 : 3e3)) {
         r.resumeT = now;
         ensurePlay();
       }
@@ -20107,6 +20110,7 @@ function initPhone() {
       const VC = { facingMode: { ideal: facing }, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } };
       let s2;
       try {
+        if (/[?&]tvframe=1\b/.test(location.search)) throw new Error("teszt-mód: egy eszközön a TV-vel – mikrofon nélkül (iOS-en a felvétel megállítaná a TV videóját)");
         s2 = yield navigator.mediaDevices.getUserMedia({ video: VC, audio: MIC_C });
       } catch (e) {
         s2 = yield navigator.mediaDevices.getUserMedia({ video: VC, audio: false });
