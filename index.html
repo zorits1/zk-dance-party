@@ -417,7 +417,7 @@ html:not(.touch) .tv.needtap #tapplay{display:none}
 #p-lobby.paired .quick{display:flex;position:relative;opacity:1;pointer-events:none;padding:0;background:none;border:0;box-shadow:none;min-width:0;align-self:stretch;align-items:center;justify-content:center}
 #p-lobby.paired .quick .pitch,#p-lobby.paired .quick .pchips{display:none!important}
 #p-lobby.paired .quick .pvid{width:100%!important;height:auto!important;max-height:62vh;margin:0!important;display:block}
-#p-lobby.paired .quick .pvid video{width:100%;max-height:62vh;object-fit:contain}
+#p-lobby.paired .quick .pvid video,#p-lobby.paired .quick .pvid canvas{width:100%;max-height:62vh;object-fit:contain}
 #p-lobby.paired.hasq .quick{display:none}
 #p-lobby.paired.hasq .lobbyhero{grid-template-columns:minmax(0,1fr) minmax(0,30vw)}
 #p-lobby.paired .nowq{background:rgba(5,5,20,.55);border-radius:14px}
@@ -448,7 +448,12 @@ html:not(.touch) .tv.needtap #tapplay{display:none}
 #p-lobby.hasquick:not(.paired) .quick{justify-content:center;background:none;border:0;box-shadow:none;padding:0;overflow:visible;gap:1.2vh}
 #p-lobby .quick .pvid{position:relative;height:min(58vh,62vw*.5625);width:auto;max-width:none;align-self:center;margin:-4vh -3vw -3vh;aspect-ratio:16/9;
   -webkit-mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 70%,transparent 100%);mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 70%,transparent 100%)}   /* nagyobb; fekete hátterű videó „screen” keveréssel – nem látszik az összemosás */
-#p-lobby .quick #promo{width:100%;height:100%;object-fit:cover;display:block;mix-blend-mode:screen}
+#p-lobby .quick #promo,#p-lobby .quick #promoc{width:100%;height:100%;object-fit:cover;display:block;mix-blend-mode:screen}
+/* 2026-12-06: TV-böngészőkön (LG webOS, Samsung Tizen) a <video> külön hardveres rétegen fut, rá a maszk és a „screen” keverés NEM hat – ott éles fekete téglalap lett belőle, ami eltakarta a szöveget és a címkéket. Ezért a képkockákat vászonra rajzoljuk (a lágy szélt a vászon maga kapja), a vászon pedig úgy keveredik a háttérrel, mint a logó. A videó csak képkocka-forrás (láthatatlan). */
+#promoc{display:none!important}
+#p-lobby .quick .pvid.cv #promoc{display:block!important}
+#p-lobby .quick .pvid.cv{-webkit-mask-image:none;mask-image:none}
+#p-lobby .quick .pvid.cv #promo{position:absolute!important;left:0!important;top:0!important;width:2px!important;height:2px!important;max-height:none!important;opacity:.01;pointer-events:none}
 .psnd{cursor:pointer;color:#fff;font:inherit;display:inline-flex;align-items:center;justify-content:center;padding-left:.75em;padding-right:.75em}
 .psnd svg{width:1.3em;height:1.3em}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 #p-lobby.paired .psnd{display:none}
@@ -731,11 +736,34 @@ body.ytl-on{overflow:hidden}
       </div>
       <div class="camframe" id="camframe"><div class="kicker">Kamera-keret</div><canvas id="lobcam" width="360" height="460"></canvas><div class="camhint" id="camhint">Állj a kamera elé, tetőtől talpig</div></div>
       <div class="quick" id="quick"><div class="pitch"><h1>Táncolj a kedvenc dalodra – <em>profi koreográfiával.</em></h1><p>Bármelyik zeneklip a YouTube-ról – a telefonod figyel, a TV-n te vagy a sztár. Hívd ki a barátaidat vagy az egész világot, és légy te a Cut The Rug királya!</p></div>
-        <div class="pvid"><video id="promo" data-src="promo-28b07d39.mp4" data-msrc="promo-m-da56289a.mp4" poster="promo-28b07d39.jpg" autoplay muted loop playsinline preload="auto" disablepictureinpicture></video></div>
+        <div class="pvid"><video id="promo" data-src="promo-28b07d39.mp4" data-msrc="promo-m-da56289a.mp4" poster="promo-28b07d39.jpg" autoplay muted loop playsinline preload="auto" disablepictureinpicture></video><canvas id="promoc" width="1280" height="720" aria-hidden="true"></canvas></div>
         <script>/* 2026-12-06: telefonon a kisebb (640x360, ~1,5 MB) változat töltődik; adattakarékos módban csak az állókép */
         (function(){var v=document.getElementById('promo');if(!v)return;var c=navigator.connection||{};
           if(c.saveData||/(^|-)2g$/.test(c.effectiveType||'')){v.removeAttribute('autoplay');v.preload='none';return}
           var m=matchMedia('(max-width:760px), (max-height:500px)').matches;v.src=v.getAttribute(m?'data-msrc':'data-src');})();</script>
+        <script>/* 2026-12-06: bemutató vászonra rajzolva (TV-n a videóra nem hat a CSS-maszk/keverés). Ha a böngésző nem adja ki a képkockákat (fekete marad), visszavált a sima videóra. */
+        (function(){var v=document.getElementById('promo'),c=document.getElementById('promoc');if(!v||!c||!c.getContext)return;
+          var pv=v.parentNode,x=c.getContext('2d');if(!x)return;
+          var t=document.createElement('canvas');t.width=32;t.height=18;var tx=t.getContext('2d');
+          var lastT=-1,dark=0,ok=false,dead=false,W=0,H=0,img=null;
+          function size(){var r=pv.getBoundingClientRect(),d=Math.min(window.devicePixelRatio||1,2),w=Math.round(Math.max(320,Math.min(1280,(r.width||960)*d)));
+            if(w!==W){W=w;H=Math.round(w*9/16);c.width=W;c.height=H;lastT=-1}}
+          function fade(){x.save();x.globalCompositeOperation='destination-in';x.translate(W/2,H/2);x.scale(W/2,H/2);
+            var g=x.createRadialGradient(0,0,0,0,0,1);g.addColorStop(0,'#000');g.addColorStop(.7,'#000');g.addColorStop(1,'rgba(0,0,0,0)');
+            x.fillStyle=g;x.fillRect(-1,-1,2,2);x.restore()}
+          function paint(src){x.clearRect(0,0,W,H);try{x.drawImage(src,0,0,W,H)}catch(e){return false}fade();return true}
+          function off(){dead=true;pv.classList.remove('cv')}
+          function check(){try{tx.clearRect(0,0,32,18);tx.drawImage(v,0,0,32,18);var d=tx.getImageData(0,0,32,18).data,m=0;
+              for(var i=0;i<d.length;i+=4)m=Math.max(m,d[i],d[i+1],d[i+2]);return m}catch(e){return -1}}
+          pv.classList.add('cv');
+          if(v.poster){img=new Image();img.onload=function(){if(lastT<0){size();paint(img)}};img.src=v.poster}
+          function loop(){if(dead)return;requestAnimationFrame(loop);
+            if(pv.offsetParent===null||document.hidden)return;
+            size();if(v.readyState<2)return;var ct=v.currentTime;if(ct===lastT)return;lastT=ct;
+            if(!paint(v)){off();return}
+            if(!ok&&ct>.4){var m=check();if(m<0){off();return}if(m>24){ok=true}else if(++dark>90){off()}}}
+          requestAnimationFrame(loop);
+        })();</script>
         <div class="pchips"><span><svg viewBox="0 0 24 24" width="1.25em" height="1.25em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4"/><path d="m10 9 5 3-5 3z" fill="currentColor"/></svg>Bármelyik YouTube-dal</span><span><svg viewBox="0 0 24 24" width="1.25em" height="1.25em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg>Profi koreográfia</span><span><svg viewBox="0 0 24 24" width="1.25em" height="1.25em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="4.5" r="2"/><path d="M12 7v6l-3 7M12 13l3 7M7 10l5-2 5 2"/></svg>Valódi táncosok mozdulatai</span><span><svg viewBox="0 0 24 24" width="1.25em" height="1.25em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 6h3a3 3 0 0 1-3 4M7 6H4a3 3 0 0 0 3 4"/></svg>Világranglista</span></div><div class="qgrid" id="quickgrid" hidden></div></div>
       <div class="nowq" id="nowq">
         <div class="kicker">Lejátszási lista</div>
