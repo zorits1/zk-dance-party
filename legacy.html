@@ -205,6 +205,9 @@ input:focus{border-color:var(--cyan)}
 .rcard{min-width:13em;padding:1.2em;border-radius:12px;background:rgba(5,5,5,.7);border:1.5px solid var(--line2)}
 .rcard .big{color:#fff}
 .stars{font-size:1.7em;color:var(--yel);letter-spacing:.1em}
+.rname{font-size:1.6em;font-style:italic;font-weight:900;letter-spacing:.02em;margin-bottom:.1em}
+.rrank{display:flex;align-items:center;justify-content:center;gap:.7em;margin:.35em 0 .2em}.rrank .rtitle{font-size:1.25em;font-weight:900;font-style:italic;text-transform:uppercase;letter-spacing:.03em}
+.rbadge.leg{animation:rglow 1.6s ease-in-out infinite}@keyframes rglow{50%{filter:drop-shadow(0 0 16px #ff3ea5) drop-shadow(0 0 6px #22e4ff)}}
 .range{width:100%;accent-color:var(--pink)}
 small.mut,.mut{color:var(--mut)}
 /* ---------- PHONE ---------- */
@@ -704,6 +707,7 @@ body.ytl-on{overflow:hidden}
 .nogap #rate .why>*{margin:calc(.4em / 2) calc(.4em / 2)}
 .nogap #rate .ract>*{margin:calc(.6em / 2) calc(.6em / 2)}
 .nogap .results>*{margin:calc(1.4em / 2) calc(1.4em / 2)}
+.nogap .rrank>*{margin:calc(.7em / 2) calc(.7em / 2)}
 .nogap .phone header>*{margin:calc(10px / 2) calc(10px / 2)}
 .nogap .songs>*{margin:calc(.7em / 2) calc(.7em / 2)}
 .nogap .lobbywrap>*{margin:calc(1em / 2) calc(1em / 2)}
@@ -2958,6 +2962,10 @@ function acctToast(t) {
   setTimeout(() => e.remove(), 3500);
 }
 function acctPill() {
+  try {
+    window.zkHello && window.zkHello();
+  } catch (e) {
+  }
   const b = document.getElementById("b-acct");
   if (!b) return;
   b.textContent = acctIn() && ACCT.prof && ACCT.prof.nick ? "" + ACCT.prof.nick : "Belépés";
@@ -7409,7 +7417,24 @@ function buildChoreo({ vid, bpm, t0, duration, energy, level, style, chz }) {
       last = ex;
       if (!block(ex, Math.max(1, Math.round(32 / ex.len)), mainEnd)) break;
     }
+    {
+      let gap = mainEnd - t, guard = 0;
+      while (gap >= 3 * bd && guard++ < 10) {
+        const cand = main.filter((x) => x.len * bd <= gap);
+        if (!cand.length) break;
+        const ex = pickFrom(cand, Math.max(2, energy), rec2), cyc = Math.max(1, Math.min(Math.round(32 / ex.len), Math.floor(gap / (ex.len * bd))));
+        if (!block(ex, cyc, mainEnd)) break;
+        gap = mainEnd - t;
+      }
+    }
     for (const ex of cool.slice(0, 2)) block(ex, 2);
+    {
+      const lc = cool[Math.min(1, cool.length - 1)];
+      if (lc) {
+        const n = Math.min(8, Math.floor((duration - 0.4 - t) / (lc.len * bd)));
+        if (n >= 1) block(lc, n);
+      }
+    }
     return finalizeChoreo({ segs, bd, p, t0, bpm, torna: true });
   }
   if (!qs.has("oldchoreo") && CMODE !== "oct23") {
@@ -9352,6 +9377,7 @@ function initTV() {
     switch (d.t) {
       case "hello":
         caps = d.caps || caps;
+        if (typeof d.nm === "string") phoneNick = d.nm.replace(/[^a-zA-Z0-9_.-]/g, "").slice(0, 16);
         phoneUI();
         if (curVid2 && state === "lobby" && !choreo && !analyzing) analyze();
         break;
@@ -13284,6 +13310,40 @@ Ez nem vonható vissza.`)) return;
     const t = avg > 0.14 ? "Általában kicsit késel – próbálj az ütem ELŐTT elindulni a mozdulattal." : avg < -0.08 ? "Általában sietsz – várd meg az ütemet, hagyd, hogy a zene vezessen." : "";
     return t ? `<div class="mut" style="margin-top:6px;font-size:.85em">${t}</div>` : "";
   }
+  let phoneNick = "";
+  const RANKS = [{ n: "Újonc", c: "#9aa4b2", min: 0 }, { n: "Bemelegítő", c: "#e0904f", min: 35 }, { n: "Parkett-motor", c: "#d5dde8", min: 55 }, { n: "Diszkósztár", c: "#ffd23f", min: 70 }, { n: "Táncparkett-legenda", c: "#22e4ff", min: 85 }];
+  const CAR = [{ n: "Vendég", min: 0 }, { n: "Törzsvendég", min: 5e3 }, { n: "Parkett-ász", min: 25e3 }, { n: "Buli-király", min: 75e3 }, { n: "Cut The Rug királya", min: 2e5 }];
+  const rankOf = (pct) => {
+    let r = 0;
+    for (let i = 0; i < RANKS.length; i++) if (pct >= RANKS[i].min) r = i;
+    return r;
+  };
+  const rankBadge = (i, w) => {
+    const c = RANKS[i].c;
+    let ch = "";
+    for (let k = 0; k <= i; k++) {
+      const y = 24 + k * 10 - i * 2;
+      ch += `<polyline points="21,${y} 36,${y + 9} 51,${y}" fill="none" stroke="${c}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+    }
+    return `<svg class="rbadge${i === 4 ? " leg" : ""}" viewBox="0 0 72 84" width="${w}" height="${Math.round(w * 84 / 72)}" aria-hidden="true" style="filter:drop-shadow(0 0 ${i >= 3 ? 10 : 4}px ${c})"><path d="M36 3 66 14v30c0 18-14 30-30 37C20 74 6 62 6 44V14z" fill="#0c0c18" stroke="${c}" stroke-width="3"/>${ch}</svg>`;
+  };
+  const careerAdd = (key, pts) => {
+    let o = {};
+    try {
+      o = JSON.parse(localStorage.getItem("zk_career") || "{}");
+    } catch (e) {
+    }
+    const c = o[key] || { pts: 0, songs: 0 };
+    c.pts += Math.max(0, pts | 0);
+    c.songs++;
+    o[key] = c;
+    try {
+      localStorage.setItem("zk_career", JSON.stringify(o));
+    } catch (e) {
+    }
+    return c;
+  };
+  const escH = (t) => String(t).replace(/[<>&"]/g, "");
   function showResults(kind, early) {
     lastKind = kind;
     try {
@@ -13308,18 +13368,23 @@ Ez nem vonható vissza.`)) return;
       box.innerHTML = conn && conn.open && caps.cam ? '<div class="rcard">Nem láttam táncosokat<br><small class="mut">Ellenőrizd, hogy a telefon kamerája fut-e, és tetőtől talpig látszotok-e.</small></div>' : '<div class="rcard">Most nem volt pontozás<br><small class="mut">A pontokhoz csatlakoztasd a telefont (QR-kód a kezdőképernyőn), és indítsd el rajta a kamerát.</small></div>';
     }
     for (const p of act) {
-      const pct = Math.round(100 * p.raw / Math.max(1, p.max)), stars = pct >= 90 ? 5 : pct >= 78 ? 4 : pct >= 62 ? 3 : pct >= 45 ? 2 : 1;
-      const title = pct >= 90 ? "Táncparkett-legenda" : pct >= 75 ? "Diszkógömb-sztár" : pct >= 55 ? "Buli-motor" : pct >= 35 ? "Lelkes bemelegítő" : "A lelkesedés a lényeg!";
+      const pct = Math.round(100 * p.raw / Math.max(1, p.max)), rk = rankOf(pct), R = RANKS[rk], nm = p.i === 0 && phoneNick ? phoneNick : p.i + 1 + ". játékos";
+      const car = kind === "song" ? careerAdd(nm, p.score) : null;
+      let ci = 0;
+      if (car) {
+        for (let i = 0; i < CAR.length; i++) if (car.pts >= CAR[i].min) ci = i;
+      }
+      const carTxt = car ? `Pályarang: <b>${CAR[ci].n}</b> · ${car.pts.toLocaleString("hu-HU")} pont${ci < CAR.length - 1 ? ` · még ${(CAR[ci + 1].min - car.pts).toLocaleString("hu-HU")} a(z) „${CAR[ci + 1].n}” címig` : ""}` : "";
       const d = document.createElement("div");
       d.className = "rcard";
-      d.innerHTML = `<div class="disp" style="color:${PCOL[p.i]};font-size:1.3em">${p.i + 1}. játékos</div><div class="big" style="font-size:2.6em">${p.score}</div><div class="stars">${"★".repeat(stars)}${"☆".repeat(5 - stars)}</div><div>${title}</div><small class="mut" data-p="${p.i}">${pct}% pontosság · ${p.cnt[0]} perfect · legjobb kombó ${p.best}${rhythmPct(p) != null ? ` · ritmus ${rhythmPct(p)}%` : ""}</small>${(() => {
+      d.innerHTML = `<div class="disp rname" style="color:${PCOL[p.i]};text-shadow:0 0 16px ${PCOL[p.i]},3px 3px 0 #050505">${escH(nm)}</div><div class="big" style="font-size:2.6em">${p.score}</div><div class="rrank">${rankBadge(rk, Math.round(64))}<div class="rtitle" style="color:${R.c}">${R.n}</div></div><small class="mut" data-p="${p.i}">${pct}% pontosság · ${p.cnt[0]} perfect · legjobb kombó ${p.best}${rhythmPct(p) != null ? ` · ritmus ${rhythmPct(p)}%` : ""}</small>${(() => {
         const e = (p.eAll || []).slice().sort((x, y) => x - y);
         if (e.length < 5) return "";
         const q = (f) => e[Math.min(e.length - 1, Math.floor(f * e.length))];
         return `<div class="adm mut" style="font-size:.7em;margin-top:4px">E (hiba, fok): n=${e.length} · p10 ${q(0.1)} · p25 ${q(0.25)} · medián ${q(0.5)} · p75 ${q(0.75)} · p90 ${q(0.9)}</div>`;
-      })()}${rhythmTip(p)}`;
+      })()}${rhythmTip(p)}${carTxt ? `<div class="mut" style="margin-top:6px;font-size:.85em">${carTxt}</div>` : ""}`;
       if (curVid2) {
-        const lk = `${location.origin}${location.pathname}?ch=${curVid2}&cs=${p.score}&cn=${encodeURIComponent(p.i + 1 + ". játékos")}`;
+        const lk = `${location.origin}${location.pathname}?ch=${curVid2}&cs=${p.score}&cn=${encodeURIComponent(nm)}`;
         const cb = document.createElement("button");
         cb.className = "btn ghost";
         cb.style.marginTop = "8px";
@@ -19447,6 +19512,11 @@ Ez nem vonható vissza.`)) return;
   };
   if (LAB.on) setTimeout(labInit, 300);
   window.__zk = {
+    showResults: (k, e) => showResults(k, e),
+    players: () => players,
+    setNick: (n) => {
+      phoneNick = n;
+    },
     station: { feed: stFeed, take: stTake, newA: stNewA, build: mapBuild, sections: mapSections, run: mapStation, save: mapStationSave },
     bg: (n) => BGFX.force(n),
     review: (ms) => {
@@ -19973,9 +20043,10 @@ function initPhone() {
     }
   };
   const hello = () => {
-    psend({ t: "hello", caps: { cam: !!(stream && lm), mic: !!micStream, ps: 1 } });
+    psend({ t: "hello", caps: { cam: !!(stream && lm), mic: !!micStream, ps: 1 }, nm: typeof acctIn === "function" && acctIn() && ACCT.prof && ACCT.prof.nick || "" });
     if (store.get("zk_me", "")) setTimeout(() => whoSend(lastWho), 400);
   };
+  window.zkHello = () => hello();
   function onPOpen() {
     setTimeout(() => {
       try {
