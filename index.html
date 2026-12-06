@@ -1610,7 +1610,7 @@ let m=document.getElementById('acct-modal');if(!m){m=document.createElement('div
 async function acctDraw(box){
   const E=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e},msg=E('div','phint','');
   const say=(t,bad)=>{msg.textContent=t||'';msg.style.color=bad?'#ff6b6b':''};
-  box.innerHTML='';
+  box.innerHTML='';const gen=box._ag=(box._ag||0)+1;   // két egyidejű frissítés ne rajzolja kétszer
   if(!FIREBASE_API_KEY||!fbUrl()){box.append(E('div','phint','A fiókhoz a Firebase-kapcsolat szükséges.'));return}
   if(!acctIn()){
     box.append(E('div','phint','Regisztrálj becenévvel a globális ranglistához és a versenyekhez (16 éves kortól). Regisztráció nélkül is játszhatsz.'));
@@ -1619,7 +1619,7 @@ async function acctDraw(box){
     b1.onclick=async()=>{b1.disabled=true;say('Küldés…');try{const m=await acctSendLink(em.value);say('Elküldtük a belépő linket ide: '+m+'. Nyisd meg ezen az eszközön (nézd meg a spamet is).')}catch(e){say(/OPERATION_NOT_ALLOWED/.test(e.message)?'Az e-mailes belépés még nincs bekapcsolva a Firebase-ben.':/UNAUTHORIZED_DOMAIN|INVALID_CONTINUE_URI/.test(e.message)?'Ez a webcím nincs a Firebase engedélyezett tartományai között.':e.message,1)}b1.disabled=false};
     b2.onclick=async()=>{b2.disabled=true;say('Megnyílik a Google-belépés…');try{await acctGoogle();acctUI()}catch(e){say(/operation-not-allowed/.test(e.message)?'A Google-belépés még nincs bekapcsolva a Firebase-ben.':/unauthorized-domain/.test(e.message)?'Ez a webcím nincs a Firebase engedélyezett tartományai között.':/popup/.test(e.message)?'A belépő ablakot a böngésző letiltotta – engedélyezd, és próbáld újra.':e.message,1)}b2.disabled=false};
     box.append(em,b1,b2,msg);return}
-  const p=await acctLoad();
+  const p=await acctLoad();if(box._ag!==gen)return;box.innerHTML='';
   if(!p){   // belépve, de még nincs profil: regisztráció befejezése
     box.append(E('div','phint','Belépve: '+(ACCT.s.email||'')+'. Már csak egy becenév kell.'));
     const nk=E('input');nk.placeholder='becenév (3–16 karakter)';nk.maxLength=16;nk.autocapitalize='off';nk.style.width='100%';
@@ -5839,7 +5839,7 @@ function initTV(){
       // ütem-jel a telefonnak: ott is látszik, hogy a koreográfia a zenével együtt megy (és hogy a mikrofon élőben figyel)
       if(conn&&conn.open&&!r.sync&&tc>=ch.t0){const b=Math.floor((tc-ch.t0)/ch.p);if(b!==r.lastSent){r.lastSent=b;const si=segIndexAt(ch,tc),sg=si>=0?ch.segs[si]:null;
         try{conn.send({t:'beat',b,p:+ch.p.toFixed(4),sec:sg&&sg.sec||'',calm:!!(sg&&sg.calm),brk:!!r.brk,live:!!(r.audAt&&now-r.audAt<2500),mv:sg?String(sg.m.name||'').slice(0,40):'',k:r.kind})}catch(e){}}}
-      if(r.kind==='song'&&!r.pausedAt&&player&&player.getPlayerState&&player.getPlayerState()===2&&now-(r.resumeT||0)>3000){r.resumeT=now;ensurePlay()}
+      if(r.kind==='song'&&!r.pausedAt&&player&&player.getPlayerState&&player.getPlayerState()===2&&now-(r.resumeT||0)>(/[?&]tvframe=1\b/.test(location.search)?900:3000)){r.resumeT=now;ensurePlay()}
       if(r.kind==='song'&&!r.pausedAt&&player&&player.isMuted&&now-(r.muteT||0)>2000){r.muteT=now;try{if(player.isMuted()||player.getVolume()<5){player.unMute();player.setVolume(100);diag('A zene elnémult – visszakapcsoltam')}}catch(e){}}   // tánc közben a zene nem maradhat némán   // a YouTube magától megállt (pl. a böngésző) → újraindítjuk, ha kell, a telefonon is megjelenik a gomb
       while(r.ji<ch.judges.length&&ch.judges[r.ji].t+.62<tc){if(!inBreak(r,ch.judges[r.ji].t))judge(ch.judges[r.ji]);r.ji++}   // kiállás alatt nincs pontozás
       try{psTick(r,ch,tc,now)}catch(e){console.warn('telefonos pontozás',e)}
@@ -6148,7 +6148,7 @@ function initPhone(){
   const MIC_C={echoCancellation:false,noiseSuppression:false,autoGainControl:false,voiceIsolation:false,channelCount:1};
   async function openCam(){if(stream)stream.getVideoTracks().forEach(t=>t.stop());
     const VC={facingMode:{ideal:facing},width:{ideal:640},height:{ideal:480},frameRate:{ideal:30}};let s2;
-    try{s2=await navigator.mediaDevices.getUserMedia({video:VC,audio:MIC_C})}   // kamera + mikrofon egyszerre
+    try{if(/[?&]tvframe=1\b/.test(location.search))throw new Error('teszt-mód: egy eszközön a TV-vel – mikrofon nélkül (iOS-en a felvétel megállítaná a TV videóját)');s2=await navigator.mediaDevices.getUserMedia({video:VC,audio:MIC_C})}   // kamera + mikrofon egyszerre
     catch(e){s2=await navigator.mediaDevices.getUserMedia({video:VC,audio:false});camstat('Mikrofon nem érhető el: '+e.message+' – a TV-n az előzenéből mérjük az ütemet.')}
     stream=new MediaStream(s2.getVideoTracks());const at=s2.getAudioTracks()[0];if(at)wireMic(at);
     const v=$('#vid');v.srcObject=stream;await v.play()}
