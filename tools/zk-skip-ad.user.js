@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         Cut The Rug – hirdetés "Kihagyás" gomb (YouTube beágyazott lejátszó)
-// @namespace    https://zorits1.github.io/zk-dance-party/
+// @namespace    https://www.cutrug.com/
 // @version      1.0
 // @description  A YouTube beágyazott lejátszóban megkeresi a "Hirdetés kihagyása" gombot, és megnyomja – a Zenetérkép (admin) futtatásához. Csak a saját böngészőben fut.
 // @match        https://www.youtube.com/embed/*

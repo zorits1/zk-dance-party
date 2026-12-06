@@ -718,7 +718,7 @@ body.ytl-on{overflow:hidden}
         <div id="libvis" hidden><div class="kicker">Korábbi dalok – válassz innen is</div><div class="songs" id="lib2"></div></div>
       </div>
     </div>
-    <div class="enterbar" id="enterbar"><button class="btn big-btn" id="b-enter2">Belépés ▶</button><small class="mut">Egy kattintás / OK gomb – utána egész este nem kell. Hogy ez se kelljen: Edge-ben <b>edge://settings/content/mediaAutoplay</b> → Engedélyezés → <b>https://zorits1.github.io</b> hozzáadása.</small></div>
+    <div class="enterbar" id="enterbar"><button class="btn big-btn" id="b-enter2">Belépés ▶</button><small class="mut">Egy kattintás / OK gomb – utána egész este nem kell. Hogy ez se kelljen: Edge-ben <b>edge://settings/content/mediaAutoplay</b> → Engedélyezés → <b class="siteo" data-p=""></b> hozzáadása.</small></div>
     <div id="waitmsg">Várunk a játékosra…</div>
     <div class="tvfoot"><div class="fact" id="fact1"></div><div class="foot-btns"><nav class="legal-links"><a href="legal.html#feltetelek" target="_blank" rel="noopener">Feltételek</a><a href="legal.html#adatkezeles" target="_blank" rel="noopener">Adatkezelés</a><a href="legal.html#keszitok" target="_blank" rel="noopener">Készítők</a><a href="#" class="langsw" translate="no" onclick="zkSetLang(window.ZK_LANG==='en'?'hu':'en');return false">English</a><a href="#" onclick="ZS.askConsent();return false">Statisztika</a></nav></div></div>
     <div hidden><input id="i-url" type="url"><button id="b-load"></button><button id="b-analyze" disabled></button><div id="prosrc"></div><div class="seg" id="seg-level"></div><div id="lvdesc"></div>
@@ -839,7 +839,7 @@ body.ytl-on{overflow:hidden}
       <button class="btn alt" id="b-qsave" style="width:100%;margin-top:8px">Mentés saját listaként</button>
     </div>
   <button class="btn alt adm" id="b-learnmode" hidden style="width:100%;margin-bottom:10px">Tanító mód – lépések YouTube-videóból</button>
-  <div class="phint adm" id="p-studiohint" hidden style="margin:-4px 0 10px">Profi minőséghez (oldalra lépés, forgás): számítógépen a <b>Tanuló stúdió</b> – zorits1.github.io/zk-dance-party/?studio</div>
+  <div class="phint adm" id="p-studiohint" hidden style="margin:-4px 0 10px">Profi minőséghez (oldalra lépés, forgás): számítógépen a <b>Tanuló stúdió</b> – <span class="siteo" data-p="?studio"></span></div>
   <!-- TANÍTÓ MÓD egy képernyőn: link → a TV középen lejátssza → a telefon (hátsó kamerával) a TV-t nézi → átnézés 3D figurán → mentés névvel, stílussal -->
   <section class="sheet" id="lsheet" hidden aria-label="Tanító mód">
     <div class="sheet-head"><b>Tanító mód</b><button class="btn alt" id="b-lsx">✕ Bezár</button></div>
@@ -1475,7 +1475,7 @@ function fbAdminLogout(){store.set('zk_fba',{});FBA.tok='';FBA.exp=0;FBA.fail=0}
 /* ---------- FIÓK (2026-12-05): regisztráció e-mail-linkkel vagy Google-lel, becenév, hozzájárulások ----------
    Külön munkamenet (zk_acct), NEM keveredik az admin / névtelen tokennel (zk_fba): a fiók-hívások mindig a saját tokenjükkel mennek.
    Firebase-konzol (egyszeri): Authentication → Sign-in method → „Email/Password” + „Email link (passwordless)” és „Google” bekapcsolása;
-   Authentication → Settings → Authorized domains → zorits1.github.io hozzáadása. A gombok csak az engedélyezett szolgáltatókra jelennek meg.
+   Authentication → Settings → Authorized domains → az oldal címe (pl. cutrug.com) hozzáadása. A gombok csak az engedélyezett szolgáltatókra jelennek meg.
    Adatok: accounts/<uid> (csak a tulajdonos és az admin olvassa): {nick, svc (szolgáltatási feltételek elfogadva), nl (hírlevél: külön, alapból kikapcsolt), nlAt, em, ts};
    nicks/<kisbetűs becenév> = uid (egyedi, egyszer foglalható). 16 év alatt nincs regisztráció (játszani regisztráció nélkül is lehet). */
 const FB_PROJ=(FIREBASE_URL.match(/https:\/\/([\w-]+?)-default-rtdb/)||[])[1]||'';
@@ -7751,6 +7751,7 @@ async function initAdmin(){
   {let t='learn';try{t=localStorage.getItem('zk_admintab2')||'learn'}catch(e){}showTab(['fb','learn','edit'].includes(t)?t:'learn')}
 }
 
+try{document.querySelectorAll('.siteo').forEach(e=>{e.textContent=location.origin+(e.dataset.p?location.pathname+e.dataset.p:'')})}catch(e){}   /* a megjelenített cím mindig az aktuális (az éles cutrug.com-on is helyes) */
 try{if(!/[?&](admin|editor|stats|studio)\b/.test(location.search))ZS.start(ROLE==='phone'?'ph':'tv')}catch(e){}
 if(qs.has('stats'))initStats().catch(e=>{console.error('STATS',e);const d=document.createElement('div');d.className='card';d.style.cssText='color:#ff5a5a;margin:16px';d.textContent='Statisztika hiba: '+(e&&e.message||e);document.body.appendChild(d)});
 else if(qs.has('editor'))initEditor().catch(e=>{console.error('EDITOR',e);const d=document.createElement('div');d.className='card';d.style.cssText='color:#ff5a5a;margin:16px';d.textContent='Szerkesztő hiba: '+(e&&e.message||e);(document.querySelector('#editor')||document.body).appendChild(d)});
