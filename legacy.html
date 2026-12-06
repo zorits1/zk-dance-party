@@ -1121,7 +1121,12 @@ body.ytl-on{overflow:hidden}
       bT.style.cssText=btnCss+(v==='tv'?';background:#EC4899;border-color:#EC4899;color:#050505':'');bP.style.cssText=btnCss+(v==='phone'?';background:#EC4899;border-color:#EC4899;color:#050505':'')};
     bT=o.B('TV',function(){show('tv')},'A TV-képernyő (1280×720, kicsinyítve)');bP=o.B('Telefon',function(){show('phone')},'A telefonos távirányító');
     o.B('✕',function(){set('zk_combo',null);location.href=location.pathname+'?'+mod.replace(/&$/,'')},'Kilépés a kettős módból');
-    document.body.appendChild(o.b);show(view)};
+    document.body.appendChild(o.b);show(view);
+    /* 2026-12-06: ha a TV zenéje megállt (pl. hívás után) és koppintás kell, a TV-kép magától előre jön; folytatás után visszaáll a telefon */
+    var hint=document.createElement('div');hint.style.cssText='position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);z-index:2147483002;padding:8px 14px;border-radius:12px;background:#ffd23f;color:#050505;font:800 14px Inter,system-ui,sans-serif;display:none;pointer-events:none;text-align:center';
+    hint.textContent='A zene megállt – koppints a TV-képre a folytatáshoz';document.body.appendChild(hint);var autoV=null;
+    addEventListener('message',function(e){if(e.source!==tv.contentWindow||!e.data||!e.data.zkTV)return;var need=!!e.data.zkTV.need;hint.style.display=need?'block':'none';
+      if(need&&view!=='tv'){autoV=view;show('tv')}else if(!need&&autoV){show(autoV);autoV=null}})};
   if(document.body)build();else document.addEventListener('DOMContentLoaded',build);
 })();
 </script>
@@ -8753,6 +8758,29 @@ function initTV() {
   setInterval(learnPoll, 2e4);
   setTimeout(learnPoll, 4e3);
   setTimeout(learnPoll, 9e3);
+  if (/[?&]tvframe=1\b/.test(location.search) && parent !== window) {
+    let last = null;
+    setInterval(() => {
+      const need = !!run && run.kind === "song" && !run.cd && !run.userPause && (tv.classList.contains("needtap") || mutedFallback);
+      if (need !== last) {
+        last = need;
+        try {
+          parent.postMessage({ zkTV: { need } }, "*");
+        } catch (e) {
+        }
+      }
+    }, 500);
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible" || !run || run.kind !== "song" || run.cd || run.userPause) return;
+    try {
+      if (player && player.getPlayerState() !== 1) {
+        run.resumeT = performance.now();
+        ensurePlay();
+      }
+    } catch (e) {
+    }
+  });
   const unmuteFb = () => {
     if (!mutedFallback) return;
     mutedFallback = false;
@@ -12230,8 +12258,13 @@ Ez nem vonható vissza.`)) return;
     if (run.kind === "song") {
       if (run.cd) return;
       const st = player.getPlayerState();
-      if (st === 1) player.pauseVideo();
-      else ensurePlay();
+      if (st === 1) {
+        run.userPause = true;
+        player.pauseVideo();
+      } else {
+        run.userPause = false;
+        ensurePlay();
+      }
     } else {
       if (run.pausedAt) {
         run.start += performance.now() - run.pausedAt;
@@ -19322,7 +19355,8 @@ Ez nem vonható vissza.`)) return;
           }
         }
       }
-      if (r.kind === "song" && !r.pausedAt && player && player.getPlayerState && player.getPlayerState() === 2 && now - (r.resumeT || 0) > (/[?&]tvframe=1\b/.test(location.search) ? 900 : 3e3)) {
+      if (r.userPause && player && player.getPlayerState && player.getPlayerState() === 1) r.userPause = false;
+      if (r.kind === "song" && !r.pausedAt && !r.userPause && player && player.getPlayerState && player.getPlayerState() === 2 && now - (r.resumeT || 0) > (/[?&]tvframe=1\b/.test(location.search) ? 900 : 3e3)) {
         r.resumeT = now;
         ensurePlay();
       }
