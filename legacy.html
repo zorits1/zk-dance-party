@@ -427,7 +427,6 @@ html:not(.touch) .tv.needtap #tapplay{display:none}
 .qgrid .song b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .qgrid .song small{color:var(--mut)}
 .qgrid .song:focus,.qgrid .song:hover{border-color:var(--cyan);background:rgba(6,182,212,.16);transform:scale(1.03)}
-#p-lobby.paired .quick{display:none}
 /* 2026-12-06: párosított lobby = nagy logó + vezető üzenet (a QR, kamera-keret és a lista eltűnik) */
 .lobstage{display:none}
 #p-lobby.paired .lobstage{display:flex;flex-direction:column;align-items:center;justify-content:center;align-self:stretch;text-align:center;gap:1.2vh;flex:1;min-width:0}
@@ -445,10 +444,17 @@ html:not(.touch) .tv.needtap #tapplay{display:none}
 .gsteps li.on{color:#fff;border-color:#22e4ff;box-shadow:0 0 14px rgba(34,228,255,.5)}.gsteps li.ok{color:#3dff9a;border-color:#3dff9a}
 /* 2026-12-06: ha a telefon csatlakozva van, de nem lát játékost (pl. lezárt telefon / nincs senki a kamera előtt), a kezdőoldal (bemutató táncosokkal) látszik a kamera-keret helyett, középen: „Várunk a játékosra” */
 #p-lobby.paired.waitp .camframe{display:none}
-#p-lobby.paired.waitp .quick{display:flex;position:absolute;left:0;right:0;top:18%;bottom:6%;opacity:.55;pointer-events:none;z-index:0;padding:0;background:none;border:0;box-shadow:none}
-#p-lobby.paired.waitp .lobbyhero>*:not(.quick){position:relative;z-index:1}
-#p-lobby.paired.waitp .nowq{background:rgba(5,5,20,.55);border-radius:14px}
-#waitmsg{display:none;position:absolute;left:50%;top:60%;transform:translateX(-50%);z-index:6;pointer-events:none;padding:.5em 1.4em;border-radius:999px;background:rgba(5,5,20,.72);border:2px solid #3dff9a;color:#fff;font:700 2.4vw Inter,sans-serif;box-shadow:0 0 24px rgba(61,255,154,.35);animation:waitp 1.8s ease-in-out infinite;white-space:nowrap}
+/* 2026-12-06 (v2): párosított lobby – BAL oldalon a nagy logó és az üzenet, JOBB oldalon a bemutató táncosok (mint a főképernyőn) */
+#p-lobby.paired .lobbyhero{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:2vw;grid-gap:2vw;align-items:center;overflow:hidden;padding:0 1vw}
+#p-lobby.paired .lobstage{min-width:0}
+#p-lobby.paired .quick{display:flex;position:relative;opacity:1;pointer-events:none;padding:0;background:none;border:0;box-shadow:none;min-width:0;align-self:stretch;align-items:center;justify-content:center}
+#p-lobby.paired .quick .pitch,#p-lobby.paired .quick .pchips{display:none!important}
+#p-lobby.paired .quick .pvid{width:100%!important;height:auto!important;max-height:62vh;margin:0!important;display:block}
+#p-lobby.paired .quick .pvid video{width:100%;max-height:62vh;object-fit:contain}
+#p-lobby.paired.hasq .quick{display:none}
+#p-lobby.paired.hasq .lobbyhero{grid-template-columns:minmax(0,1fr) minmax(0,30vw)}
+#p-lobby.paired .nowq{background:rgba(5,5,20,.55);border-radius:14px}
+#waitmsg{display:none;position:static;transform:none;pointer-events:none;padding:.4em 1.2em;border-radius:999px;background:rgba(5,5,20,.72);border:2px solid #3dff9a;color:#fff;font:700 2.2vw Inter,sans-serif;box-shadow:0 0 24px rgba(61,255,154,.35);animation:waitp 1.8s ease-in-out infinite;white-space:nowrap}
 #p-lobby.paired.waitp #waitmsg{display:block}
 @keyframes waitp{0%,100%{opacity:.75}50%{opacity:1}}
 #p-lobby.hasquick:not(.paired) .camframe,#p-lobby.hasquick:not(.paired) .enterbar{display:none}
@@ -836,7 +842,7 @@ body.ytl-on{overflow:hidden}
     <div class="tvtop"><img class="logoimg tvlogo" src="logo-t.png" alt="Cut The Rug" width="560" height="402">
       <div class="pills"><button class="pill psnd" title="Hang ki / be" id="promo-snd" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg><span class="sr">Hang bekapcsolása</span></button><span class="pill"><span class="dot" id="dot-phone"></span><span id="t-phone">Nincs telefon</span></span><span class="pill"><span class="dot" id="dot-cam"></span><span id="t-cam">Kamera + mikrofon</span></span></div></div>
     <div class="lobbyhero">
-      <div class="lobstage" id="lobstage"><img class="logoimg biglogo" src="logo-t.png" alt="Cut The Rug" width="560" height="402"><div class="guide" id="guide"></div><ol class="gsteps" id="gsteps"></ol></div>
+      <div class="lobstage" id="lobstage"><img class="logoimg biglogo" src="logo-t.png" alt="Cut The Rug" width="560" height="402"><div id="waitmsg">Várunk a játékosra…</div><div class="guide" id="guide"></div><ol class="gsteps" id="gsteps"></ol></div>
       <div class="join" id="joinbox">
         <div id="qr"></div>
         <div class="joincol">
@@ -863,8 +869,7 @@ body.ytl-on{overflow:hidden}
         <div id="libvis" hidden><div class="kicker">Korábbi dalok – válassz innen is</div><div class="songs" id="lib2"></div></div>
       </div>
     </div>
-    <div class="enterbar" id="enterbar"><button class="btn big-btn" id="b-enter2">Belépés ▶</button><small class="mut">Egy kattintás / OK gomb – utána egész este nem kell. Hogy ez se kelljen: Edge-ben <b>edge://settings/content/mediaAutoplay</b> → Engedélyezés → <b class="siteo" data-p=""></b> hozzáadása.</small></div>
-    <div id="waitmsg">Várunk a játékosra…</div>
+    <div class="enterbar" id="enterbar"><button class="btn big-btn" id="b-enter2">Belépés ▶</button></div>
     <div class="tvfoot"><div class="fact" id="fact1"></div><div class="foot-btns"><nav class="legal-links"><a href="legal.html#feltetelek" target="_blank" rel="noopener">Feltételek</a><a href="legal.html#adatkezeles" target="_blank" rel="noopener">Adatkezelés</a><a href="legal.html#keszitok" target="_blank" rel="noopener">Készítők</a><a href="#" class="langsw" translate="no" onclick="zkSetLang(window.ZK_LANG==='en'?'hu':'en');return false">English</a><a href="#" onclick="ZS.askConsent();return false">Statisztika</a></nav></div></div>
     <div hidden><input id="i-url" type="url"><button id="b-load"></button><button id="b-analyze" disabled></button><div id="prosrc"></div><div class="seg" id="seg-level"></div><div id="lvdesc"></div>
       <div class="box libbox" id="libbox"><div class="songs" id="lib"></div></div></div>
@@ -1038,7 +1043,7 @@ body.ytl-on{overflow:hidden}
       <div class="grid2" style="margin-top:12px"><button class="btn alt" id="b-cam2">Indítás</button><button class="btn alt" id="b-flip">Kamera váltás</button></div>
       <div class="tvstate" id="camstat">A mikrofon a TV hangját hallgatja az elemzéshez, a kamera a mozgásotokat figyeli.</div>
     </div>
-    <div class="card"><h3>Segítség</h3><div class="grid2"><a class="btn alt" id="b-bug" href="mailto:info@cutrug.com?subject=Cut%20The%20Rug%20%E2%80%93%20hibajelent%C3%A9s" style="text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center">Hiba jelentése</a><a class="btn alt" href="legal.html" target="_blank" rel="noopener" style="text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center">Feltételek és adatkezelés</a></div><div class="phint">Hibát, panaszt, ötletet az info@cutrug.com címre küldhetsz.</div><button class="btn alt langsw" translate="no" style="width:100%;margin-top:8px" onclick="zkSetLang(window.ZK_LANG==='en'?'hu':'en')">English</button><button class="btn alt" id="b-statok" style="width:100%;margin-top:8px" onclick="ZS.askConsent()">Névtelen statisztika (hozzájárulás)</button></div>
+    <div class="card"><h3>Segítség</h3><div class="grid2"><a class="btn alt" id="b-bug" href="#" style="text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center">Hiba jelentése</a><a class="btn alt" href="legal.html" target="_blank" rel="noopener" style="text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center">Feltételek és adatkezelés</a></div><div class="phint">Hibát, panaszt, ötletet a „Hiba jelentése” gombbal küldhetsz.</div><button class="btn alt langsw" translate="no" style="width:100%;margin-top:8px" onclick="zkSetLang(window.ZK_LANG==='en'?'hu':'en')">English</button><button class="btn alt" id="b-statok" style="width:100%;margin-top:8px" onclick="ZS.askConsent()">Névtelen statisztika (hozzájárulás)</button></div>
     <div class="card"><h3>TV váltása</h3><div class="grid2"><button class="btn alt" id="b-newtv">Másik TV-kód</button><button class="btn alt" id="b-reconnect">Újracsatlakozás</button></div></div>
     <div class="card devgate" id="c-devlock"><h3>Fejlesztői eszközök</h3><div class="phint">Koreográfia-motor, szinkron (ms), tanulás videóból, TV-napló, API-kulcs, Firebase – csak admin PIN-nel.</div>
       <div class="row" style="margin-top:8px"><input id="p-pin" type="password" inputmode="numeric" placeholder="Admin PIN" autocomplete="off"><button class="btn alt" id="b-pin">Feloldás</button></div></div>
@@ -8981,7 +8986,10 @@ function initTV() {
   }
   setTimeout(() => {
     const b = document.getElementById("b-bug");
-    if (b) b.href += "&body=" + encodeURIComponent("\n\n---\nEszköz: " + navigator.userAgent + "\nVerzió: " + (document.lastModified || ""));
+    if (b) b.onclick = (e) => {
+      e.preventDefault();
+      location.href = "mailto:" + ["info", "cutrug.com"].join("@") + "?subject=" + encodeURIComponent("Cut The Rug – hibajelentés") + "&body=" + encodeURIComponent("\n\n---\nEszköz: " + navigator.userAgent + "\nVerzió: " + (document.lastModified || ""));
+    };
   }, 0);
   function unlockAudio() {
     if (actx) return;
@@ -19726,7 +19734,7 @@ Ez nem vonható vissza.`)) return;
     relay: () => {
       if (conn) conn.relay = true;
     },
-    fakeReady: (title, style, bpm) => {
+    fakeReady: (title, style, bpm, vid) => {
       if (!player) {
         let off = 0, st = 0, on = false;
         const nw = () => performance.now() / 1e3;
@@ -19753,7 +19761,7 @@ Ez nem vonható vissza.`)) return;
         }, unloadModule() {
         } };
       }
-      curVid2 = "testvid0001";
+      curVid2 = vid || "testvid0001";
       vidTitle = title;
       vidDur = 200;
       analysis2 = { bpm, t0: 0.4, energy: 2, p: 60 / bpm, src: "new", bpmSrc: "előzene", style, genre: "Dance" };
