@@ -20083,7 +20083,7 @@ function initPhone() {
   const STATE_HU = { splash: "kezdőképernyő", lobby: "dalválasztás", analyzing: "elemzés…", ready: "kész az indulásra", song: "tánc közben", practice: "gyakorlás", demo: "demó", results: "eredmények", top: "toplista", learn: "tanuló mód" };
   let tvInfo = {}, queueN = 0;
   const cmd = (c, v) => psend({ t: "cmd", c, v });
-  let rateHide = null;
+  let rateHide = null, rateShown = null, rateTmo = 0;
   function renderNow() {
     const i = tvInfo, st = tvS, on = !!(pconn && pconn.open);
     {
@@ -20131,7 +20131,24 @@ function initPhone() {
       } else mh.textContent = "A TV-n nincs hang (a böngésző tiltja) – egy kattintás vagy OK a TV-n bekapcsolja. Végleg: indítsd a TV-t a „Cut The Rug TV” parancsikonnal.";
     }
     {
-      const B = $("#now-rate"), q = on && i.rate && i.rate.id !== rateHide ? i.rate : null;
+      const B = $("#now-rate");
+      let q = on && i.rate && i.rate.id !== rateHide ? i.rate : null;
+      if (q && (q.stars || 0) >= 4) {
+        rateHide = q.id;
+        q = null;
+      }
+      if (q && rateShown !== q.id) {
+        rateShown = q.id;
+        clearTimeout(rateTmo);
+        const rid = q.id;
+        rateTmo = setTimeout(() => {
+          rateHide = rid;
+          try {
+            renderNow();
+          } catch (e) {
+          }
+        }, 5e4);
+      }
       B.hidden = !q;
       B.innerHTML = "";
       if (q) {
