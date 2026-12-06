@@ -676,3 +676,6 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - Egy sorban, azonos méretű két doboz: 1. játékos bal oldalt a klip alatt, 2. játékos jobb oldalt a kártyák alatt.
 - A név a doboz fölött graffitis betűvel (Sedgwick Ave Display), a pontszám a dobozban arany színátmenettel; a kamera-sziluett a dobozba vágva (nem lóg ki).
 - Nagyobb táncosok (közelebbi 3D kamera), kisebb instrukciós kártyák és kicsit kisebb klip (a YouTube minimuma megmarad).
+
+### 2026-12-06 (7) – Kész-képernyő: Játékosok
+- A „Táncosok” helyén „Játékosok”: csak a két játékos, keret nélkül – név (graffitis betű, a játékos színében) és annak a 3D táncosnak az arca, aki a parketten képviseli. A 2. játékos akkor jelenik meg, ha a telefonon kiválasztották. Háttértáncos és profilfotós figura itt nem látszik.
