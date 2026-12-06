@@ -6623,6 +6623,264 @@ async function adminGate(){let ok=false;try{ok=localStorage.getItem('zk_admin_ok
   await new Promise(res=>{let n=0;const go=async()=>{const h=await pinHash(inp.value.trim());if(h===ADMIN_PIN_H){try{localStorage.setItem('zk_admin_ok',h)}catch(e){}w.remove();res()}
       else{n++;inp.value='';w.querySelector('#adm-msg').textContent='Hibás PIN-kód.'+(n>=3?' Várj egy kicsit…':'');if(n>=3){w.querySelector('#adm-go').disabled=true;setTimeout(()=>{w.querySelector('#adm-go').disabled=false},n*2000)}}};
     w.querySelector('#adm-go').onclick=go;inp.addEventListener('keydown',e=>{if(e.key==='Enter')go()})})}
+/* ============================================================
+   KOREOGRÁFIA-SZERKESZTŐ – külön oldal (index.html?editor), csak adminnak (PIN + Firebase admin a mentéshez)
+   Asztali elrendezés: fent a klip (YouTube-beágyazás, letöltés nélkül) és a zenére táncoló előnézet, középen az idővonal
+   (egy kocka = egy nyolcas), alul a mozdulattár élő előnézetekkel. Billentyűk: Szóköz, ←/→ (Shift: tartomány), Enter, Delete,
+   Ctrl+Z / Ctrl+Y, Ctrl+C / Ctrl+V, L (ismétlés), T (tappolás), Ctrl+S (mentés), / (keresés).
+   Az adat ugyanaz, mint az admin-fül szerkesztőjénél: custom/<videó> = {v:2, seq: nyolcasonkénti mozdulat-azonosítók, bpm, t0} – a TV a dal
+   betöltésekor átveszi, az üresen hagyott nyolcasokban a játék saját koreográfiája megy.
+   ============================================================ */
+async function initEditor(){
+  await adminGate();
+  document.title='Cut The Rug – koreográfia-szerkesztő';document.body.classList.add('ed-page');
+  const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+  const css=el('style');css.textContent=`
+body.ed-page{overflow:auto;background:#07060c}
+.ed{max-width:1680px;margin:0 auto;padding:14px 20px 40px;color:#fff;font:15px/1.4 Inter,system-ui,sans-serif}
+.ed-h{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.ed-h .btn{min-height:40px;padding:6px 14px;white-space:nowrap}
+.ed-h .logoimg{width:120px;height:auto}
+.ed-h h1{font:800 20px/1 Inter,sans-serif;margin:0;letter-spacing:-.01em}
+.ed-h .sp{flex:1}
+.ed-chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;border:1px solid var(--line2);font-size:13px;color:var(--mut)}
+.ed-chip.ok{color:#3dff9a;border-color:rgba(61,255,154,.4)}.ed-chip.warn{color:#ffd23f;border-color:rgba(255,210,63,.45)}
+.ed-song{display:flex;gap:8px;flex:1 1 420px;min-width:300px}
+.ed-song select,.ed-song input{flex:1;min-width:0}
+.ed-top{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,1fr);gap:16px;align-items:start}
+.ed-vid{aspect-ratio:16/9;width:min(100%,calc(52vh*16/9));background:#000;border-radius:12px;overflow:hidden;border:1px solid var(--line)}
+.ed input,.ed select{background:#0e0d14;color:#fff;border:1px solid var(--line2);border-radius:9px;padding:8px 10px;font:500 14px Inter,sans-serif;min-height:40px}
+.ed input:focus,.ed select:focus{outline:none;border-color:var(--cyan)}
+.ed-vid>*{width:100%;height:100%}
+.ed-side{display:flex;flex-direction:column;gap:10px}
+.ed-pv{display:flex;gap:12px;align-items:stretch}
+.ed-pv canvas{background:#050505;border-radius:12px;border:1.5px solid var(--line);flex:none}
+.ed-now{font:800 22px/1.15 Inter,sans-serif;color:var(--cyan)}
+.ed-now small{display:block;font:600 13px/1.4 Inter,sans-serif;color:var(--mut);margin-top:4px}
+.ed-btns{display:flex;flex-wrap:wrap;gap:6px}
+.ed-btns button{min-height:36px;padding:6px 11px;border-radius:9px;border:1px solid var(--line2);background:rgba(255,255,255,.05);color:#fff;font:600 13px Inter,sans-serif;cursor:pointer}
+.ed-btns button:hover{background:rgba(255,255,255,.1)}.ed-btns button.on{border-color:var(--pink);color:var(--pink)}
+.ed-btns button.pri{background:var(--pink);border-color:var(--pink)}
+.ed-tm{font-size:13px;color:var(--mut)}
+.ed-tl-wrap{margin:16px 0 6px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.02);padding:10px 10px 4px}
+.ed-tl-h{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-weight:700}
+.ed-tl-h .sp{flex:1}
+.ed-tl{display:flex;gap:6px;overflow-x:auto;padding:4px 2px 12px;scroll-behavior:smooth;position:relative}
+.ed-cell{flex:none;width:118px;min-height:78px;border-radius:10px;padding:7px 8px;text-align:left;font:600 12px/1.25 Inter,sans-serif;color:#fff;cursor:pointer;border:2px solid var(--line2);background:rgba(255,255,255,.04);position:relative;user-select:none}
+.ed-cell .n{font-weight:800;color:var(--mut);font-size:11px}
+.ed-cell.has{background:rgba(34,228,255,.14)}.ed-cell.has .n{color:var(--cyan)}
+.ed-cell.cont{background:rgba(34,228,255,.07);border-style:dashed}
+.ed-cell.rng{background:rgba(236,72,153,.16)}
+.ed-cell.sel{border-color:var(--pink)}
+.ed-cell.play::after{content:'';position:absolute;left:0;right:0;bottom:-2px;height:4px;border-radius:2px;background:var(--yel)}
+.ed-cell .src{display:block;color:var(--mut);font-weight:500;margin-top:3px}
+.ed-sel{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 2px 8px;font-size:14px}
+.ed-lib{margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:12px}
+.ed-lib-h{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.ed-lib-h input{flex:1 1 260px}
+.ed-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.ed-card{border:1px solid var(--line2);border-radius:12px;padding:8px;background:rgba(255,255,255,.03);display:flex;flex-direction:column;gap:6px;cursor:pointer;outline:none}
+.ed-card:hover,.ed-card:focus{border-color:var(--cyan)}.ed-card.foc{border-color:var(--pink);box-shadow:0 0 0 1px var(--pink)}
+.ed-card canvas{width:100%;height:auto;aspect-ratio:3/4;background:#050505;border-radius:8px}
+.ed-card b{font-size:13px;line-height:1.2}.ed-card small{color:var(--mut);font-size:11.5px}
+.ed-card .ed-btns button{flex:1;min-height:32px;padding:4px 6px}
+.ed-keys{margin-top:12px;font-size:12px;color:var(--mut)}
+.ed-keys kbd{display:inline-block;padding:1px 6px;border:1px solid var(--line2);border-radius:5px;font:600 11px Inter,sans-serif;color:#ddd;margin:0 2px}
+.ed-dirty{color:var(--yel);font-weight:700;font-size:13px}
+.ed-modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;z-index:50}
+.ed-modal .card{max-width:420px;width:92%}
+@media (max-width:1000px){.ed-top{grid-template-columns:1fr}}
+`;document.head.appendChild(css);
+  const root=el('div','ed');root.id='editor';document.body.appendChild(root);
+  // ---- adatok ----
+  await Promise.all([loadPro2().catch(()=>0),loadPro().catch(()=>0),loadMoveBan().catch(()=>0)]);
+  let LM=[];{const loc=store.get('zk_moves',{});LM=Object.entries(loc).map(([id,o])=>unpackMove(id,o));
+    try{const g=await fbGet('moves','orderBy=%22$key%22&limitToLast=300')||{};for(const[id,o]of Object.entries(g))if(!LM.some(m=>m.id===id))LM.push(unpackMove(id,o))}catch(e){}}
+  try{const mm=await fbGet('movemeta');if(mm){MOVEMETA=mm;store.set('zk_movemeta',mm)}}catch(e){}
+  setLearned(LM);LM=LEARNED;try{applyMeta()}catch(e){}
+  const ALL=[...LM.map(m=>({id:m.id,name:m.name,src:'Tanult',m})),...PRO.filter(m=>m.k&&m.k.length).map(m=>({id:m.id,name:m.name,src:'Okt. 23',m})),
+    ...PRO2.map(m=>({id:String(m.id).replace(/p$/,''),name:m.name,src:'Profi',m})),...MOVES2.filter(m=>!m.fin).map(m=>({id:m.id,name:m.name,src:'Tervezett',m}))]
+    .filter((x,i,a)=>a.findIndex(y=>y.id===x.id)===i);
+  const findMove=id=>ALL.find(x=>x.id===id);
+  const j3of=m=>{if(!m)return null;if(m._j3e)return m._j3e;let r=null;if(m.j3)r={J:m.j3,N:m.j3n,L:m.len||8};else{try{const B=r2Bake(m,'pop','h');r={J:B.j3,N:B.j3n,L:m.len||8}}catch(e){}}return m._j3e=r};
+  let songs=Object.values(store.get('zk_lib',{})).map(x=>({id:x.id,title:x.title,bpm:x.bpm,t0:x.t0,style:x.style}));
+  try{const g=await fbGet('songs','orderBy=%22dancers%22&limitToLast=300')||{};for(const[id,v]of Object.entries(g)){const o=songs.find(x=>x.id===id);if(o){if(o.t0==null&&v.t0!=null)o.t0=v.t0;if(!o.bpm&&v.bpm)o.bpm=v.bpm;if(!o.style&&v.style)o.style=v.style;if(!o.title&&v.title)o.title=v.title}else songs.push({id,title:v.title,bpm:v.bpm,t0:v.t0,style:v.style})}}catch(e){}
+  try{const c=await fbGet('custom');if(c){CUSTOM=c;store.set('zk_custom',c)}}catch(e){}
+  const putFb=async(path,val)=>{const u=fbUrl();if(!u)throw new Error('nincs Firebase beállítva');const r=await fetch(`${u}/${path}.json`,{method:val==null?'DELETE':'PUT',headers:{'Content-Type':'application/json'},body:val==null?undefined:JSON.stringify(val)});if(!r.ok)throw new Error(fbDenied(r.status))};
+  // ---- állapot ----
+  const ED={song:null,bpm:120,t0:0,dur:0,sel:0,a:0,loop:false,dirty:false,taps:[],q:'',src:'',ready:false,SL:[],timingKnown:false,style:'',foc:null,clip:null};
+  const UNDO=[],REDO=[];const snap=()=>({SL:ED.SL.slice(),t0:ED.t0,bpm:ED.bpm});
+  const change=fn=>{UNDO.push(snap());if(UNDO.length>200)UNDO.shift();REDO.length=0;fn();ED.dirty=true;renderAll()};
+  const restore=s=>{ED.SL=s.SL.slice();ED.t0=s.t0;ED.bpm=s.bpm;ED.dirty=true;fillSlots();renderAll()};
+  const p8=()=>8*60/ED.bpm,slotStart=i=>ED.t0+i*p8(),nSlots=()=>ED.dur?Math.max(1,Math.floor((ED.dur-ED.t0-.2)/p8())):0;
+  const fillSlots=()=>{const n=nSlots();while(ED.SL.length<n)ED.SL.push('')};
+  const fmt=t=>{t=Math.max(0,t);return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')};
+  const range=()=>[Math.min(ED.a,ED.sel),Math.max(ED.a,ED.sel)];
+  // ---- fejléc ----
+  const H=el('div','ed-h');root.appendChild(H);
+  H.innerHTML='<img class="logoimg" src="logo-t.png" alt="Cut The Rug"><h1>Koreográfia-szerkesztő</h1>';
+  const songBox=el('div','ed-song');const ssel=el('select');const surl=el('input');surl.type='url';surl.placeholder='…vagy YouTube-link';const sgo=el('button','btn alt','Kiválaszt');
+  songBox.append(ssel,surl,sgo);H.appendChild(songBox);
+  const adm=el('span','ed-chip');H.appendChild(adm);
+  const dirtyEl=el('span','ed-dirty');H.appendChild(dirtyEl);
+  const saveB=el('button','btn','Mentés (Ctrl+S)');H.appendChild(saveB);
+  const back=el('a','ed-chip','Admin ↗');back.href=location.pathname+'?admin';back.target='_blank';back.rel='noopener';back.style.textDecoration='none';H.appendChild(back);
+  function drawAdm(){const s=store.get('zk_fba',{});const ok=!FIREBASE_API_KEY||(s.admin&&s.uid);adm.className='ed-chip '+(ok?'ok':'warn');adm.textContent=ok?'✓ Mentés engedélyezve':'Firebase admin-belépés kell a mentéshez';adm.style.cursor=ok?'default':'pointer';adm.onclick=ok?null:loginModal}
+  function loginModal(){const m=el('div','ed-modal'),c=el('div','card');m.appendChild(c);c.appendChild(el('h3',null,'Firebase admin-belépés'));
+    const em=el('input');em.type='email';em.placeholder='E-mail';em.autocomplete='username';const pw=el('input');pw.type='password';pw.placeholder='Jelszó';pw.autocomplete='current-password';
+    for(const x of[em,pw])x.style.cssText='width:100%;margin:4px 0';const msg=el('div','phint');const g=el('div','grid2');const go=el('button','btn','Belépés'),no=el('button','btn alt','Mégsem');g.append(go,no);
+    c.append(em,pw,g,msg);document.body.appendChild(m);setTimeout(()=>em.focus(),30);no.onclick=()=>m.remove();
+    go.onclick=async()=>{go.disabled=true;msg.textContent='Belépés…';try{await fbAdminLogin(em.value.trim(),pw.value);m.remove();drawAdm()}catch(e){msg.textContent='Nem sikerült: '+({INVALID_LOGIN_CREDENTIALS:'hibás e-mail vagy jelszó',INVALID_PASSWORD:'hibás jelszó',EMAIL_NOT_FOUND:'nincs ilyen fiók',OPERATION_NOT_ALLOWED:'az e-mail + jelszavas belépés nincs bekapcsolva a Firebase-ben'}[e.message]||e.message)}go.disabled=false};
+    pw.addEventListener('keydown',e=>{if(e.key==='Enter')go.onclick()})}
+  drawAdm();
+  function fillSongs(){ssel.innerHTML='';ssel.appendChild(new Option('– válassz dalt –',''));if(ED.song&&!songs.some(x=>x.id===ED.song.id))songs.push({id:ED.song.id,title:ED.song.title&&ED.song.title!==ED.song.id?ED.song.title:'YouTube: '+ED.song.id});
+    for(const x of songs.slice().sort((a,b)=>String(a.title||a.id).localeCompare(String(b.title||b.id),'hu')))ssel.appendChild(new Option((CUSTOM[x.id]?'● ':'')+(x.title||x.id)+(x.bpm?' · '+Math.round(x.bpm)+' BPM':''),x.id));
+    if(ED.song)ssel.value=ED.song.id}
+  fillSongs();
+  ssel.onchange=()=>{if(!ssel.value)return;if(ED.dirty&&!confirm('Van mentetlen változás – eldobod?')){ssel.value=ED.song?ED.song.id:'';return}pickSong(ssel.value)};
+  sgo.onclick=()=>{const id=parseYT(surl.value.trim());if(!id){alert('Ez nem YouTube-link.');return}if(ED.dirty&&!confirm('Van mentetlen változás – eldobod?'))return;pickSong(id,'')};
+  surl.addEventListener('keydown',e=>{if(e.key==='Enter')sgo.onclick()});
+  // ---- felső rész: klip + előnézet + vezérlés ----
+  const top=el('div','ed-top');root.appendChild(top);
+  const vid=el('div','ed-vid');const ytBox=el('div');ytBox.id='ed-yt';vid.appendChild(ytBox);top.appendChild(vid);
+  const side=el('div','ed-side');top.appendChild(side);
+  const pvRow=el('div','ed-pv');const big=el('canvas');big.width=220;big.height=290;pvRow.appendChild(big);
+  const nowBox=el('div');nowBox.style.cssText='display:flex;flex-direction:column;gap:8px;min-width:0';const now=el('div','ed-now','Válassz dalt');nowBox.appendChild(now);pvRow.appendChild(nowBox);side.appendChild(pvRow);
+  const tr=el('div','ed-btns');side.appendChild(tr);
+  const tm=el('div','ed-tm');side.appendChild(tm);const tc=el('div','ed-btns');side.appendChild(tc);
+  // ---- idővonal ----
+  const tlw=el('div','ed-tl-wrap');root.appendChild(tlw);
+  const tlh=el('div','ed-tl-h');tlh.innerHTML='<span>Idővonal – egy kocka = egy nyolcas (8 ütem)</span><span class="sp"></span>';tlw.appendChild(tlh);
+  const follow=el('label');follow.style.cssText='font-size:13px;font-weight:500;color:var(--mut);display:flex;gap:6px;align-items:center';const fcb=el('input');fcb.type='checkbox';fcb.checked=store.get('zk_ed_follow',1)!==0;follow.append(fcb,document.createTextNode('Lejátszás közben görgessen'));fcb.onchange=()=>store.set('zk_ed_follow',fcb.checked?1:0);tlh.appendChild(follow);
+  const tl=el('div','ed-tl');tlw.appendChild(tl);const selBar=el('div','ed-sel');tlw.appendChild(selBar);
+  // ---- mozdulattár ----
+  const lib=el('div','ed-lib');root.appendChild(lib);
+  const libH=el('div','ed-lib-h');lib.appendChild(libH);
+  const fseg=el('div','ed-btns');for(const[k,l]of[['','Mind'],['Tanult','Tanult'],['Profi','Profi 8-as'],['Okt. 23','Okt. 23-i'],['Tervezett','Tervezett']]){const b=el('button',null,l);b.dataset.v=k;b.onclick=()=>{ED.src=k;renderLib()};fseg.appendChild(b)}
+  const q=el('input');q.type='search';q.placeholder='Keresés a mozdulatok között (pl. taps, forgás, shuffle) – /';q.oninput=()=>{ED.q=q.value.toLowerCase();renderLib()};
+  const cnt=el('span','ed-tm');libH.append(fseg,q,cnt);
+  const grid=el('div','ed-grid');lib.appendChild(grid);
+  const keys=el('div','ed-keys');keys.innerHTML='<kbd>Szóköz</kbd> lejátszás · <kbd>←</kbd><kbd>→</kbd> nyolcas (<kbd>Shift</kbd>: tartomány) · <kbd>Enter</kbd> a kiválasztott mozdulat a kijelöltbe · <kbd>Delete</kbd> automatikusra · <kbd>Ctrl+C</kbd>/<kbd>Ctrl+V</kbd> másolás · <kbd>Ctrl+Z</kbd>/<kbd>Ctrl+Y</kbd> visszavonás · <kbd>L</kbd> ismétlés · <kbd>T</kbd> tappolás · <kbd>Ctrl+S</kbd> mentés · <kbd>/</kbd> keresés';root.appendChild(keys);
+  // ---- YouTube (beágyazás – nem töltünk le semmit) ----
+  let ytP=null;const ytReady=()=>new Promise(res=>{if(window.YT&&YT.Player)return res();const prev=window.onYouTubeIframeAPIReady;window.onYouTubeIframeAPIReady=()=>{try{prev&&prev()}catch(e){}res()};
+    if(!document.querySelector('script[src*="youtube.com/iframe_api"]')){const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';document.head.appendChild(s)}});
+  const vt=()=>{try{return ytP&&ytP.getCurrentTime?ytP.getCurrentTime():0}catch(e){return 0}},playing=()=>{try{return ytP.getPlayerState()===1}catch(e){return false}};
+  const seek=(t,play)=>{try{ytP.seekTo(Math.max(0,t),true);if(play)ytP.playVideo()}catch(e){}};
+  const toggle=()=>{try{playing()?ytP.pauseVideo():ytP.playVideo()}catch(e){}};
+  async function pickSong(id,title){const s0=songs.find(x=>x.id===id)||{},c=CUSTOM[id];
+    Object.assign(ED,{song:{id,title:title||s0.title||(c&&c.title)||id},style:s0.style?normStyle(s0.style):'',bpm:+(c&&c.v===2&&c.bpm)||+s0.bpm||120,
+      t0:c&&c.v===2&&c.t0!=null?+c.t0:s0.t0!=null?+s0.t0:0,dur:0,sel:0,a:0,dirty:false,ready:false,timingKnown:!!(c&&c.v===2&&c.t0!=null)||s0.t0!=null,
+      SL:c&&c.seq?String(c.seq).split(','):[]});UNDO.length=0;REDO.length=0;
+    try{history.replaceState(null,'',location.pathname+'?editor&v='+id)}catch(e){}
+    fillSongs();renderAll();
+    await ytReady();
+    if(!ytP)ytP=new YT.Player(ytBox,{width:'100%',height:'100%',videoId:id,playerVars:{playsinline:1,rel:0,modestbranding:1,controls:1,origin:location.origin},events:{onReady:afterLoad}});
+    else{ytP.cueVideoById(id);setTimeout(afterLoad,800)}}
+  function afterLoad(){let n=0;const w=()=>{const d=ytP.getDuration&&ytP.getDuration();if(d>0){ED.dur=d;fillSlots();ED.ready=true;renderAll()}else if(n++<60)setTimeout(w,250)};w()}
+  // ---- előnézet: pálcikaember a mozdulat 3D adatából ----
+  const E2=[[5,7],[7,9],[6,8],[8,10],[5,6],[11,12],[5,11],[6,12],[11,13],[13,15],[12,14],[14,16]];
+  function drawFig(c,d,lb){const g=c.getContext('2d'),W=c.width,Hh=c.height;g.clearRect(0,0,W,Hh);
+    if(!d){g.fillStyle='rgba(255,255,255,.4)';g.font='600 14px Inter,sans-serif';g.textAlign='center';g.fillText('automatikus',W/2,Hh/2);return}
+    const{J,N,L}=d,f=(((lb%L)+L)%L)/L*N,i=Math.floor(f)%N,k=f-Math.floor(f),i2=(i+1)%N;
+    const P=j=>[J[i*51+j*3]*(1-k)+J[i2*51+j*3]*k,J[i*51+j*3+1]*(1-k)+J[i2*51+j*3+1]*k];const s=Hh/5.6,cx=W/2-((P(11)[0]+P(12)[0])/2)*s*.5,by=Hh*.94;
+    g.lineCap='round';g.lineWidth=Math.max(3,W/40);
+    for(const[a,b]of E2){const A=P(a),B=P(b);g.strokeStyle=a%2?'#22e4ff':'#ff3ea5';if(a===5&&b===6||a===11&&b===12)g.strokeStyle='#ddd';g.beginPath();g.moveTo(cx+A[0]*s,by-A[1]*s);g.lineTo(cx+B[0]*s,by-B[1]*s);g.stroke()}
+    const hd=P(0);g.fillStyle='#ffd23f';g.beginPath();g.arc(cx+hd[0]*s,by-hd[1]*s+s*.1,s*.28,0,7);g.fill()}
+  // a nyolcas mozdulata – a TV-vel egyezően: egy nyolcasban a mozdulat első 8 üteme megy (a 4 ütemes kétszer), a következő nyolcas a sajátját (vagy az automatikusat) kapja
+  function slotMove(i){const id=ED.SL[i];return id?{a:findMove(id)||null,k:i,id}:null}
+  const vis=new Set();const io=new IntersectionObserver(es=>{for(const e of es){if(e.isIntersecting)vis.add(e.target);else vis.delete(e.target)}});
+  let lastT=0;
+  (function frame(ts){requestAnimationFrame(frame);
+    // fő előnézet a zenével
+    if(ED.ready){const t=vt(),i=Math.floor((t-ED.t0)/p8()),use=playing()?i:ED.sel,sm=use>=0&&use<ED.SL.length?slotMove(use):null;
+      const d=sm&&sm.a?j3of(sm.a.m):null;drawFig(big,d,d?(playing()?(t-slotStart(sm.k))*ED.bpm/60:ts/1000*ED.bpm/60):0);
+      if(ED.loop&&playing()){const[a,b]=range();if(t>=slotStart(b+1)-.03)seek(slotStart(a),true)}
+      if(i!==ED.cur){ED.cur=i;tl.querySelectorAll('.ed-cell.play').forEach(c=>c.classList.remove('play'));const c=tl.querySelector(`.ed-cell[data-i="${i}"]`);if(c){c.classList.add('play');if(playing()&&fcb.checked){const r=c.getBoundingClientRect(),rr=tl.getBoundingClientRect();if(r.left<rr.left||r.right>rr.right)tl.scrollLeft+=r.left-rr.left-rr.width/3}}}
+      if(ts-lastT>120){lastT=ts;const beat=Math.floor((t-ED.t0)*ED.bpm/60);now.innerHTML='';now.appendChild(document.createTextNode(fmt(t)+' · '+(i>=0?(i+1)+'. nyolcas · '+((beat%8+8)%8+1)+'. ütem':'bevezető')));
+        const sm2=i>=0?slotMove(i):null;now.appendChild(el('small',null,sm2&&sm2.a?'Most: '+sm2.a.name:'Most: automatikus koreográfia'))}}
+    else drawFig(big,null,0);
+    // mozdulattár: csak a látható kártyák mozognak (~30 kép/mp)
+    if(!frame.k||ts-frame.k>33){frame.k=ts;for(const c of vis){if(c._d!==undefined)drawFig(c,c._d,ts/1000*2*(c._hot?1.4:1))}}})(0);
+  // ---- megjelenítés ----
+  function renderAll(){dirtyEl.textContent=ED.dirty?'● Mentetlen változás':'';renderTransport();renderTiming();renderTimeline();renderSel();renderLib()}
+  function renderTransport(){tr.innerHTML='';if(!ED.song)return;const B=(l,fn,t,cl)=>{const b=el('button',cl,l);if(t)b.title=t;b.onclick=fn;tr.appendChild(b);return b};
+    B('⏮ Elejére',()=>seek(0,false));B('⟲ 8 ütem',()=>seek(vt()-p8(),playing()));B('▶ / ❚❚',toggle,'Szóköz',null);B('⟳ 8 ütem',()=>seek(vt()+p8(),playing()));
+    B('▶ Kijelölttől',()=>seek(slotStart(range()[0])-60/ED.bpm*2,true),'Két ütemmel előtte indul');
+    B(ED.loop?'Ismétlés: BE':'Ismétlés: KI',()=>{ED.loop=!ED.loop;renderTransport()},'A kijelölt nyolcas(oka)t ismétli (L)',ED.loop?'on':null)}
+  function renderTiming(){tm.textContent=ED.song?`Ütem: ${ED.bpm.toFixed(1)} BPM · első ütem: ${ED.t0.toFixed(2)} mp`+(ED.timingKnown?' – ha a pálcikaember nem az ütemre mozdul: ± gombok vagy tappolás':' – az ütem még nincs bemérve: indítsd a zenét és tappolj (T)!'):'';
+    tc.innerHTML='';if(!ED.song)return;const T=(l,fn,t)=>{const b=el('button',null,l);if(t)b.title=t;b.onclick=fn;tc.appendChild(b);return b};
+    const sh=d=>change(()=>{ED.t0=+(ED.t0+d).toFixed(3);fillSlots()});
+    T('◀ 0,05 mp',()=>sh(-.05),'A nyolcasok korábban kezdődnek');T('0,05 mp ▶',()=>sh(.05));T('◀ 1 ütem',()=>sh(-60/ED.bpm),'Ha a nyolcas rossz ütemen kezdődik');T('1 ütem ▶',()=>sh(60/ED.bpm));
+    const bp=el('input');bp.type='number';bp.step='.1';bp.min='50';bp.max='220';bp.value=ED.bpm.toFixed(1);bp.title='BPM (tempó)';bp.style.cssText='width:96px;min-height:36px;padding:4px 8px';bp.onchange=()=>{const v=+bp.value;if(v>=50&&v<=220)change(()=>{ED.bpm=v;ED.timingKnown=true;fillSlots()})};tc.appendChild(bp);
+    ED.tapB=T(ED.taps.length?ED.taps.length+' tap':'Tappolás (T)',tap,'Indítsd a zenét, és nyomd az ütemre (legalább 8-szor), egy nyolcas elején kezdve')}
+  function tap(){if(!ED.ready)return;if(!playing()){alert('Indítsd el a zenét, és nyomd a T-t (vagy ezt a gombot) minden ütemre, legalább 8-szor, egy nyolcas elején kezdve.');return}
+    const t=vt();if(ED.taps.length&&t-ED.taps[ED.taps.length-1]>2.5)ED.taps=[];ED.taps.push(t);if(ED.tapB)ED.tapB.textContent=ED.taps.length+' tap';
+    if(ED.taps.length>=8){const lk=clapPhase(ED.taps,ED.timingKnown?ED.bpm:null,8);if(lk){const bpm=ED.timingKnown?ED.bpm:lk.bpm,p=60/bpm,P8=8*p,first=ED.taps[0],ph=((lk.t0%p)+p)%p,fb=ph+Math.round((first-ph)/p)*p;
+      ED.taps=[];change(()=>{ED.bpm=bpm;ED.t0=+(((fb%P8)+P8)%P8).toFixed(3);ED.timingKnown=true;fillSlots()});if(ED.tapB)ED.tapB.textContent='Tappolás – kész ✓'}}}
+  function renderTimeline(){tl.innerHTML='';if(!ED.song)return;if(!ED.ready){tl.appendChild(el('div','phint','A klip betöltése…'));return}const[a,b]=range();
+    ED.SL.forEach((id,i)=>{const mv=id&&findMove(id),c=el('div','ed-cell'+(mv?' has':'')+(i>=a&&i<=b&&a!==b?' rng':'')+(i===ED.sel?' sel':'')+(i===ED.cur?' play':''));c.dataset.i=i;
+      c.appendChild(el('div','n',`${i+1}. · ${fmt(slotStart(i))}`));c.appendChild(el('div',null,id?(mv?mv.name:'? '+id):'automatikus'));if(mv)c.appendChild(el('span','src',mv.src+((mv.m.len||8)!==8?' · '+(mv.m.len||8)+' ütem':'')));
+      c.onclick=e=>{if(e.shiftKey)ED.sel=i;else{ED.sel=i;ED.a=i;seek(slotStart(i),playing())}renderTimeline();renderSel()};tl.appendChild(c)});
+    const s=tl.querySelector('.ed-cell.sel');if(s){const r=s.getBoundingClientRect(),rr=tl.getBoundingClientRect();if(r.left<rr.left||r.right>rr.right)tl.scrollLeft+=r.left-rr.left-rr.width/3}}
+  function renderSel(){selBar.innerHTML='';if(!ED.ready)return;const[a,b]=range(),id=ED.SL[ED.sel],m=id&&findMove(id);
+    selBar.appendChild(el('b',null,a===b?`Kijelölve: ${a+1}. nyolcas (${fmt(slotStart(a))}–${fmt(slotStart(a+1))}) – ${m?m.name:id?'? '+id:'automatikus'}`:`Kijelölve: ${a+1}–${b+1}. nyolcas (${b-a+1} db, ${fmt(slotStart(a))}–${fmt(slotStart(b+1))})`));
+    const r=el('div','ed-btns');const B=(l,fn,t)=>{const x=el('button',null,l);if(t)x.title=t;x.onclick=fn;r.appendChild(x)};
+    B('▶ Meghallgatom',()=>seek(slotStart(a)-60/ED.bpm*2,true));B('◀ Előző',()=>move(-1,false));B('Következő ▶',()=>move(1,false));
+    B('⧉ Az előző ide',()=>change(()=>{for(let i=a;i<=b;i++)ED.SL[i]=ED.SL[a-1]||''}));B('✕ Automatikusra',clearSel,'Delete');
+    B('⇉ Ismétlés a következő 3-ba',()=>change(()=>{const L=b-a+1;for(let k=1;k<=3;k++)for(let i=0;i<L;i++){const j=b+1+(k-1)*L+i;if(j<ED.SL.length)ED.SL[j]=ED.SL[a+i]}}),'A kijelölt nyolcas(ok) ismétlése');
+    B('↶ Vissza',undo,'Ctrl+Z');B('↷ Újra',redo,'Ctrl+Y');selBar.appendChild(r)}
+  function renderLib(){fseg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===ED.src));grid.innerHTML='';vis.clear();
+    const fit=x=>{if(!ED.style)return 0;try{return x.src==='Tervezett'?r2StyleW(x.m,STY2[ED.style]||'pop'):styleWeight(x.m,ED.style)}catch(e){return 0}};
+    const res=ALL.filter(x=>(!ED.src||x.src===ED.src)&&(!ED.q||String(x.name).toLowerCase().includes(ED.q)||String(x.m.st||'').toLowerCase().includes(ED.q))&&!(MOVEBAN[x.id]&&MOVEBAN[x.id].all))
+      .map(x=>({x,w:fit(x)})).sort((a,b)=>b.w-a.w||String(a.x.name).localeCompare(String(b.x.name),'hu'));
+    cnt.textContent=`${res.length} mozdulat`+(ED.style?` · elöl a „${ED.style}” stílushoz illők`:'');
+    for(const{x,w}of res.slice(0,240)){const c=el('div','ed-card'+(ED.foc===x.id?' foc':''));c.tabIndex=0;c.dataset.id=x.id;
+      const cv=el('canvas');cv.width=150;cv.height=200;cv._d=j3of(x.m);io.observe(cv);c.appendChild(cv);
+      c.appendChild(el('b',null,x.name));c.appendChild(el('small',null,[x.src,(x.m.len||8)!==8?(x.m.len||8)+' ütem':'',w>=3?'★ illik':''].filter(Boolean).join(' · ')));
+      const bt=el('div','ed-btns');const ad=el('button','pri','＋ Ide'),a4=el('button',null,'×4');ad.title='A kijelölt nyolcas(ok)ba (Enter)';a4.title='A kijelölttől 4 nyolcasba';
+      ad.onclick=e=>{e.stopPropagation();put(x.id)};a4.onclick=e=>{e.stopPropagation();change(()=>{const s=range()[0];for(let k=0;k<4;k++)if(s+k<ED.SL.length)ED.SL[s+k]=x.id;ED.sel=ED.a=Math.min(ED.SL.length-1,s+4)})};bt.append(ad,a4);c.appendChild(bt);
+      c.onclick=()=>{ED.foc=x.id;grid.querySelectorAll('.ed-card.foc').forEach(k=>k.classList.remove('foc'));c.classList.add('foc')};
+      c.onmouseenter=()=>{cv._hot=1};c.onmouseleave=()=>{cv._hot=0};grid.appendChild(c)}}
+  // ---- szerkesztő műveletek ----
+  function put(id){if(!ED.ready)return;const[a,b]=range();change(()=>{for(let i=a;i<=b;i++)ED.SL[i]=id;ED.sel=ED.a=Math.min(ED.SL.length-1,b+1)})}
+  function clearSel(){const[a,b]=range();change(()=>{for(let i=a;i<=b;i++)ED.SL[i]=''})}
+  function move(d,ext){if(!ED.ready)return;ED.sel=Math.max(0,Math.min(ED.SL.length-1,ED.sel+d));if(!ext)ED.a=ED.sel;if(!playing()&&!ext)seek(slotStart(ED.sel),false);renderTimeline();renderSel()}
+  function undo(){if(!UNDO.length)return;REDO.push(snap());restore(UNDO.pop())}
+  function redo(){if(!REDO.length)return;UNDO.push(snap());restore(REDO.pop())}
+  async function save(){if(!ED.song)return;if(!ED.SL.some(Boolean)){alert('Még egy nyolcashoz sem tettél mozdulatot.');return}
+    const seq=ED.SL.slice();while(seq.length&&!seq[seq.length-1])seq.pop();saveB.disabled=true;saveB.textContent='Mentés…';
+    try{const v={v:2,seq:seq.join(',').slice(0,6000),bpm:+ED.bpm.toFixed(2),t0:+ED.t0.toFixed(3),title:String(ED.song.title||'').slice(0,150),ts:Date.now()};await putFb('custom/'+ED.song.id,v);
+      CUSTOM[ED.song.id]=v;store.set('zk_custom',CUSTOM);ED.dirty=false;saveB.textContent='✓ Mentve – a TV a dal betöltésekor átveszi';fillSongs();renderAll();setTimeout(()=>{saveB.textContent='Mentés (Ctrl+S)'},2600)}
+    catch(e){saveB.textContent='Mentés (Ctrl+S)';alert('Nem sikerült menteni ('+e.message+'). Lépj be Firebase-adminként (fent), és a Firebase-szabályokban kell a „custom” ág (firebase-rules.json).');drawAdm()}
+    saveB.disabled=false}
+  saveB.onclick=save;
+  const del=el('button',null,'Saját koreográfia törlése');del.title='A dal mentett saját koreográfiájának törlése';{const w=el('span','ed-btns');w.appendChild(del);tlh.insertBefore(w,follow)}
+  del.onclick=async()=>{if(!ED.song||!CUSTOM[ED.song.id]){alert('Ennek a dalnak nincs mentett saját koreográfiája.');return}if(!confirm('Törlöd ennek a dalnak a saját koreográfiáját? (A játék beépített koreográfiája megy helyette.) Ez nem vonható vissza.'))return;
+    try{await putFb('custom/'+ED.song.id,null);delete CUSTOM[ED.song.id];store.set('zk_custom',CUSTOM);UNDO.push(snap());ED.SL=ED.SL.map(()=>'');ED.dirty=false;fillSongs();renderAll()}catch(e){alert('Nem sikerült törölni ('+e.message+').')}};
+  // ---- billentyűk ----
+  document.addEventListener('keydown',e=>{const tg=e.target,typing=tg&&(/^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName)||tg.isContentEditable);const k=e.key,mod=e.ctrlKey||e.metaKey;
+    if(mod&&k.toLowerCase()==='s'){e.preventDefault();save();return}
+    if(typing){if(k==='Escape')tg.blur();return}
+    if(document.querySelector('.ed-modal'))return;
+    if(k==='/'){e.preventDefault();q.focus();return}
+    if(!ED.ready)return;
+    if(k===' '){e.preventDefault();toggle()}
+    else if(k==='ArrowRight'||k==='ArrowLeft'){e.preventDefault();move(k==='ArrowRight'?1:-1,e.shiftKey)}
+    else if(k==='Home'){e.preventDefault();ED.sel=ED.a=0;renderTimeline();renderSel()}
+    else if(k==='End'){e.preventDefault();ED.sel=ED.a=ED.SL.length-1;renderTimeline();renderSel()}
+    else if(k==='Enter'){const id=ED.foc||(tg&&tg.dataset&&tg.dataset.id);if(id){e.preventDefault();put(id)}}
+    else if(k==='Delete'||k==='Backspace'){e.preventDefault();clearSel()}
+    else if(mod&&k.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo()}
+    else if(mod&&k.toLowerCase()==='y'){e.preventDefault();redo()}
+    else if(mod&&k.toLowerCase()==='c'){const[a,b]=range();ED.clip=ED.SL.slice(a,b+1)}
+    else if(mod&&k.toLowerCase()==='v'){if(ED.clip&&ED.clip.length){e.preventDefault();const s=range()[0],C=ED.clip;change(()=>{C.forEach((id,i)=>{if(s+i<ED.SL.length)ED.SL[s+i]=id});ED.sel=ED.a=Math.min(ED.SL.length-1,s+C.length)})}}
+    else if(k==='l'||k==='L'){ED.loop=!ED.loop;renderTransport()}
+    else if(k==='t'||k==='T'){tap()}});
+  window.addEventListener('beforeunload',e=>{if(ED.dirty){e.preventDefault();e.returnValue=''}});
+  renderAll();
+  {const v=parseYT(qs.get('v')||'');if(v)pickSong(v,'')}
+}
+
 async function initAdmin(){
   await adminGate();
   document.title='cutrug – admin';document.body.style.overflow='auto';
@@ -6995,7 +7253,7 @@ async function initAdmin(){
     const sel=el('select');sel.style.width='100%';sel.appendChild(new Option('– válassz dalt –',''));for(const x of songs.slice().sort((a,b)=>String(a.title).localeCompare(String(b.title))))sel.appendChild(new Option((CUSTOM[x.id]?'':'')+(x.title||x.id)+(x.bpm?' · '+Math.round(x.bpm)+' BPM':''),x.id));
     if(ED.song)sel.value=ED.song.id;sel.onchange=()=>{if(ED.dirty&&!confirm('Van mentetlen változás – eldobod?'))return;sel.value&&pickSong(sel.value)};s1.appendChild(sel);
     const r=el('div','row');r.style.marginTop='8px';const u=el('input');u.type='url';u.placeholder='…vagy YouTube-link';const ub=el('button','btn alt','Kiválaszt');ub.onclick=()=>{const id=parseYT(u.value.trim());if(id)pickSong(id,'');else alert('Ez nem YouTube-link.')};r.append(u,ub);s1.appendChild(r);
-    s1.appendChild(el('div','phint','= már van saját koreográfiád. A TV a dal betöltésekor átveszi; az üresen hagyott nyolcasokban a játék saját koreográfiája megy.'));secE.appendChild(s1);
+    s1.appendChild(el('div','phint','= már van saját koreográfiád. A TV a dal betöltésekor átveszi; az üresen hagyott nyolcasokban a játék saját koreográfiája megy.'));{const o=el('a','btn','Megnyitás külön oldalon (nagy képernyős szerkesztő) ↗');o.href=location.pathname+'?editor'+(ED.song?'&v='+ED.song.id:'');o.target='_blank';o.rel='noopener';o.style.cssText='display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:10px';s1.appendChild(o)}secE.appendChild(s1);
     if(!ED.song)return;
     // 2. lejátszó + előnézet + vezérlők
     const s2=el('div','card');s2.style.cssText+=';position:sticky;top:0;z-index:5';s2.appendChild(el('h3',null,'2. '+(ED.song.title||ED.song.id)));
@@ -7070,7 +7328,8 @@ async function initAdmin(){
   {let t='learn';try{t=localStorage.getItem('zk_admintab2')||'learn'}catch(e){}showTab(['fb','learn','edit'].includes(t)?t:'learn')}
 }
 
-if(qs.has('admin'))initAdmin().catch(e=>{console.error('ADMIN',e);const d=document.createElement('div');d.className='card';d.style.cssText='color:#ff5a5a;margin:16px';d.textContent='Admin hiba: '+(e&&e.message||e);(document.querySelector('#admin')||document.body).appendChild(d)});else if(ROLE==='phone')initPhone();else initTV();
+if(qs.has('editor'))initEditor().catch(e=>{console.error('EDITOR',e);const d=document.createElement('div');d.className='card';d.style.cssText='color:#ff5a5a;margin:16px';d.textContent='Szerkesztő hiba: '+(e&&e.message||e);(document.querySelector('#editor')||document.body).appendChild(d)});
+else if(qs.has('admin'))initAdmin().catch(e=>{console.error('ADMIN',e);const d=document.createElement('div');d.className='card';d.style.cssText='color:#ff5a5a;margin:16px';d.textContent='Admin hiba: '+(e&&e.message||e);(document.querySelector('#admin')||document.body).appendChild(d)});else if(ROLE==='phone')initPhone();else initTV();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
