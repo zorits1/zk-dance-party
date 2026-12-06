@@ -317,6 +317,8 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:12px}
 .qrow{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.03);border:1.5px solid var(--line);border-radius:10px;padding:6px 8px}
 .qrow .t{flex:1;min-width:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .qrow .t small{display:block;color:var(--mut);font-size:12px}
+.qrow .t small.qtag{display:inline-block;margin-top:2px;padding:0 .55em;border-radius:999px;font-weight:700;font-size:11px;border:1px solid currentColor}
+.qtag.opt{color:#22e4ff}.qtag.fine{color:#ffd23f}.qtag.pro{color:#ff3ea5}
 .qrow button{flex:none;width:40px;height:40px;border-radius:8px;border:1.5px solid var(--line2);background:transparent;color:var(--txt);font-size:16px;padding:0}
 .qrow button.go{background:var(--pink);border-color:var(--pink);color:#050505}
 .qrow.now{border-color:var(--pink);background:rgba(255,62,165,.10)}
@@ -951,7 +953,7 @@ body.ytl-on{overflow:hidden}
   <div class="card" id="c-charts"><div class="lbl2">Slágerlista <small id="ch-upd"></small></div>
     <div class="row"><div class="seg" id="ch-seg"><button data-v="own"></button><button data-v="GLOBAL">Világ</button></div><select id="ch-cc" title="Ország"></select></div>
     <div class="plist" id="ch-list" style="max-height:340px"><div class="phint">Betöltés…</div></div></div>
-  <div class="card" id="c-gyors"><div class="lbl2">Gyors dalok <small>(koppints – indul a TV-n)</small></div><div class="qcards" id="pquick"><div class="phint">Betöltés…</div></div></div>
+  <div class="card" id="c-gyors"><div class="lbl2">Kedvenc és korábban játszott dalok <small>(koppints – indul a TV-n)</small></div><div class="qcards" id="pquick"><div class="phint">Betöltés…</div></div></div>
   </div>
   <div class="card lv3"><div class="lbl2">Nehézség</div>
     <div class="seg full" id="plv3"><button data-v="kid">Gyerek</button><button data-v="junior">Könnyű</button><button data-v="halado">Közepes</button><button data-v="profi">Nehéz</button></div>
@@ -11257,7 +11259,7 @@ function initTV() {
   };
   const STY_LBL = { pop: "Pop", hiphop: "Hip-hop", rap: "Rap", house: "House", deephouse: "Deep House", edm: "EDM", techno: "Techno", trap: "Trap", rnb: "R&B", rock: "Rock", metal: "Metal", latin: "Latin", disco: "Disco", funk: "Funk", retro: "Retro", kids: "Gyerekdal" };
   const styLbl = (c) => STY_LBL[c] || c;
-  const ST_TABS = [["new", "Új"], ["prog", "Folyamat"], ["lib", "Könyvtár"], ["rev", "Átnézés"], ["more", "Egyéb"]];
+  const ST_TABS = [["new", "Új"], ["map", "Zenetérkép"], ["prog", "Folyamat"], ["lib", "Könyvtár"], ["rev", "Átnézés"], ["more", "Egyéb"]];
   let stTabCur = store.get("zk_sttab", "new");
   function stTabSet(k) {
     stTabCur = k;
@@ -11630,6 +11632,15 @@ Ez nem vonható vissza.`)) return;
         <div class="row"><button class="btn" id="st-go" style="flex:1">Tanítsd meg mindet</button><label class="btn alt" for="st-up">Saját videó</label><input type="file" id="st-up" accept="video/*" hidden></div>
         <button class="btn alt" id="st-all" hidden></button>
         <div class="phint" id="st-msg">A gomb után a böngésző EGYSZER engedélyt kér a lap felvételére („Megosztás”) – utána a lista magától megy végig: lejátssza, felveszi, feltölti; a felhő megtanulja, és a jó lépések maguktól bekerülnek a játékba. Közben a gépet ne altasd el, a lap maradjon elöl.</div></div>
+      <div class="st-step st-new" data-t="map"><b>Zene feltérképezése – a gép végighallgatja a dalokat</b>
+        <p class="phint">Dalonként elmenti a teljes zenetérképet: tempó, stílus, refrén, kiállás, gyors és lassú részek, energia. A koreográfia ehhez igazodik (egységesebb, folyékonyabb), és a dal „Optimalizált koreó” jelölést kap. A YouTube hangját nem töltjük le és nem tároljuk, csak a kiszámolt térkép marad meg.</p>
+        <textarea id="mp-url" rows="2" placeholder="YouTube-linkek soronként, vagy egy lejátszási lista linkje (nem kötelező)"></textarea>
+        <div class="row" style="flex-wrap:wrap"><select id="mp-cc"></select><button class="btn alt" id="mp-addcc">＋ Toplista a sorba</button><button class="btn alt" id="mp-addall">＋ Mind az 50+ toplista</button></div>
+        <label class="phint" style="display:block;margin:6px 0"><input type="checkbox" id="mp-redo"> A már optimalizált dalokat is újra</label>
+        <div class="phint" id="mp-sum">A sor üres.</div>
+        <div class="row"><button class="btn" id="mp-go" style="flex:1">▶ Feltérképezés indítása</button><button class="btn alt" id="mp-clear">Sor törlése</button><button class="btn alt" id="mp-stop" hidden>■ Leállítás</button></div>
+        <div class="phint" id="mp-msg">Indításkor a böngésző EGYSZER engedélyt kér a lap megosztására („Ez a lap” + „Lap hangja”) – utána a sor magától végigmegy. A gép ne aludjon el, a lap maradjon elöl (a hangerőt nyugodtan lehalkíthatod, a felvétel attól független). Ha a böngészőben YouTube Premium be van jelentkezve, nincs hirdetés.</div>
+        <div id="mp-list"></div></div>
       <div class="st-step" data-t="prog"><b>2. Folyamatban és kész</b><div class="phint" id="st-alive"></div><div id="st-cj"><div class="phint">Betöltés…</div></div></div>
       <div class="st-step" id="st-lib" data-t="lib"><b>Lépéskönyvtár – minden lépés, forrás és stílus szerint</b><div id="st-libbox"><div class="phint">Betöltés…</div></div></div>
       <div class="st-step" id="st-rev" data-t="rev"><b>3. Átnézés a 3D figurán</b> <small id="st-cnt"></small><div class="phint" id="st-src"></div><p class="phint">A figura egyenként, a saját tempójában táncolja a lépéseket (középen). ★ = osztályzat (1–2 csillag nem kerül a táncba, 4–5 gyakrabban jön), = törlés a játékból, = név mentése.</p><div id="st-list"></div></div>
@@ -11718,6 +11729,128 @@ Ez nem vonható vissza.`)) return;
         }
         if (L.length) yield stRun(L.slice(0, 40).map((j) => ({ id: j.id, title: j.title, style: j.style })));
       });
+      {
+        const MQ = [];
+        let mpIdx = null;
+        const mpSum = () => {
+          const s = MQ.reduce((a, j) => a + (j.d || 210), 0), hh = Math.floor(s / 3600), mm = Math.round(s % 3600 / 60);
+          $("#mp-sum").textContent = MQ.length ? `${MQ.length} dal a sorban · kb. ${hh ? hh + " óra " : ""}${mm} perc hallgatás (valós időben)` : "A sor üres.";
+        };
+        const mpAdd = (L) => {
+          let n = 0;
+          for (const j of L) if (/^[\w-]{11}$/.test(j.id) && !MQ.some((q) => q.id === j.id)) {
+            MQ.push(j);
+            n++;
+          }
+          mpSum();
+          return n;
+        };
+        const mpRows = {}, mpRow = (job, o) => {
+          let r = mpRows[job.id];
+          const box = $("#mp-list");
+          if (!r) {
+            r = mpRows[job.id] = document.createElement("div");
+            r.className = "phint";
+            r.style.cssText = "display:flex;gap:.6em;border-bottom:1px solid var(--line);padding:.25em 0";
+            r.innerHTML = '<span></span><span style="flex:1"></span><span></span>';
+            box.appendChild(r);
+          }
+          const c = r.children;
+          c[0].textContent = o.k === "ok" ? "✓" : o.k === "err" ? "✕" : o.k === "skip" ? "–" : "▶";
+          c[0].style.color = o.k === "ok" ? "#22e4ff" : o.k === "err" ? "#ff3ea5" : "";
+          c[1].textContent = (o.title || job.title || job.id).slice(0, 70) + " – " + o.msg;
+          c[2].textContent = o.k === "run" ? Math.round(o.pc || 0) + "%" : "";
+          if (o.k === "run") r.scrollIntoView({ block: "nearest" });
+        };
+        const mpInit = () => __async(this, null, function* () {
+          if (mpIdx) return;
+          try {
+            const r = yield fetch("data/charts/index.json", { cache: "no-cache" });
+            mpIdx = r.ok ? yield r.json() : { countries: [] };
+          } catch (e) {
+            mpIdx = { countries: [] };
+          }
+          const sel = $("#mp-cc");
+          sel.innerHTML = "";
+          sel.appendChild(new Option("Világ (Global)", "GLOBAL"));
+          for (const cc of [].concat(mpIdx.countries || []).sort((a, b) => countryName(a).localeCompare(countryName(b), "hu"))) sel.appendChild(new Option(countryName(cc), cc));
+          const own = detectCountry();
+          if ((mpIdx.countries || []).includes(own)) sel.value = own;
+        });
+        const chart = (cc) => __async(this, null, function* () {
+          const r = yield fetch("data/charts/" + cc + ".json", { cache: "no-cache" });
+          if (!r.ok) return [];
+          const j = yield r.json();
+          return (j.items || []).map((x) => ({ id: x.id, title: x.t, d: x.d }));
+        });
+        document.querySelector("#st-tabs") && document.querySelector("#st-tabs").addEventListener("click", () => setTimeout(mpInit, 50));
+        mpInit();
+        $("#mp-addcc").onclick = () => __async(this, null, function* () {
+          const n = mpAdd(yield chart($("#mp-cc").value));
+          $("#mp-msg").textContent = n ? `${n} új dal a sorba került.` : "Ezek már mind a sorban vannak (vagy nincs lista – a Slágerlista-munkafolyamat még nem futott).";
+        });
+        $("#mp-addall").onclick = () => __async(this, null, function* () {
+          const b = $("#mp-addall");
+          b.disabled = true;
+          let n = 0;
+          try {
+            n += mpAdd(yield chart("GLOBAL"));
+            yield mpInit();
+            for (const cc of mpIdx.countries || []) n += mpAdd(yield chart(cc));
+          } finally {
+            b.disabled = false;
+          }
+          $("#mp-msg").textContent = `${n} új dal a sorba került (a Global és az országok elöl).`;
+        });
+        $("#mp-clear").onclick = () => {
+          if (MAPST.busy) return;
+          MQ.length = 0;
+          $("#mp-list").innerHTML = "";
+          for (const k in mpRows) delete mpRows[k];
+          mpSum();
+        };
+        $("#mp-stop").onclick = () => {
+          MAPST.abort = true;
+          $("#mp-msg").textContent = "Leállítom…";
+        };
+        $("#mp-go").onclick = () => __async(this, null, function* () {
+          if (MAPST.busy) return;
+          let extra = [];
+          try {
+            const ids = yield ytIdsFromText($("#mp-url").value, (t) => {
+              $("#mp-msg").textContent = t;
+            });
+            extra = ids.map((id) => ({ id, title: "", d: 0 }));
+            if (ids.length) $("#mp-url").value = "";
+          } catch (e) {
+            $("#mp-msg").textContent = "" + (e.message || e);
+            return;
+          }
+          mpAdd(extra);
+          if (!MQ.length) {
+            $("#mp-msg").textContent = "A sor üres – adj hozzá toplistát vagy YouTube-linkeket.";
+            return;
+          }
+          const jobs = MQ.slice();
+          $("#mp-go").disabled = true;
+          $("#mp-stop").hidden = false;
+          $("#mp-msg").textContent = "A böngésző most engedélyt kér a lap megosztására…";
+          try {
+            const r = yield mapStation(jobs, mpRow, { redo: $("#mp-redo").checked });
+            $("#mp-msg").textContent = `Kész: ${r.ok} feltérképezve, ${r.skip} kihagyva (már megvolt), ${r.fail} hibás.`;
+            for (const j of jobs) {
+              const i = MQ.findIndex((q) => q.id === j.id);
+              if (i >= 0 && mpRows[j.id] && /^✓|^–/.test(mpRows[j.id].children[0].textContent)) MQ.splice(i, 1);
+            }
+            mpSum();
+          } catch (e) {
+            $("#mp-msg").textContent = "" + (e.message || e);
+          } finally {
+            $("#mp-go").disabled = false;
+            $("#mp-stop").hidden = true;
+          }
+        });
+      }
       $("#st-up").onchange = (e) => __async(this, null, function* () {
         const f = e.target.files && e.target.files[0];
         e.target.value = "";
@@ -12803,6 +12936,268 @@ Ez nem vonható vissza.`)) return;
         }
       }
     }).catch(() => {
+    });
+  }
+  const MAP_FULL_N = 5, MAPST = { busy: false, abort: false, cur: null }, fmtT = (s) => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+  function stFeed(A, x, sr) {
+    const q = chroma12(x, 0, sr);
+    for (let j = 0; j < 12; j++) A.c[j] += q.c[j];
+    A.r += q.r;
+    A.n++;
+    let m = 0, v = 0;
+    const E = [];
+    for (let k = 0; k < 8; k++) {
+      let s = 0;
+      for (let i = k * 512; i < k * 512 + 512; i++) s += x[i] * x[i];
+      E.push(s);
+      m += s;
+    }
+    m /= 8;
+    for (const s of E) v += (s - m) * (s - m);
+    A.p += m > 1e-9 ? Math.sqrt(v / 8) / m : 0;
+  }
+  function stTake(A, t) {
+    if (!A.n) return null;
+    const f = { t, c: Array.from(A.c, (v) => Math.round(v / A.n * 100)), r: A.r / A.n, p: A.p / A.n };
+    A.c.fill(0);
+    A.n = 0;
+    A.r = 0;
+    A.p = 0;
+    return f;
+  }
+  const stNewA = () => ({ c: new Float32Array(12), n: 0, r: 0, p: 0, last: 0 });
+  function mapStationSave(id, title, o) {
+    return __async(this, null, function* () {
+      const prev = lib.get(id) || {}, u = fbUrl();
+      const M = { n: Math.max(MAP_FULL_N, (prev.map && prev.map.n) | 0), e: o.M.e, p: o.M.p, cs: o.M.cs };
+      const keep = ["user", "cím", "zeneadatbázis"].includes(prev.styleSrc);
+      lib.put({ id, title: prev.title || title, bpm: prev.bpm || o.bpm || 0, bpmSrc: prev.bpm ? prev.bpmSrc : "állomás", energy: prev.energy || o.energy, dur: o.dur, style: keep ? prev.style : o.style, styleSrc: keep ? prev.styleSrc : o.styleSrc, genre: prev.genre || o.genre || "", map: M, analyzedAt: Date.now(), pre: 1 });
+      if (!u) return;
+      const g = (yield fbGet("songs/" + id).catch(() => null)) || {}, num = (v, a, b) => typeof v === "number" && isFinite(v) && v >= a && v <= b, body = { map: M, updated: Date.now() }, rec = lib.get(id) || {};
+      if (!g.title) {
+        body.title = String(title || id).slice(0, 150);
+        body.plays = 1;
+        body.dancers = 1;
+      }
+      if (!num(g.bpm, 60, 200) && num(+rec.bpm, 60, 200)) body.bpm = +rec.bpm;
+      if (!num(g.energy, 1, 3) && num(+rec.energy, 1, 3)) body.energy = +rec.energy;
+      if (!g.style && rec.style && String(rec.style).length <= 30) body.style = rec.style;
+      if (!num(g.dur, 1, 7199) && num(o.dur, 1, 7199)) body.dur = Math.round(o.dur);
+      yield fbPatch("songs/" + id, body);
+    });
+  }
+  function mapIsDone(id) {
+    return __async(this, null, function* () {
+      const l = ((lib.get(id) || {}).map || {}).n | 0;
+      if (l >= MAP_FULL_N) return true;
+      if (!fbUrl()) return false;
+      return (+(yield fbGet("songs/" + id + "/map/n").catch(() => 0)) | 0) >= MAP_FULL_N;
+    });
+  }
+  function mapOne(job, onRow, sr) {
+    return __async(this, null, function* () {
+      const id = job.id, D0 = job.d >= 30 ? job.d : 0;
+      const box = document.createElement("div");
+      box.style.cssText = "position:fixed;right:12px;bottom:12px;width:320px;height:180px;z-index:99;background:#000;border:2px solid #EC4899;border-radius:10px;overflow:hidden";
+      const pd = document.createElement("div");
+      box.appendChild(pd);
+      document.body.appendChild(box);
+      const J = { id, pl: null, D0, A: stNewA(), frames: [], pcm: [], pcmN: 0, lastTc: 0, w0: D0 ? Math.max(15, Math.min(D0 * 0.33, D0 - 30)) : 45, done: false, state: null };
+      try {
+        yield ensureYT();
+        yield new Promise((res2, rej) => {
+          const tm = setTimeout(() => rej(new Error("A YouTube-lejátszó nem töltött be.")), 2e4);
+          J.pl = new YT.Player(pd, {
+            width: "100%",
+            height: "100%",
+            videoId: id,
+            playerVars: { playsinline: 1, rel: 0, modestbranding: 1, controls: 1, autoplay: 1, origin: location.origin },
+            events: { onReady: () => {
+              clearTimeout(tm);
+              res2();
+            }, onError: (e) => {
+              clearTimeout(tm);
+              rej(new Error(e.data === 101 || e.data === 150 ? "Nem beágyazható (a feltöltő letiltotta)." : "Nem játszható le (YouTube-hiba " + e.data + ")."));
+            } }
+          });
+        });
+        try {
+          J.pl.unMute();
+          J.pl.setVolume(100);
+          J.pl.playVideo();
+        } catch (e) {
+        }
+        MAPST.cur = J;
+        const t0 = performance.now(), limit = ((D0 || 600) + 150) * 1e3;
+        yield new Promise((res2) => {
+          const iv = setInterval(() => {
+            const S2 = J.state || {};
+            if (MAPST.abort || performance.now() - t0 > limit) {
+              clearInterval(iv);
+              return res2();
+            }
+            if (S2.ps === 0 && J.D0 > 0 && J.lastTc > J.D0 - 4) {
+              clearInterval(iv);
+              return res2();
+            }
+            if (S2.ps === 0 && J.lastTc < (J.D0 || 1e9) - 4) {
+              try {
+                J.pl.playVideo();
+              } catch (e) {
+              }
+            }
+            const ad = S2.ps === 1 && J.D0 > 0 && Math.abs((S2.dur || 0) - J.D0) > 1.5;
+            onRow(job, { k: "run", pc: J.D0 ? Math.min(99, 100 * J.lastTc / J.D0) : 0, msg: ad ? "hirdetés fut – várok" : S2.good ? "hallgatom " + fmtT(J.lastTc) + (J.D0 ? " / " + fmtT(J.D0) : "") : "indul…" });
+          }, 400);
+        });
+        if (MAPST.abort) throw new Error("Megszakítva.");
+        J.done = true;
+        MAPST.cur = null;
+        const dur = J.D0 || Math.ceil(J.lastTc), M = mapBuild(J.frames, dur);
+        if (!M) throw new Error("Kevés használható hang (" + J.frames.length + " részlet) – hirdetés, némítás vagy félbehagyott lejátszás?");
+        let res = null;
+        if (J.pcmN >= sr * 12) {
+          const x = new Float32Array(sr + J.pcmN);
+          let o = sr;
+          for (const b of J.pcm) {
+            x.set(b, o);
+            o += b.length;
+          }
+          try {
+            res = analyzeRecording(x, sr, 0);
+          } catch (e) {
+            console.warn("tempó", e);
+          }
+        }
+        if (res && !res.ok) res = null;
+        const vd = J.pl.getVideoData ? J.pl.getVideoData() : null, title = vd && vd.title || job.title || id;
+        let meta = null;
+        try {
+          meta = yield songMeta(title);
+        } catch (e) {
+        }
+        const fs = fineStyle({ title, meta, audio: res });
+        let bpm = res ? res.bpm : normBpm(meta && meta.bpm);
+        if (res && meta && meta.bpm > 0) {
+          const r = normBpm(meta.bpm) / res.bpm;
+          if (Math.abs(r - 1) < 0.03) bpm = normBpm(meta.bpm);
+        }
+        const energy = res ? res.energy : bpm ? bpm < 95 ? 1 : bpm < 118 ? 2 : 3 : 2;
+        yield mapStationSave(id, title, { M, bpm, energy, style: fs.style, styleSrc: fs.src, genre: meta && meta.genres ? meta.genres.join(", ") : "", dur });
+        const S = mapSections(M, bpm, null) || { chz: [], brk: [], fast: [], slow: [] };
+        return { title, bpm, style: fs.style, chz: S.chz.length, brk: S.brk.length };
+      } finally {
+        J.done = true;
+        MAPST.cur = null;
+        try {
+          J.pl && J.pl.destroy();
+        } catch (e) {
+        }
+        box.remove();
+      }
+    });
+  }
+  function mapStation(jobs, onRow, opt) {
+    return __async(this, null, function* () {
+      opt = opt || {};
+      if (MAPST.busy) throw new Error("Már fut a feltérképezés.");
+      const stream = yield capStream(), at = stream.getAudioTracks();
+      if (!at.length) {
+        stream.getTracks().forEach((t) => {
+          try {
+            t.stop();
+          } catch (e) {
+          }
+        });
+        throw new Error("A böngésző nem adta át a lap hangját – a megosztási ablakban az „Ez a lap” legyen kiválasztva, és pipáld be a „Lap hangja” opciót.");
+      }
+      MAPST.busy = true;
+      MAPST.abort = false;
+      MAPST.cur = null;
+      const ac = new (window.AudioContext || window.webkitAudioContext)(), sr = ac.sampleRate, sp = ac.createScriptProcessor(4096, 1, 1), mute = ac.createGain();
+      mute.gain.value = 0;
+      ac.createMediaStreamSource(new MediaStream(at)).connect(sp);
+      sp.connect(mute);
+      mute.connect(ac.destination);
+      const vt = stream.getVideoTracks()[0];
+      if (vt) vt.addEventListener("ended", () => {
+        MAPST.abort = true;
+      });
+      sp.onaudioprocess = (e) => {
+        const J = MAPST.cur;
+        if (!J || J.done) return;
+        const x = e.inputBuffer.getChannelData(0);
+        let ps = -1, dur = 0, tc = 0;
+        try {
+          ps = J.pl.getPlayerState();
+          dur = J.pl.getDuration() || 0;
+          tc = J.pl.getCurrentTime() || 0;
+        } catch (_) {
+        }
+        if (!J.D0 && ps === 1 && dur >= 60 && tc >= 4 && tc < dur - 5) J.D0 = dur;
+        const good = ps === 1 && J.D0 > 0 && Math.abs(dur - J.D0) <= 1.5 && tc > 0;
+        J.state = { ps, dur, tc, good };
+        if (!good) {
+          const A = J.A;
+          A.c.fill(0);
+          A.n = A.r = A.p = 0;
+          return;
+        }
+        J.lastTc = Math.max(J.lastTc, tc);
+        stFeed(J.A, x, sr);
+        const now = performance.now();
+        if (now - J.A.last >= 240) {
+          J.A.last = now;
+          const f = stTake(J.A, Math.max(0, tc - 0.12));
+          if (f) J.frames.push(f);
+        }
+        if (tc >= J.w0 && tc < J.w0 + 24) {
+          J.pcm.push(new Float32Array(x));
+          J.pcmN += x.length;
+        }
+      };
+      const out = { ok: 0, fail: 0, skip: 0 };
+      try {
+        for (const job of jobs) {
+          if (MAPST.abort) break;
+          try {
+            if (!opt.redo && (yield mapIsDone(job.id))) {
+              out.skip++;
+              onRow(job, { k: "skip", msg: "már optimalizált – kihagyva" });
+              continue;
+            }
+            const r = yield mapOne(job, onRow, sr);
+            out.ok++;
+            onRow(job, { k: "ok", msg: `kész – ${r.bpm ? Math.round(r.bpm) + " BPM · " : ""}${r.style} · ${r.chz} refrén, ${r.brk} kiállás`, title: r.title });
+          } catch (e) {
+            if (MAPST.abort) {
+              onRow(job, { k: "err", msg: "megszakítva" });
+              break;
+            }
+            out.fail++;
+            onRow(job, { k: "err", msg: String(e && e.message || e) });
+          }
+        }
+      } finally {
+        MAPST.busy = false;
+        MAPST.cur = null;
+        try {
+          sp.onaudioprocess = null;
+          sp.disconnect();
+        } catch (e) {
+        }
+        try {
+          ac.close();
+        } catch (e) {
+        }
+        stream.getTracks().forEach((t) => {
+          try {
+            t.stop();
+          } catch (e) {
+          }
+        });
+      }
+      return out;
     });
   }
   function chorusSave(r) {
@@ -19215,6 +19610,7 @@ Ez nem vonható vissza.`)) return;
   };
   if (LAB.on) setTimeout(labInit, 300);
   window.__zk = {
+    station: { feed: stFeed, take: stTake, newA: stNewA, build: mapBuild, sections: mapSections, run: mapStation, save: mapStationSave },
     bg: (n) => BGFX.force(n),
     review: (ms) => {
       LPEND = ms;
@@ -20267,6 +20663,23 @@ function initPhone() {
     }
   }
   let libItems = [], popItems = [];
+  const STATP = {}, STAT_TXT = { opt: "Optimalizált koreó", fine: "Finomhangolás alatt", pro: "Profi táncostól" };
+  function songStat(id) {
+    return STATP[id] || (STATP[id] = (() => __async(this, null, function* () {
+      try {
+        const loc = ((lib.get(id) || {}).map || {}).n | 0;
+        let n = loc, pro = false;
+        if (fbUrl()) {
+          const [a, c] = yield Promise.all([fbGet("songs/" + id + "/map/n").catch(() => null), fbGet("custom/" + id, "shallow=true").catch(() => null)]);
+          n = Math.max(loc, +a || 0);
+          pro = !!c;
+        }
+        return pro ? "pro" : n >= 5 ? "opt" : n >= 1 ? "fine" : "";
+      } catch (e) {
+        return "";
+      }
+    }))());
+  }
   function qrow(box, o) {
     const r = document.createElement("div");
     r.className = "qrow" + (o.now ? " now" : "");
@@ -20285,6 +20698,13 @@ function initPhone() {
       t.appendChild(s);
     }
     r.appendChild(t);
+    if (o.id && /^[\w-]{11}$/.test(o.id)) songStat(o.id).then((k) => {
+      if (!k) return;
+      const g = document.createElement("small");
+      g.className = "qtag " + k;
+      g.textContent = STAT_TXT[k];
+      t.appendChild(g);
+    });
     for (const [lab, fn, cls] of o.btns || []) {
       const b = document.createElement("button");
       b.textContent = lab;
@@ -20351,7 +20771,7 @@ function initPhone() {
       const box = $("#ppop");
       try {
         const g = (yield fbGet("songs", "orderBy=%22dancers%22&limitToLast=60")) || {};
-        popItems = Object.entries(g).map(([id, v]) => ({ id, title: v.title, style: v.style, bpm: v.bpm, dancers: v.dancers || 0 })).sort((a, b) => b.dancers - a.dancers);
+        popItems = Object.entries(g).map(([id, v]) => ({ id, title: v.title, style: v.style, bpm: v.bpm, dancers: v.dancers || 0 })).filter((s) => s.dancers >= 2).sort((a, b) => b.dancers - a.dancers);
         box.innerHTML = "";
         renderQuick();
         if (!popItems.length) {
@@ -20460,15 +20880,11 @@ function initPhone() {
     }
     for (const s of libItems) if (s && s.id && !seen.has(s.id)) {
       seen.add(s.id);
-      L.push([s, "Korábbi"]);
-    }
-    for (const s of popItems) if (s && s.id && !seen.has(s.id)) {
-      seen.add(s.id);
-      L.push([s, "" + (s.dancers || 0) + " táncos"]);
+      L.push([s, "Korábban játszott"]);
     }
     box.innerHTML = "";
     if (!L.length) {
-      box.innerHTML = '<div class="phint">Keress fent egy dalt, vagy illeszd be a YouTube-linket.</div>';
+      box.innerHTML = '<div class="phint">Itt a kedvenc (♥) és a korábban játszott dalaid jelennek meg. Keress fent egy dalt, vagy válassz a Slágerlistából.</div>';
       return;
     }
     for (const [s, sub] of L.slice(0, 12)) {
@@ -20483,6 +20899,9 @@ function initPhone() {
       b.append(im, t, m);
       b.onclick = () => addSong(s.id, s.title, "now");
       box.appendChild(b);
+      if (/^[\w-]{11}$/.test(s.id)) songStat(s.id).then((k) => {
+        if (k) m.textContent = sub + " · " + STAT_TXT[k];
+      });
     }
   }
   let lastQ = [], uT = 0, lastRes = "";
