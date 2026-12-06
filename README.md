@@ -664,3 +664,4 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 ### 2026-12-06 (4) – Nyitóoldal jobb oszlopa
 - Cím két sorban: „Táncolj a kedvenc dalodra” / „Profi koreográfiával.” (kötőjel nélkül), közvetlenül a felső jelzők alatt.
 - Cím, bemutató és címkesor azonos szélességű egység: a videó jobb széle pontosan a Világranglista címke jobb széléig ér; alacsony képernyőn az egész oszlop keskenyedik (16:9 marad).
+- **Párosított képernyő:** nincs bemutató videó; középen a logó, az üzenet és mindig az 1-2-3-4 lépéssor (az első dal után sem tűnik el).
