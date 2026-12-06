@@ -425,6 +425,19 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:12px}
 .qgrid .song small{color:var(--mut)}
 .qgrid .song:focus,.qgrid .song:hover{border-color:var(--cyan);background:rgba(6,182,212,.16);transform:scale(1.03)}
 #p-lobby.paired .quick{display:none}
+/* 2026-12-06: párosított lobby = nagy logó + vezető üzenet (a QR, kamera-keret és a lista eltűnik) */
+.stage{display:none}
+#p-lobby.paired .stage{display:flex;flex-direction:column;align-items:center;justify-content:center;align-self:stretch;text-align:center;gap:1.2vh;flex:1;min-width:0}
+#p-lobby.paired .tvtop .tvlogo{visibility:hidden}
+#p-lobby.paired .join,#p-lobby.paired .camframe,#p-lobby.paired #libvis,#p-lobby.paired .nowq .hint{display:none}
+#p-lobby.paired .nowq{display:none}#p-lobby.paired.hasq .nowq{display:flex;max-width:30vw}
+#p-lobby .biglogo{margin:0 0 1vh!important;width:600px;max-height:44vh;object-fit:contain;mix-blend-mode:screen}
+.guide{font-size:2.9vh;font-weight:900;font-style:italic;color:#fff;text-shadow:0 0 18px #ff3ea5,0 0 6px #22e4ff;max-width:60vw;line-height:1.25}
+.guide small{display:block;font-size:.55em;font-weight:500;font-style:normal;color:#cfd3ff;text-shadow:none;margin-top:.5em}
+.gsteps{counter-reset:g;list-style:none;display:flex;gap:.8em;flex-wrap:wrap;justify-content:center;margin:1vh 0 0;padding:0}
+.gsteps li::before{counter-increment:g;content:counter(g) '. '}
+.gsteps li{padding:.45em 1em;border-radius:999px;border:1.5px solid var(--line2);background:rgba(5,5,20,.6);color:#8a90c0;font-size:1.9vh}
+.gsteps li.on{color:#fff;border-color:#22e4ff;box-shadow:0 0 14px rgba(34,228,255,.5)}.gsteps li.ok{color:#3dff9a;border-color:#3dff9a}
 /* 2026-12-06: ha a telefon csatlakozva van, de nem lát játékost (pl. lezárt telefon / nincs senki a kamera előtt), a kezdőoldal (bemutató táncosokkal) látszik a kamera-keret helyett, középen: „Várunk a játékosra” */
 #p-lobby.paired.waitp .camframe{display:none}
 #p-lobby.paired.waitp .quick{display:flex;position:absolute;left:0;right:0;top:18%;bottom:6%;opacity:.55;pointer-events:none;z-index:0;padding:0;background:none;border:0;box-shadow:none}
@@ -741,6 +754,8 @@ body.ytl-on{overflow:hidden}
 .nogap .rd-btns>*{margin:calc(.8em / 2) calc(.8em / 2)}
 .nogap .lvsel>*{margin:calc(.4em / 2) calc(.4em / 2)}
 .nogap .rd-side>*{margin:calc(.8em / 2) calc(.8em / 2)}
+.nogap #p-lobby.paired .stage>*{margin:calc(1.2vh / 2) calc(1.2vh / 2)}
+.nogap .gsteps>*{margin:calc(.8em / 2) calc(.8em / 2)}
 .nogap #p-lobby.hasquick:not(.paired) .join>*{margin:calc(1.6em / 2) calc(1.6em / 2)}
 .nogap /* nyitóoldal: a dallista helyén a bemutatóvideó (a kártya kerete marad) */
 #p-lobby.hasquick:not(.paired) .quick>*{margin:calc(1.2vh / 2) calc(1.2vh / 2)}
@@ -816,6 +831,7 @@ body.ytl-on{overflow:hidden}
     <div class="tvtop"><img class="logoimg tvlogo" src="logo-t.png" alt="Cut The Rug" width="560" height="402">
       <div class="pills"><button class="pill psnd" title="Hang ki / be" id="promo-snd" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg><span class="sr">Hang bekapcsolása</span></button><span class="pill"><span class="dot" id="dot-phone"></span><span id="t-phone">Nincs telefon</span></span><span class="pill"><span class="dot" id="dot-cam"></span><span id="t-cam">Kamera + mikrofon</span></span></div></div>
     <div class="lobbyhero">
+      <div class="stage" id="stage"><img class="logoimg biglogo" src="logo-t.png" alt="Cut The Rug" width="560" height="402"><div class="guide" id="guide"></div><ol class="gsteps" id="gsteps"></ol></div>
       <div class="join" id="joinbox">
         <div id="qr"></div>
         <div class="joincol">
@@ -9232,6 +9248,7 @@ function initTV() {
     if (conn && conn.open) conn.send({ t: "queue", items: queue.slice(0, 80), cur: curVid2 ? { id: curVid2, title: vidTitle || (lib.get(curVid2) || {}).title || "" } : null });
   }
   function renderQueue() {
+    guideUpdate();
     const b = $("#qbox");
     if (!b) return;
     b.innerHTML = "";
@@ -9362,6 +9379,7 @@ function initTV() {
     conn.send({ t: "lib", items });
   }
   function phoneUI() {
+    guideUpdate();
     const on = !!(conn && conn.open);
     if (on) ZS.once("telefon_csatlakozott");
     if (on && caps.cam) ZS.once("kamera_kesz");
@@ -9377,6 +9395,7 @@ function initTV() {
     switch (d.t) {
       case "hello":
         caps = d.caps || caps;
+        phoneProf = d.pf ? 1 : 0;
         if (typeof d.nm === "string") phoneNick = d.nm.replace(/[^a-zA-Z0-9_.-]/g, "").slice(0, 16);
         phoneUI();
         if (curVid2 && state === "lobby" && !choreo && !analyzing) analyze();
@@ -13310,7 +13329,29 @@ Ez nem vonható vissza.`)) return;
     const t = avg > 0.14 ? "Általában kicsit késel – próbálj az ütem ELŐTT elindulni a mozdulattal." : avg < -0.08 ? "Általában sietsz – várd meg az ütemet, hagyd, hogy a zene vezessen." : "";
     return t ? `<div class="mut" style="margin-top:6px;font-size:.85em">${t}</div>` : "";
   }
-  let phoneNick = "";
+  let phoneNick = "", phoneProf = 0;
+  function guideUpdate() {
+    try {
+      guideUpd();
+    } catch (e) {
+    }
+  }
+  function guideUpd() {
+    const g = $("#guide"), o = $("#gsteps"), lb = $("#p-lobby");
+    if (!g || !lb) return;
+    lb.classList.toggle("hasq", !!(curVid2 || queue.length));
+    const done = localStorage.getItem("zk_guide_done") === "1", hasSong = !!(curVid2 || queue.length);
+    if (done) {
+      g.innerHTML = hasSong ? "Mindjárt jön a következő dal" : "Válassz dalt a telefonon – listából vagy YouTube-linkkel";
+      o.innerHTML = "";
+      return;
+    }
+    const S = ["Töltsd ki a profilod", "Válassz dalt", "Állítsd be a szintet", "Táncoljunk!"];
+    let cur = !phoneProf ? 0 : !hasSong ? 1 : 2;
+    const M = ["Töltsd ki a profilodat a telefonon<small>Név, ki táncol, szint – egyszer kell, elmenti.</small>", "Válassz zenét a listából, vagy tegyél be YouTube-linket<small>A telefonon – a lista magától megy egymás után.</small>", "Válaszd ki a nehézségi szintet<small>Tornázni szeretnél? Torna mód. Csemetét kötnél le? Gyerek mód.</small>", "Gyerünk, táncoljunk!"];
+    g.innerHTML = M[cur];
+    o.innerHTML = S.map((t, i) => `<li class="${i < cur ? "ok" : i === cur ? "on" : ""}">${t}</li>`).join("");
+  }
   const RANKS = [{ n: "Újonc", c: "#9aa4b2", min: 0 }, { n: "Bemelegítő", c: "#e0904f", min: 35 }, { n: "Parkett-motor", c: "#d5dde8", min: 55 }, { n: "Diszkósztár", c: "#ffd23f", min: 70 }, { n: "Táncparkett-legenda", c: "#22e4ff", min: 85 }];
   const CAR = [{ n: "Vendég", min: 0 }, { n: "Törzsvendég", min: 5e3 }, { n: "Parkett-ász", min: 25e3 }, { n: "Buli-király", min: 75e3 }, { n: "Cut The Rug királya", min: 2e5 }];
   const rankOf = (pct) => {
@@ -13429,6 +13470,10 @@ Ez nem vonható vissza.`)) return;
         }
       }
       box.appendChild(d);
+    }
+    try {
+      localStorage.setItem("zk_guide_done", "1");
+    } catch (e) {
     }
     setState("results");
     const nx = $("#res-next");
@@ -20043,7 +20088,7 @@ function initPhone() {
     }
   };
   const hello = () => {
-    psend({ t: "hello", caps: { cam: !!(stream && lm), mic: !!micStream, ps: 1 }, nm: typeof acctIn === "function" && acctIn() && ACCT.prof && ACCT.prof.nick || "" });
+    psend({ t: "hello", caps: { cam: !!(stream && lm), mic: !!micStream, ps: 1 }, nm: typeof acctIn === "function" && acctIn() && ACCT.prof && ACCT.prof.nick || "", pf: prof && prof.ok ? 1 : 0 });
     if (store.get("zk_me", "")) setTimeout(() => whoSend(lastWho), 400);
   };
   window.zkHello = () => hello();
@@ -22367,6 +22412,12 @@ function initPhone() {
   let avAll = false, setupOpen = false, suConfirm = false, syncedConn = null, photoSentConn = null, avList = null, avBusy = false;
   function profSave() {
     ZS.ev("t_profil_mentes");
+    setTimeout(() => {
+      try {
+        hello();
+      } catch (e) {
+      }
+    }, 50);
     try {
       localStorage.setItem("zk_profile", JSON.stringify(prof));
       return true;
