@@ -959,6 +959,46 @@ body.ytl-on{overflow:hidden}
   </div>
 </div>
 
+<script>/* 2026-12-06: TESZT-SÁV – tesztelés közben egy gombbal vált a TV- és a telefonos nézet között (ugyanabban a lapon).
+   Csak admin-PIN-nel belépett eszközön, vagy ha egyszer ?teszt volt a címben (megmarad; a sáv ✕ gombja kikapcsolja). Normál játékos nem látja.
+   TV-nézetben: „Telefon nézet” → az utoljára használt TV-hez csatlakozik telefonként (kód + kulcs a tárolóból; ha nincs, rákérdez a kódra).
+   Telefonon TV-nézetben: „Teljes TV-kép” → a TV-képernyő 1280×720-ban, a telefonra kicsinyítve (keretben fut, ugyanazzal a TV-kóddal), vissza ugyanazzal a gombbal.
+   Telefon-nézetben: „TV nézet” → vissza a TV-képernyőre. */
+(function(){
+  var q=location.search,ls=window.localStorage,get=function(k){try{return ls.getItem(k)}catch(e){return null}},set=function(k,v){try{v==null?ls.removeItem(k):ls.setItem(k,v)}catch(e){}};
+  if(/[?&]teszt\b/.test(q))set('zk_testbar','1');
+  var on=get('zk_testbar')==='1'||get('zk_admin_ok')==='454a3cbbcab76e84a9d7b62a5e5ee7e8d28ca8f0bdf0a8cdd4d742cb6834e50f';
+  var inFrame=/[?&]tvframe=1\b/.test(q);
+  if(/[?&](admin|editor|studio)\b/.test(q)||inFrame)on=false;
+  if(!on)return;
+  var wide=get('zk_tvwide')==='1'&&!/[?&](phone|share|text|url)=/.test(q);
+  if(wide){window.__zkFrameHost=true;   // ez a lap csak keret: a TV a 16:9-es keretben fut (initTV itt nem indul)
+    var mk=function(){var o=document.createElement('div');o.id='tvframe-host';o.style.cssText='position:fixed;inset:0;background:#000;z-index:2147482000;overflow:hidden';
+      var f=document.createElement('iframe');f.src=location.pathname+'?'+(/[?&]modern=1\b/.test(q)?'modern=1&':'')+'tvframe=1';f.allow='autoplay; camera; microphone; fullscreen; clipboard-read; clipboard-write';
+      f.style.cssText='position:absolute;left:50%;top:50%;width:1280px;height:720px;border:0;transform-origin:0 0';o.appendChild(f);document.body.appendChild(o);
+      var fit=function(){var s=Math.min(innerWidth/1280,innerHeight/720);f.style.transform='translate('+(-640*s)+'px,'+(-360*s)+'px) scale('+s+')'};fit();addEventListener('resize',fit)};
+    if(document.body)mk();else document.addEventListener('DOMContentLoaded',mk)}
+  var isPhone=/[?&](phone|share|text|url)=/.test(q);
+  var base=location.pathname,keep=/[?&]modern=1\b/.test(q)?'modern=1':'';
+  var go=function(qs){location.href=base+(qs||keep?'?':'')+[keep,qs].filter(Boolean).join('&')};
+  function bar(){var b=document.createElement('div');b.id='testbar';b.setAttribute('translate','no');
+    b.style.cssText='position:fixed;right:10px;bottom:10px;z-index:2147483000;display:flex;gap:6px;align-items:center;padding:6px 8px;border-radius:12px;background:rgba(10,8,18,.88);border:1px solid rgba(255,255,255,.18);font:600 12px/1 Inter,system-ui,sans-serif;color:#fff;box-shadow:0 4px 18px rgba(0,0,0,.5)';
+    var tag=document.createElement('span');tag.textContent='TESZT';tag.style.cssText='color:#ffd23f;letter-spacing:.08em;font-size:10px;margin-right:2px';b.appendChild(tag);
+    var B=function(t,fn,title){var x=document.createElement('button');x.type='button';x.textContent=t;if(title)x.title=title;x.style.cssText='min-height:32px;padding:4px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font:600 12px Inter,system-ui,sans-serif;cursor:pointer';x.onclick=function(e){e.stopPropagation();fn()};b.appendChild(x);return x};
+    if(isPhone){
+      B('TV nézet',function(){go('')},'Vissza a TV-képernyőre (ez az eszköz lesz a TV)')}
+    else{
+      B('Telefon nézet',function(){var r='';try{r=JSON.parse(get('zk_last_room')||'""')}catch(e){r=''}
+        if(!r||String(r).length!==4){r=(prompt('Melyik TV-hez csatlakozzon? (4 karakteres kód a TV-n)')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(r.length!==4)return}
+        var k='';try{k=JSON.parse(get('zk_rk_'+r)||'""')}catch(e){k=get('zk_rk_'+r)||''}
+        go('phone='+r+(k&&String(k).length===16?'&k='+k:''))},'Csatlakozás telefonként az utoljára használt TV-hez');
+      if(Math.min(screen.width,screen.height)<760||wide)B(wide?'Telefonos elrendezés':'Teljes TV-kép',function(){set('zk_tvwide',wide?null:'1');location.reload()},'A TV asztali elrendezése kicsinyítve a telefonon')}
+    B('✕',function(){set('zk_testbar',null);set('zk_tvwide',null);b.remove();if(wide)location.reload()},'Teszt-sáv kikapcsolása');
+    if(wide)b.style.zIndex='2147483001';
+    document.body.appendChild(b)}
+  if(document.body)bar();else document.addEventListener('DOMContentLoaded',bar);
+})();
+</script>
 <script>/* 2026-12-06: nyitóoldal jobb oszlop – a videó magasságát a tényleges szabad helyhez igazítjuk,
    hogy a cím ne csússzon a gombok alá, a címkesor pedig soha ne lógjon ki alul (bármilyen nagyítás/ablakméret mellett) */
 (function(){
@@ -7329,7 +7369,7 @@ async function initAdmin(){
 }
 
 if(qs.has('editor'))initEditor().catch(e=>{console.error('EDITOR',e);const d=document.createElement('div');d.className='card';d.style.cssText='color:#ff5a5a;margin:16px';d.textContent='Szerkesztő hiba: '+(e&&e.message||e);(document.querySelector('#editor')||document.body).appendChild(d)});
-else if(qs.has('admin'))initAdmin().catch(e=>{console.error('ADMIN',e);const d=document.createElement('div');d.className='card';d.style.cssText='color:#ff5a5a;margin:16px';d.textContent='Admin hiba: '+(e&&e.message||e);(document.querySelector('#admin')||document.body).appendChild(d)});else if(ROLE==='phone')initPhone();else initTV();
+else if(qs.has('admin'))initAdmin().catch(e=>{console.error('ADMIN',e);const d=document.createElement('div');d.className='card';d.style.cssText='color:#ff5a5a;margin:16px';d.textContent='Admin hiba: '+(e&&e.message||e);(document.querySelector('#admin')||document.body).appendChild(d)});else if(ROLE==='phone')initPhone();else if(window.__zkFrameHost){}else initTV();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
