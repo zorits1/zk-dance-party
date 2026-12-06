@@ -1002,7 +1002,12 @@ body.ytl-on{overflow:hidden}
       bT.style.cssText=btnCss+(v==='tv'?';background:#EC4899;border-color:#EC4899;color:#050505':'');bP.style.cssText=btnCss+(v==='phone'?';background:#EC4899;border-color:#EC4899;color:#050505':'')};
     bT=o.B('TV',function(){show('tv')},'A TV-képernyő (1280×720, kicsinyítve)');bP=o.B('Telefon',function(){show('phone')},'A telefonos távirányító');
     o.B('✕',function(){set('zk_combo',null);location.href=location.pathname+'?'+mod.replace(/&$/,'')},'Kilépés a kettős módból');
-    document.body.appendChild(o.b);show(view)};
+    document.body.appendChild(o.b);show(view);
+    /* 2026-12-06: ha a TV zenéje megállt (pl. hívás után) és koppintás kell, a TV-kép magától előre jön; folytatás után visszaáll a telefon */
+    var hint=document.createElement('div');hint.style.cssText='position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);z-index:2147483002;padding:8px 14px;border-radius:12px;background:#ffd23f;color:#050505;font:800 14px Inter,system-ui,sans-serif;display:none;pointer-events:none;text-align:center';
+    hint.textContent='A zene megállt – koppints a TV-képre a folytatáshoz';document.body.appendChild(hint);var autoV=null;
+    addEventListener('message',function(e){if(e.source!==tv.contentWindow||!e.data||!e.data.zkTV)return;var need=!!e.data.zkTV.need;hint.style.display=need?'block':'none';
+      if(need&&view!=='tv'){autoV=view;show('tv')}else if(!need&&autoV){show(autoV);autoV=null}})};
   if(document.body)build();else document.addEventListener('DOMContentLoaded',build);
 })();
 </script>
@@ -3230,6 +3235,10 @@ function initTV(){
     $('#learnbar').hidden=!learnJob;if(learnJob)$('#lb-t').textContent='Tanításra vár: '+String(learnJob.title||learnJob.id).slice(0,60)}
   $('#learnbar').onclick=async()=>{const j=learnJob;if(!j)return;$('#learnbar').hidden=true;try{await cloudCapture(j.id,{title:j.title,style:j.style});toast('✓ Felvéve – a felhő 5–15 percen belül megtanulja')}catch(e){toast(''+(e.message||e))}learnPoll()};
   setInterval(learnPoll,20000);setTimeout(learnPoll,4000);setTimeout(learnPoll,9000);
+  /* 2026-12-06 (hívás / megszakítás): ha a böngésző megállította a zenét (pl. telefonhívás), és csak koppintásra indul újra (vagy némán ment tovább),
+     a teszt-sáv kerete (kettős mód) magától előre hozza a TV-képet, hogy egy koppintás folytassa; visszatéréskor azonnal megpróbáljuk újraindítani. */
+  if(/[?&]tvframe=1\b/.test(location.search)&&parent!==window){let last=null;setInterval(()=>{const need=!!run&&run.kind==='song'&&!run.cd&&!run.userPause&&(tv.classList.contains('needtap')||mutedFallback);if(need!==last){last=need;try{parent.postMessage({zkTV:{need}},'*')}catch(e){}}},500)}
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'||!run||run.kind!=='song'||run.cd||run.userPause)return;try{if(player&&player.getPlayerState()!==1){run.resumeT=performance.now();ensurePlay()}}catch(e){}});
   const unmuteFb=()=>{if(!mutedFallback)return;mutedFallback=false;tv.classList.remove('mutedfb');try{player.unMute();player.setVolume(100)}catch(e){}sendState()};
   window.addEventListener('pointerdown',unmuteFb,true);window.addEventListener('keydown',unmuteFb,true);
   $('#b-tapplay').onclick=()=>{try{if(state!=='analyzing'){player.unMute();player.setVolume(100)}player.playVideo()}catch(e){}};
@@ -4113,7 +4122,7 @@ function initTV(){
   function startPractice(only){ZS.ev(only?'hibas_reszek_gyak':'gyakorlas');if(!choreo)return toast('Előbb elemezzük a dalt (vagy próbáld a Demót).');stopRun(true);resetPlayers();run=clockRun('practice',practiceChoreo(choreo,only instanceof Set?only:null));setState('practice')}
   function startDemo(){ZS.ev('demo');stopRun(true);resetPlayers();const ch=buildChoreo({vid:'demo',bpm:118,t0:2,duration:95,energy:2,level,style:'Pop'});run=clockRun('demo',ch);setState('demo')}
   function togglePause(){if(!run)return;setTimeout(sendState,350);
-    if(run.kind==='song'){if(run.cd)return;const st=player.getPlayerState();if(st===1)player.pauseVideo();else ensurePlay()}
+    if(run.kind==='song'){if(run.cd)return;const st=player.getPlayerState();if(st===1){run.userPause=true;player.pauseVideo()}else{run.userPause=false;ensurePlay()}}   // 2026-12-06: a kért szünetet az önjavító újraindítás nem írja felül
     else{if(run.pausedAt){run.start+=performance.now()-run.pausedAt;run.pausedAt=0}else run.pausedAt=performance.now()}}
   /* ---- Értékelés: a dal végén vagy korai kilépéskor kihagyható 1–5 csillag; 3 vagy kevesebbnél gyors ok a felkínáltakból.
      A TV-n (egér / távirányító) és a telefonon is megjelenik – amelyiken előbb válaszolnak, az számít. */
@@ -5964,7 +5973,8 @@ function initTV(){
       // ütem-jel a telefonnak: ott is látszik, hogy a koreográfia a zenével együtt megy (és hogy a mikrofon élőben figyel)
       if(conn&&conn.open&&!r.sync&&tc>=ch.t0){const b=Math.floor((tc-ch.t0)/ch.p);if(b!==r.lastSent){r.lastSent=b;const si=segIndexAt(ch,tc),sg=si>=0?ch.segs[si]:null;
         try{conn.send({t:'beat',b,p:+ch.p.toFixed(4),sec:sg&&sg.sec||'',calm:!!(sg&&sg.calm),brk:!!r.brk,live:!!(r.audAt&&now-r.audAt<2500),mv:sg?String(sg.m.name||'').slice(0,40):'',k:r.kind})}catch(e){}}}
-      if(r.kind==='song'&&!r.pausedAt&&player&&player.getPlayerState&&player.getPlayerState()===2&&now-(r.resumeT||0)>(/[?&]tvframe=1\b/.test(location.search)?900:3000)){r.resumeT=now;ensurePlay()}
+      if(r.userPause&&player&&player.getPlayerState&&player.getPlayerState()===1)r.userPause=false;   // máshonnan (pl. a YouTube-lejátszó gombjával) folytatták
+      if(r.kind==='song'&&!r.pausedAt&&!r.userPause&&player&&player.getPlayerState&&player.getPlayerState()===2&&now-(r.resumeT||0)>(/[?&]tvframe=1\b/.test(location.search)?900:3000)){r.resumeT=now;ensurePlay()}
       if(r.kind==='song'&&!r.pausedAt&&player&&player.isMuted&&now-(r.muteT||0)>2000){r.muteT=now;try{if(player.isMuted()||player.getVolume()<5){player.unMute();player.setVolume(100);diag('A zene elnémult – visszakapcsoltam')}}catch(e){}}   // tánc közben a zene nem maradhat némán   // a YouTube magától megállt (pl. a böngésző) → újraindítjuk, ha kell, a telefonon is megjelenik a gomb
       while(r.ji<ch.judges.length&&ch.judges[r.ji].t+.62<tc){if(!inBreak(r,ch.judges[r.ji].t))judge(ch.judges[r.ji]);r.ji++}   // kiállás alatt nincs pontozás
       try{psTick(r,ch,tc,now)}catch(e){console.warn('telefonos pontozás',e)}

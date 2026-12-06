@@ -614,3 +614,8 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - Javítva: tömörített (Firebase-relé) csomagoknál a pacsi-felismerés a régebbi kulcspontot nézte – most a legfrissebbet (`kpB`).
 - A beállás, a visszaszámlálás, a START! és a FREESTYLE! felirat graffiti-stílusú (mint a nagy PERFECT-felirat), és a figurák **talpa alá** kerül – a 3D-s kamerából számolt talpmagasság alapján (`V3D.footY`, `figBase()`), így nem takarja a táncosokat. Freestyle alatt az értékelés a FREESTYLE! mellett, kisebben jelenik meg. A régi feliratok: `CD_OLD`, `FREE_OLD`, `drawLineupBox`.
 - Tesztekhez: a `__zk.fakeReady` YouTube nélkül ál-lejátszót ad, így a teljes indítási folyamat böngészőben szimulálható.
+
+### 2026-12-06 – Telefonhívás / megszakítás után
+- Kettős (teszt) módban a hívás megállítja a TV-keret zenéjét, és a böngésző csak koppintásra indítja újra (vagy némán megy tovább) – eddig ezt a telefon-nézetből nem lehetett látni, ezért állt a figura is. Most a TV-keret jelez a keretnek: a TV-kép magától előre jön egy sárga „A zene megállt – koppints a TV-képre” felirattal, és egy koppintás után visszaáll a telefon-nézet.
+- A lap újra láthatóvá válásakor (hívás vége) a TV azonnal megpróbálja folytatni a dalt.
+- Javítva: a dal közben kért SZÜNET-et az önjavító újraindítás 3 mp után felülírta (a zene magától továbbment) – most a kért szünet megmarad, amíg nem folytatod (`run.userPause`).
