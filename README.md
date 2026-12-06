@@ -690,3 +690,9 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - A pontdobozok lejjebb; az értékelés („ÜGYES VAGY!”, „MAJDNEM!”…) játékosonként a saját doboza alatt, graffiti-grafikával, kisebben; középen nincs közös felirat.
 - Szünet / Kilépés ketten jobbra fent.
 - Dal indulásakor a cím graffitiként fent (~4 mp), utána a sima cím + a nehézségi szint sárgával (tempó nélkül).
+
+### 2026-12-06 (10) – Két játékos, finomítás
+- Álló, hosszúkás pontdoboz; a dal pontszáma kisebben jobb felül, a „+N” bal felül; a sziluett a játékos saját alakjára nagyítva, kicsit erősebben.
+- Ritkább feliratok: dicséret (PERFECT, ÜGYES VAGY…) csak 2 egymás utáni találat után, játékosonként legalább 2,6 mp szünettel; a szélső feliratok nem lógnak ki a képből.
+- Ketten a táncosok a klip és a kártyák közötti sáv közepére igazodnak (képernyőmérettől függően, nem ütköznek a klippel).
+- A beálláskor nincs középen graffitis cím.
