@@ -3160,7 +3160,7 @@ function initTV(){
   const unmuteFb=()=>{if(!mutedFallback)return;mutedFallback=false;tv.classList.remove('mutedfb');try{player.unMute();player.setVolume(100)}catch(e){}sendState()};
   window.addEventListener('pointerdown',unmuteFb,true);window.addEventListener('keydown',unmuteFb,true);
   $('#b-tapplay').onclick=()=>{try{if(state!=='analyzing'){player.unMute();player.setVolume(100)}player.playVideo()}catch(e){}};
-  function setLevel(v){if(!LV[v])return;ZS.ev('szint_'+v);const wasKid=level==='kid';level=v;if(wasKid!==(v==='kid')&&!run)try{newTeam()}catch(e){}   /* Kisgyerek ↔ más szint: gyerek ↔ felnőtt táncosok */
+  function setLevel(v){if(!LV[v])return;if(autoT&&state==='ready')clearTimers();ZS.ev('szint_'+v);const wasKid=level==='kid';level=v;if(wasKid!==(v==='kid')&&!run)try{newTeam()}catch(e){}   /* Kisgyerek ↔ más szint: gyerek ↔ felnőtt táncosok */
     store.set('zk_lvl',level);lvAt=Date.now();store.set('zk_lvl_at',lvAt);paintLevel();if(analysis&&curVid)rebuild();
     const r=run;if(r&&r.kind==='song'&&!r.sync&&choreo&&r.ch!==choreo){const tc=r.clock(),P=choreo.p||analysis.p,t0=analysis.t0||0,next=t0+Math.ceil((tc-t0)/(8*P)+.05)*8*P;   // a következő nyolcastól az új szint
       r.ch=choreo;r.ji=choreo.judges.findIndex(j=>j.t>next);if(r.ji<0)r.ji=choreo.judges.length;CST.L={};CST.R={};choreo._groups=null;toast('Új nehézség: '+LV[v].name+' – a következő nyolcastól')}
@@ -3584,7 +3584,7 @@ function initTV(){
       s&&s.style?`Stílus: ${normStyle(s.style)}${srcTxt?' ('+srcTxt+')':''}`:'',bpmTxt,syncTxt].filter(Boolean).join(' · ');
     $('#b-micsync').hidden=!(conn&&conn.open&&caps.mic);renderSkinPreview();renderQueue();sendQueue();
     if(autoNext){autoNext=false;autoStartCountdown()}
-    else if(freshSong&&!pendingLearn&&!qs.has('noauto')){freshSong=false;autoStartCountdown(3)}   /* 2026-11-26: kamera / telefon nélkül is – a dal kiválasztása = indítás */   /* 4 lépéses indulás: dalválasztás után 3 mp és indul (bármely gomb megállítja) */
+    else if(freshSong&&!pendingLearn&&!qs.has('noauto')){freshSong=false;autoStartCountdown(conn&&conn.open?10:3)}   /* 2026-12-06: telefon mellett 10 mp – a nehézség a dal kiválasztása után állítható; szintváltás megállítja az automatikus indítást */   /* 2026-11-26: kamera / telefon nélkül is – a dal kiválasztása = indítás */   /* 4 lépéses indulás: dalválasztás után 3 mp és indul (bármely gomb megállítja) */
     /* 2026-12-04: dalonként NEM cserélünk csapatot a „kész” képernyőn – az új figurák betöltése, átszínezése és a shaderek fordítása pont a tánc
        indulására esett (ettől akadt az elején). A csapat a dal végén, az eredmény-képernyő alatt frissül a következő dalra. */
     if(V3D.ok&&!V3D.team.length){readyVid=curVid;newTeam()}else renderTeam();
@@ -3964,7 +3964,8 @@ function initTV(){
        2026-12-06: KIKAPCSOLVA (LINEUP_AUTO) – helyette: 5 mp beállás, aztán mozdulat indít (egyedül: két kéz a fej fölé, ketten: pacsi a fejetek fölött / mellett). */
     if(LINEUP_AUTO){if(L.seenN&&now-L.since>1500){lineupGo(r,L.seenN,'auto');return}if(now-L.t0>6000){lineupGo(r,L.seenN||1,'time');return}return}
     if(L.seenN&&(L.seenN===2)!==duoMode){duoMode=L.seenN===2;duoSince=0;V3D.setDuo(duoMode)}   // ketten: két vezető táncos, háttértáncosok nélkül – már a beálláskor
-    const ph=now-L.t0<LINEUP_POS?'pos':'go';if(ph!==L.ph){L.ph=ph;if(ph==='go'){blip(990,.1,.25);L.goT=now}sendState()}
+    const dtp=Math.min(120,now-(L.lt||now));L.lt=now;L.pt=(L.pt||0)+dtp;   /* a beállás ideje a RAJZOLT időből jön: ha a TV egy pillanatra megakad (3D betöltés), nem ugrik át az 5 mp-es beállás */
+    const ph=L.pt<LINEUP_POS?'pos':'go';if(ph!==L.ph){L.ph=ph;if(ph==='go'){blip(990,.1,.25);L.goT=now}sendState()}
     if(now-L.t0>LINEUP_MAX){lineupGo(r,L.seenN||1,'time');return}}   // biztonsági út: ha 40 mp alatt nincs indító mozdulat, akkor is indul
   // a mozdulatot minden kamera-csomagnál nézzük (a képfrissítéstől független)
   function lineupPose(r,now){const L=r.lineup;if(!L)return;if(!LINEUP_AUTO&&L.ph!=='go')return;   // az első 5 mp a beállásé – addig a mozdulat nem indít
@@ -3992,8 +3993,8 @@ function initTV(){
   /* 2026-12-06: BEÁLLÁS a figurák alatt, graffiti-feliratokkal. 1) 5 mp: a dal címe + „Álljatok be!”; 2) indítás mozdulattal: egyedül két kéz a fej fölé,
      ketten pacsi a fejetek fölött / mellett. (A régi, sötét dobozos változat: drawLineupBox.) */
   function drawLineup(r,now){const L=r.lineup;if(!L)return;const n=L.seenN,X=SC||W/2,MW=Math.min(W*.6,(SPL.sw||W)*1.05),B=figBase(),pos=L.ph!=='go',k0=(now-(pos?L.t0:L.goT||L.t0))/1000;
-    if(pos){const left=Math.max(1,Math.ceil((LINEUP_POS-(now-L.t0))/1000));
-      {const ta=(now-L.t0)/1000;if(ta<3.6)drawTag(L.title||'Indul a dal',X,H*.4,H*.1,'#22e4ff',Math.min(W*.8,(SPL.sw||W)*1.6),{k:ta,sh:'#ff3ea5',a:ta>3?Math.max(0,1-(ta-3)/.6):1})}   /* 2026-12-06: a cím graffitiként középen csak az elején látszik, utána eltűnik (a táncos fölött sima felirat marad) */
+    if(pos){const left=Math.max(1,Math.ceil((LINEUP_POS-(L.pt||0))/1000));
+      {const ta=(L.pt||0)/1000;if(ta<3.6)drawTag(L.title||'Indul a dal',X,H*.4,H*.1,'#22e4ff',Math.min(W*.8,(SPL.sw||W)*1.6),{k:ta,sh:'#ff3ea5',a:ta>3?Math.max(0,1-(ta-3)/.6):1})}   /* 2026-12-06: a cím graffitiként középen csak az elején látszik, utána eltűnik (a táncos fölött sima felirat marad) */
       drawSub(n===2?`Ketten vagytok – beállás: ${left} mp`:n===1?`Látlak – beállás: ${left} mp`:`Álljatok a kamera elé, tetőtől talpig – beállás: ${left} mp`,X,B+H*.078,H*.026,MW,'#ffd23f')}
     else{const t=n===2?'PACSI!':n===1?'KÉT KÉZ FEL!':'ÁLLJATOK BE!',pul=1+.035*Math.sin(now/140);
       cx.save();cx.translate(X,B+H*.034);cx.scale(pul,pul);drawTag(t,0,0,H*.064,n?'#ffd23f':'#22e4ff',MW,{k:k0});cx.restore();
