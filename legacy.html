@@ -22632,7 +22632,7 @@ body.ed-page{overflow:auto;background:#07060c}
     H.appendChild(csvB);
     const delB = el("button", null, "13 hónapnál régebbi adatok törlése");
     H.appendChild(delB);
-    const back = el("a", "b", "Admin ↗");
+    const back = el("a", "b", "Admin ↗︎");
     back.href = location.pathname + "?admin";
     back.target = "_blank";
     back.rel = "noopener";
@@ -22722,9 +22722,53 @@ body.ed-page{overflow:auto;background:#07060c}
     }
     drawAdm();
     const dayKey = (d) => d.toISOString().slice(0, 10);
+    function loginInline(why) {
+      body.innerHTML = "";
+      const c = el("div", "st-card");
+      c.style.cssText = "max-width:460px;margin:30px auto";
+      body.appendChild(c);
+      c.appendChild(el("h3", null, "Firebase admin-belépés"));
+      c.appendChild(el("div", "sub", why || "A statisztikát csak a Firebase admin-fiók olvashatja. Lépj be az admin e-mail-címeddel és jelszavaddal (ezen az eszközön megmarad)."));
+      const em = el("input");
+      em.type = "email";
+      em.placeholder = "E-mail";
+      em.autocomplete = "username";
+      const pw = el("input");
+      pw.type = "password";
+      pw.placeholder = "Jelszó";
+      pw.autocomplete = "current-password";
+      for (const x of [em, pw]) x.style.cssText = "width:100%;margin:5px 0;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:#0e0d14;color:#fff;font:16px Inter,sans-serif";
+      const go = el("button", "btn", "Belépés");
+      go.style.cssText = "width:100%;margin-top:8px;min-height:46px";
+      const msg = el("div", "sub");
+      msg.style.marginTop = "8px";
+      c.append(em, pw, go, msg);
+      go.onclick = () => __async(this, null, function* () {
+        go.disabled = true;
+        msg.textContent = "Belépés…";
+        try {
+          yield fbAdminLogin(em.value.trim(), pw.value);
+          drawAdm();
+          load();
+        } catch (e) {
+          msg.textContent = "Nem sikerült: " + ({ INVALID_LOGIN_CREDENTIALS: "hibás e-mail vagy jelszó", INVALID_PASSWORD: "hibás jelszó", EMAIL_NOT_FOUND: "nincs ilyen fiók", OPERATION_NOT_ALLOWED: "az e-mail + jelszavas belépés nincs bekapcsolva a Firebase-ben" }[e.message] || e.message);
+          go.disabled = false;
+        }
+      });
+      pw.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") go.onclick();
+      });
+    }
     function load() {
       return __async(this, null, function* () {
         paintF();
+        {
+          const s = store.get("zk_fba", {});
+          if (!(s.admin && s.uid)) {
+            loginInline();
+            return;
+          }
+        }
         body.innerHTML = '<div class="st-empty">Betöltés…</div>';
         const days = [];
         const now = /* @__PURE__ */ new Date();
@@ -22751,8 +22795,30 @@ body.ed-page{overflow:auto;background:#07060c}
         }
         if (err && !ST2.data.length) {
           body.innerHTML = "";
-          const d = el("div", "st-empty", "Nem sikerült olvasni (" + err + "). Lépj be Firebase-adminként (fent), és a firebase-rules.json „stats” ágának élesítve kell lennie.");
+          const d = el("div", "st-card");
+          d.style.cssText = "max-width:640px;margin:30px auto";
           body.appendChild(d);
+          d.appendChild(el("h3", null, "A Firebase nem engedte az olvasást (" + err.replace("fb ", "HTTP ") + ")"));
+          const s = store.get("zk_fba", {});
+          d.appendChild(el("div", "sub", "Belépve: " + (s.email || "admin") + ". Két oka lehet:"));
+          const ol = el("ol");
+          ol.style.cssText = "margin:6px 0 0 18px;padding:0;line-height:1.55;color:var(--text1)";
+          ol.innerHTML = '<li><b>A Firebase-ben még a régi szabályok élnek.</b> Firebase-konzol → Realtime Database → Szabályok (Rules): a teljes <code>firebase-rules.json</code> tartalmát (GitHub: zorits1/zk-dance-party) be kell másolni, majd Közzététel (Publish).</li><li><b>Ez a fiók nincs az admins listában.</b> Realtime Database → Adatok (Data) → <code>admins</code> alá kell felvenni ezt az azonosítót <code>true</code> értékkel: <code style="user-select:all">' + esc(s.uid || "") + "</code></li>";
+          d.appendChild(ol);
+          const rb = el("button", "btn", "Újrapróbálom");
+          rb.style.cssText = "margin-top:12px";
+          rb.onclick = load;
+          const lo = el("button", "btn alt", "Kilépés (másik fiók)");
+          lo.style.cssText = "margin:12px 0 0 8px";
+          lo.onclick = () => {
+            try {
+              fbAdminLogout();
+            } catch (e) {
+            }
+            drawAdm();
+            load();
+          };
+          d.append(rb, lo);
           return;
         }
         render();
@@ -23384,7 +23450,7 @@ body.ed-page{overflow:auto;background:#07060c}
     H.appendChild(dirtyEl);
     const saveB = el("button", "btn", "Mentés (Ctrl+S)");
     H.appendChild(saveB);
-    const back = el("a", "ed-chip", "Admin ↗");
+    const back = el("a", "ed-chip", "Admin ↗︎");
     back.href = location.pathname + "?admin";
     back.target = "_blank";
     back.rel = "noopener";
@@ -24110,7 +24176,7 @@ function initAdmin() {
     const head = el("header");
     head.innerHTML = '<span class="logo"><img class="logoimg" src="logo-sm.jpg" alt="Cut The Rug" width="560" height="402"></span><span class="pill">Admin</span>';
     {
-      const sl = el("a", "btn alt", "Statisztika ↗");
+      const sl = el("a", "btn alt", "Statisztika ↗︎");
       sl.href = location.pathname + "?stats";
       sl.target = "_blank";
       sl.rel = "noopener";
@@ -25753,7 +25819,7 @@ function initAdmin() {
       s1.appendChild(r);
       s1.appendChild(el("div", "phint", "= már van saját koreográfiád. A TV a dal betöltésekor átveszi; az üresen hagyott nyolcasokban a játék saját koreográfiája megy."));
       {
-        const o = el("a", "btn", "Megnyitás külön oldalon (nagy képernyős szerkesztő) ↗");
+        const o = el("a", "btn", "Megnyitás külön oldalon (nagy képernyős szerkesztő) ↗︎");
         o.href = location.pathname + "?editor" + (ED.song ? "&v=" + ED.song.id : "");
         o.target = "_blank";
         o.rel = "noopener";
