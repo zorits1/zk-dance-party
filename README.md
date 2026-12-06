@@ -579,7 +579,7 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - Adat: ugyanaz, mint eddig (`custom/<videó>` = {v:2, seq, bpm, t0}); az előnézet a TV-vel egyezően egy nyolcasba a mozdulat első 8 ütemét teszi (a 4 üteműt kétszer).
 - Teszt: `python3 tests/browser/editor.py` (szimulált YouTube-lejátszóval).
 
-### 2026-12-06 – Teszt-sáv (TV ⇄ telefon nézet)
-- Bekapcsolás: egyszer `?teszt` a cím végére (megmarad), vagy admin-PIN-nel belépett eszközön magától. Normál játékos nem látja; a sáv ✕ gombja kikapcsolja.
-- TV-nézetben: „Telefon nézet” → telefonként csatlakozik az utoljára használt TV-hez (kód + kulcs a tárolóból; ha nincs, rákérdez a kódra). Telefonon még: „Teljes TV-kép” → a TV-képernyő 1280×720-ban, a telefonra kicsinyítve (keretben fut, `tvframe=1`), „Telefonos elrendezés” → vissza.
-- Telefon-nézetben: „TV nézet” → vissza a TV-képernyőre.
+### 2026-12-06 – Teszt-sáv (TV + telefon egy eszközön)
+- Bekapcsolás: egyszer `?teszt` a cím végére (megmarad), vagy admin-PIN-nel belépett eszközön magától. Normál játékos nem látja; a ✕ kikapcsolja.
+- „TV + telefon egy eszközön”: a lap keret lesz, benne egyszerre fut a TV (1280×720, kicsinyítve, `?tvframe=1`) és a telefon (`?phone=<a TV kódja>`); a „TV” / „Telefon” gomb csak azt váltja, melyik van elöl. A ✕ kilép a kettős módból.
+- Kapcsolat nélkül a telefon gombjai jeleznek („Nincs kapcsolat a TV-vel”); a koreográfia-motor kapcsolat nélkül a TV alapértékét mutatja (Eredeti profi).

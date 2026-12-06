@@ -185,6 +185,8 @@ small.mut,.mut{color:var(--mut)}
 .card{position:relative;background:#0b0b0d;border:1.5px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
 .card h3{margin:0 0 12px;font-family:var(--fd);font-weight:600;font-size:15px;text-transform:uppercase;letter-spacing:.08em;color:#fff}
 .phone .btn{padding:14px 16px;font-size:15px;min-height:50px}
+.phone .btn{display:inline-flex;align-items:center;justify-content:center;text-align:center;line-height:1.15;height:auto;white-space:normal;overflow-wrap:anywhere}
+.phone .grid2 .btn{font-size:14px;letter-spacing:.01em;padding:12px 10px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 #pv{width:100%;border-radius:10px;background:#000;display:block;border:1.5px solid var(--line)}
 .meter{height:6px;background:rgba(255,255,255,.08);border-radius:3px;overflow:hidden;margin-top:10px}
@@ -959,44 +961,49 @@ body.ytl-on{overflow:hidden}
   </div>
 </div>
 
-<script>/* 2026-12-06: TESZT-SÁV – tesztelés közben egy gombbal vált a TV- és a telefonos nézet között (ugyanabban a lapon).
-   Csak admin-PIN-nel belépett eszközön, vagy ha egyszer ?teszt volt a címben (megmarad; a sáv ✕ gombja kikapcsolja). Normál játékos nem látja.
-   TV-nézetben: „Telefon nézet” → az utoljára használt TV-hez csatlakozik telefonként (kód + kulcs a tárolóból; ha nincs, rákérdez a kódra).
-   Telefonon TV-nézetben: „Teljes TV-kép” → a TV-képernyő 1280×720-ban, a telefonra kicsinyítve (keretben fut, ugyanazzal a TV-kóddal), vissza ugyanazzal a gombbal.
-   Telefon-nézetben: „TV nézet” → vissza a TV-képernyőre. */
+<script>/* 2026-12-06: TESZT-SÁV – egy eszközön (telefonon) egyszerre fut a TV és a telefon, a sáv csak vált a kettő között (egyiket sem zárja be).
+   Bekapcsolás: egyszer ?teszt a címben (megmarad), vagy admin-PIN-nel belépett eszközön. Normál játékos nem látja; a ✕ kikapcsolja.
+   „TV + telefon egy eszközön” → ez a lap keret lesz: bal oldalt a TV (1280×720, kicsinyítve, ?tvframe=1), fölötte a telefon (?phone=<a TV kódja>);
+   a „TV” / „Telefon” gomb csak azt váltja, melyik van elöl – mindkettő végig fut (a TV pontoz, a telefon kamerája figyel). */
 (function(){
   var q=location.search,ls=window.localStorage,get=function(k){try{return ls.getItem(k)}catch(e){return null}},set=function(k,v){try{v==null?ls.removeItem(k):ls.setItem(k,v)}catch(e){}};
+  var js=function(k){try{return JSON.parse(get(k)||'""')}catch(e){return get(k)||''}};
   if(/[?&]teszt\b/.test(q))set('zk_testbar','1');
   var on=get('zk_testbar')==='1'||get('zk_admin_ok')==='454a3cbbcab76e84a9d7b62a5e5ee7e8d28ca8f0bdf0a8cdd4d742cb6834e50f';
-  var inFrame=/[?&]tvframe=1\b/.test(q);
-  if(/[?&](admin|editor|studio)\b/.test(q)||inFrame)on=false;
+  if(/[?&](admin|editor|studio|tvframe)\b/.test(q))on=false;
   if(!on)return;
-  var wide=get('zk_tvwide')==='1'&&!/[?&](phone|share|text|url)=/.test(q);
-  if(wide){window.__zkFrameHost=true;   // ez a lap csak keret: a TV a 16:9-es keretben fut (initTV itt nem indul)
-    var mk=function(){var o=document.createElement('div');o.id='tvframe-host';o.style.cssText='position:fixed;inset:0;background:#000;z-index:2147482000;overflow:hidden';
-      var f=document.createElement('iframe');f.src=location.pathname+'?'+(/[?&]modern=1\b/.test(q)?'modern=1&':'')+'tvframe=1';f.allow='autoplay; camera; microphone; fullscreen; clipboard-read; clipboard-write';
-      f.style.cssText='position:absolute;left:50%;top:50%;width:1280px;height:720px;border:0;transform-origin:0 0';o.appendChild(f);document.body.appendChild(o);
-      var fit=function(){var s=Math.min(innerWidth/1280,innerHeight/720);f.style.transform='translate('+(-640*s)+'px,'+(-360*s)+'px) scale('+s+')'};fit();addEventListener('resize',fit)};
-    if(document.body)mk();else document.addEventListener('DOMContentLoaded',mk)}
-  var isPhone=/[?&](phone|share|text|url)=/.test(q);
-  var base=location.pathname,keep=/[?&]modern=1\b/.test(q)?'modern=1':'';
-  var go=function(qs){location.href=base+(qs||keep?'?':'')+[keep,qs].filter(Boolean).join('&')};
-  function bar(){var b=document.createElement('div');b.id='testbar';b.setAttribute('translate','no');
-    b.style.cssText='position:fixed;right:10px;bottom:10px;z-index:2147483000;display:flex;gap:6px;align-items:center;padding:6px 8px;border-radius:12px;background:rgba(10,8,18,.88);border:1px solid rgba(255,255,255,.18);font:600 12px/1 Inter,system-ui,sans-serif;color:#fff;box-shadow:0 4px 18px rgba(0,0,0,.5)';
-    var tag=document.createElement('span');tag.textContent='TESZT';tag.style.cssText='color:#ffd23f;letter-spacing:.08em;font-size:10px;margin-right:2px';b.appendChild(tag);
-    var B=function(t,fn,title){var x=document.createElement('button');x.type='button';x.textContent=t;if(title)x.title=title;x.style.cssText='min-height:32px;padding:4px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font:600 12px Inter,system-ui,sans-serif;cursor:pointer';x.onclick=function(e){e.stopPropagation();fn()};b.appendChild(x);return x};
-    if(isPhone){
-      B('TV nézet',function(){go('')},'Vissza a TV-képernyőre (ez az eszköz lesz a TV)')}
-    else{
-      B('Telefon nézet',function(){var r='';try{r=JSON.parse(get('zk_last_room')||'""')}catch(e){r=''}
-        if(!r||String(r).length!==4){r=(prompt('Melyik TV-hez csatlakozzon? (4 karakteres kód a TV-n)')||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(r.length!==4)return}
-        var k='';try{k=JSON.parse(get('zk_rk_'+r)||'""')}catch(e){k=get('zk_rk_'+r)||''}
-        go('phone='+r+(k&&String(k).length===16?'&k='+k:''))},'Csatlakozás telefonként az utoljára használt TV-hez');
-      if(Math.min(screen.width,screen.height)<760||wide)B(wide?'Telefonos elrendezés':'Teljes TV-kép',function(){set('zk_tvwide',wide?null:'1');location.reload()},'A TV asztali elrendezése kicsinyítve a telefonon')}
-    B('✕',function(){set('zk_testbar',null);set('zk_tvwide',null);b.remove();if(wide)location.reload()},'Teszt-sáv kikapcsolása');
-    if(wide)b.style.zIndex='2147483001';
-    document.body.appendChild(b)}
-  if(document.body)bar();else document.addEventListener('DOMContentLoaded',bar);
+  var mod=/[?&]modern=1\b/.test(q)?'modern=1&':'';
+  var combo=get('zk_combo')==='1';
+  var btnCss='min-height:34px;padding:4px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font:700 13px Inter,system-ui,sans-serif;cursor:pointer';
+  function mkBar(){var b=document.createElement('div');b.id='testbar';b.setAttribute('translate','no');
+    b.style.cssText='position:fixed;left:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:2147483001;display:flex;gap:5px;align-items:center;padding:5px 6px;border-radius:12px;background:rgba(10,8,18,.9);border:1px solid rgba(255,255,255,.2);color:#fff;box-shadow:0 4px 18px rgba(0,0,0,.5)';
+    var tag=document.createElement('span');tag.textContent='TESZT';tag.style.cssText='color:#ffd23f;letter-spacing:.08em;font:700 10px Inter,system-ui,sans-serif;margin:0 3px';b.appendChild(tag);
+    var B=function(t,fn,title,act){var x=document.createElement('button');x.type='button';x.textContent=t;if(title)x.title=title;x.style.cssText=btnCss+(act?';background:#EC4899;border-color:#EC4899;color:#050505':'');x.onclick=function(e){e.stopPropagation();fn()};b.appendChild(x);return x};
+    return{b:b,B:B}}
+  if(!combo){   // sima nézet: egy gomb a kettős módhoz
+    var start=function(){var o=mkBar();o.B('TV + telefon egy eszközön',function(){set('zk_combo','1');set('zk_combo_view','tv');location.href=location.pathname+'?'+mod.replace(/&$/,'')},'A TV és a telefon egyszerre fut ezen az eszközön; a gomb vált a kettő között');
+      o.B('✕',function(){set('zk_testbar',null);o.b.remove()},'Teszt-sáv kikapcsolása');document.body.appendChild(o.b)};
+    if(document.body)start();else document.addEventListener('DOMContentLoaded',start);return}
+  // ---- kettős mód: ez a lap csak keret ----
+  window.__zkFrameHost=true;
+  var build=function(){
+    var host=document.createElement('div');host.id='tvframe-host';host.style.cssText='position:fixed;inset:0;background:#000;overflow:hidden;z-index:2147482000';document.body.appendChild(host);
+    document.body.style.overflow='hidden';
+    var allow='autoplay; camera; microphone; fullscreen; clipboard-read; clipboard-write; screen-wake-lock';
+    var tv=document.createElement('iframe');tv.src=location.pathname+'?'+mod+'tvframe=1';tv.allow=allow;tv.style.cssText='position:absolute;left:50%;top:50%;width:1280px;height:720px;border:0;transform-origin:0 0;background:#000';host.appendChild(tv);
+    var ph=document.createElement('iframe');ph.allow=allow;ph.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0;background:#050505';host.appendChild(ph);
+    var fit=function(){var s=Math.min(innerWidth/1280,innerHeight/720);tv.style.transform='translate('+(-640*s)+'px,'+(-360*s)+'px) scale('+s+')'};fit();addEventListener('resize',fit);
+    // a telefon a keretben futó TV kódjához csatlakozik (a TV a kódot és a kulcsot a közös tárolóba írja)
+    var cur='',t0=Date.now();
+    var link=function(){var r=String(js('zk_room')||'').toUpperCase(),k=String(js('zk_rk')||'');if(r.length!==4)return false;var u=location.pathname+'?'+mod+'phone='+r+(k.length===16?'&k='+k:'')+'&tvframe=1';if(u!==cur){cur=u;ph.src=u}return true};
+    var wait=setInterval(function(){if(link()&&Date.now()-t0>4000)clearInterval(wait)},700);setInterval(link,5000);   // ha a TV közben új kódot kap, a telefon is átáll
+    var o=mkBar(),view=get('zk_combo_view')||'tv',bT,bP;
+    var show=function(v){view=v;set('zk_combo_view',v);tv.style.zIndex=v==='tv'?2:1;ph.style.zIndex=v==='tv'?1:2;ph.style.visibility=v==='tv'?'hidden':'visible';
+      bT.style.cssText=btnCss+(v==='tv'?';background:#EC4899;border-color:#EC4899;color:#050505':'');bP.style.cssText=btnCss+(v==='phone'?';background:#EC4899;border-color:#EC4899;color:#050505':'')};
+    bT=o.B('TV',function(){show('tv')},'A TV-képernyő (1280×720, kicsinyítve)');bP=o.B('Telefon',function(){show('phone')},'A telefonos távirányító');
+    o.B('✕',function(){set('zk_combo',null);location.href=location.pathname+'?'+mod.replace(/&$/,'')},'Kilépés a kettős módból');
+    document.body.appendChild(o.b);show(view)};
+  if(document.body)build();else document.addEventListener('DOMContentLoaded',build);
 })();
 </script>
 <script>/* 2026-12-06: nyitóoldal jobb oszlop – a videó magasságát a tényleges szabad helyhez igazítjuk,
@@ -5902,7 +5909,7 @@ function initPhone(){
   const COLS=['#22e4ff','#3dff9a'];
   const pstat=(t,ok)=>{$('#pstat').textContent=t;$('#pdot').classList.toggle('ok',!!ok)};
   const camstat=t=>{$('#camstat').textContent=t};
-  const psend=o=>{if(pconn&&pconn.open)pconn.send(o)};
+  const psend=o=>{if(pconn&&pconn.open){pconn.send(o);return}if(o&&/^(cmd|q|photo|cfg|who|look|myav|analysis)$/.test(o.t)&&Date.now()-(psend.w||0)>3000){psend.w=Date.now();try{toastP('Nincs kapcsolat a TV-vel – csatlakozz a TV kódjával (vagy olvasd be a QR-kódot).')}catch(e){}}};
   const hello=()=>{psend({t:'hello',caps:{cam:!!(stream&&lm),mic:!!micStream,ps:1}});if(store.get('zk_me',''))setTimeout(()=>whoSend(lastWho),400)};
 
   function onPOpen(){setTimeout(()=>{try{renderWiz()}catch(e){}},50);pstat('TV: '+room,true);$('#c-code').hidden=true;store.set('zk_last_room',room);hello();loadPopular();
@@ -5975,7 +5982,7 @@ function initPhone(){
     $('#b-photoclr').hidden=!i.photos;
     document.querySelectorAll('#p-backd button').forEach(b=>{b.classList.toggle('on',(b.dataset.v==='1')===!!i.backd);b.onclick=()=>cmd('backd',b.dataset.v==='1'?1:0)});
     document.querySelectorAll('#p-rot button').forEach(b=>{b.classList.toggle('on',(b.dataset.v==='1')===(i.rot!==false));b.onclick=()=>cmd('rot',b.dataset.v==='1'?1:0)});
-    {const cm=i.cmode||'dc';document.querySelectorAll('#p-cmode button').forEach(b=>{b.classList.toggle('on',b.dataset.v===cm);b.onclick=()=>cmd('cmode',b.dataset.v)});
+    {const cm=i.cmode||'raw';document.querySelectorAll('#p-cmode button').forEach(b=>{b.classList.toggle('on',b.dataset.v===cm);b.onclick=()=>cmd('cmode',b.dataset.v)});
       $('#p-cmdesc').textContent={cur:'Profi nyolcasok (AIST++) simított, visszafogott karral, ikonikus mozdulatokkal (Moonwalk, Thriller, profilos lépések).',raw:'Ugyanazok a profi táncos-felvételek, de VÁLTOZTATÁS NÉLKÜL: nincs karcsillapítás, nincs beszúrt tervezett mozdulat.',oct23:'Az október 23-i motor: 4 ütemes, mozgásrögzítésből vágott, ismételt hurkok (Dance Central-logika).'}[cm]}
     if(i.calib!=null&&document.activeElement!==$('#p-calib')){$('#p-calib').value=i.calib;$('#p-calv').textContent=i.calib}
     if(i.top){document.querySelectorAll('#p-topscope button').forEach(b=>b.classList.toggle('on',b.dataset.v===i.top.scope));$('#p-topcc').hidden=i.top.scope!=='country';if(i.top.cc)$('#p-topcc').value=i.top.cc;
