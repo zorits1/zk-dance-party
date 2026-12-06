@@ -361,10 +361,6 @@ html:not(.touch) .tv.needtap #tapplay{display:none}
 .chip{display:inline-flex;align-items:center;gap:.35em;padding:.35em .8em;border-radius:999px;border:1.5px solid var(--line2);background:rgba(255,255,255,.04);font-weight:700;font-size:.85em}
 .chip.hl{border-color:var(--cyan);color:var(--cyan)}
 .chip.pk{border-color:var(--pink);color:var(--pink)}
-.routine{margin:0 0 1.4em}
-.routine .rl{font-size:.7em;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--mut);margin-bottom:.45em}
-.routine .mv{display:flex;flex-wrap:wrap;gap:.45em}
-.routine .mv span{padding:.4em .75em;border-radius:8px;background:rgba(255,62,165,.12);border:1.5px solid rgba(255,62,165,.5);font-weight:700;font-size:.9em}
 .rd-btns{display:flex;gap:.8em;align-items:center;flex-wrap:wrap}
 .rd-auto{margin-top:.9em;color:var(--yel);font-weight:800}
 .lvsel{display:flex;flex-wrap:wrap;gap:.4em;margin-top:1em;align-items:center}
@@ -772,7 +768,6 @@ body.ytl-on{overflow:hidden}
       <div class="kicker">Kész a koreográfia</div>
       <div class="rd-title disp" id="rd-title"></div>
       <div class="chips" id="rd-chips"></div>
-      <div class="routine" id="rd-routine"></div>
       <div class="rd-btns"><button class="btn big-btn" id="b-start">Indulás ▶</button><button class="btn alt" id="b-practice">Gyakorlás</button><button class="btn ghost" id="b-rdback">↩ Másik dal</button></div>
       <div class="lvsel" id="rd-lv"></div>
       <div class="rd-auto" id="rd-auto" hidden></div>
@@ -840,6 +835,11 @@ body.ytl-on{overflow:hidden}
     <div class="row"><input id="i-code" type="text" maxlength="4" placeholder="pl. K7QM" style="text-transform:uppercase"><button class="btn" id="b-join">Csatlakozás</button></div>
   </div>
   <div class="camcta" id="camcta"><div class="cc-t"><b>Kamera</b><small>Koppints – a kamera figyeli a táncot, a mikrofon az ütemet</small></div><button class="btn" id="b-cam">Indítás</button></div>
+  <div class="card" id="c-p2" hidden><div class="profrow" id="p2row"><div class="pinfo"><b>Második játékos</b><small id="p2-s">Ha ketten táncoltok, válaszd ki, ki a másik</small></div><button class="btn alt" id="b-p2">Kiválaszt</button></div>
+    <div id="p2box" hidden style="margin-top:8px"><div class="seg wrap full" id="p2-list"></div>
+      <div class="grid2" style="margin-top:8px"><input id="p2-name" type="text" maxlength="16" autocomplete="off" placeholder="Új játékos neve"><button class="btn alt" id="p2-add">Hozzáad</button></div>
+      <div class="seg wrap full" id="p2-me" style="margin-top:8px"><button data-v="b">Fiú</button><button data-v="g">Lány</button><button data-v="m">Férfi</button><button data-v="f">Nő</button></div>
+      <button class="btn alt" id="p2-none" style="width:100%;margin-top:8px">Nincs második játékos</button></div></div>
   <div class="tab on" id="tab-songs">
     <div class="card">
       <div class="row"><input id="p-url" type="search" placeholder="Keresés a YouTube-on vagy link" enterkeyhint="search"><button class="btn alt sq" id="b-paste" title="Beillesztés">Beill.</button></div>
@@ -1312,7 +1312,7 @@ function j3Stand(m){if(m._st!=null)return m._st;if(!m.j3||!m.j3n||m.x3)return m.
   const ok=pc(hh,.05)>=.68&&pc(kn,.03)>=.8&&pc(tl,.05)>=.78&&pc(to,.5)>1.1&&pc(to,.5)<2.1&&pc(th,.5)>.45&&pc(th,.5)<1.25;
   return m._st=ok?1:0}
 function setLearned(list){const seen=new Set(),out=[];for(const m of list)if(m&&m.k&&m.k.length>=4&&!seen.has(m.id)){seen.add(m.id);out.push(m)}LEARNED=out;try{applyMeta()}catch(e){}}
-const STYLE_CODE={'Pop':'pop','Disco / Retro':'disco','Hip-hop':'hiphop','Latin':'latin','EDM / House':'edm','Rock':'rock','Magyar':'pop','Gyerekdal':'kids','Egyéb':'pop',
+const STYLE_CODE={'Pop':'pop','Disco / Retro':'disco','Hip-hop':'hiphop','Latin':'latin','EDM / House':'edm','Rock':'rock','Magyar':'pop','Country':'pop','Gyerekdal':'kids','Egyéb':'pop',
   'House':'house','Deep House':'deephouse','Techno':'techno','EDM':'edm','Drum & Bass':'edm','Hip-hop / Rap':'hiphop','Trap':'trap','R&B':'rnb','Metal':'metal','Latin / Reggaeton':'latin','Disco / Funk':'disco','Retro':'disco'};
 /* Stílus → milyen mozdulatok illenek hozzá (súlyok a mozdulatok stíluskódjaira) és milyen energiaszintű tánc */
 const STYLE_W={
@@ -1329,6 +1329,7 @@ const CODE_EXPAND={edm:['edm','house','techno'],hiphop:['hiphop','rap'],rock:['r
 const GENRE_W={'House':{gHO:5,gWA:1.5,gLO:1.2},'Deep House':{gHO:5,gJS:2,gWA:1.5},'Techno':{gHO:4,gPO:3.5},'EDM':{gHO:4,gPO:3,gJS:1.5},'Drum & Bass':{gHO:3.5,gPO:3,gMH:2},
   'Hip-hop / Rap':{gMH:5,gLH:4.5,gBR:2.2,gKR:2,gPO:2,gLO:1.5},'Trap':{gKR:4,gMH:4,gLH:3.5,gPO:3},'R&B':{gLH:5,gJS:5,gMH:3},'Pop':{gJS:4.5,gLH:3.5,gHO:3,gMH:2.5,gWA:2,gLO:1.5,gFN:2,gRT:1.5,gLT:1},
   'Rock':{gKR:4,gBR:2,gMH:1.5},'Metal':{gKR:5,gBR:2},'Latin / Reggaeton':{gLT:5,gJS:3,gLH:2.5,gWA:2,gFN:1.5},'Disco / Funk':{gLO:5,gWA:5,gJS:1.5},'Retro':{gRT:5,gLO:4,gWA:4,gJS:2,gFN:1.5},
+  'Country':{gRT:5,gFN:3.5,gJS:2.5,gLT:1.5,gLO:1},   /* country / folk: vidám, könnyed lépések (nincs house, krump, breaking, waacking) */
   'Magyar':{gJS:4,gLH:3,gHO:3,gWA:2.5,gLO:2},'Gyerekdal':{gFN:5,gJS:3,gWA:2.5,gLO:2.5,gHO:2}};
 function styleWeight(m,style){if(m.pro&&m.g){const G=GENRE_W[normStyle(style)]||GENRE_W.Pop;return G[m.g]||.2}const W=STYLE_W[normStyle(style)]||STYLE_W.Pop;let best=0;
   for(const c of m.st.split(','))for(const x of(m.pro?[c]:(CODE_EXPAND[c]||[c])))best=Math.max(best,W[x]||0);return best||.35}
@@ -1347,7 +1348,7 @@ const LV_KEYS=Object.keys(LV);
 
 /* ---------- Dalkönyvtár, stílus, ország, globális adatbázis ---------- */
 const FIREBASE_URL='https://zk-dance-party-default-rtdb.europe-west1.firebasedatabase.app';   // ide kerül a Firebase Realtime Database címe – vagy a telefonról is beállítható
-const STYLES=['House','Deep House','Techno','EDM','Drum & Bass','Hip-hop / Rap','Trap','R&B','Pop','Rock','Metal','Latin / Reggaeton','Disco / Funk','Retro','Magyar','Gyerekdal'];
+const STYLES=['House','Deep House','Techno','EDM','Drum & Bass','Hip-hop / Rap','Trap','R&B','Pop','Rock','Metal','Latin / Reggaeton','Disco / Funk','Retro','Country','Magyar','Gyerekdal'];
 const prettyTitle=t=>{const c=cleanTitle(t||'');return c.artist&&c.track?c.artist+' – '+c.track:(c.track||t||'')};
 function guessStyle(t){return fineStyle({title:t}).style}
 /* ---------- Dalfelismerés az alkalmazáson belül ----------
@@ -1418,7 +1419,7 @@ async function analyzePreview(urls,ac){
 /* Finom stílus: kifejezett cím-kulcsszó > zeneadatbázis-műfaj (+ tempó/hangzás a finomításhoz) > saját hangelemzés */
 const KW_STYLE=[[/deep.?house/,'Deep House',1],[/tech.?house|afro.?house|progressive house|\bhouse\b/,'House',1],[/techno|hard.?style|\brave\b|schranz/,'Techno',1],
   [/drum.?(n|and|&|'n'|’n’).?bass|\bdnb\b|\bd&b\b|jungle/,'Drum & Bass',1],[/\btrap\b|\bdrill\b|phonk/,'Trap',1],[/reggaeton|bachata|salsa|cumbia|merengue|dembow/,'Latin / Reggaeton',1],
-  [/gyerekdal|gyerek|\bkids\b|baby shark|ovis|mondóka|nursery/,'Gyerekdal',1],[/\brap\b|hip.?hop|cypher/,'Hip-hop / Rap',0],[/\br&b\b|\brnb\b/,'R&B',0],
+  [/gyerekdal|gyerek|\bkids\b|baby shark|ovis|mondóka|nursery/,'Gyerekdal',1],[/\bcountry\b|bluegrass|americana|honky|line dance/,'Country',1],[/\brap\b|hip.?hop|cypher/,'Hip-hop / Rap',0],[/\br&b\b|\brnb\b/,'R&B',0],
   [/\bmetal\b|metallica|slipknot|rammstein|iron maiden|megadeth/,'Metal',0],[/boney m|\babba\b|bee gees|chic\b|earth,? wind/,'Disco / Funk',1],[/disco|\bfunk\b/,'Disco / Funk',0],[/daft punk/,'House',0],[/\brock\b|\bpunk\b|grunge|ac\/dc/,'Rock',0],
   [/michael jackson|madonna|whitney houston|prince\b|cyndi lauper|a-ha|duran duran|wham|george michael|spice girls|backstreet boys|britney/,'Pop',1],
   [/\blatin\b|despacito/,'Latin / Reggaeton',0],[/\b(60|70|80)s\b|retro|oldies/,'Retro',0],[/\bedm\b|electro\b|big room|trance|dubstep/,'@edm',0]];
@@ -1428,7 +1429,7 @@ function genreStyle(gs){const L=(gs||[]).map(x=>String(x).toLowerCase()).filter(
      (eddig pl. Michael Jackson – Thriller: „Pop, Dance” → House koreográfia lett) */
   const R=[[/deep house/,'Deep House',1],[/techno/,'Techno',1],[/house/,'House',1],[/drum|jungle|dnb/,'Drum & Bass',1],[/trap/,'Trap',1],[/child|kids|enfant|kinder|gyerek/,'Gyerekdal',1.2],
     [/metal/,'Metal',1],[/hip.?hop|\brap\b/,'@hiphop',1],[/latin|reggaeton|urbano|salsa|bachata|cumbia/,'Latin / Reggaeton',1],[/disco|funk/,'Disco / Funk',1],[/r&b|rnb|soul/,'R&B',.9],
-    [/(indie|alternative|dance|electro|synth|k).?pop/,'Pop',.9],[/(indie|alternative).*(dance|electro)|nu.?disco/,'@edm',.7],[/rock.?(&|and|n).?roll|oldies|doo.?wop/,'Retro',1.1],[/\brock\b|punk|grunge/,'Rock',.9],[/alternative|indie/,'Rock',.35],[/trance|dubstep|edm|big room|electro house/,'@edm',.9],[/pop|schlager|singer|variet/,'Pop',.85],[/dance|electro|electronic|club/,'@edm',.35]];
+    [/\bcountry\b|bluegrass|americana|honky|\bfolk\b|nashville/,'Country',1],[/(indie|alternative|dance|electro|synth|k).?pop/,'Pop',.9],[/(indie|alternative).*(dance|electro)|nu.?disco/,'@edm',.7],[/rock.?(&|and|n).?roll|oldies|doo.?wop/,'Retro',1.1],[/\brock\b|punk|grunge/,'Rock',.9],[/alternative|indie/,'Rock',.35],[/trance|dubstep|edm|big room|electro house/,'@edm',.9],[/pop|schlager|singer|variet/,'Pop',.85],[/dance|electro|electronic|club/,'@edm',.35]];
   const sc={};L.forEach((g,k)=>{const w=k===0?1.5:1/(1+.3*k);for(const[re,s,b]of R)if(re.test(g)){sc[s]=(sc[s]||0)+w*b;break}});
   let best=null,bv=0;for(const k in sc)if(sc[k]>bv){bv=sc[k];best=k}return best}
 function refineEDM(bpm,f){
@@ -2382,7 +2383,7 @@ if(!qs.has('oldtorna'))for(const m of FIT){const d=FIT3[m.id];if(!d)continue;
    intro → versszak → refrén előtti emelés → REFRÉN → 2. versszak → emelés → REFRÉN → híd → REFRÉN → záró póz.
    A refrén minden alkalommal pontosan ugyanaz a rutin (4 mozdulat), a dal jellegzetes, legikonikusabb mozdulataival. */
 const STY2={'House':'house','Deep House':'deephouse','Techno':'techno','EDM':'edm','Drum & Bass':'edm','Hip-hop / Rap':'hiphop','Trap':'trap','R&B':'rnb','Pop':'pop','Rock':'rock','Metal':'metal',
-  'Latin / Reggaeton':'latin','Disco / Funk':'disco','Retro':'retro','Magyar':'pop','Gyerekdal':'kids'};
+  'Latin / Reggaeton':'latin','Disco / Funk':'disco','Retro':'retro','Country':'pop','Magyar':'pop','Gyerekdal':'kids'};
 const STY_REL={house:{deephouse:.85,techno:.6,edm:.6,pop:.25},deephouse:{house:.9,rnb:.4,disco:.3},techno:{house:.7,edm:.7,metal:.3},edm:{house:.7,techno:.6,pop:.45},
   hiphop:{rap:1,trap:.75,rnb:.55,retro:.3},trap:{hiphop:.85,rap:.85,rnb:.3},rnb:{hiphop:.6,pop:.5,latin:.3},rock:{metal:.75,pop:.3},metal:{rock:.85},
   latin:{pop:.35,rnb:.3},disco:{retro:.9,funk:1,pop:.45},retro:{disco:.9,funk:.8,pop:.5},kids:{pop:.45},pop:{disco:.45,house:.35,kids:.35,hiphop:.3,retro:.3}};
@@ -3147,7 +3148,7 @@ function initTV(){
       run:run?{kind:run.kind,paused:!!run.pausedAt||(run.kind==='song'&&!run.cd&&!!player&&player.getPlayerState()===2)}:null,
       an:state==='analyzing'?{step:$('#an-step').textContent,pct:parseFloat($('#an-bar').style.width)||0,title:$('#an-title').textContent}:null,
       res:state==='results'?players.filter(p=>p.n>0).map(p=>({i:p.i,score:p.score,pct:Math.round(100*p.raw/Math.max(1,p.max))})):null,
-      learn:run&&run.kind==='learn'?{n:run.samples.length,seen:performance.now()-players[0].lastSeen<1500,t:Math.round(vclock.now()),dur:Math.round(vidDur||0),cd:!!run.cd}:null,lrev:!!(run&&run.review),muted:mutedFallback,gate:!!gateCb,lpend:pendingLearn||'',rate:rateReq?{id:rateReq.id,title:rateReq.title,early:rateReq.early,stars:rateReq.stars,why:rateReq.why}:null,chorus:choreo&&choreo.chorusNames?choreo.chorusNames:null,needtap:tv.classList.contains('needtap')}})}catch(e){console.warn('state',e)}}
+      learn:run&&run.kind==='learn'?{n:run.samples.length,seen:performance.now()-players[0].lastSeen<1500,t:Math.round(vclock.now()),dur:Math.round(vidDur||0),cd:!!run.cd}:null,lrev:!!(run&&run.review),muted:mutedFallback,gate:!!gateCb,lpend:pendingLearn||'',rate:rateReq?{id:rateReq.id,title:rateReq.title,early:rateReq.early,stars:rateReq.stars,why:rateReq.why}:null,needtap:tv.classList.contains('needtap')}})}catch(e){console.warn('state',e)}}
   function anStep(t,pct){$('#an-step').textContent=/\b(OK|kattint|koppints|nyomd)/i.test(t)?t:'Dal előkészítése…';   /* 2026-12-05: a háttérben zajló lépéseket (elemzés, igazítás, mikrofon) nem írjuk ki – csak ha a felhasználónak tennie kell valamit */
     $('#an-bar').style.width=clamp(pct,0,100)+'%';const n=performance.now();if(n-lastAnSend>600){lastAnSend=n;sendState()}}
 
@@ -3351,6 +3352,7 @@ function initTV(){
       case'psneed':if(run&&d.rid===run.rid){run.psSent=new Set();run.psv=null}break;
       case'js':psResults(d);break;
       case'pose':onPose(d);break;
+      case'p2':{phoneNick2=typeof d.nm==='string'?d.nm.replace(/[^a-zA-Z0-9_.-]/g,'').slice(0,16):'';if(d.me&&/^[bgmf]$/.test(d.me)){const kid=d.me==='b'||d.me==='g',w=(V3D.want||[]).slice();w[1]={sex:d.me==='b'||d.me==='m'?'m':'f',age:kid?'child':'adult',a:kid?9:(+d.a>=14?+d.a:28),man:true};V3D.want=w}break}   /* a második játékos neve (a telefonon a mentett játékosok közül választva) – az eredménylapon és a pályarangban ezen a néven szerepel */
       case'who':{const ps=(d.ps||[]).slice(0,2),ab=p=>p.age==='child'||p.a&&p.a<14?'k':p.a>=50?'o':'y',key=JSON.stringify(ps.map(p=>[p.sex,ab(p)]));if(key===whoKey)break;whoKey=key;V3D.want=ps.map(p=>({sex:p.man?(p.sex||''):'',age:(p.age==='child'||(p.a&&p.a<14))?'child':(p.man?(p.age||''):''),a:p.a||0,man:!!p.man}));   /* kamerából csak a gyerek-felismerés számít: gyerek → kisgyerek táncos; nem / kor / egyéb nem */
         if(ps[0]&&ps[0].man&&teamMode!=='real'){teamMode='real';store.set('zk_teammode4',teamMode)}   // kézi „Ki táncol?” → élethű, hozzád igazított csapat
         if(teamMode==='real'){if(!run)newTeam();else V3D.teamStale=true}break}
@@ -3622,8 +3624,7 @@ function initTV(){
     $('#rd-title').textContent=prettyTitle(vidTitle);
     {const ch=$('#rd-chips');ch.innerHTML='';const add=(t,c)=>{const e=document.createElement('span');e.className='chip'+(c?' '+c:'');e.textContent=t;ch.appendChild(e)};
       add(normStyle((s&&s.style)||analysis.style),'pk');add(analysis.bpm?Math.round(analysis.bpm)+' BPM':'BPM tapsból','hl');add(LV[level].name);add('energia: '+['','laza','közepes','pörgős'][analysis.energy||2]);
-      const rt=$('#rd-routine');rt.innerHTML='';const names=choreo.chorusNames||[...new Set(choreo.segs.map(q=>q.m.name))].slice(0,5);
-      if(names.length){const l=document.createElement('div');l.className='rl';l.textContent=level==='torna'?'Gyakorlatok':'A refrén mozdulatai';rt.appendChild(l);const mv=document.createElement('div');mv.className='mv';for(const n of names){const e=document.createElement('span');e.textContent=n;mv.appendChild(e)}rt.appendChild(mv)}}$('#rd-bpm').textContent=analysis.bpm?Math.round(analysis.bpm)+' BPM':'BPM tapsból';
+}$('#rd-bpm').textContent=analysis.bpm?Math.round(analysis.bpm)+' BPM':'BPM tapsból';
     $('#rd-info').textContent=`${uniq} különböző ${level==='torna'?'gyakorlat':'mozdulat'} · ${choreo.segs.length} nyolcas`;
     const g=analysis.genre||(s&&s.genre)||'',ss=s&&s.styleSrc;
     const srcTxt={user:'te választottad','cím':'a cím alapján','zeneadatbázis':'zeneadatbázis'+(g?': '+g:'')+(analysis.bpm?', '+Math.round(analysis.bpm)+' BPM':''),'hangelemzés':'a zene hangzása alapján',audio:'a zene ritmusa alapján',title:'a cím alapján',alap:'alapértelmezés'}[ss]||'';
@@ -4358,7 +4359,7 @@ function initTV(){
   /* a legrosszabb 1–2 mozdulat (legalább 3 értékelés, átlag a HOPPÁ/JÓ közelében) – ezt gyakorolhatja újra, lassítva (practiceChoreo) */
   function weakMoves(p){return Object.entries(p.mv||{}).map(([id,e])=>({id,nm:e.nm,n:e.n,a:e.s/e.n})).filter(e=>e.n>=3&&e.a>=1.6).sort((a,b)=>b.a-a.a).slice(0,2)}
   function rhythmTip(p){if(p.rhN<8)return'';const L=[...p.lagAll||[]];const avg=p.rhSum/p.rhN;const t=avg>.14?'Általában kicsit késel – próbálj az ütem ELŐTT elindulni a mozdulattal.':avg<-.08?'Általában sietsz – várd meg az ütemet, hagyd, hogy a zene vezessen.':'';return t?`<div class="mut" style="margin-top:6px;font-size:.85em">${t}</div>`:''}
-  let phoneNick='',phoneProf=0;
+  let phoneNick='',phoneNick2='',phoneProf=0;
   function guideUpdate(){try{guideUpd()}catch(e){}}
   function guideUpd(){const g=$('#guide'),o=$('#gsteps'),lb=$('#p-lobby');if(!g||!lb)return;lb.classList.toggle('hasq',!!(curVid||queue.length));
     const done=localStorage.getItem('zk_guide_done')==='1',hasSong=!!(curVid||queue.length);
@@ -4377,7 +4378,7 @@ function initTV(){
   function showResults(kind,early){lastKind=kind;try{const act=players.filter(p=>p.n>0);ZS.ev(kind+'_vege');if(early)ZS.ev('korai_kilepes');if(kind==='song')ZS.fin(Math.max(0,...act.map(p=>p.score)),act.length)}catch(e){}if(V3D.teamStale){V3D.teamStale=false;setTimeout(newTeam,600)}else if(teamMode!=='real'||!V3D.leadFile)setTimeout(()=>{if(!run)newTeam()},1500);   /* új csapat a következő dalra – most töltődik, nem a tánc elején */$('#p-results .disp').textContent=early?'Kiléptél – az eddigi eredmény':level==='torna'?'Edzés vége – szép munka!':'Eredmények';paintLvSel();
     const box=$('#res-cards');box.innerHTML='';const act=players.filter(p=>p.n>0);
     if(!act.length){box.innerHTML=conn&&conn.open&&caps.cam?'<div class="rcard">Nem láttam táncosokat<br><small class="mut">Ellenőrizd, hogy a telefon kamerája fut-e, és tetőtől talpig látszotok-e.</small></div>':'<div class="rcard">Most nem volt pontozás<br><small class="mut">A pontokhoz csatlakoztasd a telefont (QR-kód a kezdőképernyőn), és indítsd el rajta a kamerát.</small></div>'}
-    for(const p of act){const pct=Math.round(100*p.raw/Math.max(1,p.max)),rk=rankOf(pct),R=RANKS[rk],nm=(p.i===0&&phoneNick)?phoneNick:(p.i+1)+'. játékos';
+    for(const p of act){const pct=Math.round(100*p.raw/Math.max(1,p.max)),rk=rankOf(pct),R=RANKS[rk],nm=(p.i===0&&phoneNick)?phoneNick:(p.i===1&&phoneNick2)?phoneNick2:(p.i+1)+'. játékos';
       const car=kind==='song'?careerAdd(nm,p.score):null;let ci=0;if(car)for(let i=0;i<CAR.length;i++)if(car.pts>=CAR[i].min)ci=i;
       const carTxt=car?`Pályarang: <b>${CAR[ci].n}</b> · ${car.pts.toLocaleString('hu-HU')} pont${ci<CAR.length-1?` · még ${(CAR[ci+1].min-car.pts).toLocaleString('hu-HU')} a(z) „${CAR[ci+1].n}” címig`:''}`:'';
       const d=document.createElement('div');d.className='rcard';
@@ -5426,7 +5427,7 @@ function initTV(){
       let young=this.list.filter(a=>a.valid&&eok(a));if(young.length<3)young=this.list.filter(a=>a.valid);
       if((mode==='real'||!mode)&&young.length>=4){   /* Kisgyerek szinten is az egységes, jobb minőségű figurák (a gyerek-figurák csak gyerek játékosnak) */   // élethű, fiatal (20–30 éves) csapat, divatos színekben; a vezető táncos a kamerán látott játékost másolja
         const pal=shuf(this.STYLE_PAL.slice()),N=this.duo?2:3,pick=[],used=new Set();let pi=0;
-        const kids=real.filter(a=>a.age==='child'),olds=real.filter(a=>!a.valid&&a.age==='adult'),KID=level==='kid'&&kids.length>=2;   /* Kisgyerek szinten (2026-12-04) a táncosok is gyerekek – a mesében ők simogatják a kiskutyát */
+        const kids=this.list.filter(a=>a.real&&a.age==='child'),olds=real.filter(a=>!a.valid&&a.age==='adult'),KID=level==='kid'&&kids.length>=1;   /* a gyerek-figurák NEM esnek át a származás-szűrőn (csak 3 van) – Kisgyerek szinten mindig gyerek áll középen */   /* Kisgyerek szinten (2026-12-04) a táncosok is gyerekek – a mesében ők simogatják a kiskutyát */
         const tkey=t=>t?'#'+(t.top||t.tops)+(t.bot||t.bottoms)+(t.hair||''):'',ent=(a,t)=>({a,tint:t,key:a.file+tkey(t)});
         const want=(this.want&&this.want.length)?this.want:[];
         for(let i=0;i<(this.duo?2:1);i++){const w=Object.assign({},want[i]||{}),pc=players[i]&&players[i].col,yrs=w.a||0,bd=players[i]&&players[i].body;
@@ -5435,7 +5436,7 @@ function initTV(){
           let pool=KID||yrs&&yrs<14||w.age==='child'?kids:young;   /* egységes minőség: felnőttnél mindig a VALID figurák */
           const oldOK=!KID&&yrs>=38&&olds.some(a=>!used.has(a)&&(!w.sex||a.sex===w.sex));if(oldOK){pool=olds.slice();if(pc&&pc.top){const cd=(h1,h2)=>{if(!h1||!h2)return 300;const p=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16)),x=p(h1),y=p(h2);return Math.hypot(x[0]-y[0],x[1]-y[1],x[2]-y[2])};pool.sort((a,b)=>(cd(a.top,pc.top)+.6*cd(a.bot,pc.bot))-(cd(b.top,pc.top)+.6*cd(b.bot,pc.bot)));pool=pool.filter(a=>!w.sex||a.sex===w.sex).slice(0,2)}}   // 38 év fölött a felnőtt (Rocketbox) figurák közül – jobban hasonlít
           pool=pool.filter(a=>!used.has(a)&&(!w.sex||a.sex===w.sex));if(!pool.length&&KID)pool=kids.filter(a=>!used.has(a));if(!pool.length)pool=young.filter(a=>!used.has(a)&&(!w.sex||a.sex===w.sex));if(!pool.length)pool=young.filter(a=>!used.has(a));
-          const own=i===0&&this.leadFile?this.list.find(x=>x.file===this.leadFile):null;   /* a telefonon kiválasztott saját figura */
+          const own=i===0&&this.leadFile&&!KID?this.list.find(x=>x.file===this.leadFile):null;   /* a telefonon kiválasztott saját figura */
           const lk0=players[i]&&players[i].look,lk=lk0&&lk0.skin?lk0:(pc&&pc.skin?Object.assign({},lk0||{},{skin:pc.skin}):lk0),skd=(h1,h2)=>{const c1=new this.T.Color(h1),c2=new this.T.Color(h2);const Y=c=>.299*c.r+.587*c.g+.114*c.b;return Math.abs(Y(c1)-Y(c2))*2+Math.hypot(c1.r-c2.r,c1.g-c2.g,c1.b-c2.b)};
           const a=own?own:lk&&lk.skin&&pool.some(x=>x.skin)?(()=>{const L=pool.filter(x=>x.skin).sort((x,y)=>skd(x.skin,lk.skin)-skd(y.skin,lk.skin)),b=skd(L[0].skin,lk.skin),near=L.filter(x=>skd(x.skin,lk.skin)<=b+.06);return near[Math.floor(rnd()*near.length)]})():shuf(pool.slice())[0];used.add(a);const boost=h=>{const c=new this.T.Color(h),o={},cs=this.T.SRGBColorSpace;c.getHSL(o,cs);c.setHSL(o.h,Math.min(1,o.s*1.2),Math.min(.78,Math.max(.16,o.l)),cs);return'#'+c.getHexString()};   // a kamera kicsit fakóbban látja a színeket
           const hair=i===0&&pc&&pc.hair?pc.hair:null,src=lk&&lk.top?lk:pc&&pc.top?pc:null;
@@ -5472,7 +5473,7 @@ function initTV(){
       const prevD=this.dancers.slice();for(const d of this.dancers)this.sc.remove(d.grp);this.dancers=[];
       const slots=this.duo?[[-.9,0,1],[.9,0,1],[-2.3,-1.6,.9],[2.3,-1.6,.9]]:[[0,0,1],[-1.25,-1.45,.93],[1.35,-1.45,.93]];   // két játékosnál két vezető elöl, két háttértáncos mögöttük
       this.ring.position.x=this.duo?-.9:0;this.glow.position.x=this.ring.position.x;this.ring.material.color.set(this.duo?0x22e4ff:0xff3ea5);this.ring2.visible=!!this.duo;
-      ds.forEach((R,i)=>{if(!R||!slots[i])return;const[x,z,s]=slots[i];if(this.dancers.some(d=>d===R))return;R.ox=null;R.grp.position.set(x,0,z);R.grp.scale.setScalar(s*R.norm);R.slot=i;
+      ds.forEach((R,i)=>{if(!R||!slots[i])return;const[x,z,s]=slots[i];if(this.dancers.some(d=>d===R))return;R.ox=null;R.grp.position.set(x,0,z);R.grp.scale.setScalar(s*R.norm*(team[i]&&team[i].a&&team[i].a.age==='child'&&level==='kid'?.84:1));R.slot=i;   /* a kisgyerek-figura kisebb (3-4 éves benyomás) */
         if(!R.shadow){const sh=new this.T.Mesh(new this.T.PlaneGeometry(1,1),this.under(new this.T.MeshBasicMaterial({map:this.shadowTex,transparent:true,depthWrite:false})));sh.renderOrder=-2;sh.rotation.x=-Math.PI/2;sh.position.y=.002;R.shadow=sh;R.grp.add(sh)}
         this.sc.add(R.grp);this.dancers.push(R)});
       this.dancers.sort((a,b)=>a.slot-b.slot);
@@ -6241,8 +6242,7 @@ function initPhone(){
     else if(st==='analyzing')note('A TV felismeri a dalt és megírja a koreográfiát…');
     else if(st==='ready'){const lvRow=()=>{const r=document.createElement('div');r.className='chipsel';r.style.gridColumn='1/-1';for(const k of LV_KEYS){const b=document.createElement('button');b.textContent=LV[k].name;b.className=k===i.level?'on':'';b.onclick=()=>{cmd('level',k);prof.lv=k;prof.lvAt=Date.now();if(prof.ok)profSave();renderProfRow()};r.appendChild(b)}A.appendChild(r)};btn('▶ Indulás',()=>cmd('start'),'wide');lvRow();
       btn('Gyakorlás',()=>cmd('practice'));btn('↩ Másik dal',()=>cmd('back'));if(i.auto)btn('Automata indulás leállítása',()=>cmd('cancelauto'),'wide alt');
-      if(i.custom)note('A te koreográfiád (az Admin oldalon összeállítva)');
-      if(i.chorus&&i.chorus.length)note('Refrén: '+i.chorus.join(' · '))}
+      if(i.custom)note('A te koreográfiád (az Admin oldalon összeállítva)');}
     else if(['song','practice','demo','learn'].includes(st)){btn(i.run&&i.run.paused?'▶ Tovább':'❚❚ Szünet',()=>cmd('pause'),'');btn('■ Kilépés',()=>cmd('stop'));
       if(i.lineup){note(i.lineup.ph==='pos'?'Beállás: álljatok a kamera elé, tetőtől talpig (5 mp)…':i.lineup.n===2?'Indítás: ketten vagytok – adjatok egymásnak egy pacsit a fejetek fölött!':i.lineup.n===1?'Indítás: egyedül vagy – emeld mindkét kezed a fejed fölé!':'Indítás: álljatok a kamera elé…');btn('▶ Indulás most – 1 játékos',()=>cmd('go',1),'wide');btn('▶ Indulás – 2 játékos',()=>cmd('go',2),'wide alt')}
       else if(i.locked)note(i.locked===2?'Két játékos rögzítve – a kamera mindkettőtöket külön követi.':'Egy játékos rögzítve – a kamera csak téged követ.');
@@ -6536,12 +6536,12 @@ function initPhone(){
   /* Ki táncol? Arc alapján becsült nem és korosztály (face-api, MIT) – ehhez illő élethű táncost választ a TV. A kép nem hagyja el a telefont, csak az eredmény. */
   let FA=null,whoT=0,tvS='',whoBusy=false,lastWho=[];const whoAcc=[];
   function whoSend(det){const me=store.get('zk_me',''),ps=(det||[]).map(p=>Object.assign({},p));
-    if(me){const o=me==='m'||me==='b'?'m':'f',kid=me==='b'||me==='g';const p0=ps[0]||{};ps[0]={sex:o,age:kid?'child':'adult',a:kid?(p0.a&&p0.a<14?p0.a:9):(p0.a&&p0.a>=14?p0.a:28),man:1}}
+    if(me){const o=me==='m'||me==='b'?'m':'f',kid=me==='b'||me==='g';const p0=ps[0]||{};ps[0]={sex:o,age:kid?'child':'adult',a:kid?(p0.a&&p0.a<14?p0.a:9):(store.get('zk_age',0)>=14?store.get('zk_age',0):p0.a&&p0.a>=14?p0.a:28),man:1}}
     const lab=p=>(p.a?'kb. '+p.a+' éves ':'')+(p.age==='child'?(p.sex==='m'?'fiú':p.sex==='f'?'lány':'gyerek'):(p.sex==='m'?'férfi':p.sex==='f'?'nő':'felnőtt (nem biztos, hogy nő vagy férfi)'));
     if(ps.length)psend({t:'who',ps:ps.map(({sex,age,a,man})=>({sex,age,a,man}))})}
+  async function loadFA(){if(!FA){const M='https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/model/';const fa=await import('https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/dist/face-api.esm.js');await fa.nets.tinyFaceDetector.loadFromUri(M);await fa.nets.ageGenderNet.loadFromUri(M);FA=fa}return FA}
   async function whoDetect(){const v=$('#vid');if(rec||tvS==='song'||tvS==='analyzing'||whoBusy||!v||!v.videoWidth||!(pconn&&pconn.open))return;whoBusy=true;
-    try{if(!FA){const M='https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/model/';const fa=await import('https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/dist/face-api.esm.js');
-        await fa.nets.tinyFaceDetector.loadFromUri(M);await fa.nets.ageGenderNet.loadFromUri(M);FA=fa}
+    try{await loadFA();
       const r=await FA.detectAllFaces(v,new FA.TinyFaceDetectorOptions({inputSize:416,scoreThreshold:.4})).withAgeAndGender();
       const big=Math.max(0,...r.map(x=>x.detection.box.width));   // csak a közeli, nagy arcok (a háttérben futó videó / plakát arcai nem számítanak)
       const ps=r.filter(x=>x.detection.box.width>=big*.55).sort((a,b)=>b.detection.box.width-a.detection.box.width).slice(0,2).map(x=>{const b=x.detection.box;return{x:b.x+b.width/2,g:x.gender==='male'?x.genderProbability:1-x.genderProbability,age:x.age}}).sort((a,b)=>b.x-a.x);   // képernyőn balról jobbra (a kamera tükrözve lát)
@@ -6550,7 +6550,7 @@ function initPhone(){
       if(!whoAcc.length||whoAcc[whoAcc.length-1].length!==ps.length)whoAcc.length=0;whoAcc.push(ps);if(whoAcc.length>6)whoAcc.shift();
       const out=ps.map((_,i)=>{const g=whoAcc.map(q=>q[i].g),ag=whoAcc.map(q=>q[i].age).sort((a,b)=>a-b),pm=g.reduce((a,b)=>a+b,0)/g.length,a=Math.round(ag[ag.length>>1]);
         return{sex:pm>.6?'m':pm<.4?'f':'',age:a<14?'child':'adult',a}});
-      lastWho=out;whoSend(out);if(whoAcc.length<4)setTimeout(whoDetect,3500)}
+      lastWho=out;whoSend(out);if(out.length>=2&&!p2&&!p2Asked&&whoAcc.length>=3){p2Asked=true;p2Open(true);toastP('Két embert látok – válaszd ki lent a második játékost')}if(whoAcc.length<4)setTimeout(whoDetect,3500)}
     catch(e){console.warn('arcfelismerés',e)}finally{whoBusy=false}}
 
   function features(l,W,H){
@@ -6752,7 +6752,7 @@ function initPhone(){
   const lookEff=()=>{const L=Object.assign({},prof.look||{});if(prof.skin)L.skin=prof.skin;return L};
   // ---- küldés a TV-re (csak ami eltér) ----
   function profSync(force){if(!(pconn&&pconn.open))return;
-    if(prof.me&&store.get('zk_me','')!==prof.me){store.set('zk_me',prof.me)}if(prof.me)whoSend(lastWho);
+    if(prof.me&&store.get('zk_me','')!==prof.me){store.set('zk_me',prof.me)}if(prof.me)whoSend(lastWho);try{p2Send()}catch(e){}
     if(tvInfo.level&&LV[tvInfo.level]&&tvInfo.level!==prof.lv&&(tvInfo.lvAt||0)>(prof.lvAt||0)&&!force){prof.lv=tvInfo.level;prof.lvAt=tvInfo.lvAt;if(prof.ok)profSave()}   // a TV-n később állítottad át: az marad (nem írjuk vissza)
     else if(prof.lv&&LV[prof.lv]&&(force||tvInfo.level!==prof.lv))cmd('level',prof.lv);
     if(prof.av&&prof.av.startsWith('my:')){if(force||tvInfo.lead!==prof.av)myAvAnnounce()}
@@ -6788,8 +6788,22 @@ function initPhone(){
     row('Bőrtónus',prof.skin?(SKIN_TONES.find(t=>t[0]===prof.skin)||['','kiválasztva'])[1]:prof.look&&prof.look.skin?'A fotóból':'Automatikus');
     row('Táncosod',avName(prof.av));
     row('Nehézség',prof.lv&&LV[prof.lv]?LV[prof.lv].name:tvInfo.level&&LV[tvInfo.level]?LV[tvInfo.level].name+' (a TV-é)':'–',!prof.lv&&!tvInfo.level)}
+  /* ---- második játékos: a mentett játékosok listájából (név + nem), a TV az eredménylapon és a pályarangban ezen a néven rögzíti ---- */
+  let p2=store.get('zk_p2',''),p2Asked=false,p2Me='';
+  const p2List=()=>{const l=store.get('zk_friends',[]);return Array.isArray(l)?l.filter(x=>x&&typeof x.n==='string'):[]};
+  function p2Send(){if(!(pconn&&pconn.open))return;const f=p2List().find(x=>x.n===p2);psend({t:'p2',nm:p2||'',me:f?f.me||'':'',a:0})}
+  function p2Render(){const b=$('#b-p2');if(!b)return;const cp=$('#c-p2');if(cp)cp.hidden=!(pconn&&pconn.open);$('#p2-s').textContent=p2?p2+' – ő a második játékos':'Ha ketten táncoltok, válaszd ki, ki a másik';
+    const box=$('#p2-list');box.innerHTML='';for(const f of p2List()){const x=document.createElement('button');x.textContent=f.n;x.className=f.n===p2?'on':'';x.onclick=()=>{p2=f.n;store.set('zk_p2',p2);p2Send();p2Render()};box.appendChild(x)}
+    document.querySelectorAll('#p2-me button').forEach(x=>x.classList.toggle('on',x.dataset.v===p2Me))}
+  function p2Open(on){const bx=$('#p2box');if(!bx)return;bx.hidden=on===undefined?!bx.hidden:!on;p2Render()}
+  if($('#b-p2')){$('#b-p2').onclick=()=>p2Open();
+    document.querySelectorAll('#p2-me button').forEach(x=>x.onclick=()=>{p2Me=p2Me===x.dataset.v?'':x.dataset.v;p2Render()});
+    $('#p2-add').onclick=()=>{const n=$('#p2-name').value.replace(/[^a-zA-Z0-9_.-]/g,'').slice(0,16);if(!n){camstat('A névben betű vagy szám legyen (ékezet nélkül).');return}
+      const l=p2List().filter(x=>x.n!==n);l.unshift({n,me:p2Me});store.set('zk_friends',l.slice(0,12));p2=n;store.set('zk_p2',p2);$('#p2-name').value='';p2Me='';p2Send();p2Render()};
+    $('#p2-none').onclick=()=>{p2='';store.set('zk_p2','');p2Send();p2Render()};setInterval(()=>{try{p2Render()}catch(e){}},2500)}
   function renderProfRow(){const im=$('#p-prof-img');if(!im)return;im.style.backgroundImage=prof.photo?`url("${prof.photo.img}")`:'';im.textContent='';
     $('#p-prof-t').textContent=prof.ok?'Profilod elmentve ✓':'Profil';
+    try{p2Render()}catch(e){}
     $('#p-prof-s').textContent=[{b:'Fiú',g:'Lány',m:'Férfi',f:'Nő'}[prof.me],prof.lv&&LV[prof.lv]?LV[prof.lv].name:'',avName(prof.av)].filter(Boolean).join(' · ')}
   // ---- figuraválasztó (a beállító oldalon rácsban, a főoldalon vízszintes sávban) ----
   async function loadAvList(){if(avList)return avList;try{const r=await fetch('avatars/index.json');avList=((await r.json()).avatars||[]).filter(a=>a.valid&&a.thumb)}catch(e){avList=[]}return avList}
@@ -6815,7 +6829,7 @@ function initPhone(){
   $('#su-join').onclick=()=>{const c=$('#su-code').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length===4){$('#i-code').value=c;$('#b-join').click()}else $('#su-code').focus()};
   $('#su-code').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#su-join').click()}});
   $('#su-cam-b').onclick=()=>startCam().then(renderSetup);
-  document.querySelectorAll('#su-me-seg button').forEach(b=>b.onclick=()=>{prof.me=b.dataset.v;store.set('zk_me',prof.me);whoSend(lastWho);renderSetup()});
+  document.querySelectorAll('#su-me-seg button').forEach(b=>b.onclick=()=>{prof.me=b.dataset.v;prof.meMan=1;store.set('zk_me',prof.me);whoSend(lastWho);renderSetup()});
   $('#su-file').onchange=async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(f)await profilePhoto(f)};
   $('#su-ph-clr').onclick=()=>{prof.photo=null;prof.look=null;photoSentConn=null;if(prof.ok)profSave();cmd('photoclr');renderSetup();renderAvGrids()};
   $('#su-review').onclick=()=>{suConfirm=true;renderSetup();setTimeout(()=>$('#su-confirm').scrollIntoView({behavior:'smooth',block:'center'}),60)};
@@ -6840,10 +6854,13 @@ function initPhone(){
         let bi=0;L.forEach((l,i)=>{if(area(l)>area(L[bi]))bi=i});const l=L[bi];
         if([0,11,12].some(i=>(l[i].visibility??1)<.4))throw new Error('Az arcod és a vállad legyen jól látható a fotón.');
         const C=M[bi]?cutoutPerson(g,c.width,c.height,l,M[bi]):null;if(!C)throw new Error('Nem sikerült kivágni – próbálj egy világosabb, szemből készült fotót.');
-        const lk=photoLook(C.canvas,C.lm);
+        const lk=photoLook(C.canvas,C.lm);let faT='';
+        try{const fa=await loadFA(),rr=await fa.detectAllFaces(c,new fa.TinyFaceDetectorOptions({inputSize:416,scoreThreshold:.4})).withAgeAndGender();
+          if(rr.length){const f=rr.sort((a,b)=>b.detection.box.width-a.detection.box.width)[0],male=f.gender==='male',a=Math.round(f.age);prof.age=a;store.set('zk_age',a);   /* a fotóból becsült kor és nem – a TV ehhez illő táncost választ; kézzel átírható (Ki táncol) */
+            if(!prof.meMan){prof.me=a<14?(male?'b':'g'):(male?'m':'f');store.set('zk_me',prof.me);whoSend(lastWho)}faT=' · '+(a<14?(male?'fiú':'lány'):(male?'férfi':'nő'))+', kb. '+a+' éves'}}catch(e){console.warn('fotó-arcfelismerés',e)}
         prof.photo={img:C.img,lm:C.lm,w:C.w,h:C.h};prof.look=lk||null;photoSentConn=null;
         if(prof.ok)profSave();D.textContent=d0;renderSetup();renderAvGrids();if(pconn&&pconn.open)profSync(false);
-        toastP(lk&&lk.skin?'Fotó kész – ellenőrizd a bőrtónust':'Fotó kész')}
+        toastP((lk&&lk.skin?'Fotó kész – ellenőrizd a bőrtónust':'Fotó kész')+faT+(faT?' (a Profilban átírhatod)':''))}
       finally{for(const m of M)try{m.close()}catch(e){}}}
     catch(e){console.warn(e);D.textContent=''+(e.message||e)}}
   // ---- saját 3D avatar: Avaturn (fotókból), vagy bármilyen .glb (Avaturn, Ready Player Me, Mixamo csontváz) ----
