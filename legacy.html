@@ -13289,7 +13289,8 @@ Ez nem vonható vissza.`)) return;
       cx.fillText("nem látlak a kamerán", x + w / 2, y + h * 0.62, w * 0.9);
       cx.textAlign = "left";
     }
-    if (pl.pop && now - pl.pop.t < 800) {
+    if (pl.rh && now - pl.rh.t < 2600 && act && !BOXPOP) drawRhythmTag(pl, now, x + w / 2, y + h * 0.47, w, h * 0.085);
+    if (BOXPOP && pl.pop && now - pl.pop.t < 800) {
       const k = (now - pl.pop.t) / 800, R = RATE[pl.pop.r], ps = k < 0.15 ? 1.7 - k * 4.67 : 1;
       cx.save();
       cx.globalAlpha = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;
@@ -15818,20 +15819,22 @@ Ez nem vonható vissza.`)) return;
     }
     cx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (pl.rh && now - pl.rh.t < 2600 && act) {
-      const k = (now - pl.rh.t) / 2600;
-      cx.save();
-      cx.globalAlpha = k < 0.75 ? 1 : 1 - (k - 0.75) / 0.25;
-      cx.textAlign = "center";
-      cx.textBaseline = "middle";
-      cx.font = `700 ${H * 0.03}px ${FD}`;
-      cx.lineJoin = "round";
-      cx.lineWidth = H * 6e-3;
-      cx.strokeStyle = "#050505";
-      const ry = by - H * 0.012;
-      cx.strokeText(pl.rh.txt, mx, ry, w);
-      cx.fillStyle = pl.rh.k === "ok" ? "#3dff9a" : "#ffd23f";
-      cx.fillText(pl.rh.txt, mx, ry, w);
-      cx.restore();
+      if (BOXPOP) {
+        const k = (now - pl.rh.t) / 2600;
+        cx.save();
+        cx.globalAlpha = k < 0.75 ? 1 : 1 - (k - 0.75) / 0.25;
+        cx.textAlign = "center";
+        cx.textBaseline = "middle";
+        cx.font = `700 ${H * 0.03}px ${FD}`;
+        cx.lineJoin = "round";
+        cx.lineWidth = H * 6e-3;
+        cx.strokeStyle = "#050505";
+        const ry = by - H * 0.012;
+        cx.strokeText(pl.rh.txt, mx, ry, w);
+        cx.fillStyle = pl.rh.k === "ok" ? "#3dff9a" : "#ffd23f";
+        cx.fillText(pl.rh.txt, mx, ry, w);
+        cx.restore();
+      } else drawRhythmTag(pl, now, mx, my - bh * 0.1, w, H * 0.042);
     }
     if (pl.combo > 1) {
       cx.textAlign = side === "R" ? "right" : "left";
@@ -15840,7 +15843,7 @@ Ez nem vonható vissza.`)) return;
       cx.font = `italic 700 ${H * 0.026}px ${FD}`;
       cx.fillText("×" + pl.combo + " KOMBÓ", sx, by + bh + H * 8e-3);
     }
-    if (pl.pop && now - pl.pop.t < 800) {
+    if (BOXPOP && pl.pop && now - pl.pop.t < 800) {
       const k = (now - pl.pop.t) / 800, R = RATE[pl.pop.r], ps = k < 0.15 ? 1.7 - k * 4.67 : 1;
       cx.save();
       cx.globalAlpha = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;
@@ -15858,6 +15861,25 @@ Ez nem vonható vissza.`)) return;
       cx.fillText(R.t, 0, 0, w * 1.1);
       cx.restore();
     }
+    cx.restore();
+  }
+  const BOXPOP = false;
+  function drawRhythmTag(pl, now, cx0, cy0, w, fs) {
+    const k = (now - pl.rh.t) / 2600, ps = k < 0.08 ? 1.5 - k * 6.25 : 1, ok = pl.rh.k === "ok";
+    cx.save();
+    cx.globalAlpha = k < 0.75 ? 1 : 1 - (k - 0.75) / 0.25;
+    cx.translate(cx0, cy0);
+    cx.scale(ps, ps);
+    cx.transform(1, 0, -0.12, 1, 0, 0);
+    cx.textAlign = "center";
+    cx.textBaseline = "middle";
+    cx.font = `italic 700 ${fs}px ${FD}`;
+    cx.lineJoin = "round";
+    cx.lineWidth = fs * 0.2;
+    cx.strokeStyle = "#050505";
+    cx.strokeText(pl.rh.txt, 0, 0, w * 0.95);
+    cx.fillStyle = ok ? "#3dff9a" : "#ffd23f";
+    cx.fillText(pl.rh.txt, 0, 0, w * 0.95);
     cx.restore();
   }
   let bigPop = null, duoMode = false, duoSince = 0, confetti2D = null;
