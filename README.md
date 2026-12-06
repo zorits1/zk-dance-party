@@ -640,3 +640,10 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 
 ### Hirdetés-kihagyó (Zenetérkép, admin)
 `tools/zk-skip-ad.user.js` – Tampermonkey-szkript a saját böngészőben: a YouTube beágyazott lejátszójában megnyomja a "Hirdetés kihagyása" gombot, amint megjelenik. A játék kódja nem tud az idegen eredetű iframe-be belenyúlni, ezért kell böngészőoldali szkript. Nem kihagyható hirdetésnél a Zenetérkép vár (3 percnél hosszabbnál a dal a sor végére kerül).
+
+### 2026-12-06 – Lassú TV (webOS, Mali-G52), 2. játékos csatlakozása, Profi pontozás
+- **Teljesítmény-lépcső** (`PERF`, `zk_perf`): ha tánc közben a kép tartósan 26 kép/mp alatt marad (8 mp-es mérés), a játék lépcsőnként könnyít – már az aktuális táncban: 1) háttértáncosok nélkül, 2) álló háttér és színpad (a 2D háttér dalonként egyszer rajzolódik, a 3D fénycsóvák kikapcsolnak), 3) legkisebb felbontás. Az első lépésnél a TV kiírja: „A TV teljesítményéhez igazítjuk a játékot – a következő tánc már optimalizálva indul.” A szint megmarad a következő táncra; ha a kép tartósan gyors (≥55 kép/mp), egyet visszalép. Minden lépés bekerül a telefon TV-naplójába.
+- **Foltos ruha TV-n:** a 3D kamera közelvágása 0,1 → 1 m (a kamera ≥4 m-re áll). A TV-GPU-k 16 bites mélységpufferén a ruha és alatta a test „összeverekedett” (z-fighting), ettől volt foltos a nadrág.
+- **2. játékos tánc közben:** ha a dal egy játékosra rögzült, a telefon egy hasonló méretű, oldalt álló második alakot ~1,5 mp folyamatos látás után 2. játékosként küld; a TV 2,5 mp után kettőre vált („Csatlakozott a 2. játékos…”). A kicsi (háttérben látszó) alakok nem számítanak. Dal előtt a 2. játékos méretküszöbe 60% → 50%.
+- **Profi pontozás:** tűrés 0,95 → 1,2; ugrós / helyváltoztató mozdulatnál további +15%.
+- **Hiba:** `topCC is not defined` (értékelés küldésekor) – az ország most a mentett / IP-alapú országkód.

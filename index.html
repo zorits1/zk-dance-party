@@ -1369,7 +1369,7 @@ const LV={
  junior:{name:'Junior',   tol:1.3, groove:.9,ht:130,tag:'j',hold:2,desc:'Négy egyszerű mozdulat, felépítve: először csak a lépés egyszerű karral, aztán az egész – lassabban, visszatérő refrénnel'},
  halado:{name:'Haladó',   tol:1,   groove:1, ht:148,tag:'h',hold:2,desc:'Teljes koreográfia, felépítve: minden új mozdulat először egyszerűsítve, aztán teljesen; refrén (4 mozdulat); a hídban egy profi táncos vágatlan koreográfiája'},
  senior:{name:'Senior',   tol:1.35,groove:.5,ht:118,tag:'s',hold:2,desc:'Kíméletes változat: ugrás és forgás nélkül, kisebb lépésekkel – minden mozdulat először egyszerűsítve'},
- profi: {name:'Profi',    tol:.95, groove:1, ht:160,tag:'p',hold:1,desc:'Profi kombók: nagy mozgás, forgások és ugrások – mindegyik kétszer, hogy meg lehessen tanulni'},
+ profi: {name:'Profi',    tol:1.2,  groove:1, ht:160,tag:'p',hold:1,desc:'Profi kombók: nagy mozgás, forgások és ugrások – mindegyik kétszer, hogy meg lehessen tanulni'},
  torna: {name:'Torna',    tol:1.15,groove:0, ht:135,tag:'t',hold:0,desc:'Fitnesz edzés: bemelegítés, gyakorlatok, levezetés'},
 };
 const LV_KEYS=Object.keys(LV);
@@ -2568,6 +2568,9 @@ fbkLoadLocal();
    Egész nyolcasok egy-egy profi táncos előadásából (nincs átlagolás, nincs kar-csillapítás), ütemenként 12 mintával.
    kind m = tanított alaplépés (mintázatos kar és láb), kind f = szabad tánc (intro, háttértáncosok – nem kell utánozni). */
 let PRO2=[],PRO2RAW=[];
+/* 2026-12-06: TELJESÍTMÉNY-LÉPCSŐ (lassú TV): 0 = teljes; 1 = háttértáncosok nélkül; 2 = + álló háttér és színpad (nincs mozgó fény / háttéranimáció);
+   3 = + legkisebb felbontás. Tánc közben lép, ha tartósan lassú; a szint megmarad a következő táncra (és ha a kép tartósan gyors, egyet visszalép). */
+const PERF={cur:0,saved(){const v=+store.get('zk_perf',0);return v>=0&&v<=3?v|0:0}};
 let BACKD=(()=>{try{return JSON.parse(localStorage.getItem('zk_backd'))===true}catch(e){return false}})();   // háttértáncosok: alapból KI
 /* Koreográfia-motor (a telefonról választható, összehasonlításhoz – semmi nem vész el):
    cur = jelenlegi (profi nyolcasok + simított kar + ikonikus mozdulatok), raw = eredeti profi felvétel változtatás nélkül (nincs karcsillapítás, nincs tervezett mozdulat),
@@ -3425,7 +3428,7 @@ function initTV(){
       case'aud':{if(run&&run.kind==='song'&&!run.cd&&Array.isArray(d.c)&&d.c.length===12){run.audAt=performance.now();const a=run.aud||(run.aud=[]);a.push({t:run.clock()-AUD_LAT,c:d.c.map(v=>v/100),r:+d.r||0,p:+d.p||0});if(a.length>2400)a.splice(0,400)}break}
       case'mic':{const v=clamp(d.v*400,0,100);micPeak=Math.max(micPeak,d.v);$('#an-mic').style.width=v+'%';
         $('#an-mic-t').textContent=d.v<.004?'Szinte semmit nem hall – hangosítsd fel a TV-t, vagy tedd közelebb a telefont.':d.v<.02?'Halkan hallja – hangosabban jobb lenne.':'Jól hallja a zenét ✓';break}
-      case'cfg':if(typeof d.fb==='string'&&(d.fb.trim()===''||fbOk(d.fb))){store.set('zk_fb',d.fb.trim());toast(d.fb.trim()?'Globális toplista bekapcsolva.':'Globális toplista kikapcsolva.');if(state==='top')renderTop()}break;
+      case'cfg':if(typeof d.fb==='string'&&(d.fb.trim()===''||fbOk(d.fb))){store.set('zk_fb',d.fb.trim());toast(d.fb.trim()?'Globális toplista bekapcsolva.':'Globális toplista kikapcsolva.')}break;
       case'cmd':
         if(d.c==='cmode'&&['dc','cur','raw','oct23'].includes(d.v)){CMODE=d.v;store.set('zk_cmode4',CMODE);if(analysis&&curVid&&!run){rebuild();if(state==='ready')showReady()}toast({dc:'Koreográfia: Dance Central (alaplépések, taps, forgás)',cur:'Koreográfia: jelenlegi',raw:'Koreográfia: eredeti profi felvétel (változtatás nélkül)',oct23:'Koreográfia: október 23-i motor'}[CMODE]);sendState()}
         if(['lprev','lsave','ldrop','ldone'].includes(d.c)){reviewMsg(d);break}
@@ -4156,7 +4159,7 @@ function initTV(){
     try{const L=JSON.parse(localStorage.getItem('zk_ratings')||'[]');L.push(rec);localStorage.setItem('zk_ratings',JSON.stringify(L.slice(-400)))}catch(e){}
     if(q.stars<=2&&q.why.some(w=>w==='style'||w==='beat')){try{lib.put({id:q.vid,pv:planPv(q.vid)+1});toast('A dal zárolt koreográfiája feloldva – a következő lejátszásnál új készül.')}catch(e){}}   // „nem ment a zenéhez / ütemhez” + 1–2 csillag → új terv
     fbkAdd(rec);{const sv=lib.get(q.vid)||{};lib.put({id:q.vid,rating:Math.round(((sv.rating||0)*(sv.rated||0)+q.stars)/((sv.rated||0)+1)*10)/10,rated:(sv.rated||0)+1})}
-    if(fbUrl())fbPost('ratings',{id:q.id,vid:q.vid,code:q.code,level:q.level,stars:q.stars,why:q.why.join(','),moves:q.moves.slice(0,40).join(','),gen:q.gen.join(','),early:q.early,ts:Date.now(),cc:topCC||''}).catch(e=>console.warn('értékelés',e));
+    if(fbUrl())fbPost('ratings',{id:q.id,vid:q.vid,code:q.code,level:q.level,stars:q.stars,why:q.why.join(','),moves:q.moves.slice(0,40).join(','),gen:q.gen.join(','),early:q.early,ts:Date.now(),cc:(store.get('zk_cc',null)||window.ZK_IPCC||'')}).catch(e=>console.warn('értékelés',e));
     toast(q.stars>=4?'Köszönjük! Az ilyen koreográfiák gyakrabban jönnek.':q.why.includes('style')?'Köszönjük – ezek a mozdulatok ehhez a zenéhez kevesebbszer (többszöri jelzés után soha) jönnek.':'Köszönjük a visszajelzést – a koreográfia ebből tanul.');
     closeRate()}
   function closeRate(){rateReq=null;clearTimeout(rateT);renderRate();sendState()}
@@ -4363,13 +4366,15 @@ function initTV(){
       if(med>=.2)pl.rh={t:now,k:'late',txt:'Késel'};else if(med<=-.1)pl.rh={t:now,k:'early',txt:'Sietsz'};else if(pl.rh&&pl.rh.k!=='ok'&&Math.abs(med)<=.12)pl.rh={t:now,k:'ok',txt:'Ütemre! ✔'}}}
   const rhythmPct=p=>p.rhN>=6?Math.round(100*p.rhOk/p.rhN):null;
   /* ütem-hiba (E, fok) → értékelés. 2026-12-06: a valódi kamerán a túl szigorú (12,4/20/29) határ mindent HOPPÁ-ra ejtett → közbülső érték; az admin az eredményen látja az E-eloszlást, ebből finomítható */
+  /* 2026-12-06: Profi szinten az ugrós / helyváltoztató mozdulatoknál (a kamera ott a legpontatlanabb) további 15% tűrés */
+  const tolFor=(j,ch)=>{let t=LV[level].tol;if(level==='profi'&&j&&!j.free&&ch){const sg=ch.segs[j.si];if(sg&&sg.m&&(sg.m.jump||sg.m.travel))t*=1.15}return t};
   const eRate=(E,tol)=>E<14*tol?0:E<23*tol?1:E<35*tol?2:3,eLog=(pl,E)=>{if(Number.isFinite(E)){(pl.eAll=pl.eAll||[]).push(Math.round(E*10)/10);if(pl.eAll.length>600)pl.eAll.shift()}}
   function judge(j){const now=performance.now(),tol=LV[level].tol,ch=run&&run.ch;if(!ch)return;
     for(const pl of players){if(now-pl.lastSeen>3000)continue;
       if(pl.ps&&run.psReady){pl.pq=pl.pq||[];pl.pq.push({j,ch,at:now});continue}   // telefonos pontozás: az eredményt a telefon küldi (psResults)
       if(pl.samples.length<4)continue;
       let r,b0=null;if(j.free){const f=scoreFree(ch,j,pl.samples);if(!f)continue;r=freeRate(f.per,tol)}
-      else{const b=scoreBeat(ch,j,pl.samples);if(!b)continue;b0=b;r=eRate(b.E,tol);eLog(pl,b.E)}
+      else{const b=scoreBeat(ch,j,pl.samples);if(!b)continue;b0=b;r=eRate(b.E,tolFor(j,ch));eLog(pl,b.E)}
       judgeApply(pl,j,ch,r,b0?b0.L:null,now)}
     psFlush()}
   /* egy értékelés könyvelése (pont, kombó, vonások, ritmus) – a TV-n és a telefonon számolt értékeléshez is ez fut */
@@ -4407,7 +4412,7 @@ function initTV(){
       pl.pq=pl.pq.filter(q=>{const k=(pl.pres||[]).findIndex(a=>Math.abs(a[1]-q.j.t)<.004);
         if(k<0){if(now-q.at<5000)return true;r.psMiss=(r.psMiss||0)+1;return false}   // 5 mp után eldobjuk (mintha nem látszott volna)
         const a=pl.pres.splice(k,1)[0];if(a[3]==null)return false;
-        const rr=a[2]===1?freeRate(a[3],tol):eRate(a[3],tol);if(a[2]!==1)eLog(pl,a[3]);
+        const rr=a[2]===1?freeRate(a[3],tol):eRate(a[3],tolFor(q.j,q.ch));if(a[2]!==1)eLog(pl,a[3]);
         judgeApply(pl,q.j,q.ch,rr,a[2]===1?null:a[4],now);return false})}}
   /* a legrosszabb 1–2 mozdulat (legalább 3 értékelés, átlag a HOPPÁ/JÓ közelében) – ezt gyakorolhatja újra, lassítva (practiceChoreo) */
   function weakMoves(p){return Object.entries(p.mv||{}).map(([id,e])=>({id,nm:e.nm,n:e.n,a:e.s/e.n})).filter(e=>e.n>=3&&e.a>=1.6).sort((a,b)=>b.a-a.a).slice(0,2)}
@@ -5107,7 +5112,7 @@ function initTV(){
   const BGFX=(()=>{const cv=$('#bgfx');if(!cv)return{};const g=cv.getContext('2d'),W0=cv.width,H0=cv.height,TAU=Math.PI*2;
     const PAL=[['#EC4899','#06B6D4','#7c3aed'],['#f97316','#ec4899','#facc15'],['#22d3ee','#a855f7','#3b82f6'],['#10b981','#06b6d4','#e11d48'],['#f43f5e','#8b5cf6','#f59e0b'],['#e879f9','#38bdf8','#fde047']]
       .map(p=>p.map(h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)]));
-    const NT=8;let forced=-1,th=1,pa=0,key='',lastSec='',last=0,tt=0,flash=0,bi=0,lastBi=-1,rings=[],spr=[],city=[],sprPa=-1,X0=W0/2,HZ=H0*.6,B=0,HY=0,I=1;
+    const NT=8;let still=false,stillK='',forced=-1,th=1,pa=0,key='',lastSec='',last=0,tt=0,flash=0,bi=0,lastBi=-1,rings=[],spr=[],city=[],sprPa=-1,X0=W0/2,HZ=H0*.6,B=0,HY=0,I=1;
     const R=(i,s)=>{const x=Math.sin(i*127.1+s*311.7)*43758.5453;return x-Math.floor(x)};   // rögzített álvéletlen
     const pts=[];for(let i=0;i<44;i++)pts.push({x:R(i,1),y:R(i,2),r:.012+R(i,3)*.034,v:.03+R(i,4)*.07,c:i%3,a:.25+R(i,5)*.5});
     const bld=[];{let x=-.01,i=0;while(x<1.02){const w=.028+R(i,6)*.05;bld.push({x,w,h:.07+R(i,7)*.25,s:i});x+=w+.004;i++}}
@@ -5150,7 +5155,9 @@ function initTV(){
       for(let i=0;i<26;i++){const x=(((R(i,9)+tt*.05*(i%2?1:-1))%1)+1)%1*W0,y=H0*(.14+.82*R(i,10)),s=3+R(i,11)*5;g.globalAlpha=Math.min(1,a*.8*(.35+.65*R(i,Math.floor(tt*2+i)%5)));g.drawImage(spr[i%3],x-s,y-s,s*2,s*2)}
       g.globalCompositeOperation='source-over';g.globalAlpha=1;g.fillStyle='#bfc6d8';g.beginPath();g.arc(X0,by,7,0,TAU);g.fill();g.fillStyle='#fff';for(let i=0;i<5;i++){const q=tt*.9+i*1.3;g.fillRect(X0+Math.cos(q)*4.5-.8,by+Math.sin(q*1.3)*4.5-.8,1.6,1.6)}g.globalCompositeOperation='lighter';g.drawImage(spr[1],X0-20,by-20,40,40)};
     const ringsDraw=dt=>{for(const q of rings)q.k+=dt*1.5;rings=rings.filter(q=>q.k<1);g.lineWidth=2;for(const q of rings){g.strokeStyle=C(q.c,1);g.globalAlpha=(1-q.k)*.6*I;g.beginPath();g.ellipse(X0,H0*.87,W0*(.06+.44*q.k),H0*(.018+.115*q.k),0,0,TAU);g.stroke()}g.globalAlpha=1};
-    function frame(now){requestAnimationFrame(frame);if(document.hidden||now-last<33)return;const dt=Math.min(.1,(now-last)/1000);last=now;
+    function frame(now){requestAnimationFrame(frame);if(document.hidden||now-last<33)return;
+      if(still&&stillK===(curVid||'lobby')+'|'+(W|0)){last=now;return}   /* álló háttér (lassú TV): dalonként egyszer rajzolódik */
+      const dt=Math.min(.1,(now-last)/1000);last=now;
       const r=run,songing=r&&r.ch&&(r.kind==='song'||r.kind==='practice'||r.kind==='demo')&&!r.cd;
       const k=curVid||'lobby';if(k!==key){key=k;lastSec='';set(k)}
       let bpm=110;B=0;let hype=0;if(songing){const tc=r.clock(),ch=r.ch,bf=(tc-(ch.t0||0))/(ch.p||.5);bpm=60/(ch.p||.5);bi=Math.floor(bf);B=Math.max(0,1-((bf%1)+1)%1*3);
@@ -5170,9 +5177,9 @@ function initTV(){
       else if(th===6){wash(1,(.3+.2*B)*A);eq(22,HZ,H0*.2,.4*A);crowd(A);floor(0,(.4+.3*B)*A);truss(9);beams(8,8,(.32+.22*HY)*A,.6)}
       else{wash(1,.25*A);tunnel(.55*A);bokeh(.6*A,dt,songing?1.5:.6);floor(2,(.35+.3*B)*A);if(HY>.05)lasers(.7*HY*A)}
       if(songing)ringsDraw(dt);
-      if(flash>0){g.globalAlpha=flash*.14;g.fillStyle=C(0,1);g.fillRect(0,0,W0,H0)}
-      g.globalAlpha=1;g.globalCompositeOperation='source-over'}
-    requestAnimationFrame(frame);return{set,force:n=>{forced=n<0?-1:n%NT;if(forced>=0)th=forced}}})();
+      if(flash>0&&!still){g.globalAlpha=flash*.14;g.fillStyle=C(0,1);g.fillRect(0,0,W0,H0)}
+      g.globalAlpha=1;g.globalCompositeOperation='source-over';if(still)stillK=(curVid||'lobby')+'|'+(W|0)}
+    requestAnimationFrame(frame);return{still:v=>{v=!!v;if(v!==still){still=v;stillK=''}},set,force:n=>{forced=n<0?-1:n%NT;if(forced>=0)th=forced}}})();
   // kártyaoszlop: egy játékosnál jobbra; két játékosnál mindkét oldalon a saját színével (a pontszám és a kamera-doboz alatt)
   function drawFlashcards(ch,tc,side,th,duo){
     const G=cardGroups(ch);if(!G.length)return;let gi=G.findIndex(g=>tc<g.end);if(gi<0)return;side=side||'R';th=th||PTH[0];const st=CST[side];
@@ -5319,7 +5326,7 @@ function initTV(){
         try{const gl=rd.getContext(),ex=gl.getExtension('WEBGL_debug_renderer_info'),ren=String(ex?gl.getParameter(ex.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER)||'');this.gpu=ren;
           this.soft=/SwiftShader|Software|llvmpipe|Basic Render|softpipe/i.test(ren);try{window.__zkDiag('GPU: '+ren.replace(/^ANGLE \(|\)$/g,'').slice(0,90)+(this.soft?' – SZOFTVERES!':''))}catch(_){}
           if(this.soft){this.q=2;setTimeout(()=>{try{toast('A böngésző szoftveres (lassú) grafikán fut – zárd be TELJESEN a böngészőt és indítsd újra (vagy: Beállítások → Rendszer → Grafikus gyorsítás bekapcsolása).')}catch(_){}},1500)}}catch(e){}
-        const sc=new T.Scene(),cam=new T.PerspectiveCamera(30,16/9,.1,60);this.sc=sc;this.cam=cam;
+        const sc=new T.Scene(),cam=new T.PerspectiveCamera(30,16/9,1,60);this.sc=sc;this.cam=cam;   /* 2026-12-06: közelvágás 0,1 → 1 m (a kamera ≥4 m-re van): TV-GPU-k (pl. Mali) 16 bites mélységpufferén a ruha és alatta a bőr „összeverekedett” – foltos nadrág */
         // stúdió-fényelés: filmes tónusleképezés + környezeti fény (softboxok, színes ellenfények) – a bőr és a ruha anyagszerű, nem „műanyag”
         rd.toneMapping=T.ACESFilmicToneMapping;rd.toneMappingExposure=1.12;
         try{const pm=new T.PMREMGenerator(rd),es=new T.Scene(),box=new T.BoxGeometry(1,1,1),lit=(c,k)=>{const m=new T.MeshBasicMaterial({side:T.BackSide});m.color.setRGB(c[0]*k,c[1]*k,c[2]*k);return m};
@@ -5519,7 +5526,7 @@ function initTV(){
       else{nt=this.pickTeam(Date.now()&0xffffffff,teamMode);if(t[0])nt[0]=t[0]}
       t.length=0;t.push(...nt);
       this.loadingKey='';this.setTeam(t).then(()=>{try{renderTeam()}catch(e){}})},
-    async setTeam(team){if(!this.ok)return;if(!this.duo&&!BACKD&&team.length>1)team=team.slice(0,1);   /* háttértáncosok nélkül: csak a fő táncos (gyorsabb, kevesebb memória, szebb fő figura) */const key=team.map(e=>e.key+JSON.stringify(e.tint||'')).join('|');if(key===this.loadingKey)return;this.loadingKey=key;this.team=team;
+    async setTeam(team){if(!this.ok)return;if(!this.duo&&(!BACKD||PERF.cur>=1||PERF.saved()>=1)&&team.length>1)team=team.slice(0,1);   /* háttértáncosok nélkül: csak a fő táncos (gyorsabb, kevesebb memória, szebb fő figura) */const key=team.map(e=>e.key+JSON.stringify(e.tint||'')).join('|');if(key===this.loadingKey)return;this.loadingKey=key;this.team=team;
       team.forEach((e,i)=>{e.lead=i<(this.duo?2:1)});this.loadT=performance.now()+60000;
       const ds=await Promise.all(team.map(e=>this.loadVRM(e).catch(async err=>{console.warn('karakter',e.a.file,err);try{window.__zkDiag('Figura nem töltött be: '+e.a.file+' – '+String(err&&err.message||err).slice(0,60))}catch(_){}   // ha egy figura nem tölt be, egy másik (egységes VALID) lép a helyére – a háttértáncos nem tűnik el
         const alt=this.list.find(x=>x.valid&&x.sex===e.a.sex&&x.file!==e.a.file&&!team.some(q=>q.a===x));if(!alt)return null;try{return await this.loadVRM({a:alt,key:alt.file+'#alt',tint:e.tint})}catch(e2){return null}})));if(this.loadingKey!==key)return;
@@ -5940,9 +5947,9 @@ function initTV(){
       if(document.visibilityState==='visible'&&now-(this.loadT||0)>4000){const F=this.fs=(this.fs||[]);F.push(dt);if(F.length>=90){const a=F.slice().sort((x,y)=>x-y),med=a[a.length>>1];F.length=0;
           this.bad=med>1/45?(this.bad|0)+1:0;this.good=med<1/57?(this.good|0)+1:0;
           if(this.bad>=2&&(this.q|0)<2){this.q=(this.q|0)+1;this.bad=0;this.cw=0;console.info('3D: könnyített mód',this.q)}
-          else if(this.good>=30&&(this.q|0)>0&&(this.qUp|0)<2){this.q--;this.qUp=(this.qUp|0)+1;this.good=0;this.cw=0;console.info('3D: jobb minőség vissza',this.q)}}}   /* ritkán és legfeljebb kétszer – minden váltás új grafikus puffert foglal */
+          else if(this.good>=30&&(this.q|0)>0&&(this.qUp|0)<2&&!this.qLock){this.q--;this.qUp=(this.qUp|0)+1;this.good=0;this.cw=0;console.info('3D: jobb minőség vissza',this.q)}}}   /* ritkán és legfeljebb kétszer – minden váltás új grafikus puffert foglal */
       else this.fs=[];
-      dpr*=[1,.86,.74][this.q|0];
+      if(this.qLock)this.q=2;dpr*=[1,.86,.74][this.q|0];
       const cw=Math.round(W*dpr),chh=Math.round(H*dpr);if(this.cw!==cw||this.chh!==chh){this.rd.setPixelRatio(dpr);this.rd.setSize(W,H,false);this.cam.aspect=W/H;this.narrow=W/H<1.2;this.cw=cw;this.chh=chh}
       // kamera: rögzített, nyugodt nagytotál (nincs vágás, nincs ütemre zoomolás – zavaró volt); csak egészen lassú, alig észrevehető lebegés
       {const n=this.narrow,solo=!this.duo&&this.dancers.length===1,cx0=n||this.duo?0:solo?.2:.3,dz=this.duo?.7:solo?-.3:0,F=this.stage?(this.duo?[[0,1.1,5.2,0,.98,-.3,38]]:solo?[[0,1.02,4.3,0,.94,-.2,32]]:[[0,1.15,5.5,0,.98,-.3,38]]):n?[[0,1.2,6.4,0,.92,-.3,42]]:[[cx0,1.2,5.6+dz,cx0,.92,-.3,30],[cx0*.7,1.3,4.5+dz*1.4,cx0*.7,1.02,0,30],[cx0-1.0,1.35,5.3+dz,cx0+.15,.95,-.3,30],[cx0+1.1,1.35,5.3+dz,cx0-.05,.95,-.3,30],[cx0,.75,5.0+dz,cx0,1.05,-.3,32]];
@@ -5951,7 +5958,7 @@ function initTV(){
         const c=this.camS,sw=Math.sin(t*.18)*.05;this.cam.position.set(c[0]+sw,c[1],c[2]);this.cam.lookAt(c[3]+sw*.3,c[4],c[5]);this.cam.fov=c[6];this.cam.updateProjectionMatrix();
         {const v=new this.T.Vector3(0,0,.15).project(this.cam);this.footY=(1-v.y)/2}}   // 2026-12-06: a talp képernyő-magassága (a színpad arányában) – a feliratok ez alá kerülnek
       const nLead=this.duo?2:1;if(this.rotF){for(const R of this.dancers){try{this.poseRot(R,this.rotF,dt)}catch(e){console.warn(e)}}}
-      else for(const R of this.dancers){try{const ld=R.slot<nLead||!Jb,Fq=ld?this.rotL:(Jb?this.rotB:this.rotL);if(Fq&&PROROT&&R.legLen)this.poseQ(R,ld?J:Jb,Fq,dt,now/1000,ld?X:null);else this.pose(R,ld?J:Jb,dt,now/1000,ld?X:null)}catch(e){console.warn(e)}}
+      else for(const R of this.dancers){if(this.noBack&&R.slot>=nLead){if(R.grp.visible){R.grp.visible=false;if(R.shadow)R.shadow.visible=false}continue}else if(!R.grp.visible){R.grp.visible=true;if(R.shadow)R.shadow.visible=true}try{const ld=R.slot<nLead||!Jb,Fq=ld?this.rotL:(Jb?this.rotB:this.rotL);if(Fq&&PROROT&&R.legLen)this.poseQ(R,ld?J:Jb,Fq,dt,now/1000,ld?X:null);else this.pose(R,ld?J:Jb,dt,now/1000,ld?X:null)}catch(e){console.warn(e)}}
       // a fénykör mindig a vezető táncos(ok) talpa alatt
       // a fénykör nyugodtan áll a vezető táncos helyén (nem követi a csípő ringását, nem lüktet – az „lepkedett”)
       {const T2=this.T,lead=this.dancers.filter(R=>R.slot<nLead),al=1-Math.exp(-dt/.9);   // a kör a talpak közepe alatt – lassan követi (nem lepked)
@@ -6127,7 +6134,17 @@ function initTV(){
 
   /* képfrissítés-figyelő: ha tánc közben tartósan lassú, a TV-naplóba beírja (kép/mp, GPU, felbontás); szoftveres grafikán nagyon lassan → rajzolt táncos */
   let fpsL=0,fpsA=[],fpsT=0;
-  function fpsTick(t){if(fpsL&&t-fpsL<1000)fpsA.push(t-fpsL);fpsL=t;if(!fpsT)fpsT=t;if(fpsA.length<30||t-fpsT<8000)return;fpsT=t;const a=fpsA.sort((x,y)=>x-y),fps=Math.round(1000/a[a.length>>1]);fpsA=[];
+  const PSTEP=['teljes minőség','háttértáncosok nélkül','álló háttér és színpad','kisebb felbontás'];
+  function perfApply(){const l=PERF.cur;V3D.noBack=l>=1;try{if(BGFX.still)BGFX.still(l>=2)}catch(e){}try{for(const b of V3D.beams||[])b.visible=l<2}catch(e){}V3D.qLock=l>=3;if(l>=3){V3D.q=2;V3D.cw=0}}
+  function fpsTick(t){
+    if(PERF.r!==run){PERF.r=run;PERF.cur=PERF.saved();PERF.good=0;PERF.told=false;fpsA=[];fpsT=t;perfApply();if(PERF.cur>0)diag('Teljesítmény-mód a TV-hez igazítva: '+PSTEP.slice(1,PERF.cur+1).join(', '))}
+    if(fpsL&&t-fpsL<1000)fpsA.push(t-fpsL);fpsL=t;if(!fpsT)fpsT=t;if(fpsA.length<30||t-fpsT<8000)return;fpsT=t;const a=fpsA.sort((x,y)=>x-y),fps=Math.round(1000/a[a.length>>1]);fpsA=[];
+    /* lassú kép tánc közben: lépcsőnként könnyít (már ebben a táncban), és a TV-n jelzi, hogy a következő tánc eleve így indul */
+    if(fps<26&&PERF.cur<3&&!(run&&run.cd)){PERF.cur++;perfApply();store.set('zk_perf',PERF.cur);PERF.good=0;
+      diag('Lassú kép (~'+fps+' kép/mp) → könnyítés: '+PSTEP[PERF.cur]);
+      if(!PERF.told){PERF.told=true;toast('A TV teljesítményéhez igazítjuk a játékot – a következő tánc már optimalizálva indul.')}}
+    else if(fps>=55&&PERF.saved()>0){if(++PERF.good>=6){PERF.good=0;store.set('zk_perf',PERF.saved()-1);diag('Tartósan gyors kép → a következő táncnál egy lépéssel jobb minőség')}}
+    else PERF.good=0;
     if(fps<28&&t-(fpsTick.d||-1e9)>60000){fpsTick.d=t;diag('Lassú kép: ~'+fps+' kép/mp ('+String(V3D.gpu||'?').replace(/^ANGLE \(/,'').slice(0,50)+', '+Math.round(W*dpr)+'×'+Math.round(H*dpr)+')');
       if(V3D.soft&&fps<18&&!V3D.blank2d&&!qs.has('force3d')){V3D.blank2d=true;diag('Szoftveres grafika és lassú kép → a rajzolt táncos táncol');toast('A gép most szoftveres grafikán fut – a rajzolt táncos táncol. A böngésző újraindítása után visszajön a 3D.')}}}
   function frame(){
@@ -6175,6 +6192,7 @@ function initTV(){
     else if(USE3D&&R3.ok){V3D.show(false);R3.show(true);updatePersona(now);R3.draw(retarget(raw),pulse,W,H,dpr)}           // 3D próbababa (csak ?coach3d)
     else{V3D.show(false);R3.show(false);updatePersona(now);cx.save();cx.translate((SC||W/2)-W/2,0);drawCoaches(raw,pulse);cx.restore()}                                   // rajzolt edző / karikatúra
     {// egy vagy két játékos: két játékosnál két vezető táncos elöl, mindkét oldalon a saját kártyaoszlopa (Dance Central)
+      if(r.locked===1){if(now-players[1].lastSeen<600){if(!r.j2)r.j2=now;if(now-r.j2>2500){r.locked=2;lockN=2;r.j2=0;try{if(conn&&conn.open)conn.send({t:'lock',n:2})}catch(e){}toast('Csatlakozott a 2. játékos – mostantól ketten táncoltok!');diag('2. játékos csatlakozott tánc közben')}}else r.j2=0}   /* 2026-12-06: tánc közben csatlakozó 2. játékos */
       const two=r.locked?r.locked===2:now-players[0].lastSeen<4000&&now-players[1].lastSeen<4000;if(two!==duoMode){if(r.locked){duoMode=two;duoSince=0;V3D.setDuo(two)}else{if(!duoSince)duoSince=now;if(now-duoSince>(two?4000:6000)){duoMode=two;duoSince=0;V3D.setDuo(two)}}}else duoSince=0;   /* zárolt játékosszámnál tánc közben nem vált */
       const tcc=r.cd?ch.t0-2*ch.bd:tc;
       if(duoMode){drawPlayerHUD(players[0],'L',now);drawPlayerHUD(players[1],'R',now);if(!r.sync)drawFlashcards(ch,tcc,'R',PTH[0],false)}   /* ketten ugyanazt táncolják: egy kártyaoszlop jobbra (bal oldalon a klip) */
@@ -6627,13 +6645,18 @@ function initPhone(){
   const MP17=[0,2,5,7,8,11,12,13,14,15,16,23,24,25,26,27,28];   // MediaPipe 33 → COCO-17
   /* Játékos-azonosítás: a játékosokat NEM a képen elfoglalt helyük sorrendje adja (attól cserélődtek, ha helyet cseréltek),
      hanem a folytonosság – hol volt, merre mozgott, mekkora. A dal elején rögzített létszámnál (lockN) a többi alakot figyelmen kívül hagyjuk. */
-  let lockN=0;
+  let lockN=0;const J2={t:0,since:0};
   function assignPoses(poses,now,sz){const T=tracks,live=i=>T[i].x!=null&&now-T[i].t<2000,pred=i=>T[i].x+(T[i].v||0)*Math.min(.4,(now-T[i].t)/1000);
     const cost=(p,i)=>Math.abs(p.hx-pred(i))+(T[i].sz?Math.abs(sz(p)-T[i].sz)/T[i].sz*.25:0);
     if(lockN===1){if(!poses.length)return[];let best=null;
       if(live(0)){best=poses.slice().sort((a,b)=>cost(a,0)-cost(b,0))[0];if(cost(best,0)>.35)return[]}   // csak a rögzített játékos – a többi alak nem számít
       else best=poses.slice().sort((a,b)=>sz(b)-sz(a)||Math.abs(a.hx-.5)-Math.abs(b.hx-.5))[0];
-      return[[0,best]]}
+      /* 2026-12-06: tánc közben csatlakozó második játékos – hasonló méretű (közel álló), a rögzített játékostól oldalt álló alak,
+         ha kb. 1,5 mp-ig folyamatosan látszik, 2. játékosként küldjük (a TV erre kettőre vált); a háttérben átsétáló / kis alak nem számít */
+      const out=[[0,best]],rest=poses.filter(p=>p!==best&&sz(p)>=sz(best)*.55&&Math.abs(p.hx-best.hx)>.1);
+      if(rest.length){if(live(1)){const c=rest.sort((a,b)=>cost(a,1)-cost(b,1))[0];if(cost(c,1)<.4)out.push([1,c])}
+        else{const c=rest.sort((a,b)=>sz(b)-sz(a))[0];if(now-J2.t>500)J2.since=now;J2.t=now;if(now-J2.since>1500)out.push([1,c])}}
+      return out}
     const P=poses.slice().sort((a,b)=>sz(b)-sz(a)).slice(0,2);
     if(P.length>=2){const[a,b]=P;
       if(live(0)&&live(1))return cost(a,0)+cost(b,1)<=cost(a,1)+cost(b,0)?[[0,a],[1,b]]:[[0,b],[1,a]];
@@ -6651,7 +6674,7 @@ function initPhone(){
     const now=performance.now();for(const t of tracks)if(now-t.t>(lockN?6000:2000))t.x=null;
     const poses=list.map((l,i)=>({l,i})).filter(q=>q.l&&q.l.length>=29).map(q=>({l:q.l,i:q.i,hx:(q.l[23].x+q.l[24].x)/2}));let asg=[];const sz=p=>{const l=p.l;return Math.hypot(l[11].x-l[12].x,l[11].y-l[12].y)+Math.hypot((l[11].x+l[12].x)/2-(l[23].x+l[24].x)/2,(l[11].y+l[12].y)/2-(l[23].y+l[24].y)/2)};
     // második játékos csak akkor, ha hasonló méretű (közel áll) – a háttérben látszó TV-kép / videó alakjai nem kapcsolnak két játékosra
-    if(!learnMode&&!lockN&&poses.length>=2){const mx=Math.max(...poses.map(sz));for(let i=poses.length-1;i>=0;i--)if(sz(poses[i])<mx*.6)poses.splice(i,1)}
+    if(!learnMode&&!lockN&&poses.length>=2){const mx=Math.max(...poses.map(sz));for(let i=poses.length-1;i>=0;i--)if(sz(poses[i])<mx*.5)poses.splice(i,1)}   /* 2026-12-06: .6 → .5 – a kicsit hátrébb álló 2. játékost is felismeri */
     if(learnMode&&poses.length){
       poses.sort((a,b)=>sz(b)-sz(a));asg=[[0,poses[0]]]}
 
