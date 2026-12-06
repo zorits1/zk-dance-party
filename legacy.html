@@ -1103,8 +1103,9 @@ body.ytl-on{overflow:hidden}
 (function(){
   var q=location.search,ls=window.localStorage,get=function(k){try{return ls.getItem(k)}catch(e){return null}},set=function(k,v){try{v==null?ls.removeItem(k):ls.setItem(k,v)}catch(e){}};
   var js=function(k){try{return JSON.parse(get(k)||'""')}catch(e){return get(k)||''}};
-  if(/[?&]teszt\b/.test(q))set('zk_testbar','1');
-  var on=get('zk_testbar')==='1'||get('zk_admin_ok')==='454a3cbbcab76e84a9d7b62a5e5ee7e8d28ca8f0bdf0a8cdd4d742cb6834e50f';
+  /* 2026-12-06: a teszt-sáv többé nem marad bent (sem adminnál, sem eltárolva): csak akkor látszik, ha a címben ott a ?teszt; a korábban eltárolt jelzőket töröljük */
+  var on=/[?&]teszt\b/.test(q);
+  if(!on&&window.top===window){set('zk_testbar',null);set('zk_combo',null);set('zk_combo_view',null)}
   if(/[?&](admin|editor|studio|tvframe|stats)\b/.test(q))on=false;
   if(!on)return;
   var mod=/[?&]modern=1\b/.test(q)?'modern=1&':'';
@@ -1116,7 +1117,7 @@ body.ytl-on{overflow:hidden}
     var B=function(t,fn,title,act){var x=document.createElement('button');x.type='button';x.textContent=t;if(title)x.title=title;x.style.cssText=btnCss+(act?';background:#EC4899;border-color:#EC4899;color:#050505':'');x.onclick=function(e){e.stopPropagation();fn()};b.appendChild(x);return x};
     return{b:b,B:B}}
   if(!combo){   // sima nézet: egy gomb a kettős módhoz
-    var start=function(){var o=mkBar();o.B('TV + telefon egy eszközön',function(){set('zk_combo','1');set('zk_combo_view','tv');location.href=location.pathname+'?'+mod.replace(/&$/,'')},'A TV és a telefon egyszerre fut ezen az eszközön; a gomb vált a kettő között');
+    var start=function(){var o=mkBar();o.B('TV + telefon egy eszközön',function(){set('zk_combo','1');set('zk_combo_view','tv');location.href=location.pathname+'?teszt'+(mod?'&'+mod.replace(/&$/,''):'')},'A TV és a telefon egyszerre fut ezen az eszközön; a gomb vált a kettő között');
       o.B('✕',function(){set('zk_testbar',null);o.b.remove()},'Teszt-sáv kikapcsolása');document.body.appendChild(o.b)};
     if(document.body)start();else document.addEventListener('DOMContentLoaded',start);return}
   // ---- kettős mód: ez a lap csak keret ----
@@ -1136,7 +1137,7 @@ body.ytl-on{overflow:hidden}
     var show=function(v){view=v;set('zk_combo_view',v);tv.style.zIndex=v==='tv'?2:1;ph.style.zIndex=v==='tv'?1:2;ph.style.visibility=v==='tv'?'hidden':'visible';
       bT.style.cssText=btnCss+(v==='tv'?';background:#EC4899;border-color:#EC4899;color:#050505':'');bP.style.cssText=btnCss+(v==='phone'?';background:#EC4899;border-color:#EC4899;color:#050505':'')};
     bT=o.B('TV',function(){show('tv')},'A TV-képernyő (1280×720, kicsinyítve)');bP=o.B('Telefon',function(){show('phone')},'A telefonos távirányító');
-    o.B('✕',function(){set('zk_combo',null);location.href=location.pathname+'?'+mod.replace(/&$/,'')},'Kilépés a kettős módból');
+    o.B('✕',function(){set('zk_combo',null);location.href=location.pathname+'?teszt'+(mod?'&'+mod.replace(/&$/,''):'')},'Kilépés a kettős módból');
     document.body.appendChild(o.b);show(view);
     /* 2026-12-06: ha a TV zenéje megállt (pl. hívás után) és koppintás kell, a TV-kép magától előre jön; folytatás után visszaáll a telefon */
     var hint=document.createElement('div');hint.style.cssText='position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);z-index:2147483002;padding:8px 14px;border-radius:12px;background:#ffd23f;color:#050505;font:800 14px Inter,system-ui,sans-serif;display:none;pointer-events:none;text-align:center';
