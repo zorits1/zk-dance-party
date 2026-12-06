@@ -390,10 +390,6 @@ html:not(.touch) .tv.needtap #tapplay{display:none}
 .chip{display:inline-flex;align-items:center;gap:.35em;padding:.35em .8em;border-radius:999px;border:1.5px solid var(--line2);background:rgba(255,255,255,.04);font-weight:700;font-size:.85em}
 .chip.hl{border-color:var(--cyan);color:var(--cyan)}
 .chip.pk{border-color:var(--pink);color:var(--pink)}
-.routine{margin:0 0 1.4em}
-.routine .rl{font-size:.7em;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--mut);margin-bottom:.45em}
-.routine .mv{display:flex;flex-wrap:wrap;gap:.45em}
-.routine .mv span{padding:.4em .75em;border-radius:8px;background:rgba(255,62,165,.12);border:1.5px solid rgba(255,62,165,.5);font-weight:700;font-size:.9em}
 .rd-btns{display:flex;gap:.8em;align-items:center;flex-wrap:wrap}
 .rd-auto{margin-top:.9em;color:var(--yel);font-weight:800}
 .lvsel{display:flex;flex-wrap:wrap;gap:.4em;margin-top:1em;align-items:center}
@@ -761,7 +757,6 @@ body.ytl-on{overflow:hidden}
 .nogap .foot-btns>*{margin:calc(.4em / 2) calc(.4em / 2)}
 .nogap .chips>*{margin:calc(.5em / 2) calc(.5em / 2)}
 .nogap .chip>*{margin:calc(.35em / 2) calc(.35em / 2)}
-.nogap .routine .mv>*{margin:calc(.45em / 2) calc(.45em / 2)}
 .nogap .rd-btns>*{margin:calc(.8em / 2) calc(.8em / 2)}
 .nogap .lvsel>*{margin:calc(.4em / 2) calc(.4em / 2)}
 .nogap .rd-side>*{margin:calc(.8em / 2) calc(.8em / 2)}
@@ -892,7 +887,6 @@ body.ytl-on{overflow:hidden}
       <div class="kicker">Kész a koreográfia</div>
       <div class="rd-title disp" id="rd-title"></div>
       <div class="chips" id="rd-chips"></div>
-      <div class="routine" id="rd-routine"></div>
       <div class="rd-btns"><button class="btn big-btn" id="b-start">Indulás ▶</button><button class="btn alt" id="b-practice">Gyakorlás</button><button class="btn ghost" id="b-rdback">↩ Másik dal</button></div>
       <div class="lvsel" id="rd-lv"></div>
       <div class="rd-auto" id="rd-auto" hidden></div>
@@ -960,6 +954,11 @@ body.ytl-on{overflow:hidden}
     <div class="row"><input id="i-code" type="text" maxlength="4" placeholder="pl. K7QM" style="text-transform:uppercase"><button class="btn" id="b-join">Csatlakozás</button></div>
   </div>
   <div class="camcta" id="camcta"><div class="cc-t"><b>Kamera</b><small>Koppints – a kamera figyeli a táncot, a mikrofon az ütemet</small></div><button class="btn" id="b-cam">Indítás</button></div>
+  <div class="card" id="c-p2" hidden><div class="profrow" id="p2row"><div class="pinfo"><b>Második játékos</b><small id="p2-s">Ha ketten táncoltok, válaszd ki, ki a másik</small></div><button class="btn alt" id="b-p2">Kiválaszt</button></div>
+    <div id="p2box" hidden style="margin-top:8px"><div class="seg wrap full" id="p2-list"></div>
+      <div class="grid2" style="margin-top:8px"><input id="p2-name" type="text" maxlength="16" autocomplete="off" placeholder="Új játékos neve"><button class="btn alt" id="p2-add">Hozzáad</button></div>
+      <div class="seg wrap full" id="p2-me" style="margin-top:8px"><button data-v="b">Fiú</button><button data-v="g">Lány</button><button data-v="m">Férfi</button><button data-v="f">Nő</button></div>
+      <button class="btn alt" id="p2-none" style="width:100%;margin-top:8px">Nincs második játékos</button></div></div>
   <div class="tab on" id="tab-songs">
     <div class="card">
       <div class="row"><input id="p-url" type="search" placeholder="Keresés a YouTube-on vagy link" enterkeyhint="search"><button class="btn alt sq" id="b-paste" title="Beillesztés">Beill.</button></div>
@@ -2259,6 +2258,7 @@ const STYLE_CODE = {
   "EDM / House": "edm",
   "Rock": "rock",
   "Magyar": "pop",
+  "Country": "pop",
   "Gyerekdal": "kids",
   "Egyéb": "pop",
   "House": "house",
@@ -2311,6 +2311,8 @@ const GENRE_W = {
   "Latin / Reggaeton": { gLT: 5, gJS: 3, gLH: 2.5, gWA: 2, gFN: 1.5 },
   "Disco / Funk": { gLO: 5, gWA: 5, gJS: 1.5 },
   "Retro": { gRT: 5, gLO: 4, gWA: 4, gJS: 2, gFN: 1.5 },
+  "Country": { gRT: 5, gFN: 3.5, gJS: 2.5, gLT: 1.5, gLO: 1 },
+  /* country / folk: vidám, könnyed lépések (nincs house, krump, breaking, waacking) */
   "Magyar": { gJS: 4, gLH: 3, gHO: 3, gWA: 2.5, gLO: 2 },
   "Gyerekdal": { gFN: 5, gJS: 3, gWA: 2.5, gLO: 2.5, gHO: 2 }
 };
@@ -2335,7 +2337,7 @@ const LV = {
 };
 const LV_KEYS = Object.keys(LV);
 const FIREBASE_URL = "https://zk-dance-party-default-rtdb.europe-west1.firebasedatabase.app";
-const STYLES = ["House", "Deep House", "Techno", "EDM", "Drum & Bass", "Hip-hop / Rap", "Trap", "R&B", "Pop", "Rock", "Metal", "Latin / Reggaeton", "Disco / Funk", "Retro", "Magyar", "Gyerekdal"];
+const STYLES = ["House", "Deep House", "Techno", "EDM", "Drum & Bass", "Hip-hop / Rap", "Trap", "R&B", "Pop", "Rock", "Metal", "Latin / Reggaeton", "Disco / Funk", "Retro", "Country", "Magyar", "Gyerekdal"];
 const prettyTitle = (t) => {
   const c = cleanTitle(t || "");
   return c.artist && c.track ? c.artist + " – " + c.track : c.track || t || "";
@@ -2556,6 +2558,7 @@ const KW_STYLE = [
   [/\btrap\b|\bdrill\b|phonk/, "Trap", 1],
   [/reggaeton|bachata|salsa|cumbia|merengue|dembow/, "Latin / Reggaeton", 1],
   [/gyerekdal|gyerek|\bkids\b|baby shark|ovis|mondóka|nursery/, "Gyerekdal", 1],
+  [/\bcountry\b|bluegrass|americana|honky|line dance/, "Country", 1],
   [/\brap\b|hip.?hop|cypher/, "Hip-hop / Rap", 0],
   [/\br&b\b|\brnb\b/, "R&B", 0],
   [/\bmetal\b|metallica|slipknot|rammstein|iron maiden|megadeth/, "Metal", 0],
@@ -2588,6 +2591,7 @@ function genreStyle(gs) {
     [/latin|reggaeton|urbano|salsa|bachata|cumbia/, "Latin / Reggaeton", 1],
     [/disco|funk/, "Disco / Funk", 1],
     [/r&b|rnb|soul/, "R&B", 0.9],
+    [/\bcountry\b|bluegrass|americana|honky|\bfolk\b|nashville/, "Country", 1],
     [/(indie|alternative|dance|electro|synth|k).?pop/, "Pop", 0.9],
     [/(indie|alternative).*(dance|electro)|nu.?disco/, "@edm", 0.7],
     [/rock.?(&|and|n).?roll|oldies|doo.?wop/, "Retro", 1.1],
@@ -6095,6 +6099,7 @@ const STY2 = {
   "Latin / Reggaeton": "latin",
   "Disco / Funk": "disco",
   "Retro": "retro",
+  "Country": "pop",
   "Magyar": "pop",
   "Gyerekdal": "kids"
 };
@@ -8543,7 +8548,6 @@ function initTV() {
         gate: !!gateCb,
         lpend: pendingLearn || "",
         rate: rateReq ? { id: rateReq.id, title: rateReq.title, early: rateReq.early, stars: rateReq.stars, why: rateReq.why } : null,
-        chorus: choreo && choreo.chorusNames ? choreo.chorusNames : null,
         needtap: tv.classList.contains("needtap")
       } });
     } catch (e) {
@@ -9491,6 +9495,16 @@ function initTV() {
       case "pose":
         onPose(d);
         break;
+      case "p2": {
+        phoneNick2 = typeof d.nm === "string" ? d.nm.replace(/[^a-zA-Z0-9_.-]/g, "").slice(0, 16) : "";
+        if (d.me && /^[bgmf]$/.test(d.me)) {
+          const kid = d.me === "b" || d.me === "g", w = (V3D.want || []).slice();
+          w[1] = { sex: d.me === "b" || d.me === "m" ? "m" : "f", age: kid ? "child" : "adult", a: kid ? 9 : +d.a >= 14 ? +d.a : 28, man: true };
+          V3D.want = w;
+        }
+        break;
+      }
+      /* a második játékos neve (a telefonon a mentett játékosok közül választva) – az eredménylapon és a pályarangban ezen a néven szerepel */
       case "who": {
         const ps = (d.ps || []).slice(0, 2), ab = (p) => p.age === "child" || p.a && p.a < 14 ? "k" : p.a >= 50 ? "o" : "y", key = JSON.stringify(ps.map((p) => [p.sex, ab(p)]));
         if (key === whoKey) break;
@@ -10461,23 +10475,6 @@ function initTV() {
       add(analysis2.bpm ? Math.round(analysis2.bpm) + " BPM" : "BPM tapsból", "hl");
       add(LV[level].name);
       add("energia: " + ["", "laza", "közepes", "pörgős"][analysis2.energy || 2]);
-      const rt = $("#rd-routine");
-      rt.innerHTML = "";
-      const names = choreo.chorusNames || [...new Set(choreo.segs.map((q) => q.m.name))].slice(0, 5);
-      if (names.length) {
-        const l = document.createElement("div");
-        l.className = "rl";
-        l.textContent = level === "torna" ? "Gyakorlatok" : "A refrén mozdulatai";
-        rt.appendChild(l);
-        const mv = document.createElement("div");
-        mv.className = "mv";
-        for (const n of names) {
-          const e = document.createElement("span");
-          e.textContent = n;
-          mv.appendChild(e);
-        }
-        rt.appendChild(mv);
-      }
     }
     $("#rd-bpm").textContent = analysis2.bpm ? Math.round(analysis2.bpm) + " BPM" : "BPM tapsból";
     $("#rd-info").textContent = `${uniq} különböző ${level === "torna" ? "gyakorlat" : "mozdulat"} · ${choreo.segs.length} nyolcas`;
@@ -13391,7 +13388,7 @@ Ez nem vonható vissza.`)) return;
     const t = avg > 0.14 ? "Általában kicsit késel – próbálj az ütem ELŐTT elindulni a mozdulattal." : avg < -0.08 ? "Általában sietsz – várd meg az ütemet, hagyd, hogy a zene vezessen." : "";
     return t ? `<div class="mut" style="margin-top:6px;font-size:.85em">${t}</div>` : "";
   }
-  let phoneNick = "", phoneProf = 0;
+  let phoneNick = "", phoneNick2 = "", phoneProf = 0;
   function guideUpdate() {
     try {
       guideUpd();
@@ -13471,7 +13468,7 @@ Ez nem vonható vissza.`)) return;
       box.innerHTML = conn && conn.open && caps.cam ? '<div class="rcard">Nem láttam táncosokat<br><small class="mut">Ellenőrizd, hogy a telefon kamerája fut-e, és tetőtől talpig látszotok-e.</small></div>' : '<div class="rcard">Most nem volt pontozás<br><small class="mut">A pontokhoz csatlakoztasd a telefont (QR-kód a kezdőképernyőn), és indítsd el rajta a kamerát.</small></div>';
     }
     for (const p of act) {
-      const pct = Math.round(100 * p.raw / Math.max(1, p.max)), rk = rankOf(pct), R = RANKS[rk], nm = p.i === 0 && phoneNick ? phoneNick : p.i + 1 + ". játékos";
+      const pct = Math.round(100 * p.raw / Math.max(1, p.max)), rk = rankOf(pct), R = RANKS[rk], nm = p.i === 0 && phoneNick ? phoneNick : p.i === 1 && phoneNick2 ? phoneNick2 : p.i + 1 + ". játékos";
       const car = kind === "song" ? careerAdd(nm, p.score) : null;
       let ci = 0;
       if (car) {
@@ -17471,7 +17468,7 @@ Ez nem vonható vissza.`)) return;
       if ((mode === "real" || !mode) && young.length >= 4) {
         const pal2 = shuf(this.STYLE_PAL.slice()), N = this.duo ? 2 : 3, pick = [], used = /* @__PURE__ */ new Set();
         let pi = 0;
-        const kids = real.filter((a) => a.age === "child"), olds = real.filter((a) => !a.valid && a.age === "adult"), KID = level === "kid" && kids.length >= 2;
+        const kids = this.list.filter((a) => a.real && a.age === "child"), olds = real.filter((a) => !a.valid && a.age === "adult"), KID = level === "kid" && kids.length >= 1;
         const tkey = (t) => t ? "#" + (t.top || t.tops) + (t.bot || t.bottoms) + (t.hair || "") : "", ent = (a, t) => ({ a, tint: t, key: a.file + tkey(t) });
         const want = this.want && this.want.length ? this.want : [];
         for (let i = 0; i < (this.duo ? 2 : 1); i++) {
@@ -17498,7 +17495,7 @@ Ez nem vonható vissza.`)) return;
           if (!pool.length && KID) pool = kids.filter((a2) => !used.has(a2));
           if (!pool.length) pool = young.filter((a2) => !used.has(a2) && (!w.sex || a2.sex === w.sex));
           if (!pool.length) pool = young.filter((a2) => !used.has(a2));
-          const own = i === 0 && this.leadFile ? this.list.find((x) => x.file === this.leadFile) : null;
+          const own = i === 0 && this.leadFile && !KID ? this.list.find((x) => x.file === this.leadFile) : null;
           const lk0 = players[i] && players[i].look, lk = lk0 && lk0.skin ? lk0 : pc && pc.skin ? Object.assign({}, lk0 || {}, { skin: pc.skin }) : lk0, skd = (h1, h2) => {
             const c1 = new this.T.Color(h1), c2 = new this.T.Color(h2);
             const Y = (c) => 0.299 * c.r + 0.587 * c.g + 0.114 * c.b;
@@ -17640,7 +17637,7 @@ Ez nem vonható vissza.`)) return;
           if (this.dancers.some((d) => d === R)) return;
           R.ox = null;
           R.grp.position.set(x, 0, z);
-          R.grp.scale.setScalar(s * R.norm);
+          R.grp.scale.setScalar(s * R.norm * (team[i] && team[i].a && team[i].a.age === "child" && level === "kid" ? 0.84 : 1));
           R.slot = i;
           if (!R.shadow) {
             const sh = new this.T.Mesh(new this.T.PlaneGeometry(1, 1), this.under(new this.T.MeshBasicMaterial({ map: this.shadowTex, transparent: true, depthWrite: false })));
@@ -20523,7 +20520,6 @@ function initPhone() {
       btn("↩ Másik dal", () => cmd("back"));
       if (i.auto) btn("Automata indulás leállítása", () => cmd("cancelauto"), "wide alt");
       if (i.custom) note("A te koreográfiád (az Admin oldalon összeállítva)");
-      if (i.chorus && i.chorus.length) note("Refrén: " + i.chorus.join(" · "));
     } else if (["song", "practice", "demo", "learn"].includes(st)) {
       btn(i.run && i.run.paused ? "▶ Tovább" : "❚❚ Szünet", () => cmd("pause"), "");
       btn("■ Kilépés", () => cmd("stop"));
@@ -21742,10 +21738,22 @@ function initPhone() {
     if (me) {
       const o = me === "m" || me === "b" ? "m" : "f", kid = me === "b" || me === "g";
       const p0 = ps[0] || {};
-      ps[0] = { sex: o, age: kid ? "child" : "adult", a: kid ? p0.a && p0.a < 14 ? p0.a : 9 : p0.a && p0.a >= 14 ? p0.a : 28, man: 1 };
+      ps[0] = { sex: o, age: kid ? "child" : "adult", a: kid ? p0.a && p0.a < 14 ? p0.a : 9 : store.get("zk_age", 0) >= 14 ? store.get("zk_age", 0) : p0.a && p0.a >= 14 ? p0.a : 28, man: 1 };
     }
     const lab = (p) => (p.a ? "kb. " + p.a + " éves " : "") + (p.age === "child" ? p.sex === "m" ? "fiú" : p.sex === "f" ? "lány" : "gyerek" : p.sex === "m" ? "férfi" : p.sex === "f" ? "nő" : "felnőtt (nem biztos, hogy nő vagy férfi)");
     if (ps.length) psend({ t: "who", ps: ps.map(({ sex, age, a, man }) => ({ sex, age, a, man })) });
+  }
+  function loadFA() {
+    return __async(this, null, function* () {
+      if (!FA) {
+        const M = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/model/";
+        const fa = yield __zkImport("https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/dist/face-api.esm.js");
+        yield fa.nets.tinyFaceDetector.loadFromUri(M);
+        yield fa.nets.ageGenderNet.loadFromUri(M);
+        FA = fa;
+      }
+      return FA;
+    });
   }
   function whoDetect() {
     return __async(this, null, function* () {
@@ -21753,13 +21761,7 @@ function initPhone() {
       if (rec || tvS === "song" || tvS === "analyzing" || whoBusy || !v || !v.videoWidth || !(pconn && pconn.open)) return;
       whoBusy = true;
       try {
-        if (!FA) {
-          const M = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/model/";
-          const fa = yield __zkImport("https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/dist/face-api.esm.js");
-          yield fa.nets.tinyFaceDetector.loadFromUri(M);
-          yield fa.nets.ageGenderNet.loadFromUri(M);
-          FA = fa;
-        }
+        yield loadFA();
         const r = yield FA.detectAllFaces(v, new FA.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.4 })).withAgeAndGender();
         const big = Math.max(0, ...r.map((x) => x.detection.box.width));
         const ps = r.filter((x) => x.detection.box.width >= big * 0.55).sort((a, b) => b.detection.box.width - a.detection.box.width).slice(0, 2).map((x) => {
@@ -21776,6 +21778,11 @@ function initPhone() {
         });
         lastWho = out;
         whoSend(out);
+        if (out.length >= 2 && !p2 && !p2Asked && whoAcc.length >= 3) {
+          p2Asked = true;
+          p2Open(true);
+          toastP("Két embert látok – válaszd ki lent a második játékost");
+        }
         if (whoAcc.length < 4) setTimeout(whoDetect, 3500);
       } catch (e) {
         console.warn("arcfelismerés", e);
@@ -22549,9 +22556,9 @@ function initPhone() {
       localStorage.setItem("zk_profile", JSON.stringify(prof));
       return true;
     } catch (e) {
-      const p2 = Object.assign({}, prof, { photo: null });
+      const p22 = Object.assign({}, prof, { photo: null });
       try {
-        localStorage.setItem("zk_profile", JSON.stringify(p2));
+        localStorage.setItem("zk_profile", JSON.stringify(p22));
       } catch (_) {
       }
       camstat("A fotó túl nagy a mentéshez – a többi beállítás elmentve.");
@@ -22570,6 +22577,10 @@ function initPhone() {
       store.set("zk_me", prof.me);
     }
     if (prof.me) whoSend(lastWho);
+    try {
+      p2Send();
+    } catch (e) {
+    }
     if (tvInfo.level && LV[tvInfo.level] && tvInfo.level !== prof.lv && (tvInfo.lvAt || 0) > (prof.lvAt || 0) && !force) {
       prof.lv = tvInfo.level;
       prof.lvAt = tvInfo.lvAt;
@@ -22699,12 +22710,89 @@ function initPhone() {
     row("Táncosod", avName(prof.av));
     row("Nehézség", prof.lv && LV[prof.lv] ? LV[prof.lv].name : tvInfo.level && LV[tvInfo.level] ? LV[tvInfo.level].name + " (a TV-é)" : "–", !prof.lv && !tvInfo.level);
   }
+  let p2 = store.get("zk_p2", ""), p2Asked = false, p2Me = "";
+  const p2List = () => {
+    const l = store.get("zk_friends", []);
+    return Array.isArray(l) ? l.filter((x) => x && typeof x.n === "string") : [];
+  };
+  function p2Send() {
+    if (!(pconn && pconn.open)) return;
+    const f = p2List().find((x) => x.n === p2);
+    psend({ t: "p2", nm: p2 || "", me: f ? f.me || "" : "", a: 0 });
+  }
+  function p2Render() {
+    const b = $("#b-p2");
+    if (!b) return;
+    const cp = $("#c-p2");
+    if (cp) cp.hidden = !(pconn && pconn.open);
+    $("#p2-s").textContent = p2 ? p2 + " – ő a második játékos" : "Ha ketten táncoltok, válaszd ki, ki a másik";
+    const box = $("#p2-list");
+    box.innerHTML = "";
+    for (const f of p2List()) {
+      const x = document.createElement("button");
+      x.textContent = f.n;
+      x.className = f.n === p2 ? "on" : "";
+      x.onclick = () => {
+        p2 = f.n;
+        store.set("zk_p2", p2);
+        p2Send();
+        p2Render();
+      };
+      box.appendChild(x);
+    }
+    document.querySelectorAll("#p2-me button").forEach((x) => x.classList.toggle("on", x.dataset.v === p2Me));
+  }
+  function p2Open(on) {
+    const bx = $("#p2box");
+    if (!bx) return;
+    bx.hidden = on === void 0 ? !bx.hidden : !on;
+    p2Render();
+  }
+  if ($("#b-p2")) {
+    $("#b-p2").onclick = () => p2Open();
+    document.querySelectorAll("#p2-me button").forEach((x) => x.onclick = () => {
+      p2Me = p2Me === x.dataset.v ? "" : x.dataset.v;
+      p2Render();
+    });
+    $("#p2-add").onclick = () => {
+      const n = $("#p2-name").value.replace(/[^a-zA-Z0-9_.-]/g, "").slice(0, 16);
+      if (!n) {
+        camstat("A névben betű vagy szám legyen (ékezet nélkül).");
+        return;
+      }
+      const l = p2List().filter((x) => x.n !== n);
+      l.unshift({ n, me: p2Me });
+      store.set("zk_friends", l.slice(0, 12));
+      p2 = n;
+      store.set("zk_p2", p2);
+      $("#p2-name").value = "";
+      p2Me = "";
+      p2Send();
+      p2Render();
+    };
+    $("#p2-none").onclick = () => {
+      p2 = "";
+      store.set("zk_p2", "");
+      p2Send();
+      p2Render();
+    };
+    setInterval(() => {
+      try {
+        p2Render();
+      } catch (e) {
+      }
+    }, 2500);
+  }
   function renderProfRow() {
     const im = $("#p-prof-img");
     if (!im) return;
     im.style.backgroundImage = prof.photo ? `url("${prof.photo.img}")` : "";
     im.textContent = "";
     $("#p-prof-t").textContent = prof.ok ? "Profilod elmentve ✓" : "Profil";
+    try {
+      p2Render();
+    } catch (e) {
+    }
     $("#p-prof-s").textContent = [{ b: "Fiú", g: "Lány", m: "Férfi", f: "Nő" }[prof.me], prof.lv && LV[prof.lv] ? LV[prof.lv].name : "", avName(prof.av)].filter(Boolean).join(" · ");
   }
   function loadAvList() {
@@ -22837,6 +22925,7 @@ function initPhone() {
   $("#su-cam-b").onclick = () => startCam().then(renderSetup);
   document.querySelectorAll("#su-me-seg button").forEach((b) => b.onclick = () => {
     prof.me = b.dataset.v;
+    prof.meMan = 1;
     store.set("zk_me", prof.me);
     whoSend(lastWho);
     renderSetup();
@@ -22948,6 +23037,23 @@ function initPhone() {
           const C = M[bi] ? cutoutPerson(g, c.width, c.height, l, M[bi]) : null;
           if (!C) throw new Error("Nem sikerült kivágni – próbálj egy világosabb, szemből készült fotót.");
           const lk = photoLook(C.canvas, C.lm);
+          let faT = "";
+          try {
+            const fa = yield loadFA(), rr = yield fa.detectAllFaces(c, new fa.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.4 })).withAgeAndGender();
+            if (rr.length) {
+              const f = rr.sort((a2, b) => b.detection.box.width - a2.detection.box.width)[0], male = f.gender === "male", a = Math.round(f.age);
+              prof.age = a;
+              store.set("zk_age", a);
+              if (!prof.meMan) {
+                prof.me = a < 14 ? male ? "b" : "g" : male ? "m" : "f";
+                store.set("zk_me", prof.me);
+                whoSend(lastWho);
+              }
+              faT = " · " + (a < 14 ? male ? "fiú" : "lány" : male ? "férfi" : "nő") + ", kb. " + a + " éves";
+            }
+          } catch (e) {
+            console.warn("fotó-arcfelismerés", e);
+          }
           prof.photo = { img: C.img, lm: C.lm, w: C.w, h: C.h };
           prof.look = lk || null;
           photoSentConn = null;
@@ -22956,7 +23062,7 @@ function initPhone() {
           renderSetup();
           renderAvGrids();
           if (pconn && pconn.open) profSync(false);
-          toastP(lk && lk.skin ? "Fotó kész – ellenőrizd a bőrtónust" : "Fotó kész");
+          toastP((lk && lk.skin ? "Fotó kész – ellenőrizd a bőrtónust" : "Fotó kész") + faT + (faT ? " (a Profilban átírhatod)" : ""));
         } finally {
           for (const m of M) try {
             m.close();
