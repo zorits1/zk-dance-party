@@ -5055,11 +5055,13 @@ const MOVES2 = [
     st: "pop:2.5,disco:3,latin:2.5,house:1.5,retro:2",
     k: [
       /* lassú, ütemre forduló pörgés: 3 ütem alatt egy kör (ütemenként 120°, kis lépésekkel), a 4. ütemre szemből taps */
-      kf(0, { fr: FT(0.4), fl: FT(-0.2), w: 0.7, yaw: 0, ar: AR.out, al: AR.out }),
-      kf(1, { yaw: 120, fl: FT(0.05), fr: FT(0.3), w: 0.3, ar: HD.chest, al: HD.chest }),
-      kf(2, { yaw: 240, fr: FT(0.35), fl: FT(-0.05), w: -0.2, ar: HD.chest, al: HD.chest }),
-      kf(3, { yaw: 360, fl: FT(-0.25), fr: FT(0.35), w: 0, ar: AR.out, al: AR.out }),
-      kf(3.5, { ar: HD.clap, al: HD.clap, dn: 0.14, yaw: 360 }, "h")
+      /* ütemenként egy lépés (120°), félütemre a levegőben: a figura lépked körbe, nem csúszik a padlón */
+      ...[0, 1, 2].flatMap((b) => [
+        kf(b, { fr: FT(0.28, b % 2 ? 0 : 0.7, b % 2 ? 0 : 0.1), fl: FT(-0.28, b % 2 ? 0.7 : 0, b % 2 ? 0.1 : 0), w: b % 2 ? 0.6 : -0.6, yaw: b * 120, ar: b % 2 ? HD.chest : AR.out, al: b % 2 ? HD.chest : AR.out, dn: 0.08 }),
+        kf(b + 0.5, { fr: FT(0.28, 0.12, 0.04), fl: FT(-0.28, 0.12, 0.04), w: 0, yaw: b * 120 + 60, dn: 0.02 })
+      ]),
+      kf(3, { fr: FT(0.35), fl: FT(-0.25), yaw: 360, ar: AR.out, al: AR.out, w: 0 }),
+      kf(3.5, { fr: FT(0.3), fl: FT(-0.3), w: 0, ar: HD.clap, al: HD.clap, dn: 0.14, yaw: 360 }, "h")
     ]
   },
   // ---- profilból: oldalra fordulva haladnak (nem csak szemből) ----
@@ -5722,14 +5724,15 @@ const MOVES2 = [
     sides: 1,
     st: "kids:6,pop:2,disco:1.5",
     k: [
-      kf(0, { fr: FT(0.3), fl: FT(-0.3), yaw: 0, ar: AR.T, al: AR.T, dn: 0.06 }),
-      kf(1, { yaw: 120, fr: FT(0.3, 0.1), ar: AR.T, al: AR.T }),
-      kf(2, { yaw: 240, fr: FT(0.3), fl: FT(-0.3, 0.1), ar: AR.T, al: AR.T }),
-      kf(3, { yaw: 360, fl: FT(-0.3), ar: AR.V, al: AR.V, dn: 0.05 }),
-      kf(3.5, { yaw: 360, ar: HD.clap, al: HD.clap, dn: 0.14 }, "h")
+      ...[0, 1, 2].flatMap((b) => [
+        kf(b, { fr: FT(0.24, b % 2 ? 0 : 0.7, b % 2 ? 0 : 0.12), fl: FT(-0.24, b % 2 ? 0.7 : 0, b % 2 ? 0.12 : 0), w: b % 2 ? 0.7 : -0.7, yaw: b * 120, ar: AR.T, al: AR.T, dn: 0.1, kR: b % 2 ? 0 : 30, kL: b % 2 ? 30 : 0 }),
+        kf(b + 0.5, { fr: FT(0.24, 0.12, 0.05), fl: FT(-0.24, 0.12, 0.05), w: 0, yaw: b * 120 + 60, dn: 0.02 })
+      ]),
+      kf(3, { fr: FT(0.3), fl: FT(-0.3), yaw: 360, ar: AR.V, al: AR.V, dn: 0.1, w: 0 }),
+      kf(3.5, { fr: FT(0.3), fl: FT(-0.3), yaw: 360, ar: HD.clap, al: HD.clap, dn: 0.14, w: 0 }, "h")
     ]
   },
-  /* lassabb pörgés: 3 ütem egy kör, taps a 4. ütemen */
+  /* 3 ütem egy kör, ütemenként egy lépés (120°) – a láb felemelkedik és lép, nem csúszik; taps a 4. ütemen */
   {
     id: "kidknee",
     role: "p",
@@ -5783,6 +5786,45 @@ const MOVES2 = [
       o.push(kf(7.5, { fr: FT(0.25), fl: FT(-0.25), yaw: 360, ar: AR.V, al: AR.V, fw: 0, dn: 0.06 }));
       return o;
     })()
+  },
+  {
+    id: "kidflick",
+    nf: 1,
+    role: "g",
+    name: "Körbefutás sarokcsapással",
+    tip: "Fuss körbe egy kis kört, és minden lépésnél csapd fel a sarkad a fenekedhez!",
+    lv: "k",
+    e: 3,
+    sig: 3,
+    fam: "kidflick",
+    travel: 1,
+    st: "kids:6,pop:1",
+    k: (() => {
+      const o = [kf(0, { fr: FT(0.25), fl: FT(-0.25), yaw: 0, ar: HD.runF, al: HD.runB })], R = 0.42;
+      for (let q = 1; q <= 14; q++) {
+        const b = 0.5 * q, th = (b - 0.5) / 6.5 * 2 * Math.PI, cx2 = R * Math.sin(th), cz = R * (Math.cos(th) - 1), yw = 90 * Math.min(1, b / 1.25) + th * 180 / Math.PI, px = Math.cos(th), pz = -Math.sin(th), nx = pz, nz = -px, up = q % 2;
+        o.push(kf(b, { fr: FT(cx2 + nx * 0.14, up ? 0.3 : 0, cz + nz * 0.14), fl: FT(cx2 - nx * 0.14, up ? 0 : 0.3, cz - nz * 0.14), yaw: Math.min(yw, 405), kR: up ? 85 : 0, kL: up ? 0 : 85, ar: up ? HD.runF : HD.runB, al: up ? HD.runB : HD.runF, fw: 10, dn: 0.1 }));
+      }
+      o.push(kf(7.5, { fr: FT(0.25), fl: FT(-0.25), yaw: 360, kR: 0, kL: 0, ar: AR.V, al: AR.V, fw: 0, dn: 0.06 }));
+      return o;
+    })()
+  },
+  {
+    id: "kidsquat",
+    role: "g",
+    name: "Guggolás – felugrás",
+    tip: "Guggolj le, kezek előre – guggolj, guggolj, aztán ugorj fel nagyot!",
+    lv: "kj",
+    e: 3,
+    sig: 2,
+    fam: "kidsquat",
+    st: "kids:5,pop:1",
+    k: [
+      ...[0, 1, 2, 3, 4, 5].map((b) => kf(b, { fr: FT(0.4), fl: FT(-0.4), dn: b % 2 ? 0.08 : 0.8, fw: b % 2 ? 0 : 20, nod: b % 2 ? -4 : 8, ar: b % 2 ? AR.out : { h: [0.4, -0.5, 0.9], p: [1, 0, 0] }, al: b % 2 ? AR.out : { h: [0.4, -0.5, 0.9], p: [1, 0, 0] } }, "h")),
+      kf(6, { dn: 0.85, fw: 22, ar: { h: [0.4, -0.5, 0.9], p: [1, 0, 0] }, al: { h: [0.4, -0.5, 0.9], p: [1, 0, 0] } }),
+      kf(6.75, { fr: FT(0.4, 0.45), fl: FT(-0.4, 0.45), dn: -0.1, fw: -4, ar: AR.V, al: AR.V }),
+      kf(7.25, { fr: FT(0.4), fl: FT(-0.4), dn: 0.15, fw: 0, ar: AR.V, al: AR.V }, "h")
+    ]
   },
   /* ===================== Gyerekeknek – MESEJELENETEK (2026-12-04) =====================
      Kis történet a zenére: oldalra lépünk a kiskutyához és megsimogatjuk, aztán a másik oldalra a cicához; felvesszük az ölünkbe és ringatjuk;
@@ -7028,6 +7070,7 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
       code = "kids";
     }
   }
+  const SL2 = tag === "k" ? ["MXe0f4c600", "MX343eaf00", "MX852afa00", "MX343eaf00v3", "MX766a4702"].map((id) => PRO2.find((m) => m.id === id)).filter((m) => m && !adminBanned(m.id, "kids")) : [];
   const pro = tag === "p";
   if (pro) {
     const hard = teach.filter((m) => m.amp >= 0.95 && m.e >= 2);
@@ -7225,6 +7268,17 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
   const CL2 = DC ? DM("stepclap") || DM("clapstomp") : null, PRE = DC ? DM("kneeclap") || CL2 : null, SPIN = DC ? DM("spinclap") || DM("kidspin") : null, FIN = DC ? DM("finale") : null;
   const segs = [], bsegs = [];
   let t = t0, cur = "", fi = 0, bi = 3;
+  const vTot = plan.filter(([s]) => s === "verse" || s === "verse2").reduce((a, [, n]) => a + n, 0), nPr = tag === "k" ? clamp(Math.round(vTot / 2), 3, 8) : 0, PI = /* @__PURE__ */ new Set();
+  for (let i = 0; i < nPr; i++) PI.add(Math.min(vTot - 1, Math.round((i + 0.5) * vTot / nPr - 0.5)));
+  let vIdx = 0, kfN = 0, kfM = null, kfK = 0, slK = 0;
+  const LIVE = tag === "k" ? (() => {
+    const d = ["kidknee", "kidhop", "chicken", "kidsquat", "kidflick", "swim", "frog", "airplane"].map(DM).filter(Boolean), o = [];
+    for (let i = 0; i < Math.max(d.length, SL2.length); i++) {
+      if (d[i]) o.push(d[i]);
+      if (SL2[i]) o.push(SL2[i]);
+    }
+    return o;
+  })() : [];
   const push = (m, eights, free2, back) => {
     for (let e = 0; e < eights; e++) {
       if (t + 8 * bd > duration - 0.3) return;
@@ -7293,7 +7347,12 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
       continue;
     }
     if (DC && sec === "outro" && (CL2 || FIN)) {
-      if (n > 1 && CL2) push(CL2, n - 1, false, "same");
+      const fs = n >= 4 ? 2 : n >= 2 ? 1 : 0;
+      if (n - fs - 1 > 0 && CL2) push(CL2, n - fs - 1, false, "same");
+      for (let e = 0; e < fs; e++) {
+        const m = tag === "k" && SL2.length ? SL2[slK++ % SL2.length] : FR[fi++ % FR.length];
+        push(m, 1, true, "same");
+      }
       push(FIN || CL2, 1, false, "same");
       continue;
     }
@@ -7301,7 +7360,20 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
       if (PH.length) show(n, "free");
       else for (let e = 0; e < n; e++) push(FR[fi++ % FR.length], 1, true, "free");
     } else if ((sec === "verse" || sec === "verse2") && ST2.length >= 2) {
-      for (let e = 0; e < n; e++) push(ST2[stK++ % ST2.length], 1, false, "free");
+      for (let e = 0; e < n; e++) {
+        const gi = vIdx++, isP = PI.has(gi);
+        if (isP) {
+          kfN = 0;
+          push(ST2[stK++ % ST2.length], 1, false, "free");
+        } else {
+          if (kfN <= 0) {
+            kfM = LIVE[kfK++ % LIVE.length];
+            kfN = 2;
+          }
+          kfN--;
+          push(kfM, 1, false, "free");
+        }
+      }
     } else if (sec === "verse" || sec === "verse2") {
       const lst = sec === "verse" && own.length ? own.concat(V2).slice(0, 2) : sec === "verse" ? V2 : V22;
       fill(lst, n, true, "free");
@@ -7317,7 +7389,7 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
   }
   const entryExit = (() => {
     const info = { in: null, out: null };
-    if (tag === "k" || DC || segs.length < 5) return info;
+    if (tag === "k" || DC && (tag === "s" || tag === "j") || segs.length < 5) return info;
     const R2 = rng(hashStr(vid + "|io" + (pv0 ? "|p" + pv0 : "")));
     const pick = (L2) => {
       const c = L2.filter((m) => !adminBanned(m.id, code) && r2StyleW(m, code) >= 0.3);
@@ -7334,7 +7406,7 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
       }
       return c[0];
     };
-    const a = pick(ENTRY), z = pick(EXIT);
+    const a = DC ? null : pick(ENTRY), z = pick(EXIT);
     if (a) {
       segs[0].m = a;
       segs[0].nm = a.name;
