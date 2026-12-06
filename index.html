@@ -6132,6 +6132,7 @@ function initPhone(){
   const psend=o=>{try{if(o&&o.t==='cmd')ZS.ev('t_'+o.c);else if(o&&o.t==='q')ZS.ev('t_lista_'+(o.op||''));else if(o&&/^(photo|myav|look|who|cfg)$/.test(o.t))ZS.ev('t_'+o.t)}catch(e){}if(pconn&&pconn.open){pconn.send(o);return}if(o&&/^(cmd|q|photo|cfg|who|look|myav|analysis)$/.test(o.t)&&Date.now()-(psend.w||0)>3000){psend.w=Date.now();try{toastP('Nincs kapcsolat a TV-vel – csatlakozz a TV kódjával (vagy olvasd be a QR-kódot).')}catch(e){}}};
   const hello=()=>{psend({t:'hello',caps:{cam:!!(stream&&lm),mic:!!micStream,ps:1},nm:(typeof acctIn==='function'&&acctIn()&&ACCT.prof&&ACCT.prof.nick)||'',pf:(prof&&prof.ok)?1:0});if(store.get('zk_me',''))setTimeout(()=>whoSend(lastWho),400)};
   window.zkHello=()=>hello();
+  window.zkCanReload=()=>!PS&&!['song','practice','demo','learn'].includes(tvS);
 
   function onPOpen(){setTimeout(()=>{try{renderWiz()}catch(e){}},50);pstat('TV: '+room,true);$('#c-code').hidden=true;store.set('zk_last_room',room);hello();loadPopular();
     if(pendingShare){const s=pendingShare;pendingShare=null;addSong(s.id,s.title,'add')}}
@@ -7807,6 +7808,11 @@ if(qs.has('stats'))initStats().catch(e=>{console.error('STATS',e);const d=docume
 else if(qs.has('editor'))initEditor().catch(e=>{console.error('EDITOR',e);const d=document.createElement('div');d.className='card';d.style.cssText='color:#ff5a5a;margin:16px';d.textContent='Szerkesztő hiba: '+(e&&e.message||e);(document.querySelector('#editor')||document.body).appendChild(d)});
 else if(qs.has('admin'))initAdmin().catch(e=>{console.error('ADMIN',e);const d=document.createElement('div');d.className='card';d.style.cssText='color:#ff5a5a;margin:16px';d.textContent='Admin hiba: '+(e&&e.message||e);(document.querySelector('#admin')||document.body).appendChild(d)});else if(ROLE==='phone')initPhone();else if(window.__zkFrameHost){}else initTV();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+/* 2026-12-06: új verzió esetén az oldal magától újratölt, de csak szünetben (lobby / eredmény / telefon üresjáratban), hogy ne fussunk régi kóddal */
+if(location.protocol==='https:')(function(){let base=null;const idle=()=>{try{if(document.activeElement&&/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName))return false;return window.zkCanReload?!!window.zkCanReload():!!document.querySelector('#p-lobby.on,#p-results.on,#p-splash.on')}catch(e){return false}};
+  const sig=async()=>{const r=await fetch(location.pathname,{method:'HEAD',cache:'no-store'});return (r.headers.get('etag')||'')+'|'+(r.headers.get('last-modified')||'')};
+  const tick=async()=>{try{const v=await sig();if(base===null)base=v;else if(v!==base&&v!=='|'&&idle())location.reload()}catch(e){}};
+  tick();setInterval(tick,90000)})();
 </script>
 </body>
 </html>
