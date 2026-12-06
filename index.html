@@ -6120,7 +6120,7 @@ function initPhone(){
   /* ---- „Most” kártya: a TV állapota és mindig a hozzá illő gombok ---- */
   let tvInfo={},queueN=0;
   const cmd=(c,v)=>psend({t:'cmd',c,v});
-  let rateHide=null;
+  let rateHide=null,rateShown=null,rateTmo=0;
   function renderNow(){const i=tvInfo,st=tvS,on=!!(pconn&&pconn.open);
     {const nc=$('#nowcard'),tab=$('#tab-songs'),top=on&&st&&st!=='lobby'&&st!=='splash';   /* 2026-12-06: dal közben, értékeléskor és az eredménynél a „Most szól” kártya a lap TETEJÉN van (nem kell legörgetni); szabadon a keresés elöl */
       if(nc&&tab&&tab.parentNode===nc.parentNode){if(top&&nc.nextElementSibling!==tab)tab.parentNode.insertBefore(nc,tab);else if(!top&&tab.nextElementSibling!==nc)tab.after(nc)}}
@@ -6131,7 +6131,9 @@ function initPhone(){
     if(st==='results'&&i.res)for(const r of i.res)chip((r.i+1)+'. játékos: '+r.score+' pont · '+r.pct+'%',1);
     const pr=$('#now-prog');pr.hidden=!(st==='analyzing'&&i.an);if(!pr.hidden){$('#now-bar').style.width=(i.an.pct||0)+'%';$('#now-step').textContent=i.an.step||''}
     {let mh=$('#now-muted');if(!mh){mh=document.createElement('div');mh.id='now-muted';mh.className='phint';mh.style.cssText='color:#fff;background:rgba(236,72,153,.25);border:1px solid #EC4899;border-radius:10px;padding:8px;margin:6px 0';$('#now-act').before(mh)}mh.hidden=!(on&&(i.muted||i.gate));if(on&&i.gate){mh.textContent='Nyomj egyszer OK-t vagy kattints a TV-n – a böngésző csak utána enged hangot (oldalbetöltésenként egyszer). Végleg: Edge → Engedélyek → Média automatikus lejátszása: Engedélyezés.'}else mh.textContent='A TV-n nincs hang (a böngésző tiltja) – egy kattintás vagy OK a TV-n bekapcsolja. Végleg: indítsd a TV-t a „Cut The Rug TV” parancsikonnal.'}
-    {const B=$('#now-rate'),q=on&&i.rate&&i.rate.id!==rateHide?i.rate:null;B.hidden=!q;B.innerHTML='';   // értékelés a telefonon (ugyanaz, mint a TV-n – amelyiken előbb válaszolnak)
+    {const B=$('#now-rate');let q=on&&i.rate&&i.rate.id!==rateHide?i.rate:null;if(q&&(q.stars||0)>=4){rateHide=q.id;q=null}   /* 4–5 csillag = kész, nem marad ott */
+      if(q&&rateShown!==q.id){rateShown=q.id;clearTimeout(rateTmo);const rid=q.id;rateTmo=setTimeout(()=>{rateHide=rid;try{renderNow()}catch(e){}},50000)}   /* biztonsági: 50 mp után mindenképp eltűnik */
+      B.hidden=!q;B.innerHTML='';   // értékelés a telefonon (ugyanaz, mint a TV-n – amelyiken előbb válaszolnak)
       if(q){const st=q.stars||0,send=o=>psend(Object.assign({t:'rate',id:q.id},o)),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
         B.appendChild(el('div','rq',q.early?'Milyen volt az előző dal'+(q.title?' („'+q.title.slice(0,40)+'”)':'')+'?':'Milyen volt a koreográfia?'));
         const sr=el('div','stars2');for(let k=1;k<=5;k++){const b=el('button',k<=st?'on':'','★');b.onclick=()=>{if(k>=4)rateHide=q.id;else q.stars=k;renderNow();send({stars:k})};sr.appendChild(b)}   /* azonnali visszajelzés: nem várja meg a TV-től a visszaigazolást */B.appendChild(sr);
