@@ -7785,18 +7785,39 @@ function scoreBeat(ch, j, samples) {
   return best;
 }
 const KS8 = Object.keys(W8);
+function binF(samples, t0, t1, dt) {
+  const B = [];
+  for (const s of samples) {
+    if (!s || s.t < t0 || s.t > t1 || !s.f) continue;
+    const i = Math.floor((s.t - t0) / dt);
+    const b = B[i] || (B[i] = { t: t0 + (i + 0.5) * dt, r: {}, v: {}, n: {} });
+    for (const k of KS8) {
+      const x = s.f[k];
+      if (!Number.isFinite(x)) continue;
+      if (b.r[k] == null) b.r[k] = x;
+      b.v[k] = (b.v[k] || 0) + angDiff(x, b.r[k]);
+      b.n[k] = (b.n[k] || 0) + 1;
+    }
+  }
+  return B.filter(Boolean).map((b) => {
+    const f = {};
+    for (const k in b.n) f[k] = b.r[k] + b.v[k] / b.n[k];
+    return { t: b.t, f };
+  });
+}
 function rangeOf(seq) {
   const r = {};
   for (const k of KS8) {
     const v = seq.map((f) => f && f[k]).filter((x) => Number.isFinite(x));
     if (v.length < 5) continue;
-    const sm = v.map((x, i) => (v[Math.max(0, i - 1)] + x + v[Math.min(v.length - 1, i + 1)]) / 3);
-    r[k] = Math.max(...sm) - Math.min(...sm);
+    const ref = v[0], u = v.map((x) => angDiff(x, ref)).sort((a, b) => a - b);
+    const q = (p) => u[Math.min(u.length - 1, Math.max(0, Math.round(p * (u.length - 1))))];
+    r[k] = q(0.9) - q(0.1);
   }
   return r;
 }
 function stillGuard(ch, t, samples) {
-  const T0 = t - 2, P2 = samples.filter((q) => q.t >= T0 && q.t <= t + 0.3).map((q) => q.f);
+  const T0 = t - 2, P2 = binF(samples, T0, t + 0.3, 0.1).map((b) => b.f);
   if (P2.length < 8) return false;
   const C = [];
   for (let x = T0; x <= t; x += 0.1) C.push(poseAt(ch, x));
@@ -7804,35 +7825,33 @@ function stillGuard(ch, t, samples) {
   let sp = 0, sc = 0;
   for (const k of KS8) {
     if (rp[k] == null || rc[k] == null) continue;
-    sp += rp[k];
+    sp += Math.max(0, rp[k] - 6);
     sc += rc[k];
   }
-  return sc > 120 && sp < Math.max(180, 0.42 * sc);
+  return sc > 45 && sp < 0.4 * sc;
 }
+const FREE_DB = 10, FREE_T = [420, 250, 140];
 function scoreFree(ch, j, samples) {
-  const t1 = j.t + 0.45, t0 = t1 - ch.bd * 1.15;
-  let prev = null, mot = 0, pk = 0, pkT = 0;
-  for (const s of samples) {
-    if (s.t < t0 || s.t > t1) continue;
-    if (prev) {
-      let d = 0;
-      for (const k in W8) {
-        if (!Number.isFinite(s.f[k]) || !Number.isFinite(prev.f[k])) continue;
-        d += Math.abs(angDiff(s.f[k], prev.f[k])) * W8[k];
-      }
-      mot += d;
-      const v = d / Math.max(0.02, s.t - prev.t);
-      if (v > pk) {
-        pk = v;
-        pkT = s.t;
-      }
+  const t1 = j.t + 0.45, t0 = t1 - ch.bd * 1.15, B = binF(samples, t0 - 0.1, t1, 0.1);
+  if (B.length < 3) return null;
+  let mot = 0, pk = 0, pkT = 0;
+  for (let i = 1; i < B.length; i++) {
+    const a = B[i - 1].f, b = B[i].f, gap = Math.max(1, Math.round((B[i].t - B[i - 1].t) / 0.1));
+    let d = 0;
+    for (const k in W8) {
+      if (!Number.isFinite(a[k]) || !Number.isFinite(b[k])) continue;
+      d += Math.max(0, Math.abs(angDiff(b[k], a[k])) / gap - FREE_DB) * W8[k] * gap;
     }
-    prev = s;
+    mot += d;
+    if (d > pk) {
+      pk = d;
+      pkT = (B[i].t + B[i - 1].t) / 2;
+    }
   }
-  if (!prev) return null;
-  const per = mot * (ch.bd * 1.15) / Math.max(0.2, t1 - t0) / 1.15, ph = ((pkT - 0.25 - ch.t0) / ch.bd % 1 + 1) % 1, onb = Math.min(ph, 1 - ph) < 0.22 || Math.abs(ph - 0.5) < 0.12;
+  const per = mot / 1.15, ph = ((pkT - 0.25 - ch.t0) / ch.bd % 1 + 1) % 1, onb = pk > 0 && (Math.min(ph, 1 - ph) < 0.22 || Math.abs(ph - 0.5) < 0.12);
   return { per: per * (onb ? 1.15 : 1) };
 }
+const freeRate = (per, tol) => per >= FREE_T[0] / tol ? 0 : per >= FREE_T[1] / tol ? 1 : per >= FREE_T[2] / tol ? 2 : 3;
 function psLite(ch, sent) {
   const K = {}, kid = ch._kid || (ch._kid = /* @__PURE__ */ new Map());
   const S = ch.segs.map((s) => {
@@ -12724,7 +12743,7 @@ Ez nem vonható vissza.`)) return;
       if (j.free) {
         const f = scoreFree(ch, j, pl.samples);
         if (!f) continue;
-        r = f.per >= 105 / tol ? 0 : f.per >= 62 / tol ? 1 : f.per >= 28 / tol ? 2 : 3;
+        r = freeRate(f.per, tol);
       } else {
         const b = scoreBeat(ch, j, pl.samples);
         if (!b) continue;
@@ -12879,7 +12898,7 @@ Ez nem vonható vissza.`)) return;
         }
         const a = pl.pres.splice(k, 1)[0];
         if (a[3] == null) return false;
-        const rr2 = a[2] === 1 ? a[3] >= 105 / tol ? 0 : a[3] >= 62 / tol ? 1 : a[3] >= 28 / tol ? 2 : 3 : a[3] < 16 * tol ? 0 : a[3] < 26 * tol ? 1 : a[3] < 40 * tol ? 2 : 3;
+        const rr2 = a[2] === 1 ? freeRate(a[3], tol) : a[3] < 16 * tol ? 0 : a[3] < 26 * tol ? 1 : a[3] < 40 * tol ? 2 : 3;
         judgeApply(pl, q.j, q.ch, rr2, a[2] === 1 ? null : a[4], now);
         return false;
       });
