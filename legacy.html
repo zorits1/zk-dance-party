@@ -82,7 +82,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://api.fontshare.com">
 <link href="https://api.fontshare.com/v2/css?f[]=clash-display@600,700&display=swap" rel="stylesheet">
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@700;800&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@700;800&family=Sedgwick+Ave+Display&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
 <script>(function(){'use strict';
 function def(o,k,v){if(o&&!o[k])try{Object.defineProperty(o,k,{value:v,writable:true,configurable:true})}catch(e){}}
 def(Array.prototype,'flat',function(d){d=d===undefined?1:Math.floor(d);var r=[];(function f(a,dd){for(var i=0;i<a.length;i++){var x=a[i];if(Array.isArray(x)&&dd>0)f(x,dd-1);else r.push(x)}})(this,d);return r});
@@ -8574,7 +8574,11 @@ function initTV() {
   const newPl = (i) => ({ i, score: 0, raw: 0, max: 0, n: 0, combo: 0, best: 0, cnt: [0, 0, 0, 0], samples: [], kp: null, a: 4 / 3, lastSeen: -1e9, pop: null, bar: -1, bh: 0, bn: 0, tally: 0, x2: -1, fives: 0, lags: [], rhN: 0, rhOk: 0, rh: null });
   let players = [newPl(0), newPl(1)];
   const PCOL = ["#22e4ff", "#ff3ea5"];
-  const FD = '"Clash Display",Outfit,Impact,sans-serif';
+  const FD = '"Clash Display",Outfit,Impact,sans-serif', FG = '"Sedgwick Ave Display","Clash Display",Outfit,Impact,sans-serif';
+  try {
+    document.fonts && document.fonts.load('40px "Sedgwick Ave Display"');
+  } catch (e) {
+  }
   const RATE = [{ t: "PERFECT", c: "#22e4ff" }, { t: "SZUPER", c: "#3dff9a" }, { t: "ÜGYES VAGY", c: "#ffd23f" }, { t: "MAJDNEM", c: "#ff9a3d" }];
   const eq = $("#eq");
   for (let i = 0; i < 14; i++) {
@@ -13901,6 +13905,13 @@ Ez nem vonható vissza.`)) return;
   function layoutSplit() {
     const port = W2 < H * 0.8;
     let vw = Math.max(356, W2 * 0.25, Math.min(480, W2 * 0.34)), vh = vw * 9 / 16, vx = W2 * 0.02, vy = Math.max(H * 0.125, Math.min(H * 0.16, H * 0.5 - vh)), sx = vx + vw + W2 * 0.012, sw = Math.max(W2 * 0.2, W2 * 0.775 - sx), sy = 0, sh = H;
+    if (!port && duoMode) {
+      vw = Math.max(356, vw * 0.85);
+      vh = vw * 9 / 16;
+      vy = Math.max(H * 0.125, Math.min(H * 0.16, H * 0.5 - vh));
+      sx = vx + vw + W2 * 0.012;
+      sw = Math.max(W2 * 0.2, W2 * 0.775 - sx);
+    }
     if (port) {
       vw = Math.max(Math.min(W2 * 0.96, 520), Math.min(356, W2));
       vh = vw * 9 / 16;
@@ -16613,7 +16624,7 @@ Ez nem vonható vissza.`)) return;
     side = side || "R";
     th = th || PTH[0];
     const st = CST[side];
-    const dd = duoMode || duo, now = performance.now(), w = dd ? W2 * 0.145 : W2 < H ? W2 * 0.34 : W2 * 0.235, x = side === "R" ? W2 * 0.985 - w : W2 * 0.015, y0 = SPL.port ? SPL.sy + H * 0.07 : dd ? H * 0.25 : H * 0.16, hc = Math.min(dd ? H * 0.19 : H * 0.34, w * 0.9), hn = Math.min(dd ? H * 0.12 : H * 0.2, w * 0.62), gap = H * 0.03;
+    const dd = duoMode || duo, now = performance.now(), DG2 = duoGeo(), w = dd ? DG2.cw : W2 < H ? W2 * 0.34 : W2 * 0.235, x = side === "R" ? W2 * 0.985 - w : W2 * 0.015, y0 = SPL.port ? SPL.sy + H * 0.07 : dd ? DG2.cy : H * 0.16, hc = dd ? DG2.hc : Math.min(H * 0.34, w * 0.9), hn = dd ? DG2.hn : Math.min(H * 0.2, w * 0.62), gap = H * 0.03;
     try {
       silTick(ch, G, gi);
     } catch (e) {
@@ -16663,7 +16674,83 @@ Ez nem vonható vissza.`)) return;
     }
     cx.restore();
   }
+  function duoGeo() {
+    const cw = W2 * 0.115, cy = H * 0.25, hc = Math.min(H * 0.15, cw * 0.9), hn = Math.min(H * 0.095, cw * 0.62), cb = cy + hc + H * 0.03 + hn, bw = Math.max(SPL.vw, W2 * 0.19), by = Math.max(SPL.vy + SPL.vh, cb) + H * 0.085, bh = Math.max(H * 0.12, Math.min(H * 0.24, H * 0.9 - by));
+    return { cw, cy, hc, hn, bw, by, bh };
+  }
+  function drawDuoHUD(pl, side, now) {
+    const G = duoGeo(), R = side === "R", w = G.bw, x = R ? W2 * 0.985 - w : SPL.vx, by = G.by, bh = G.bh, col = PCOL[pl.i], act = now - pl.lastSeen < 3e3, mx = x + w / 2, my = by + bh / 2, sc = 1 + (act ? 0.012 * BEATP : 0);
+    cx.save();
+    const nm = plName(pl.i) || pl.i + 1 + ". játékos";
+    cx.textBaseline = "alphabetic";
+    cx.textAlign = R ? "right" : "left";
+    cx.font = `400 ${H * 0.058}px ${FG}`;
+    cx.lineJoin = "round";
+    cx.lineWidth = H * 0.012;
+    cx.strokeStyle = "#050505";
+    const nx = R ? x + w - H * 4e-3 : x + H * 4e-3, ny = by - H * 0.014;
+    cx.strokeText(nm, nx, ny, w);
+    cx.shadowColor = col;
+    cx.shadowBlur = H * 0.02;
+    cx.fillStyle = col;
+    cx.fillText(nm, nx, ny, w);
+    cx.shadowBlur = 0;
+    cx.translate(mx, my);
+    cx.scale(sc, sc);
+    cx.translate(-mx, -my);
+    rr(x, by, w, bh, 12);
+    cx.fillStyle = "rgba(5,5,12,.8)";
+    cx.fill();
+    neonRect(x, by, w, bh, 12, act ? col : "rgba(255,255,255,.25)", 2, act ? 0.1 + 0.14 * BEATP : 0);
+    const sw = w * 0.42, sxx = R ? x + w - sw : x, sTxt = pl.score.toLocaleString(window.ZK_LANG === "en" ? "en-GB" : "hu-HU");
+    cx.textAlign = "center";
+    cx.textBaseline = "middle";
+    let fs = Math.min(bh * 0.34, H * 0.075);
+    cx.font = `italic 800 ${fs}px ${FD}`;
+    const tw = cx.measureText(sTxt).width;
+    if (tw > sw * 0.86) {
+      fs *= sw * 0.86 / tw;
+      cx.font = `italic 800 ${fs}px ${FD}`;
+    }
+    const gy = cx.createLinearGradient(0, my - fs * 0.5, 0, my + fs * 0.5);
+    gy.addColorStop(0, "#fff3b0");
+    gy.addColorStop(0.45, "#ffd23f");
+    gy.addColorStop(1, "#ff8a1f");
+    cx.lineWidth = fs * 0.12;
+    cx.strokeStyle = "#1a0a00";
+    cx.strokeText(sTxt, sxx + sw / 2, my, sw * 0.9);
+    cx.shadowColor = "rgba(255,170,40,.65)";
+    cx.shadowBlur = H * 0.018;
+    cx.fillStyle = gy;
+    cx.fillText(sTxt, sxx + sw / 2, my, sw * 0.9);
+    cx.shadowBlur = 0;
+    cx.font = `700 ${H * 0.016}px Inter,sans-serif`;
+    cx.fillStyle = "rgba(255,210,63,.75)";
+    cx.fillText("PONT", sxx + sw / 2, my + fs * 0.62, sw * 0.9);
+    const px = R ? x + H * 0.01 : x + sw, pw = w - sw - H * 0.01, py = by + bh * 0.05, ph = bh * 0.9;
+    cx.save();
+    rr(x + 2, by + 2, w - 4, bh - 4, 10);
+    cx.clip();
+    if (act && pl.kp) drawPuppetKP(null, pl.kp, pl.a, px + pw * 0.08, py, pw * 0.84, ph, col, true);
+    else {
+      cx.fillStyle = "rgba(255,255,255,.45)";
+      cx.font = `600 ${bh * 0.1}px Inter,sans-serif`;
+      cx.fillText("nem látlak", px + pw / 2, my, pw * 0.9);
+    }
+    cx.restore();
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (pl.combo > 1) {
+      cx.textAlign = R ? "right" : "left";
+      cx.textBaseline = "top";
+      cx.fillStyle = "#ffd23f";
+      cx.font = `italic 700 ${H * 0.026}px ${FD}`;
+      cx.fillText("×" + pl.combo + " KOMBÓ", R ? x + w : x, by + bh + H * 8e-3);
+    }
+    if (pl.rh && now - pl.rh.t < 2600 && act) drawRhythmTag(pl, now, mx, Math.min(by + bh + H * 0.05, H * 0.965), w, H * 0.034);
+    cx.restore();
+  }
   function drawPlayerHUD(pl, side, now) {
+    if (duoMode && !SPL.port) return drawDuoHUD(pl, side, now);
     const two = duoMode, w = two ? SPL.vw * 0.48 : Math.min(SPL.vw * 0.5, W2 * 0.16), x = side === "R" ? SPL.vx + SPL.vw - w : SPL.vx, col = PCOL[pl.i], act = now - pl.lastSeen < 3e3, by = SPL.vy + SPL.vh + H * 0.135, bh = Math.max(H * 0.1, Math.min(H * 0.2, H * 0.97 - by)), mx = x + w / 2, my = by + bh / 2, sc = 1 + (act ? 0.012 * BEATP : 0);
     cx.save();
     cx.textBaseline = "top";
@@ -16775,7 +16862,7 @@ Ez nem vonható vissza.`)) return;
     cx.restore();
   }
   const CD_OLD = false, FREE_OLD = false;
-  let bigPop = null, duoMode = false, duoSince = 0, confetti2D = null;
+  let layDuo = false, bigPop = null, duoMode = false, duoSince = 0, confetti2D = null;
   function drawX2(now) {
     const c = confetti2D;
     if (!c) return;
@@ -19251,7 +19338,7 @@ Ez nem vonható vissza.`)) return;
         this.chh = chh;
       }
       {
-        const n = this.narrow, solo = !this.duo && this.dancers.length === 1, cx0 = n || this.duo ? 0 : solo ? 0.2 : 0.3, dz = this.duo ? 0.7 : solo ? -0.3 : 0, F = this.stage ? this.duo ? [[0, 1.1, 5.2, 0, 0.98, -0.3, 47]] : solo ? [[0, 1.02, 4.3, 0, 0.94, -0.2, 32]] : [[0, 1.15, 5.5, 0, 0.98, -0.3, 38]] : n ? [[0, 1.2, 6.4, 0, 0.92, -0.3, 42]] : [[cx0, 1.2, 5.6 + dz, cx0, 0.92, -0.3, 30], [cx0 * 0.7, 1.3, 4.5 + dz * 1.4, cx0 * 0.7, 1.02, 0, 30], [cx0 - 1, 1.35, 5.3 + dz, cx0 + 0.15, 0.95, -0.3, 30], [cx0 + 1.1, 1.35, 5.3 + dz, cx0 - 0.05, 0.95, -0.3, 30], [cx0, 0.75, 5 + dz, cx0, 1.05, -0.3, 32]];
+        const n = this.narrow, solo = !this.duo && this.dancers.length === 1, cx0 = n || this.duo ? 0 : solo ? 0.2 : 0.3, dz = this.duo ? 0.7 : solo ? -0.3 : 0, F = this.stage ? this.duo ? [[0, 1.05, 5, 0, 0.95, -0.3, 36]] : solo ? [[0, 1.02, 4.3, 0, 0.94, -0.2, 32]] : [[0, 1.15, 5.5, 0, 0.98, -0.3, 38]] : n ? [[0, 1.2, 6.4, 0, 0.92, -0.3, 42]] : [[cx0, 1.2, 5.6 + dz, cx0, 0.92, -0.3, 30], [cx0 * 0.7, 1.3, 4.5 + dz * 1.4, cx0 * 0.7, 1.02, 0, 30], [cx0 - 1, 1.35, 5.3 + dz, cx0 + 0.15, 0.95, -0.3, 30], [cx0 + 1.1, 1.35, 5.3 + dz, cx0 - 0.05, 0.95, -0.3, 30], [cx0, 0.75, 5 + dz, cx0, 1.05, -0.3, 32]];
         const t = now / 1e3;
         const tgt = F[0];
         if (!this.camS) this.camS = tgt.slice();
@@ -20450,6 +20537,13 @@ Ez nem vonható vissza.`)) return;
         }
       } else duoSince = 0;
       const tcc = r.cd ? ch.t0 - 2 * ch.bd : tc;
+      if (duoMode !== layDuo) {
+        layDuo = duoMode;
+        try {
+          layoutSplit();
+        } catch (e) {
+        }
+      }
       if (duoMode) {
         drawPlayerHUD(players[0], "L", now);
         drawPlayerHUD(players[1], "R", now);
