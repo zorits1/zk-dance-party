@@ -558,3 +558,10 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 
 ### 2026-12-06 – Mobil promóvideó
 - `promo-m-<md5>.mp4`: 640x360, ~1,5 MB (az asztali 1280x720, ~5 MB). A `#promo` videó `data-src` / `data-msrc` alapján választ (max-width:760px vagy max-height:500px → kicsi). Adattakarékos módban (Save-Data / 2G) nem tölt videót, csak az állókép látszik; a hanggomb ekkor tölti be.
+
+### 2026-12-06 – Angol nyelv
+- Nyelv: magyar böngészőnél magyar, minden másnál angol. Felülírás: `?lang=en` / `?lang=hu`, a TV bal alsó sarkában és a telefon Beállítások → Segítség alatt az „English / Magyar” váltó (localStorage `zk_lang`, a legal.html ugyanezt használja).
+- Működés: a forráskód magyar marad. Angolnál az `i18n-en.js` szótárral egy fordítóréteg cseréli a megjelenő szövegeket: DOM-szövegek, title/placeholder/aria-label, vászonra rajzolt feliratok (fillText), alert/confirm/prompt. `{x}` = változó rész (szám, név); a „ · ”-tal összefűzött és a csupa nagybetűs szövegeket részenként fordítja. Dátum- és országnevek a nyelvhez igazodnak.
+- Új szöveg fordítása: `data/i18n/en.json`-ba (magyar → angol), majd `node tools/i18n_build.mjs`. Hiányzók keresése: `node tools/i18n_extract.mjs index.html /tmp/s.json` (acorn, acorn-walk, parse5).
+- Az admin / Tanuló stúdió szövegei egy része magyar maradt (csak az üzemeltető látja).
+- Javítva: a legacy.html építése 12-05 óta hibára futott (a fő szkriptnek kell az utolsónak lennie a </body> előtt) – a nyitóoldal-igazító szkript a fő szkript elé került.
