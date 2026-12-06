@@ -1,0 +1,57 @@
+name: Élő Firebase-szabály ellenőrzése (stats)
+
+# Az ÉLŐ adatbázison próbálja ki, hogy a legfrissebb firebase-rules.json „stats” ága közzé van-e téve:
+# névtelen írás a legújabb mezőkkel (csak az új szabállyal megy át), tiltott mező elutasítása, admin olvasás, admin törlés.
+# A próbarekord a 2000-01-01 napra kerül (a statisztikában nem látszik), és a végén törlődik. Semmit nem módosít a szabályokon.
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/rules-live-check.yml']
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Próba az élő adatbázison
+        env:
+          FB_ADMIN_EMAIL: ${{ secrets.FB_ADMIN_EMAIL }}
+          FB_ADMIN_PASSWORD: ${{ secrets.FB_ADMIN_PASSWORD }}
+        run: |
+          cat > /tmp/check.mjs <<'EOF'
+          import fs from 'fs';
+          const src = fs.readFileSync('index.html', 'utf8');
+          const KEY = (src.match(/FIREBASE_API_KEY='([^']+)'/) || [])[1], DB = (src.match(/FIREBASE_URL='([^']+)'/) || [])[1];
+          if (!KEY || !DB) { console.log('Nem találom a Firebase-beállítást az index.html-ben'); process.exit(1); }
+          const day = '2000-01-01', sid = 'probarekord2', url = `${DB}/stats/s/${day}/${sid}.json`;
+          const rec = { k: 'p'.repeat(16), st: Date.now(), r: 'ph', c: 'HU', cs: 'ip', l: 'hu-HU', lg: 'hu', d: 'mobil', h: 10, wd: 0, du: 5,
+            f: { ui_psheet__p_backd__1_hosszu_gombnev: 1, t_beallitasok: 1 }, sg: 0, sf: 0, sc: 0, pl: 0, src: 'kozvetlen', t: 1,
+            ok: 1, v: 'proba1234567', n: 2, fs: '2026-12-01', dl: 5 };
+          let ok = true; const res = (n, good, extra) => { console.log((good ? 'RENDBEN  ' : 'HIBA     ') + n + (extra ? ' – ' + extra : '')); if (!good) ok = false; };
+          // 1) névtelen írás a legújabb mezőkkel
+          let r = await fetch(url, { method: 'PUT', body: JSON.stringify(rec) });
+          res('Névtelen írás a legújabb mezőkkel (visszatérő látogató, IP-ország, hosszú gombnév)', r.ok, 'HTTP ' + r.status + (r.ok ? '' : ' → a Firebase-ben NEM a legfrissebb szabály él'));
+          // 2) tiltott mező
+          r = await fetch(`${DB}/stats/s/${day}/probarekord3.json`, { method: 'PUT', body: JSON.stringify({ ...rec, ip: '1.2.3.4' }) });
+          res('Tiltott mező (ip) elutasítva', !r.ok, 'HTTP ' + r.status);
+          // 3) névtelen olvasás tiltva
+          r = await fetch(`${DB}/stats/s/${day}.json`);
+          res('Névtelen olvasás tiltva', !r.ok, 'HTTP ' + r.status);
+          // 4) admin belépés, olvasás, törlés
+          if (!process.env.FB_ADMIN_EMAIL) { res('Admin-belépés', false, 'nincs FB_ADMIN_EMAIL titok'); process.exit(1); }
+          r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${KEY}`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: process.env.FB_ADMIN_EMAIL, password: process.env.FB_ADMIN_PASSWORD, returnSecureToken: true }) });
+          const j = await r.json(); res('Admin-belépés', !!j.idToken, j.idToken ? '' : (j.error && j.error.message));
+          if (j.idToken) {
+            r = await fetch(`${DB}/stats/s/${day}.json?auth=${j.idToken}`); const body = r.ok ? await r.json() : null;
+            res('Admin olvasás', r.ok && body && body[sid] && body[sid].v === rec.v, 'HTTP ' + r.status);
+            r = await fetch(`${DB}/stats/s/${day}.json?auth=${j.idToken}`, { method: 'DELETE' });
+            res('Admin törlés (a próbarekord eltávolítva)', r.ok, 'HTTP ' + r.status);
+          }
+          console.log(ok ? '\nÖSSZEGZÉS: a legfrissebb stats-szabály ÉL a Firebase-ben.' : '\nÖSSZEGZÉS: a legfrissebb szabály NINCS (teljesen) közzétéve – a firebase-rules.json-t be kell másolni a Firebase-konzolba (Rules → Publish).');
+          process.exit(ok ? 0 : 1);
+          EOF
+          node /tmp/check.mjs
