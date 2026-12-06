@@ -4374,7 +4374,8 @@ function initTV(){
     if(pl.combo>1){cx.fillStyle='#ffd23f';cx.font=`italic 700 ${h*.06}px ${FD}`;cx.fillText('×'+pl.combo+' KOMBÓ',x+w*.07,y+h*.29)}
     if(act&&pl.kp){drawPuppetKP(null,pl.kp,pl.a,x+w*.08,y+h*.37,w*.84,h*.59,col,true);if(camOut(pl.kp)){cx.fillStyle='rgba(255,255,255,.45)';cx.font=`600 ${h*.04}px Inter,sans-serif`;cx.textAlign='center';cx.textBaseline='bottom';cx.fillText('Nem látlak jól – menj távolabb',x+w/2,y+h*.97,w*.92);cx.textAlign='left'}}   // sziluett (nem színes – nem vonja el a figyelmet)
     else{cx.fillStyle='rgba(255,255,255,.4)';cx.font=`600 ${h*.05}px Inter,sans-serif`;cx.textAlign='center';cx.fillText('nem látlak a kamerán',x+w/2,y+h*.62,w*.9);cx.textAlign='left'}
-    if(pl.pop&&now-pl.pop.t<800){const k=(now-pl.pop.t)/800,R=RATE[pl.pop.r],ps=k<.15?1.7-k*4.67:1;   // kinetikus beugrás: nagyról élesen a helyére
+    if(pl.rh&&now-pl.rh.t<2600&&act&&!BOXPOP)drawRhythmTag(pl,now,x+w/2,y+h*.47,w,h*.085);   // 2026-12-06: a dobozban csak a ritmus-tipp (Késel / Sietsz / Ütemre) – a PERFECT stb. a nagy képernyőn van
+    if(BOXPOP&&pl.pop&&now-pl.pop.t<800){const k=(now-pl.pop.t)/800,R=RATE[pl.pop.r],ps=k<.15?1.7-k*4.67:1;   // kinetikus beugrás: nagyról élesen a helyére
       cx.save();cx.globalAlpha=k<.6?1:1-(k-.6)/.4;cx.translate(x+w/2,y+h*(.47-.06*k));cx.scale(ps,ps);cx.transform(1,0,-.12,1,0,0);cx.textAlign='center';cx.textBaseline='middle';
       cx.font=`italic 700 ${h*.12}px ${FD}`;cx.lineJoin='round';cx.lineWidth=h*.014;cx.strokeStyle='#050505';cx.strokeText(R.t,0,0,w*.92);cx.fillStyle=R.c;cx.fillText(R.t,0,0,w*.92);cx.restore()}
     cx.restore();
@@ -5047,12 +5048,19 @@ function initTV(){
     if(act&&pl.kp)drawPuppetKP(null,pl.kp,pl.a,x+w*.1,by+bh*.06,w*.8,bh*.9,col,true);   // csak sziluett, mint a Dance Centralban
     else{cx.fillStyle='rgba(255,255,255,.45)';cx.font=`600 ${bh*.11}px Inter,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText((pl.i+1)+'. játékos – nem látlak',mx,my,w*.92)}
     cx.setTransform(dpr,0,0,dpr,0,0);
-    if(pl.rh&&now-pl.rh.t<2600&&act){const k=(now-pl.rh.t)/2600;cx.save();cx.globalAlpha=k<.75?1:1-(k-.75)/.25;cx.textAlign='center';cx.textBaseline='middle';cx.font=`700 ${H*.03}px ${FD}`;cx.lineJoin='round';cx.lineWidth=H*.006;cx.strokeStyle='#050505';const ry=by-H*.012;cx.strokeText(pl.rh.txt,mx,ry,w);cx.fillStyle=pl.rh.k==='ok'?'#3dff9a':'#ffd23f';cx.fillText(pl.rh.txt,mx,ry,w);cx.restore()}
+    if(pl.rh&&now-pl.rh.t<2600&&act){if(BOXPOP){const k=(now-pl.rh.t)/2600;cx.save();cx.globalAlpha=k<.75?1:1-(k-.75)/.25;cx.textAlign='center';cx.textBaseline='middle';cx.font=`700 ${H*.03}px ${FD}`;cx.lineJoin='round';cx.lineWidth=H*.006;cx.strokeStyle='#050505';const ry=by-H*.012;cx.strokeText(pl.rh.txt,mx,ry,w);cx.fillStyle=pl.rh.k==='ok'?'#3dff9a':'#ffd23f';cx.fillText(pl.rh.txt,mx,ry,w);cx.restore()}
+      else drawRhythmTag(pl,now,mx,my-bh*.1,w,H*.042)}   // 2026-12-06: a ritmus-tipp a doboz közepén, nagyobban – a PERFECT stb. csak a nagy képernyőn
     if(pl.combo>1){cx.textAlign=side==='R'?'right':'left';cx.textBaseline='top';cx.fillStyle='#ffd23f';cx.font=`italic 700 ${H*.026}px ${FD}`;cx.fillText('×'+pl.combo+' KOMBÓ',sx,by+bh+H*.008)}
-    if(pl.pop&&now-pl.pop.t<800){const k=(now-pl.pop.t)/800,R=RATE[pl.pop.r],ps=k<.15?1.7-k*4.67:1;   // kinetikus beugrás a játékos doboza előtt
+    if(BOXPOP&&pl.pop&&now-pl.pop.t<800){const k=(now-pl.pop.t)/800,R=RATE[pl.pop.r],ps=k<.15?1.7-k*4.67:1;   // kinetikus beugrás a játékos doboza előtt (2026-12-06: kikapcsolva, BOXPOP)
       cx.save();cx.globalAlpha=k<.6?1:1-(k-.6)/.4;cx.translate(mx,my-bh*.1-H*.03*k);cx.scale(ps,ps);cx.transform(1,0,-.12,1,0,0);cx.textAlign='center';cx.textBaseline='middle';
       cx.font=`italic 700 ${H*.05}px ${FD}`;cx.lineJoin='round';cx.lineWidth=H*.009;cx.strokeStyle='#050505';cx.strokeText(R.t,0,0,w*1.1);cx.fillStyle=R.c;cx.fillText(R.t,0,0,w*1.1);cx.restore()}
     cx.restore()}
+  /* 2026-12-06: a játékos kamerás dobozában NEM írjuk ki az értékelést (PERFECT / JÓ …), mert a nagy képernyő közepén már ott van – csak a ritmus-tippet
+     (Késel / Sietsz / Ütemre). BOXPOP=true visszakapcsolja a régi dobozbeli feliratot. */
+  const BOXPOP=false;
+  function drawRhythmTag(pl,now,cx0,cy0,w,fs){const k=(now-pl.rh.t)/2600,ps=k<.08?1.5-k*6.25:1,ok=pl.rh.k==='ok';
+    cx.save();cx.globalAlpha=k<.75?1:1-(k-.75)/.25;cx.translate(cx0,cy0);cx.scale(ps,ps);cx.transform(1,0,-.12,1,0,0);cx.textAlign='center';cx.textBaseline='middle';
+    cx.font=`italic 700 ${fs}px ${FD}`;cx.lineJoin='round';cx.lineWidth=fs*.2;cx.strokeStyle='#050505';cx.strokeText(pl.rh.txt,0,0,w*.95);cx.fillStyle=ok?'#3dff9a':'#ffd23f';cx.fillText(pl.rh.txt,0,0,w*.95);cx.restore()}
   // nagy értékelő felirat a színpad előtt (PERFECT / SZUPER / JÓ / HOPPÁ)
   let bigPop=null,duoMode=false,duoSince=0,confetti2D=null;
   function drawX2(now){const c=confetti2D;if(!c)return;const k=(now-c.t)/c.dur;if(k>1.6){confetti2D=null;return}

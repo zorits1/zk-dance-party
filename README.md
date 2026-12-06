@@ -603,3 +603,6 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - Javítás (`binF`, `rangeOf`, `stillGuard`, `scoreFree`, `freeRate` a fájl elején): a mozgást 0,1 mp-es átlagokból mérjük (mintasűrűségtől független), a 0,1 mp alatti 10°-nál kisebb változás holtsáv (kamerazaj), a mozgás-kiterjedés a 10–90. percentilis közötti tartomány (egy kiugró kamerahiba nem mozgás), a mozdulatlanság-szűrő a játékos oldalán ízületenként 6° zajt levon, és már 45°-os edzői mozgásnál is figyel (lépés lógó karral).
 - Freestyle-határok: PERFECT ≥420, JÓ ≥250, OK ≥140 (a szint tűrésével osztva) – a TV és a telefon ugyanazt a `freeRate`-et használja.
 - Szimuláció (6 szint, 30 minta/mp): ülő és álló játékos minden szinten 0%; jó táncos 96–100%; csak karral (ülve) helyes 77–100%; rossz mozdulat 20–52%; félgőzzel 0–4%; hadonászás 1–13%. Regressziós tesztek: `tests/scoring.test.cjs` (mozdulatlan 3/6/9° zajjal 16 és 30 minta/mp-nél HOPPÁ; lendületes tánc PERFECT).
+
+### 2026-12-06 – Kamerás doboz: csak ritmus-tipp
+- A játékos kamerás dobozában már nem jelenik meg a PERFECT / JÓ / HOPPÁ (az a nagy képernyő közepén van), csak a ritmus-tipp: „Késel”, „Sietsz”, „Ütemre!” – nagyobb, dőlt betűvel a doboz közepén. A régi felirat a `BOXPOP=true` kapcsolóval visszahozható.
