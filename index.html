@@ -400,12 +400,14 @@ html:not(.touch) .tv.needtap #tapplay{display:none}
 .qgrid .song:focus,.qgrid .song:hover{border-color:var(--cyan);background:rgba(6,182,212,.16);transform:scale(1.03)}
 #p-lobby.paired .quick{display:none}
 /* 2026-12-06: párosított lobby = nagy logó + vezető üzenet (a QR, kamera-keret és a lista eltűnik) */
-.stage{display:none}
-#p-lobby.paired .stage{display:flex;flex-direction:column;align-items:center;justify-content:center;align-self:stretch;text-align:center;gap:1.2vh;flex:1;min-width:0}
+.lobstage{display:none}
+#p-lobby.paired .lobstage{display:flex;flex-direction:column;align-items:center;justify-content:center;align-self:stretch;text-align:center;gap:1.2vh;flex:1;min-width:0}
 #p-lobby.paired .tvtop .tvlogo{visibility:hidden}
+#p-lobby.paired .tvfoot .fact{display:none}
+#p-lobby.paired.hasq .biglogo{max-height:26vh}
 #p-lobby.paired .join,#p-lobby.paired .camframe,#p-lobby.paired #libvis,#p-lobby.paired .nowq .hint{display:none}
 #p-lobby.paired .nowq{display:none}#p-lobby.paired.hasq .nowq{display:flex;max-width:30vw}
-#p-lobby .biglogo{margin:0 0 1vh!important;width:min(38vw,600px);max-height:44vh;object-fit:contain;mix-blend-mode:screen}
+#p-lobby .biglogo{margin:0 0 1vh!important;width:min(38vw,600px);max-height:34vh;object-fit:contain;mix-blend-mode:screen}
 .guide{font-size:clamp(1.3rem,2.9vh,2.1rem);font-weight:900;font-style:italic;color:#fff;text-shadow:0 0 18px #ff3ea5,0 0 6px #22e4ff;max-width:60vw;line-height:1.25}
 .guide small{display:block;font-size:.55em;font-weight:500;font-style:normal;color:#cfd3ff;text-shadow:none;margin-top:.5em}
 .gsteps{counter-reset:g;list-style:none;display:flex;gap:.8em;flex-wrap:wrap;justify-content:center;margin:1vh 0 0;padding:0}
@@ -714,7 +716,7 @@ body.ytl-on{overflow:hidden}
     <div class="tvtop"><img class="logoimg tvlogo" src="logo-t.png" alt="Cut The Rug" width="560" height="402">
       <div class="pills"><button class="pill psnd" title="Hang ki / be" id="promo-snd" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg><span class="sr">Hang bekapcsolása</span></button><span class="pill"><span class="dot" id="dot-phone"></span><span id="t-phone">Nincs telefon</span></span><span class="pill"><span class="dot" id="dot-cam"></span><span id="t-cam">Kamera + mikrofon</span></span></div></div>
     <div class="lobbyhero">
-      <div class="stage" id="stage"><img class="logoimg biglogo" src="logo-t.png" alt="Cut The Rug" width="560" height="402"><div class="guide" id="guide"></div><ol class="gsteps" id="gsteps"></ol></div>
+      <div class="lobstage" id="lobstage"><img class="logoimg biglogo" src="logo-t.png" alt="Cut The Rug" width="560" height="402"><div class="guide" id="guide"></div><ol class="gsteps" id="gsteps"></ol></div>
       <div class="join" id="joinbox">
         <div id="qr"></div>
         <div class="joincol">
@@ -3090,6 +3092,23 @@ function classifyStyle(f){
 /* ============================================================
    TV
    ============================================================ */
+/* 2026-12-06: a táncosok származása a hely szerint (időzóna, ennek hiányában a böngésző nyelve) – nincs külső IP-lekérdezés.
+   Európában nincs arab / fekete / kínai figura, Kínában nincs arab és fekete, Amerikában nincs kínai stb. Ismeretlen helynél minden figura jöhet. */
+const ZK_ETH_RB={Male_Adult_15:'mena',Male_Child_02:'black',Female_Party_02:'black'};
+function zkEthTag(L){for(const a of L){const m=/(?:^|\/)(AIAN|Asian|Black|Hispanic|MENA|White)_/.exec(a.file||'');a.eth=m?m[1].toLowerCase():ZK_ETH_RB[(a.file||'').replace(/^rb\//,'').replace(/\.glb$/,'')]||(a.real?'white':'')}return L}
+function zkRegion(){let tz='';try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){}
+  const ST=(window.ZK_REGION_OVERRIDE||new URLSearchParams(location.search).get('region')||'').toLowerCase();if(ST)return ST;
+  if(/^Europe\//.test(tz))return'eu';
+  if(/^(Asia\/(Dubai|Riyadh|Tehran|Baghdad|Jerusalem|Tel_Aviv|Kuwait|Qatar|Beirut|Amman|Damascus|Muscat|Baku|Tbilisi|Yerevan)|Africa\/(Cairo|Tunis|Algiers|Casablanca|Tripoli))$/.test(tz))return'mena';
+  if(/^Asia\/(Kolkata|Calcutta|Karachi|Dhaka|Colombo|Kathmandu)$/.test(tz))return'sas';
+  if(/^Asia\//.test(tz))return'eas';
+  if(/^Africa\//.test(tz))return'afr';
+  if(/^(Australia|Pacific)\//.test(tz))return'oce';
+  if(/^America\/(Argentina|Sao_Paulo|Bogota|Lima|Santiago|Caracas|Mexico_City|Montevideo|La_Paz|Guayaquil|Asuncion|Havana|Panama|Costa_Rica|Guatemala|Bahia|Fortaleza|Manaus|Recife|Belem)/.test(tz))return'la';
+  if(/^America\//.test(tz)||/^US\//.test(tz))return'na';
+  for(const l of(navigator.languages||[navigator.language||''])){const m=String(l).match(/-([A-Za-z]{2})$/);if(m){const c=m[1].toUpperCase();if('CN,JP,KR,TW,HK,SG,TH,VN,ID,MY,PH'.split(',').includes(c))return'eas';if('IN,PK,BD,LK,NP'.split(',').includes(c))return'sas';if('AE,SA,EG,IL,IR,IQ,JO,KW,QA,MA,DZ,TN'.split(',').includes(c))return'mena';if('NG,KE,GH,ZA,ET,TZ,SN'.split(',').includes(c))return'afr';if('US,CA'.split(',').includes(c))return'na';if('MX,BR,AR,CO,CL,PE'.split(',').includes(c))return'la';if('AU,NZ'.split(',').includes(c))return'oce';return'eu'}}
+  return''}
+function zkEthAllow(){const T={eu:['white','hispanic'],eas:['asian'],sas:['mena','hispanic'],mena:['mena','white'],afr:['black'],na:['white','black','hispanic','aian'],la:['hispanic','white','aian','black'],oce:['white']},r=T[zkRegion()];return r?new Set(r):null}
 function initTV(){
   const tv=$('#tv');tv.hidden=false;
   let whoKey='',actx=null,peer=null,conn=null,room='',roomTries=0,caps={cam:false,mic:false};
@@ -5268,6 +5287,7 @@ function initTV(){
           const m=new T.Mesh(g,new T.MeshBasicMaterial({color:c,transparent:true,opacity:.07,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide}));m.position.set(x*1.3,5.8,-4.2);m.renderOrder=-1;sc.add(m);this.beams.push(m)}   // a táncosok MÖGÖTT, nem mossák el őket
         this.loader=new GLTFLoader();this.loader.register(p=>new VR.VRMLoaderPlugin(p));
         const r=await fetch('avatars/index.json');this.list=(await r.json()).avatars||[];if(!this.list.length)throw new Error('nincs karakter');
+        zkEthTag(this.list);   /* származás-címke: a hely (időzóna) szerint csak odaillő figurák jönnek */
         this.clock=performance.now();this.ok=true;this.watchGL()}
       catch(e){console.warn('3D táncosok nem érhetők el',e);this.failed=true;this.T=null;this.ok=false;
         if(!this.retried){this.retried=true;setTimeout(()=>{this.failed=false;this.init().then(()=>{if(this.ok)newTeam();else renderTeam()})},2500)}}},   /* egyszer újrapróbálja (pl. verzióváltás vagy akadozó net után) */
@@ -5396,8 +5416,9 @@ function initTV(){
       {top:'#f5f5f7',bot:'#ec4899'},{top:'#111111',bot:'#22d3ee'},{top:'#3b82f6',bot:'#f5f5f5'},{top:'#ef4444',bot:'#0f0f14'},{top:'#14b8a6',bot:'#fde047'},{top:'#f472b6',bot:'#1e1b4b'}],
     pickTeam(seed,mode){let s=seed>>>0||Date.now();const rnd=()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296},shuf=L=>{for(let i=L.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[L[i],L[j]]=[L[j],L[i]]}return L};
       const heroes=this.list.filter(a=>a.hero),fun=this.list.filter(a=>!a.hero&&!a.real);
-      const real=this.list.filter(a=>a.real);
-      const young=this.list.filter(a=>a.valid);
+      const AL=zkEthAllow(),eok=a=>!AL||!a.eth||AL.has(a.eth);
+      const real=this.list.filter(a=>a.real&&eok(a));
+      let young=this.list.filter(a=>a.valid&&eok(a));if(young.length<3)young=this.list.filter(a=>a.valid);
       if((mode==='real'||!mode)&&young.length>=4){   /* Kisgyerek szinten is az egységes, jobb minőségű figurák (a gyerek-figurák csak gyerek játékosnak) */   // élethű, fiatal (20–30 éves) csapat, divatos színekben; a vezető táncos a kamerán látott játékost másolja
         const pal=shuf(this.STYLE_PAL.slice()),N=this.duo?2:3,pick=[],used=new Set();let pi=0;
         const kids=real.filter(a=>a.age==='child'),olds=real.filter(a=>!a.valid&&a.age==='adult'),KID=level==='kid'&&kids.length>=2;   /* Kisgyerek szinten (2026-12-04) a táncosok is gyerekek – a mesében ők simogatják a kiskutyát */
@@ -6021,7 +6042,7 @@ function initTV(){
   window.__zkLab={st:()=>({ready:!!LAB.ready,err:LAB.err||'',n:LAB.d&&LAB.d.n,fps:LAB.d&&LAB.d.fps,bpm:LAB.d&&LAB.d.bpm,t0:LAB.d&&LAB.d.t0,dur:LAB.d&&LAB.d.n/LAB.d.fps}),
     hold:on=>{LAB.busy=!!on},render:(t,mode,ms)=>{const ok=labRender(t,mode,ms);return ok?V3D.probe():null},reset:()=>{labSp=null;for(const R of V3D.dancers){R.sw={};R.th={};R.bn={};R.ox=null;R.base=null;R.ft={}}}};
   if(LAB.on)setTimeout(labInit,300);
-  window.__zk={showResults:(k,e)=>showResults(k,e),players:()=>players,setNick:n=>{phoneNick=n},station:{feed:stFeed,take:stTake,newA:stNewA,build:mapBuild,sections:mapSections,run:mapStation,save:mapStationSave},bg:n=>BGFX.force(n),review:ms=>{LPEND=ms;startReview()},lpend:()=>LPEND,rmsg:d=>reviewMsg(d),learnLayout:()=>{tv.classList.add('learnmode');layoutSplit();return LRN},sugName:(m,st)=>suggestMoveName(m,st),j3test:()=>{const m=PRO.find(q=>q.j3&&q.len===8),p=.5,S=[];for(let t=0;t<4*8*p;t+=.06){const P=mirror3(j3At(m,t/p)),w=[];for(let j=0;j<17;j++)w.push(Math.round(P[j*3]*32/1.55*100/100),Math.round(-P[j*3+1]*32/1.55),Math.round(-P[j*3+2]*32/1.55));S.push({t,w3:w})}
+  window.__zk={v3d:()=>V3D,showResults:(k,e)=>showResults(k,e),players:()=>players,setNick:n=>{phoneNick=n},station:{feed:stFeed,take:stTake,newA:stNewA,build:mapBuild,sections:mapSections,run:mapStation,save:mapStationSave},bg:n=>BGFX.force(n),review:ms=>{LPEND=ms;startReview()},lpend:()=>LPEND,rmsg:d=>reviewMsg(d),learnLayout:()=>{tv.classList.add('learnmode');layoutSplit();return LRN},sugName:(m,st)=>suggestMoveName(m,st),j3test:()=>{const m=PRO.find(q=>q.j3&&q.len===8),p=.5,S=[];for(let t=0;t<4*8*p;t+=.06){const P=mirror3(j3At(m,t/p)),w=[];for(let j=0;j<17;j++)w.push(Math.round(P[j*3]*32/1.55*100/100),Math.round(-P[j*3+1]*32/1.55),Math.round(-P[j*3+2]*32/1.55));S.push({t,w3:w})}
       const R=buildJ3(S,[0,8*p,16*p],p);if(!R)return'null';let e=0,n=0;for(let k=0;k<64;k++){const P=j3At(m,k/8);for(let c=0;c<51;c++){e+=Math.abs(R[k*51+c]-P[c]);n++}}return {move:m.name,meanErr:+(e/n).toFixed(3),b64:encodeJ3(R).length}},v3d:()=>V3D,gstep:(t,ms,rot,fl)=>{GHOLD=true;const ch=choreo;if(!ch||!V3D.ready())return null;const was=ROT;ROT=!!rot;V3D.footLock=fl!==false;try{resize();R3.show(false);V3D.show(true);const raw=smoothPose(pos3dRaw(ch,t+SMT),ms);kidProp(ch,t,ms);{const si=segIndexAt(ch,t);V3D.trav=!!(si>=0&&ch.segs[si].m.travel)}V3D.rotL=ROT?rot3dRaw(ch,t+.03):null;V3D.rotB=null;V3D.draw(raw,0,W,H,dpr,ms,null,0,null);const r=V3D.probe()||{};r.src=Array.from(pos3dRaw(ch,t)).map(v=>+v.toFixed(4));r.w=V3D.rotL?+V3D.rotL.w.toFixed(3):0;const si=segIndexAt(ch,t);r.mv=si>=0?ch.segs[si].m.id:'';return r}finally{V3D.rotL=null;ROT=was}},ghold:v=>{GHOLD=!!v},r3raw:t=>rot3dRaw(choreo,t),prorot:()=>PROROT&&PROROT.n,pop:(r)=>{const n=performance.now();players[0].pop={r,t:n};bigPop={r,t:n,i:0};cardHit={t:n,c:RATE[r].c}},pos3dAt:(t)=>run&&pos3dAt(run.ch,t),p3raw:(t,c)=>pos3dRaw(c||(run?run.ch:choreo),t),choreo:()=>run&&run.ch,cur:()=>choreo,show:(k,e)=>showResults(k,e),rate:{ask:e=>askRating({ch:choreo},e),req:()=>rateReq,fbk:()=>FBK},chorus:{dyn:(r,ch,tc,now)=>dynTick(r,ch,tc,now),inBreak:(r,t)=>inBreak(r,t),tick:(r,ch,tc)=>chorusTick(r,ch,tc),mark:chorusMark,save:r=>chorusSave(r),an:()=>analysis},setLevel:v=>setLevel(v),skel:()=>SKEL,players:()=>players,analysis:()=>analysis,run:()=>run,vt:()=>vclock.now(),
     fakePhone:()=>{conn={open:true,send(o){(window.__tvSent=window.__tvSent||[]).push(o)}};caps={cam:true,mic:false};phoneUI();sendState()},run:()=>run,players:()=>players,choreo:()=>choreo,relay:()=>{if(conn)conn.relay=true},
     fakeReady:(title,style,bpm)=>{if(!player){let off=0,st=0,on=false;const nw=()=>performance.now()/1000;player={playVideo(){if(!on){on=true;st=nw()-off}},pauseVideo(){if(on){off=nw()-st;on=false}},seekTo(s){off=s;st=nw()-s},getCurrentTime:()=>on?nw()-st:off,getPlayerState:()=>on?1:2,getDuration:()=>200,isMuted:()=>false,unMute(){},mute(){},setVolume(){},getVolume:()=>100,getVideoData:()=>({title}),getIframe:()=>document.createElement('iframe'),stopVideo(){on=false},cueVideoById(){},destroy(){},unloadModule(){}}}   /* teszt: YouTube nélkül egy ál-lejátszó */curVid='testvid0001';vidTitle=title;vidDur=200;analysis={bpm,t0:.4,energy:2,p:60/bpm,src:'new',bpmSrc:'előzene',style,genre:'Dance'};lib.put({id:curVid,title,bpm,style,styleSrc:'zeneadatbázis',genre:'Dance'});rebuild();showReady()},data:d=>onData(d),skins:()=>SKINS,setSkin:(id,u,lm)=>setSkin(id,u,lm,true),team:names=>V3D.setTeam(names.map((n,i)=>{const a=V3D.list.find(x=>x.name===n);return a&&{a,key:a.file+'#t'+i,tint:a.recolor&&i?V3D.PAL[i]:null}}).filter(Boolean)).then(renderTeam)};   // hibakereséshez
