@@ -579,10 +579,9 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - Adat: ugyanaz, mint eddig (`custom/<videó>` = {v:2, seq, bpm, t0}); az előnézet a TV-vel egyezően egy nyolcasba a mozdulat első 8 ütemét teszi (a 4 üteműt kétszer).
 - Teszt: `python3 tests/browser/editor.py` (szimulált YouTube-lejátszóval).
 
-### 2026-12-06 – Teszt-sáv (TV + telefon egy eszközön)
-- Bekapcsolás: egyszer `?teszt` a cím végére (megmarad), vagy admin-PIN-nel belépett eszközön magától. Normál játékos nem látja; a ✕ kikapcsolja.
-- „TV + telefon egy eszközön”: a lap keret lesz, benne egyszerre fut a TV (1280×720, kicsinyítve, `?tvframe=1`) és a telefon (`?phone=<a TV kódja>`); a „TV” / „Telefon” gomb csak azt váltja, melyik van elöl. A ✕ kilép a kettős módból.
-- Kapcsolat nélkül a telefon gombjai jeleznek („Nincs kapcsolat a TV-vel”); a koreográfia-motor kapcsolat nélkül a TV alapértékét mutatja (Eredeti profi).
+### 2026-12-06 – Takarítás (a telefon menüje egyszerűsítve)
+- Kivéve a kódból: a teszt-sáv (TV + telefon egy eszközön), a TV toplista-képernyője és a telefon „Toplista a TV-n” kártyája (helyette: Slágerlista a főképernyőn), a Beállítások „Táncosok” és „Stílus” kártyája, a kettős nehézség-választó (a nehézség csak dalválasztás után, a „Most szól” kártyán állítható: Kisgyerek · Junior · Haladó · Senior · Profi · Torna).
+- A mozgás alapja az élethű (új) forgásadat; a stílus automatikusan felismert, felülírása a Tanuló stúdióban (admin).
 
 ### 2026-12-06 – Használati statisztika
 - **Gyűjtés** (`ZS` az index.html-ben): látogatásonként egy névtelen rekord a Firebase-ben: `stats/s/<UTC-nap>/<véletlen 12 kar.>` – TV/telefon, becsült ország (időzónából, különben a böngésző nyelvéből), nyelvek, eszköztípus, helyi óra/nap, aktív (látható) idő, funkciók számlálói (`ZS.ev('név')`), elindított/végigtáncolt dalok, legjobb pont, honnan jött. Nincs IP, név, fiók- vagy készülék-azonosító, nincs süti / localStorage hozzá. Írás 30 mp-enként és az oldal elhagyásakor, hitelesítés nélkül (nem hoz létre névtelen fiókot). Teszt/admin forgalom: `t:1`.
