@@ -174,7 +174,9 @@ input:focus{border-color:var(--cyan)}
 #rate .ract .btn{padding:.5em 1.2em;font-size:.9em}
 .results{display:flex;gap:1.4em;justify-content:center;flex-wrap:wrap;margin:1.2em 0}
 #res-cards.duo{flex-wrap:nowrap;align-items:stretch}#res-cards.duo .rcard{flex:1 1 0;min-width:0;max-width:30em}   /* 2026-12-06: ketten – a két kártya egymás mellett */
-.rcard{min-width:13em;padding:1.2em;border-radius:12px;background:rgba(5,5,5,.7);border:1.5px solid var(--line2)}
+.rcard .rbot{margin-top:auto;padding-top:12px;display:flex;gap:.8em;justify-content:center;align-items:center;flex-wrap:wrap}
+.rcard .rbot button[disabled]{opacity:.35;cursor:default;pointer-events:none}
+.rcard{display:flex;flex-direction:column;min-width:13em;padding:1.2em;border-radius:12px;background:rgba(5,5,5,.7);border:1.5px solid var(--line2)}
 .rcard .big{color:#fff}
 .stars{font-size:1.7em;color:var(--yel);letter-spacing:.1em}
 .rname{font-size:1.6em;font-style:italic;font-weight:900;letter-spacing:.02em;margin-bottom:.1em}
@@ -483,7 +485,8 @@ html:not(.touch) .tv.needtap #tapplay{display:none}
 #p-lobby.hasquick:not(.paired) .steps{font-size:.95em;line-height:1.6;margin-top:.5em}
 #p-lobby:not(.paired) .tvfoot .fact{visibility:hidden}
 #p-lobby.hasquick:not(.paired) .lobbyhero{overflow:visible}
-.pitch h1{margin:0;font:800 clamp(20px,min(2.7vw,4.8vh),56px)/1.08 Inter,system-ui,sans-serif;color:#fff;letter-spacing:-.02em}
+.pitch h1{margin:0;font:italic 800 clamp(18px,min(2.45vw,4.4vh),52px)/1.04 Outfit,Inter,system-ui,sans-serif;color:#fff;letter-spacing:.01em;text-transform:uppercase;text-shadow:0 0 18px rgba(236,72,153,.25)}   /* 2026-12-06: nagybetűs, dőlt display-felirat, pont nélkül */
+.pitch h1 em{letter-spacing:.03em;font-style:italic!important;padding-right:.12em}
 .pitch h1 em{font-style:normal;background:linear-gradient(90deg,#EC4899 10%,#F59E0B);-webkit-background-clip:text;background-clip:text;color:transparent}
 .pitch p{margin:.55em 0 0;color:rgba(255,255,255,.8);font-size:clamp(13px,min(1.15vw,2.2vh),22px);line-height:1.45}
 .pchips{display:flex;flex-wrap:nowrap;justify-content:space-between;gap:.5em;white-space:nowrap;max-width:100%}.pchips span{display:inline-flex;align-items:center;gap:.5em;font:700 clamp(10px,min(.9vw,1.75vh),18px)/1 Inter,sans-serif;color:#fff;padding:.65em .95em;border-radius:99px;background:linear-gradient(#0b0912,#0b0912) padding-box,linear-gradient(90deg,#EC4899,#F59E0B) border-box;border:1.5px solid transparent;box-shadow:0 0 14px rgba(236,72,153,.25)}.pchips span svg{color:#F59E0B;flex:none}
@@ -750,7 +753,7 @@ body.ytl-on{overflow:hidden}
         </div>
       </div>
       <div class="camframe" id="camframe"><div class="kicker">Kamera-keret</div><canvas id="lobcam" width="360" height="460"></canvas><div class="camhint" id="camhint">Állj a kamera elé, tetőtől talpig</div></div>
-      <div class="quick" id="quick"><div class="pitch"><h1>Táncolj a kedvenc dalodra<br><em>Profi koreográfiával.</em></h1><p>Bármelyik zeneklip a YouTube-ról – a telefonod figyel, a TV-n te vagy a sztár. Hívd ki a barátaidat vagy az egész világot, és légy te a Cut The Rug királya!</p></div>
+      <div class="quick" id="quick"><div class="pitch"><h1>Táncolj a kedvenc dalodra<br><em>Profi koreográfiával</em></h1><p>Bármelyik zeneklip a YouTube-ról – a telefonod figyel, a TV-n te vagy a sztár. Hívd ki a barátaidat vagy az egész világot, és légy te a Cut The Rug királya!</p></div>
         <div class="pvid"><video id="promo" data-src="promo-28b07d39.mp4" data-msrc="promo-m-da56289a.mp4" poster="promo-28b07d39.jpg" autoplay muted loop playsinline preload="auto" disablepictureinpicture></video><canvas id="promoc" width="1280" height="720" aria-hidden="true"></canvas></div>
         <script>/* 2026-12-06: telefonon a kisebb (640x360, ~1,5 MB) változat töltődik; adattakarékos módban csak az állókép */
         (function(){var v=document.getElementById('promo');if(!v)return;var c=navigator.connection||{};
@@ -4502,18 +4505,18 @@ function initTV(){
         else{let o={};try{o=JSON.parse(localStorage.getItem('zk_career')||'{}')}catch(e){}car=o[nm.toLowerCase()]||null;if(car)ci=careerLvl(car.pts)}
         const R=RANKS[Math.min(ci,RANKS.length-1)],carTxt=car?`Pályarang: <b>${CAR[ci].n}</b> · ${car.pts.toLocaleString('hu-HU')} pont${ci<CAR.length-1?` · még ${(CAR[ci+1].min-car.pts).toLocaleString('hu-HU')} a(z) „${CAR[ci+1].n}” címig`:''}`:'';
         let ss='';try{const o=JSON.parse(sessionStorage.getItem(SESSK)||'{}'),q=o[nm.toLowerCase()];if(q)ss=`Ebben a sessionben: <b>${q.pts.toLocaleString('hu-HU')}</b> pont · ${q.songs} dal`}catch(e){}
-        top.innerHTML=`<div class="disp rname" style="color:${PCOL[p.i]};text-shadow:0 0 16px ${PCOL[p.i]},3px 3px 0 #050505">${escH(nm)}</div><div class="big" style="font-size:2.6em">${p.score}</div><div class="rrank">${rankBadge(ci,Math.round(64))}<div class="rtitle" style="color:${R.c}">${car?CAR[ci].n:R.n}</div></div>${up?`<div style="margin:6px 0;font-weight:800;color:#3dff9a">RANGUGRÁS: ${escH(up)}!</div>`:''}<small class="mut" data-p="${p.i}">${pct}% pontosság · ${p.cnt[0]} perfect · legjobb kombó ${p.best}${rhythmPct(p)!=null?` · ritmus ${rhythmPct(p)}%`:''}</small>${(()=>{const e=(p.eAll||[]).slice().sort((x,y)=>x-y);if(e.length<5)return'';const q=f=>e[Math.min(e.length-1,Math.floor(f*e.length))];return`<div class="adm mut" style="font-size:.7em;margin-top:4px">E (hiba, fok): n=${e.length} · p10 ${q(.1)} · p25 ${q(.25)} · medián ${q(.5)} · p75 ${q(.75)} · p90 ${q(.9)}</div>`})()}${rhythmTip(p)}${ss?`<div class="mut" style="margin-top:6px;font-size:.85em">${ss}</div>`:''}${carTxt?`<div class="mut" style="margin-top:6px;font-size:.85em">${carTxt}</div>`:''}`;
+        top.innerHTML=`<div class="disp rname" style="color:${PCOL[p.i]};text-shadow:0 0 16px ${PCOL[p.i]},3px 3px 0 #050505">${escH(nm)}</div><div class="big" style="font-size:2.6em">${p.score}</div><div class="rrank">${rankBadge(ci,Math.round(64))}<div class="rtitle" style="color:${R.c}">${car?CAR[ci].n:R.n}</div></div>${up?`<div style="margin:6px 0;font-weight:800;color:#3dff9a">RANGUGRÁS: ${escH(up)}!</div>`:''}<small class="mut" data-p="${p.i}">${pct}% pontosság · ${p.cnt[0]} perfect · legjobb kombó ${p.best}${rhythmPct(p)!=null?` · ritmus ${rhythmPct(p)}%`:''}</small>${(()=>{const e=(p.eAll||[]).slice().sort((x,y)=>x-y);if(e.length<5)return'';const q=f=>e[Math.min(e.length-1,Math.floor(f*e.length))];return`<div class="adm mut" style="font-size:.7em;margin-top:4px">E (hiba, fok): n=${e.length} · p10 ${q(.1)} · p25 ${q(.25)} · medián ${q(.5)} · p75 ${q(.75)} · p90 ${q(.9)}</div>`})()}${ss?`<div class="mut" style="margin-top:6px;font-size:.85em">${ss}</div>`:''}${carTxt?`<div class="mut" style="margin-top:6px;font-size:.85em">${carTxt}</div>`:''}${rhythmTip(p)}`;
         if(up){toast(nm+' rangot lépett: '+up+'!');try{if(conn&&conn.open)conn.send({t:'rankup',nm,rank:up})}catch(e){}}
         renderSessBoard()};
       if(nm0)fill(nm0);
       else{top.innerHTML=`<div class="disp rname" style="color:${PCOL[p.i]}">${p.i+1}. játékos</div><div class="big" style="font-size:2.6em">${p.score}</div><div class="mut" style="margin:6px 0;color:#ffd23f">Ki volt ez? Add meg a nevét a telefonon – a pontok és a rang a nevéhez kerülnek.</div>`;PEND.push({p,fill});askName(p.i)}
-      if(curVid){const lk=`${location.origin}${location.pathname}?ch=${curVid}&cs=${p.score}&cn=${encodeURIComponent(plName(p.i)||(p.i+1)+'. játékos')}`;
-        const cb=document.createElement('button');cb.className='btn ghost';cb.style.marginTop='8px';cb.textContent='Kihívás küldése';
-        cb.onclick=async()=>{ZS.ev('kihivas_kuldes');try{if(navigator.share)await navigator.share({title:'Cut The Rug kihívás',text:`Meg tudod verni a ${p.score} pontomat?`,url:lk});else{await navigator.clipboard.writeText(lk);toast('Kihívólink a vágólapon – küldd el!')}}catch(e){prompt('Másold ki a kihívólinket:',lk)}};d.appendChild(cb)}
       if(CHAL&&curVid===CHAL.vid&&CHAL.score>0){const w=p.score>CHAL.score,t=document.createElement('div');t.style.cssText='margin-top:8px;font-weight:700;color:'+(w?'#3dff9a':'#ffd23f');t.textContent=w?`Megverted ${CHAL.name||'a kihívót'} (${CHAL.score} pont)!`:`Kihívó: ${CHAL.name||'ismeretlen'} – ${CHAL.score} pont. Még ${CHAL.score-p.score} pont kell!`;d.appendChild(t)}
+      /* 2026-12-06: a gombok a kártya ALJÁN, egy sorban – két kártyánál egy vonalban; a „Kihívás küldése” egyelőre szürke, nem aktív (egy játékosnál is látszik) */
+      const bot=document.createElement('div');bot.className='rbot';
+      const cb=document.createElement('button');cb.className='btn ghost';cb.textContent='Kihívás küldése';cb.disabled=true;cb.title='Hamarosan';bot.appendChild(cb);
       {const W=weakMoves(p);if(W.length){   /* a lépéseket NEM nevezzük meg (pontatlanok) – csak a gyakorló gomb */
-        const b=document.createElement('button');b.className='btn alt';b.style.marginTop='8px';b.textContent='Hibás részek gyakorlása';b.onclick=()=>{clearTimers();startPractice(new Set(W.map(w=>w.id)))};d.appendChild(b)}}
-      box.appendChild(d)}
+        const b=document.createElement('button');b.className='btn alt';b.textContent='Hibás részek gyakorlása';b.onclick=()=>{clearTimers();startPractice(new Set(W.map(w=>w.id)))};bot.appendChild(b)}}
+      d.appendChild(bot);box.appendChild(d)}
     try{localStorage.setItem('zk_guide_done','1')}catch(e){}
     setState('results');
     const nx=$('#res-next');$('#b-next').hidden=!queue.length;
