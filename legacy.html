@@ -12168,6 +12168,7 @@ Ez nem vonható vissza.`)) return;
     return r;
   }
   function startPractice(only) {
+    if (rateReq) closeRate();
     ZS.ev(only ? "hibas_reszek_gyak" : "gyakorlas");
     if (!choreo) return toast("Előbb elemezzük a dalt (vagy próbáld a Demót).");
     stopRun(true);
@@ -12176,6 +12177,7 @@ Ez nem vonható vissza.`)) return;
     setState("practice");
   }
   function startDemo() {
+    if (rateReq) closeRate();
     ZS.ev("demo");
     stopRun(true);
     resetPlayers();
@@ -20087,7 +20089,7 @@ function initPhone() {
   const STATE_HU = { splash: "kezdőképernyő", lobby: "dalválasztás", analyzing: "elemzés…", ready: "kész az indulásra", song: "tánc közben", practice: "gyakorlás", demo: "demó", results: "eredmények", top: "toplista", learn: "tanuló mód" };
   let tvInfo = {}, queueN = 0;
   const cmd = (c, v) => psend({ t: "cmd", c, v });
-  let rateHide = null, rateShown = null, rateTmo = 0;
+  let rateHide = null, rateShown = null, rateTmo = 0, rateKeep = null;
   function renderNow() {
     const i = tvInfo, st = tvS, on = !!(pconn && pconn.open);
     {
@@ -20137,7 +20139,9 @@ function initPhone() {
     {
       const B = $("#now-rate");
       let q = on && i.rate && i.rate.id !== rateHide ? i.rate : null;
-      if (q && (q.stars || 0) >= 4) {
+      if (!q && rateKeep && Date.now() < rateKeep.until) q = rateKeep.q;
+      if (q && ["practice", "demo", "song", "learn"].includes(st) && !(rateKeep && rateKeep.q.id === q.id)) q = null;
+      if (q && (q.stars || 0) >= 4 && !(rateKeep && rateKeep.q.id === q.id)) {
         rateHide = q.id;
         q = null;
       }
@@ -20167,8 +20171,18 @@ function initPhone() {
         for (let k = 1; k <= 5; k++) {
           const b = el("button", k <= st2 ? "on" : "", "★");
           b.onclick = () => {
-            if (k >= 4) rateHide = q.id;
-            else q.stars = k;
+            if (k >= 4) {
+              const rid = q.id;
+              rateKeep = { q: Object.assign({}, q, { stars: k }), until: Date.now() + 1500 };
+              setTimeout(() => {
+                rateHide = rid;
+                rateKeep = null;
+                try {
+                  renderNow();
+                } catch (e) {
+                }
+              }, 1500);
+            } else q.stars = k;
             renderNow();
             send({ stars: k });
           };
