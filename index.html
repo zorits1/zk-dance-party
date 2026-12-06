@@ -4255,12 +4255,14 @@ function initTV(){
     if(pl.lags.length>=4){const m=[...pl.lags].sort((a,b)=>a-b),med=(m[2]+m[3])/2;
       if(med>=.2)pl.rh={t:now,k:'late',txt:'Késel'};else if(med<=-.1)pl.rh={t:now,k:'early',txt:'Sietsz'};else if(pl.rh&&pl.rh.k!=='ok'&&Math.abs(med)<=.12)pl.rh={t:now,k:'ok',txt:'Ütemre! ✔'}}}
   const rhythmPct=p=>p.rhN>=6?Math.round(100*p.rhOk/p.rhN):null;
+  /* ütem-hiba (E, fok) → értékelés. 2026-12-06: a valódi kamerán a túl szigorú (12,4/20/29) határ mindent HOPPÁ-ra ejtett → közbülső érték; az admin az eredményen látja az E-eloszlást, ebből finomítható */
+  const eRate=(E,tol)=>E<14*tol?0:E<23*tol?1:E<35*tol?2:3,eLog=(pl,E)=>{if(Number.isFinite(E)){(pl.eAll=pl.eAll||[]).push(Math.round(E*10)/10);if(pl.eAll.length>600)pl.eAll.shift()}}
   function judge(j){const now=performance.now(),tol=LV[level].tol,ch=run&&run.ch;if(!ch)return;
     for(const pl of players){if(now-pl.lastSeen>3000)continue;
       if(pl.ps&&run.psReady){pl.pq=pl.pq||[];pl.pq.push({j,ch,at:now});continue}   // telefonos pontozás: az eredményt a telefon küldi (psResults)
       if(pl.samples.length<4)continue;
       let r,b0=null;if(j.free){const f=scoreFree(ch,j,pl.samples);if(!f)continue;r=freeRate(f.per,tol)}
-      else{const b=scoreBeat(ch,j,pl.samples);if(!b)continue;b0=b;r=b.E<13*tol?0:b.E<21*tol?1:b.E<31*tol?2:3}   /* 2026-12-06: szigorúbb határok (régen 16/26/40): a találomra mozgás már HOPPÁ */
+      else{const b=scoreBeat(ch,j,pl.samples);if(!b)continue;b0=b;r=eRate(b.E,tol);eLog(pl,b.E)}
       judgeApply(pl,j,ch,r,b0?b0.L:null,now)}
     psFlush()}
   /* egy értékelés könyvelése (pont, kombó, vonások, ritmus) – a TV-n és a telefonon számolt értékeléshez is ez fut */
@@ -4298,7 +4300,7 @@ function initTV(){
       pl.pq=pl.pq.filter(q=>{const k=(pl.pres||[]).findIndex(a=>Math.abs(a[1]-q.j.t)<.004);
         if(k<0){if(now-q.at<5000)return true;r.psMiss=(r.psMiss||0)+1;return false}   // 5 mp után eldobjuk (mintha nem látszott volna)
         const a=pl.pres.splice(k,1)[0];if(a[3]==null)return false;
-        const rr=a[2]===1?freeRate(a[3],tol):(a[3]<13*tol?0:a[3]<21*tol?1:a[3]<31*tol?2:3);
+        const rr=a[2]===1?freeRate(a[3],tol):eRate(a[3],tol);if(a[2]!==1)eLog(pl,a[3]);
         judgeApply(pl,q.j,q.ch,rr,a[2]===1?null:a[4],now);return false})}}
   /* a legrosszabb 1–2 mozdulat (legalább 3 értékelés, átlag a HOPPÁ/JÓ közelében) – ezt gyakorolhatja újra, lassítva (practiceChoreo) */
   function weakMoves(p){return Object.entries(p.mv||{}).map(([id,e])=>({id,nm:e.nm,n:e.n,a:e.s/e.n})).filter(e=>e.n>=3&&e.a>=1.6).sort((a,b)=>b.a-a.a).slice(0,2)}
@@ -4309,7 +4311,7 @@ function initTV(){
     for(const p of act){const pct=Math.round(100*p.raw/Math.max(1,p.max)),stars=pct>=90?5:pct>=78?4:pct>=62?3:pct>=45?2:1;
       const title=pct>=90?'Táncparkett-legenda':pct>=75?'Diszkógömb-sztár':pct>=55?'Buli-motor':pct>=35?'Lelkes bemelegítő':'A lelkesedés a lényeg!';
       const d=document.createElement('div');d.className='rcard';
-      d.innerHTML=`<div class="disp" style="color:${PCOL[p.i]};font-size:1.3em">${p.i+1}. játékos</div><div class="big" style="font-size:2.6em">${p.score}</div><div class="stars">${'★'.repeat(stars)}${'☆'.repeat(5-stars)}</div><div>${title}</div><small class="mut" data-p="${p.i}">${pct}% pontosság · ${p.cnt[0]} perfect · legjobb kombó ${p.best}${rhythmPct(p)!=null?` · ritmus ${rhythmPct(p)}%`:''}</small>${rhythmTip(p)}`;
+      d.innerHTML=`<div class="disp" style="color:${PCOL[p.i]};font-size:1.3em">${p.i+1}. játékos</div><div class="big" style="font-size:2.6em">${p.score}</div><div class="stars">${'★'.repeat(stars)}${'☆'.repeat(5-stars)}</div><div>${title}</div><small class="mut" data-p="${p.i}">${pct}% pontosság · ${p.cnt[0]} perfect · legjobb kombó ${p.best}${rhythmPct(p)!=null?` · ritmus ${rhythmPct(p)}%`:''}</small>${(()=>{const e=(p.eAll||[]).slice().sort((x,y)=>x-y);if(e.length<5)return'';const q=f=>e[Math.min(e.length-1,Math.floor(f*e.length))];return`<div class="adm mut" style="font-size:.7em;margin-top:4px">E (hiba, fok): n=${e.length} · p10 ${q(.1)} · p25 ${q(.25)} · medián ${q(.5)} · p75 ${q(.75)} · p90 ${q(.9)}</div>`})()}${rhythmTip(p)}`;
       if(curVid){const lk=`${location.origin}${location.pathname}?ch=${curVid}&cs=${p.score}&cn=${encodeURIComponent(p.i+1+'. játékos')}`;
         const cb=document.createElement('button');cb.className='btn ghost';cb.style.marginTop='8px';cb.textContent='Kihívás küldése';
         cb.onclick=async()=>{ZS.ev('kihivas_kuldes');try{if(navigator.share)await navigator.share({title:'Cut The Rug kihívás',text:`Meg tudod verni a ${p.score} pontomat?`,url:lk});else{await navigator.clipboard.writeText(lk);toast('Kihívólink a vágólapon – küldd el!')}}catch(e){prompt('Másold ki a kihívólinket:',lk)}};d.appendChild(cb)}
@@ -5096,10 +5098,9 @@ function initTV(){
       const t='★ DUPLA PONT ×2 ★';cx.strokeText(t,W/2,H*.3);cx.fillStyle='#ffd23f';cx.fillText(t,W/2,H*.3)}
     cx.restore()}
   function drawBigPop(now){if(!bigPop)return;const k=(now-bigPop.t)/900;if(k>1){bigPop=null;return}const R=RATE[bigPop.r];
-    cx.save();cx.globalAlpha=k<.65?1:1-(k-.65)/.35;cx.textAlign='center';cx.textBaseline='middle';
-    const fr=curFree&&!FREE_OLD&&run&&!run.cd,fw=Math.min(W*.4,SPL.sw||W),sc=(k<.12?1.6-k*5:1)*(fr?.62:1);   // freestyle alatt: a „FREESTYLE!” mellett jobbra, kisebben (nem takarják egymást)
-    if(fr)cx.translate((SC||W/2)+fw*.27,figBase()+H*.035-k*H*.02);else cx.translate(SC||W*.48,H*.86-k*H*.035);cx.scale(sc,sc);cx.transform(1,0,-.12,1,0,0);
-    const t=R.t+(bigPop.r===0?'!':'');cx.font=`italic 700 ${H*.1}px ${FD}`;cx.lineJoin='round';cx.lineWidth=H*.014;cx.strokeStyle='#050505';cx.strokeText(t,0,0);cx.fillStyle=R.c;cx.fillText(t,0,0);cx.restore()}
+    const fr=curFree&&!FREE_OLD&&run&&!run.cd,fw=Math.min(W*.4,SPL.sw||W),t=R.t+(bigPop.r===0?'!':'');   /* freestyle alatt: a „FREESTYLE!” mellett jobbra, kisebben (nem takarják egymást) */
+    const x=fr?(SC||W/2)+fw*.27:SC||W*.48,y=fr?figBase()+H*.035-k*H*.02:H*.86-k*H*.035;
+    drawTag(t,x,y,H*.1*(fr?.62:1),R.c,W*.5,{k,rot:-.05,sh:'#050505',a:k<.65?1:1-(k-.65)/.35})}   /* 2026-12-06: az értékelés is graffiti-stílusú (mint a cím és a visszaszámlálás) */
   function drawPictos(ch,tc){
     const L=pictoList(ch);if(!L.length)return;
     const bh=H*.2,bw=bh*.78,y=H*.79,tx=W*.2,gap=bw*1.3,pps=gap/(2*ch.bd);
@@ -6034,7 +6035,6 @@ function initTV(){
       else{if(!r.review)drawPlayerHUD(players[0],'L',now);if(!r.sync)drawFlashcards(ch,tcc,'R',PTH[0],false)}
       }
     drawHUD(r,tc,now);drawBigPop(now);drawX2(now);
-    if(!r.cd&&!r.lineup&&vidTitle){cx.save();cx.textAlign='center';cx.textBaseline='middle';cx.shadowColor='rgba(0,0,0,.85)';cx.shadowBlur=H*.012;cx.fillStyle='rgba(255,255,255,.88)';cx.font=`700 ${H*.026}px Inter,sans-serif`;cx.fillText(prettyTitle(vidTitle),SC||W/2,Math.max(H*.03,(SPL.sy||0)+H*.025),Math.min(W*.5,(SPL.sw||W)*.95));cx.restore()}   /* a dal címe a táncos fölött (sima felirat) */
     if(!r.cd&&!r.sync&&curFree){const si=segIndexAt(ch,tc);let k=si;while(k>=0&&k<ch.segs.length&&ch.segs[k].free)k++;const fe=k<ch.segs.length?ch.segs[k].start:null,left=fe!=null?(fe-tc)/ch.bd:-1,n=Math.ceil(left);cx.save();cx.textAlign='center';cx.textBaseline='middle';
       const fx=SC||W/2,fw=Math.min(W*.4,SPL.sw||W);
       if(FREE_OLD){cx.fillStyle='rgba(5,5,5,.55)';rr(fx-fw/2,H*.62,fw,H*.13,14);cx.fill();cx.fillStyle='#ffd23f';cx.font=`italic 700 ${H*.05}px ${FD}`;cx.fillText('FREESTYLE',fx,H*.665);
@@ -6117,7 +6117,10 @@ function initPhone(){
   /* ---- „Most” kártya: a TV állapota és mindig a hozzá illő gombok ---- */
   let tvInfo={},queueN=0;
   const cmd=(c,v)=>psend({t:'cmd',c,v});
+  let rateHide=null;
   function renderNow(){const i=tvInfo,st=tvS,on=!!(pconn&&pconn.open);
+    {const nc=$('#nowcard'),tab=$('#tab-songs'),top=on&&st&&st!=='lobby'&&st!=='splash';   /* 2026-12-06: dal közben, értékeléskor és az eredménynél a „Most szól” kártya a lap TETEJÉN van (nem kell legörgetni); szabadon a keresés elöl */
+      if(nc&&tab&&tab.parentNode===nc.parentNode){if(top&&nc.nextElementSibling!==tab)tab.parentNode.insertBefore(nc,tab);else if(!top&&tab.nextElementSibling!==nc)tab.after(nc)}}
     $('#tvstate').textContent=on?'TV · '+(STATE_HU[st]||st||'–'):'Nincs kapcsolat a TV-vel';
     const title=st==='analyzing'&&i.an?i.an.title:i.title;$('#now-title').textContent=!on?'Csatlakozz a TV-hez':st==='splash'?'A TV-n nyomd meg a Belépés gombot':st==='lobby'&&!i.vid?'Válassz dalt':title||'Válassz dalt';
     const ch=$('#now-chips');ch.innerHTML='';const chip=(t,hl)=>{const e=document.createElement('span');e.textContent=t;if(hl)e.className='hl';ch.appendChild(e)};
@@ -6125,14 +6128,14 @@ function initPhone(){
     if(st==='results'&&i.res)for(const r of i.res)chip((r.i+1)+'. játékos: '+r.score+' pont · '+r.pct+'%',1);
     const pr=$('#now-prog');pr.hidden=!(st==='analyzing'&&i.an);if(!pr.hidden){$('#now-bar').style.width=(i.an.pct||0)+'%';$('#now-step').textContent=i.an.step||''}
     {let mh=$('#now-muted');if(!mh){mh=document.createElement('div');mh.id='now-muted';mh.className='phint';mh.style.cssText='color:#fff;background:rgba(236,72,153,.25);border:1px solid #EC4899;border-radius:10px;padding:8px;margin:6px 0';$('#now-act').before(mh)}mh.hidden=!(on&&(i.muted||i.gate));if(on&&i.gate){mh.textContent='Nyomj egyszer OK-t vagy kattints a TV-n – a böngésző csak utána enged hangot (oldalbetöltésenként egyszer). Végleg: Edge → Engedélyek → Média automatikus lejátszása: Engedélyezés.'}else mh.textContent='A TV-n nincs hang (a böngésző tiltja) – egy kattintás vagy OK a TV-n bekapcsolja. Végleg: indítsd a TV-t a „Cut The Rug TV” parancsikonnal.'}
-    {const B=$('#now-rate'),q=on&&i.rate;B.hidden=!q;B.innerHTML='';   // értékelés a telefonon (ugyanaz, mint a TV-n – amelyiken előbb válaszolnak)
+    {const B=$('#now-rate'),q=on&&i.rate&&i.rate.id!==rateHide?i.rate:null;B.hidden=!q;B.innerHTML='';   // értékelés a telefonon (ugyanaz, mint a TV-n – amelyiken előbb válaszolnak)
       if(q){const st=q.stars||0,send=o=>psend(Object.assign({t:'rate',id:q.id},o)),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
         B.appendChild(el('div','rq',q.early?'Milyen volt az előző dal'+(q.title?' („'+q.title.slice(0,40)+'”)':'')+'?':'Milyen volt a koreográfia?'));
-        const sr=el('div','stars2');for(let k=1;k<=5;k++){const b=el('button',k<=st?'on':'','★');b.onclick=()=>send({stars:k});sr.appendChild(b)}B.appendChild(sr);
+        const sr=el('div','stars2');for(let k=1;k<=5;k++){const b=el('button',k<=st?'on':'','★');b.onclick=()=>{if(k>=4)rateHide=q.id;else q.stars=k;renderNow();send({stars:k})};sr.appendChild(b)}   /* azonnali visszajelzés: nem várja meg a TV-től a visszaigazolást */B.appendChild(sr);
         if(st&&st<=3){B.appendChild(el('div','phint','Mi nem tetszett? (több is jelölhető)'));const cs=el('div','chipsel');
-          for(const[k,l]of RATE_WHY){const b=el('button',(q.why||[]).includes(k)?'on':'',l);b.onclick=()=>{const w=(q.why||[]).slice(),j=w.indexOf(k);if(j>=0)w.splice(j,1);else w.push(k);send({why:w})};cs.appendChild(b)}B.appendChild(cs)}
-        const ra=el('div','ract');if(st&&st<=3){const b=el('button','btn','Küldés');b.onclick=()=>send({send:1,stars:st,why:q.why||[]});ra.appendChild(b)}
-        const sk=el('button','btn alt',st?'Ok nélkül':'Kihagyom');sk.onclick=()=>st?send({send:1,stars:st}):send({skip:1});ra.appendChild(sk);if(!st)sk.style.gridColumn='1/-1';B.appendChild(ra)}}
+          for(const[k,l]of RATE_WHY){const b=el('button',(q.why||[]).includes(k)?'on':'',l);b.onclick=()=>{const w=(q.why||[]).slice(),j=w.indexOf(k);if(j>=0)w.splice(j,1);else w.push(k);q.why=w;renderNow();send({why:w})};cs.appendChild(b)}B.appendChild(cs)}
+        const ra=el('div','ract');if(st&&st<=3){const b=el('button','btn','Küldés');b.onclick=()=>{rateHide=q.id;renderNow();send({send:1,stars:st,why:q.why||[]})};ra.appendChild(b)}
+        const sk=el('button','btn alt',st?'Ok nélkül':'Kihagyom');sk.onclick=()=>{rateHide=q.id;renderNow();st?send({send:1,stars:st}):send({skip:1})};ra.appendChild(sk);if(!st)sk.style.gridColumn='1/-1';B.appendChild(ra)}}
     const A=$('#now-act');A.innerHTML='';const btn=(t,f,cls)=>{const b=document.createElement('button');b.className='btn '+(cls||'alt');b.textContent=t;b.onclick=f;A.appendChild(b);return b};
     const note=t=>{const n=document.createElement('div');n.className='note';n.textContent=t;A.appendChild(n)};
     if(!on){}else if(st==='splash')note('Egyszer kell a TV-n az OK / kattintás, hogy a böngésző engedje a hangot.');
@@ -6461,12 +6464,12 @@ function initPhone(){
     const rs=pt(R.s),ls=pt(L.s),rh=pt(R.h),lh=pt(L.h),sm={x:(rs.x+ls.x)/2,y:(rs.y+ls.y)/2},hm={x:(rh.x+lh.x)/2,y:(rh.y+lh.y)/2};
     const d=nrm(v(sm,hm));let o=v(ls,rs);const pr=dot(o,d);o=nrm({x:o.x-d.x*pr,y:o.y-d.y*pr});const ol={x:-o.x,y:-o.y};
     const f={lean:deg(Math.atan2(d.x,d.y))};
-    if(Math.min(vis(R.s),vis(R.e),vis(R.w))>.55){f.rU=ang(v(rs,pt(R.e)),d,o);f.rF=ang(v(pt(R.e),pt(R.w)),d,o)}
-    if(Math.min(vis(L.s),vis(L.e),vis(L.w))>.55){f.lU=ang(v(ls,pt(L.e)),d,ol);f.lF=ang(v(pt(L.e),pt(L.w)),d,ol)}
+    if(Math.min(vis(R.s),vis(R.e),vis(R.w))>.45){f.rU=ang(v(rs,pt(R.e)),d,o);f.rF=ang(v(pt(R.e),pt(R.w)),d,o)}
+    if(Math.min(vis(L.s),vis(L.e),vis(L.w))>.45){f.lU=ang(v(ls,pt(L.e)),d,ol);f.lF=ang(v(pt(L.e),pt(L.w)),d,ol)}
     const WD={x:0,y:1};
-    if(Math.min(vis(R.h),vis(R.k))>.55)f.rT=ang(v(rh,pt(R.k)),WD,{x:-1,y:0});
-    if(Math.min(vis(L.h),vis(L.k))>.55)f.lT=ang(v(lh,pt(L.k)),WD,{x:1,y:0});
-    if(Math.min(vis(R.k),vis(R.a))>.55)f.rS=ang(v(pt(R.k),pt(R.a)),WD,{x:-1,y:0});
+    if(Math.min(vis(R.h),vis(R.k))>.45)f.rT=ang(v(rh,pt(R.k)),WD,{x:-1,y:0});
+    if(Math.min(vis(L.h),vis(L.k))>.45)f.lT=ang(v(lh,pt(L.k)),WD,{x:1,y:0});
+    if(Math.min(vis(R.k),vis(R.a))>.45)f.rS=ang(v(pt(R.k),pt(R.a)),WD,{x:-1,y:0});
     if(Math.min(vis(L.k),vis(L.a))>.4)f.lS=ang(v(pt(L.k),pt(L.a)),WD,{x:1,y:0});
     return f;
   }
@@ -6824,12 +6827,12 @@ function gFeatures(l,W,H){
     const rs=pt(R.s),ls=pt(L.s),rh=pt(R.h),lh=pt(L.h),sm={x:(rs.x+ls.x)/2,y:(rs.y+ls.y)/2},hm={x:(rh.x+lh.x)/2,y:(rh.y+lh.y)/2};
     const d=nrm(v(sm,hm));let o=v(ls,rs);const pr=dot(o,d);o=nrm({x:o.x-d.x*pr,y:o.y-d.y*pr});const ol={x:-o.x,y:-o.y};
     const f={lean:deg(Math.atan2(d.x,d.y))};
-    if(Math.min(vis(R.s),vis(R.e),vis(R.w))>.55){f.rU=ang(v(rs,pt(R.e)),d,o);f.rF=ang(v(pt(R.e),pt(R.w)),d,o)}
-    if(Math.min(vis(L.s),vis(L.e),vis(L.w))>.55){f.lU=ang(v(ls,pt(L.e)),d,ol);f.lF=ang(v(pt(L.e),pt(L.w)),d,ol)}
+    if(Math.min(vis(R.s),vis(R.e),vis(R.w))>.45){f.rU=ang(v(rs,pt(R.e)),d,o);f.rF=ang(v(pt(R.e),pt(R.w)),d,o)}
+    if(Math.min(vis(L.s),vis(L.e),vis(L.w))>.45){f.lU=ang(v(ls,pt(L.e)),d,ol);f.lF=ang(v(pt(L.e),pt(L.w)),d,ol)}
     const WD={x:0,y:1};
-    if(Math.min(vis(R.h),vis(R.k))>.55)f.rT=ang(v(rh,pt(R.k)),WD,{x:-1,y:0});
-    if(Math.min(vis(L.h),vis(L.k))>.55)f.lT=ang(v(lh,pt(L.k)),WD,{x:1,y:0});
-    if(Math.min(vis(R.k),vis(R.a))>.55)f.rS=ang(v(pt(R.k),pt(R.a)),WD,{x:-1,y:0});
+    if(Math.min(vis(R.h),vis(R.k))>.45)f.rT=ang(v(rh,pt(R.k)),WD,{x:-1,y:0});
+    if(Math.min(vis(L.h),vis(L.k))>.45)f.lT=ang(v(lh,pt(L.k)),WD,{x:1,y:0});
+    if(Math.min(vis(R.k),vis(R.a))>.45)f.rS=ang(v(pt(R.k),pt(R.a)),WD,{x:-1,y:0});
     if(Math.min(vis(L.k),vis(L.a))>.4)f.lS=ang(v(pt(L.k),pt(L.a)),WD,{x:1,y:0});
     return f;
   }

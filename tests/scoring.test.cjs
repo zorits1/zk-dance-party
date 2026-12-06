@@ -43,7 +43,7 @@ ok('stillGuard: az edzőt követő játékos → nem', () => { assert(!env.still
   const e2 = new Function('poseAt', 'mirrorPose', code)((c, t) => coach(t), p => ({ ...p, rU: p.lU, lU: p.rU, rF: p.lF, lF: p.rF, rT: p.lT, lT: p.rT, rS: p.lS, lS: p.rS, lean: -p.lean }));
   const S = fn => noisy(fn, 30, 4), jj = tt => ({ t: tt, span: 2, si: 0, free: false });
   const E = (fn, tt) => e2.scoreBeat({ bd: .5, t0: 0, segs: [] }, jj(tt), noisy(fn, 30, 4)).E;
-  ok('helyes mozgás (zajjal) → PERFECT (E<13)', () => { for (const tt of [4, 5.5, 7]) assert(E(t => coach(t - .2), tt) < 13) });
-  for (const w of [.35, .7, 1.1, 1.8]) ok(`kalimpálás f=${w} → HOPPÁ (E>=31)`, () => { for (const tt of [4, 5.5, 7]) assert(E(t => Object.fromEntries(K.map((k, i) => [k, 50 * Math.sin(2 * Math.PI * t * w + i * 1.7)])), tt) >= 31) });
-  ok('félamplitúdós mozgás nem PERFECT', () => { assert(E(t => { const c = coach(t - .2); return Object.fromEntries(K.map(k => [k, c[k] * .5])) }, 5) >= 13) });
+  ok('helyes mozgás (zajjal) → PERFECT (E<14)', () => { for (const tt of [4, 5.5, 7]) assert(E(t => coach(t - .2), tt) < 14) });
+  for (const w of [.35, .7, 1.1, 1.8]) ok(`kalimpálás f=${w} → HOPPÁ (E>=35)`, () => { for (const tt of [4, 5.5, 7]) assert(E(t => Object.fromEntries(K.map((k, i) => [k, 50 * Math.sin(2 * Math.PI * t * w + i * 1.7)])), tt) >= 35) });
+  ok('félamplitúdós mozgás nem PERFECT', () => { assert(E(t => { const c = coach(t - .2); return Object.fromEntries(K.map(k => [k, c[k] * .5])) }, 5) >= 14) });
 }
