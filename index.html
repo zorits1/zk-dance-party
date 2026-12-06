@@ -173,6 +173,7 @@ input:focus{border-color:var(--cyan)}
 #rate .ract{display:flex;justify-content:center;gap:.6em}
 #rate .ract .btn{padding:.5em 1.2em;font-size:.9em}
 .results{display:flex;gap:1.4em;justify-content:center;flex-wrap:wrap;margin:1.2em 0}
+#res-cards.duo{flex-wrap:nowrap;align-items:stretch}#res-cards.duo .rcard{flex:1 1 0;min-width:0;max-width:30em}   /* 2026-12-06: ketten – a két kártya egymás mellett */
 .rcard{min-width:13em;padding:1.2em;border-radius:12px;background:rgba(5,5,5,.7);border:1.5px solid var(--line2)}
 .rcard .big{color:#fff}
 .stars{font-size:1.7em;color:var(--yel);letter-spacing:.1em}
@@ -875,6 +876,7 @@ body.ytl-on{overflow:hidden}
     <div id="p2box" hidden style="margin-top:8px"><div class="seg wrap full" id="p2-list"></div>
       <div class="grid2" style="margin-top:8px"><input id="p2-name" type="text" maxlength="16" autocomplete="off" placeholder="Új játékos neve"><button class="btn alt" id="p2-add">Hozzáad</button></div>
       <div class="seg wrap full" id="p2-me" style="margin-top:8px"><button data-v="b">Fiú</button><button data-v="g">Lány</button><button data-v="m">Férfi</button><button data-v="f">Nő</button></div>
+      <button class="btn alt" id="p2-swap" style="width:100%;margin-top:8px">⇄ Felcserélődtünk – csere</button>
       <button class="btn alt" id="p2-none" style="width:100%;margin-top:8px">Nincs második játékos</button></div></div>
   <div class="tab on" id="tab-songs">
     <div class="card">
@@ -3422,6 +3424,7 @@ function initTV(){
       case'psneed':if(run&&d.rid===run.rid){run.psSent=new Set();run.psv=null}break;
       case'js':psResults(d);break;
       case'pose':onPose(d);break;
+      case'idswap':{toast(d.auto?'A telefon felismerte, ki kicsoda – a nevek a helyükre kerültek':'Játékosok felcserélve');break}
       case'p2':{phoneNick2=typeof d.nm==='string'?cleanNm(d.nm):'';p2Man=!!(d.me&&/^[bgmf]$/.test(d.me));resolveNames();if(d.me&&/^[bgmf]$/.test(d.me)){const kid=d.me==='b'||d.me==='g',w=(V3D.want||[]).slice();w[1]={sex:d.me==='b'||d.me==='m'?'m':'f',age:kid?'child':'adult',a:kid?9:(+d.a>=14?+d.a:28),man:true};V3D.want=w;reTeam2()}break}   /* a második játékos neve (a telefonon a mentett játékosok közül választva) – az eredménylapon és a pályarangban ezen a néven szerepel */
       case'who':{const ps=(d.ps||[]).slice(0,2),ab=p=>p.age==='child'||p.a&&p.a<14?'k':p.a>=50?'o':'y',key=JSON.stringify(ps.map(p=>[p.sex,ab(p)]));if(key===whoKey)break;whoKey=key;const w1=p2Man&&V3D.want&&V3D.want[1];V3D.want=ps.map((p,i)=>i===1&&w1?w1:({sex:(p.man||i===1)?(p.sex||''):'',age:(p.age==='child'||(p.a&&p.a<14))?'child':((p.man||i===1)?(p.age||''):''),a:p.a||0,man:!!p.man}));   /* a 2. játékosnál (nincs „Ki táncol?”) az arcból becsült nem / kor is számít, hacsak kézzel nem adták meg */   /* kamerából csak a gyerek-felismerés számít: gyerek → kisgyerek táncos; nem / kor / egyéb nem */
         if(ps[0]&&ps[0].man&&teamMode!=='real'){teamMode='real';store.set('zk_teammode4',teamMode)}   // kézi „Ki táncol?” → élethű, hozzád igazított csapat
@@ -4132,7 +4135,7 @@ function initTV(){
     cx.font=`600 ${H*.028}px Inter,sans-serif`;cx.fillStyle='#ffd23f';
     cx.fillText(L.wait?'Ki a 2. játékos? Válassz nevet a telefonon (vagy írd be) – utána indul':n===2?'Ketten vagytok – indul!':n===1?'Látlak – indul! (Ketten? Lépjen be a társad is.)':'Álljatok a kamera elé, tetőtől talpig – egyedül vagy ketten',LX,H*.77,LW*.9);
     // ikonok: 1 vagy 2 alak
-    for(let i=0;i<2;i++){const on=i<n,x=LX+(i-.5)*H*.09,y=H*.845;cx.globalAlpha=on?1:.25;cx.fillStyle=i?'#3dff9a':'#22e4ff';cx.beginPath();cx.arc(x,y-H*.03,H*.014,0,7);cx.fill();rr(x-H*.014,y-H*.012,H*.028,H*.045,6*q);cx.fill()}
+    for(let i=0;i<2;i++){const on=i<n,x=LX+(i-.5)*H*.09,y=H*.845;cx.globalAlpha=on?1:.25;cx.fillStyle=i?'#3dff9a':'#22e4ff';cx.beginPath();cx.arc(x,y-H*.03,H*.014,0,7);cx.fill();rr(x-H*.014,y-H*.012,H*.028,H*.045,6*q);cx.fill();const nn=on&&n===2?plName(i):'';if(nn){cx.font=`700 ${H*.02}px Inter,sans-serif`;cx.fillText(nn,x+(i?1:-1)*H*.035,y+H*.005,H*.12);cx.textAlign='center'}}
     cx.globalAlpha=1;cx.fillStyle='rgba(255,255,255,.55)';cx.font=`600 ${H*.018}px Inter,sans-serif`;cx.fillText('A kamera magától felismer – nem kell tapsolni · a létszám a dal végéig rögzül',LX,H*.895,LW*.9);cx.restore()}
   function startGame(ev,from){ZS.ev('tanc_inditas');
     if(!choreo)return toast(curVid?'Előbb elemezzük a dalt.':'Előbb válassz dalt.');
@@ -4475,9 +4478,9 @@ function initTV(){
   /* session-állás: a sessionben táncolt játékosok pontjai külön (két játékosnál is) */
   function renderSessBoard(){const box=$('#res-cards');if(!box)return;let o={};try{o=JSON.parse(sessionStorage.getItem(SESSK)||'{}')}catch(e){}const L=Object.values(o).sort((a,b)=>b.pts-a.pts);
     let el=$('#res-sess');if(!el){el=document.createElement('div');el.id='res-sess'}if(L.length<2){el.remove();return}
-    el.className='mut';el.style.cssText='width:100%;flex-basis:100%;text-align:center;margin-top:10px;font-size:.95em';el.innerHTML='SESSION ÁLLÁS: '+L.map((q,i)=>(i?' · ':'')+`<b style="color:${i?'#cfd3ff':'#ffd23f'}">${escH(q.n)}</b> ${q.pts.toLocaleString('hu-HU')}`).join('');box.appendChild(el)}
+    el.className='mut';el.style.cssText='width:100%;text-align:center;margin:-4px 0 8px;font-size:.95em';el.innerHTML='SESSION ÁLLÁS: '+L.map((q,i)=>(i?' · ':'')+`<b style="color:${i?'#cfd3ff':'#ffd23f'}">${escH(q.n)}</b> ${q.pts.toLocaleString('hu-HU')}`).join('');if(el.previousElementSibling!==box)box.after(el)}
   function showResults(kind,early){lastKind=kind;try{const act=players.filter(p=>p.n>0);ZS.ev(kind+'_vege');if(early)ZS.ev('korai_kilepes');if(kind==='song')ZS.fin(Math.max(0,...act.map(p=>p.score)),act.length)}catch(e){}if(V3D.teamStale){V3D.teamStale=false;setTimeout(newTeam,600)}else if(teamMode!=='real'||!V3D.leadFile)setTimeout(()=>{if(!run)newTeam()},1500);   /* új csapat a következő dalra – most töltődik, nem a tánc elején */$('#p-results .disp').textContent=early?'Kiléptél – az eddigi eredmény':level==='torna'?'Edzés vége – szép munka!':'Eredmények';paintLvSel();
-    const box=$('#res-cards');box.innerHTML='';const act=players.filter(p=>p.n>0);
+    const box=$('#res-cards');box.innerHTML='';const act=players.filter(p=>p.n>0);box.classList.toggle('duo',act.length===2);{const o=$('#res-sess');if(o)o.remove()}
     if(!act.length){box.innerHTML=conn&&conn.open&&caps.cam?'<div class="rcard">Nem láttam táncosokat<br><small class="mut">Ellenőrizd, hogy a telefon kamerája fut-e, és tetőtől talpig látszotok-e.</small></div>':'<div class="rcard">Most nem volt pontozás<br><small class="mut">A pontokhoz csatlakoztasd a telefont (QR-kód a kezdőképernyőn), és indítsd el rajta a kamerát.</small></div>'}
     PEND.length=0;let sessO=null;
     for(const p of act){const pct=Math.round(100*p.raw/Math.max(1,p.max)),rk=rankOf(pct),nm0=plName(p.i);
@@ -4498,7 +4501,7 @@ function initTV(){
         const cb=document.createElement('button');cb.className='btn ghost';cb.style.marginTop='8px';cb.textContent='Kihívás küldése';
         cb.onclick=async()=>{ZS.ev('kihivas_kuldes');try{if(navigator.share)await navigator.share({title:'Cut The Rug kihívás',text:`Meg tudod verni a ${p.score} pontomat?`,url:lk});else{await navigator.clipboard.writeText(lk);toast('Kihívólink a vágólapon – küldd el!')}}catch(e){prompt('Másold ki a kihívólinket:',lk)}};d.appendChild(cb)}
       if(CHAL&&curVid===CHAL.vid&&CHAL.score>0){const w=p.score>CHAL.score,t=document.createElement('div');t.style.cssText='margin-top:8px;font-weight:700;color:'+(w?'#3dff9a':'#ffd23f');t.textContent=w?`Megverted ${CHAL.name||'a kihívót'} (${CHAL.score} pont)!`:`Kihívó: ${CHAL.name||'ismeretlen'} – ${CHAL.score} pont. Még ${CHAL.score-p.score} pont kell!`;d.appendChild(t)}
-      {const W=weakMoves(p);if(W.length){const t=document.createElement('div');t.className='mut';t.style.cssText='margin-top:6px;font-size:.85em';t.textContent='Gyakorold: '+W.map(w=>w.nm).join(' · ');d.appendChild(t);
+      {const W=weakMoves(p);if(W.length){   /* a lépéseket NEM nevezzük meg (pontatlanok) – csak a gyakorló gomb */
         const b=document.createElement('button');b.className='btn alt';b.style.marginTop='8px';b.textContent='Hibás részek gyakorlása';b.onclick=()=>{clearTimers();startPractice(new Set(W.map(w=>w.id)))};d.appendChild(b)}}
       box.appendChild(d)}
     try{localStorage.setItem('zk_guide_done','1')}catch(e){}
@@ -5251,12 +5254,12 @@ function initTV(){
     /* a klip-keret ALATT (nem takarja a klipet): egy játékosnál egy doboz, kettőnél kettő egymás mellett */
     const two=duoMode,w=two?SPL.vw*.48:Math.min(SPL.vw*.5,W*.16),x=side==='R'?SPL.vx+SPL.vw-w:SPL.vx,col=PCOL[pl.i],act=now-pl.lastSeen<3000,by=SPL.vy+SPL.vh+H*.135,bh=Math.max(H*.1,Math.min(H*.2,H*.97-by)),mx=x+w/2,my=by+bh/2,sc=1+(act?.012*BEATP:0);
     cx.save();cx.textBaseline='top';cx.textAlign=side==='R'?'right':'left';cx.font=`italic 700 ${H*.066}px ${FD}`;cx.lineJoin='round';cx.lineWidth=H*.008;cx.strokeStyle='#050505';
-    const sx=side==='R'?x+w:x,sTxt=pl.score.toLocaleString(window.ZK_LANG==='en'?'en-GB':'hu-HU');cx.font=`italic 700 ${H*.05}px ${FD}`;cx.strokeText(sTxt,sx,by-H*.062);cx.fillStyle=col;cx.fillText(sTxt,sx,by-H*.062);
+    const sx=side==='R'?x+w:x,nmH=two?plName(pl.i):'',sTxt=(nmH&&side!=='R'?nmH+'  ':'')+pl.score.toLocaleString(window.ZK_LANG==='en'?'en-GB':'hu-HU')+(nmH&&side==='R'?'  '+nmH:'');   /* ketten: a név a pontszám mellett – rögtön látszik, ha felcserélődött */cx.font=`italic 700 ${H*.05}px ${FD}`;cx.strokeText(sTxt,sx,by-H*.062);cx.fillStyle=col;cx.fillText(sTxt,sx,by-H*.062);
     if(!two&&side!=='R'){cx.save();const pw=W*.16,px=W*.985-pw,py=H*.025,ph=H*.075;rr(px,py,pw,ph,12);cx.fillStyle='rgba(12,14,40,.85)';cx.fill();neonRect(px,py,pw,ph,12,'#06B6D4',2,.12);cx.textAlign='center';cx.textBaseline='middle';cx.font=`700 ${H*.042}px ${FD}`;cx.fillStyle='#22d3ee';cx.fillText(sTxt+' pts',px+pw/2,py+ph/2,pw*.9);cx.restore();cx.textBaseline='top';cx.textAlign='left';cx.font=`italic 700 ${H*.05}px ${FD}`}   // pontszám-kapszula jobbra fent (mint a tervben)
     cx.translate(mx,my);cx.scale(sc,sc);cx.translate(-mx,-my);
     rr(x,by,w,bh,10);cx.fillStyle='rgba(5,5,5,.78)';cx.fill();neonRect(x,by,w,bh,10,act?col:'rgba(255,255,255,.25)',2,act?.1+.14*BEATP:0);
     if(act&&pl.kp)drawPuppetKP(null,pl.kp,pl.a,x+w*.1,by+bh*.06,w*.8,bh*.9,col,true);   // csak sziluett, mint a Dance Centralban
-    else{cx.fillStyle='rgba(255,255,255,.45)';cx.font=`600 ${bh*.11}px Inter,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText((pl.i+1)+'. játékos – nem látlak',mx,my,w*.92)}
+    else{cx.fillStyle='rgba(255,255,255,.45)';cx.font=`600 ${bh*.11}px Inter,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText((plName(pl.i)||(pl.i+1)+'. játékos')+' – nem látlak',mx,my,w*.92)}
     cx.setTransform(dpr,0,0,dpr,0,0);
     if(pl.rh&&now-pl.rh.t<2600&&act){if(BOXPOP){const k=(now-pl.rh.t)/2600;cx.save();cx.globalAlpha=k<.75?1:1-(k-.75)/.25;cx.textAlign='center';cx.textBaseline='middle';cx.font=`700 ${H*.03}px ${FD}`;cx.lineJoin='round';cx.lineWidth=H*.006;cx.strokeStyle='#050505';const ry=by-H*.012;cx.strokeText(pl.rh.txt,mx,ry,w);cx.fillStyle=pl.rh.k==='ok'?'#3dff9a':'#ffd23f';cx.fillText(pl.rh.txt,mx,ry,w);cx.restore()}
       else drawRhythmTag(pl,now,mx,Math.min(by+bh+H*.04,H*.965),w,H*.036)}   // 2026-12-06: a ritmus-tipp a sziluett-doboz ALATT (nem a sziluetten)
@@ -6664,12 +6667,28 @@ function initPhone(){
   }
   /* Ki táncol? Arc alapján becsült nem és korosztály (face-api, MIT) – ehhez illő élethű táncost választ a TV. A kép nem hagyja el a telefont, csak az eredmény. */
   let FA=null,whoT=0,tvS='',whoBusy=false,lastWho=[];const whoAcc=[];
+  /* 2026-12-06: KI KICSODA ketten – a hely (bal/jobb) nem mond semmit (tükrözött kamerával meg is fordul), ezért a profilban megadott
+     nem/kor (gazda) és a 2. játékos megadott neme/kora alapján az arcbecslés mondja meg, melyik alak a telefon gazdája (1. hely). Kézi csere is van. */
+  let whoX=[],whoXT=0,idMan=false,idDone=false,idAskT=0;
+  const catOf=me=>({b:'mc',g:'fc',m:'ma',f:'fa'})[me]||'';
+  function swapSlots(){for(const A of[tracks,smooth,bodyS,lastBody,colS,OEM,OEK]){const t=A[0];A[0]=A[1];A[1]=t}lastAsg=[]}
+  function idCanSwap(){return!(tvS==='song'&&!(tvInfo&&tvInfo.lineup))&&!['practice','demo'].includes(tvS)}
+  function idMatch(){if(idMan||!idCanSwap())return;const now=Date.now();if(now-whoXT>5000||lastWho.length<2||whoX.length<2)return;
+    if(tracks[0].x==null||tracks[1].x==null)return;
+    const f=p2List().find(x=>x.n===p2),c0=catOf(prof.me),c1=catOf(f&&f.me);if(!c0||!c1||c0===c1)return;
+    const m=(w,c)=>(w.sex?(w.sex===c[0]?1:-1):0)+((w.age==='child')===(c[1]==='c')?.6:-.6),a=m(lastWho[0],c0)+m(lastWho[1],c1),b=m(lastWho[1],c0)+m(lastWho[0],c1);
+    if(Math.abs(a-b)<1)return;   // bizonytalan – marad a hely szerinti
+    const k=a>b?0:1,xo=whoX[k],xs=whoX[1-k],keep=Math.abs(tracks[0].x-xo)+Math.abs(tracks[1].x-xs),sw=Math.abs(tracks[1].x-xo)+Math.abs(tracks[0].x-xs);
+    idDone=true;if(sw+.04<keep){swapSlots();toastP('Felismertelek – a nevek a helyükre kerültek');try{psend({t:'idswap',auto:1})}catch(e){}}}
+  function idTick(){const now=Date.now(),two=tracks[0].x!=null&&tracks[1].x!=null;if(!two){idDone=false;idMan=false;return}
+    if(idDone||idMan||!idCanSwap()||now-idAskT<3500)return;const f=p2List().find(x=>x.n===p2);if(!catOf(prof.me)||!catOf(f&&f.me)||catOf(prof.me)===catOf(f&&f.me))return;
+    idAskT=now;whoDetect()}
   function whoSend(det){const me=store.get('zk_me',''),ps=(det||[]).map(p=>Object.assign({},p));
     if(me){const o=me==='m'||me==='b'?'m':'f',kid=me==='b'||me==='g';const p0=ps[0]||{};ps[0]={sex:o,age:kid?'child':'adult',a:kid?(p0.a&&p0.a<14?p0.a:9):(store.get('zk_age',0)>=14?store.get('zk_age',0):p0.a&&p0.a>=14?p0.a:28),man:1}}
     const lab=p=>(p.a?'kb. '+p.a+' éves ':'')+(p.age==='child'?(p.sex==='m'?'fiú':p.sex==='f'?'lány':'gyerek'):(p.sex==='m'?'férfi':p.sex==='f'?'nő':'felnőtt (nem biztos, hogy nő vagy férfi)'));
     if(ps.length)psend({t:'who',ps:ps.map(({sex,age,a,man})=>({sex,age,a,man}))})}
   async function loadFA(){if(!FA){const M='https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/model/';const fa=await import('https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/dist/face-api.esm.js');await fa.nets.tinyFaceDetector.loadFromUri(M);await fa.nets.ageGenderNet.loadFromUri(M);FA=fa}return FA}
-  async function whoDetect(){const v=$('#vid');if(rec||tvS==='song'||tvS==='analyzing'||whoBusy||!v||!v.videoWidth||!(pconn&&pconn.open))return;whoBusy=true;
+  async function whoDetect(){const v=$('#vid');if(rec||(tvS==='song'&&!(tvInfo&&tvInfo.lineup))||tvS==='analyzing'||whoBusy||!v||!v.videoWidth||!(pconn&&pconn.open))return;whoBusy=true;
     try{await loadFA();
       const r=await FA.detectAllFaces(v,new FA.TinyFaceDetectorOptions({inputSize:416,scoreThreshold:.4})).withAgeAndGender();
       const big=Math.max(0,...r.map(x=>x.detection.box.width));   // csak a közeli, nagy arcok (a háttérben futó videó / plakát arcai nem számítanak)
@@ -6679,7 +6698,7 @@ function initPhone(){
       if(!whoAcc.length||whoAcc[whoAcc.length-1].length!==ps.length)whoAcc.length=0;whoAcc.push(ps);if(whoAcc.length>6)whoAcc.shift();
       const out=ps.map((_,i)=>{const g=whoAcc.map(q=>q[i].g),ag=whoAcc.map(q=>q[i].age).sort((a,b)=>a-b),pm=g.reduce((a,b)=>a+b,0)/g.length,a=Math.round(ag[ag.length>>1]);
         return{sex:pm>.6?'m':pm<.4?'f':'',age:a<14?'child':'adult',a}});
-      lastWho=out;whoSend(out);if(out.length>=2&&!p2&&!p2Asked&&whoAcc.length>=3){p2Asked=true;p2Open(true);toastP('Két embert látok – válaszd ki lent a második játékost')}if(whoAcc.length<4)setTimeout(whoDetect,3500)}
+      lastWho=out;whoX=ps.map(p=>p.x/v.videoWidth);whoXT=Date.now();whoSend(out);try{idMatch()}catch(e){}if(out.length>=2&&!p2&&!p2Asked&&whoAcc.length>=3){p2Asked=true;p2Open(true);toastP('Két embert látok – válaszd ki lent a második játékost')}if(whoAcc.length<4)setTimeout(whoDetect,3500)}
     catch(e){console.warn('arcfelismerés',e)}finally{whoBusy=false}}
 
   function features(l,W,H){
@@ -6737,6 +6756,7 @@ function initPhone(){
       poses.sort((a,b)=>sz(b)-sz(a));asg=[[0,poses[0]]]}
 
     else asg=assignPoses(poses,now,sz);
+    try{idTick()}catch(e){}
     const ps=[];lastAsg=asg.map(([id,p])=>[id,p.l]);
     for(const[id,p]of asg){{const o=tracks[id],dt=o.x!=null?Math.max(.016,(now-o.t)/1000):0,v=dt?clamp((p.hx-o.x)/dt,-2,2):0;tracks[id]={x:p.hx,t:now,v:o.x!=null?(o.v||0)*.6+v*.4:0,sz:o.sz?o.sz*.9+sz(p)*.1:sz(p)}}if(!learnMode)measureBody(id,p.l,W,H,now);const f=features(p.l,W,H),s=smooth[id],out={};
       for(const k of['lean','rU','rF','lU','lF','rT','lT','rS','lS']){if(f[k]==null){s[k]=null;continue}if(learnMode){s[k]=s[k]==null?f[k]:s[k]+angDiff(f[k],s[k])*.65;out[k]=Math.round(angDiff(s[k],0));continue}
@@ -6930,6 +6950,7 @@ function initPhone(){
   function p2Render(){const b=$('#b-p2');if(!b)return;const cp=$('#c-p2');if(cp)cp.hidden=!(pconn&&pconn.open);$('#p2-s').textContent=p2?p2+' – ő a második játékos':'Ha ketten táncoltok, válaszd ki, ki a másik';
     const box=$('#p2-list');box.innerHTML='';for(const f of p2List()){const x=document.createElement('button');x.textContent=f.n;x.className=f.n===p2?'on':'';x.onclick=()=>{p2=f.n;store.set('zk_p2',p2);p2Send();p2Render()};box.appendChild(x)}
     document.querySelectorAll('#p2-me button').forEach(x=>x.classList.toggle('on',x.dataset.v===p2Me))}
+  setTimeout(()=>{const b=$('#p2-swap');if(b)b.onclick=()=>{if(!idCanSwap()){toastP('Tánc közben nem lehet cserélni – a dal végén vagy beálláskor igen.');return}swapSlots();idMan=true;toastP('Megcseréltem a két játékost.');try{psend({t:'idswap'})}catch(e){}}},0);
   function p2Open(on){const bx=$('#p2box');if(!bx)return;bx.hidden=on===undefined?!bx.hidden:!on;p2Render()}
   if($('#b-p2')){$('#b-p2').onclick=()=>p2Open();
     document.querySelectorAll('#p2-me button').forEach(x=>x.onclick=()=>{p2Me=p2Me===x.dataset.v?'':x.dataset.v;p2Render()});
