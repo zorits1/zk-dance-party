@@ -4322,14 +4322,17 @@ function initTV(){
         J.pl=new YT.Player(pd,{width:'100%',height:'100%',videoId:id,playerVars:{playsinline:1,rel:0,modestbranding:1,controls:1,autoplay:1,origin:location.origin},
           events:{onReady:()=>{clearTimeout(tm);res()},onError:e=>{clearTimeout(tm);rej(new Error(e.data===101||e.data===150?'Nem beágyazható (a feltöltő letiltotta).':'Nem játszható le (YouTube-hiba '+e.data+').'))}}})});
       try{J.pl.unMute();J.pl.setVolume(100);J.pl.playVideo()}catch(e){}
-      MAPST.cur=J;const t0=performance.now(),limit=((D0||600)+150)*1000;
-      await new Promise(res=>{const iv=setInterval(()=>{const S=J.state||{};
-        if(MAPST.abort||performance.now()-t0>limit){clearInterval(iv);return res()}
+      MAPST.cur=J;const t0=performance.now(),limit=((D0||600)+150)*1000;let adMs=0,adT=0,lastIv=t0;   // a hirdetés ideje nem számít bele az időkeretbe
+      await new Promise(res=>{const iv=setInterval(()=>{const S=J.state||{},nw=performance.now(),adNow=S.ps===1&&J.D0>0&&Math.abs((S.dur||0)-J.D0)>1.5;
+        if(adNow){adMs+=nw-lastIv;adT+=nw-lastIv}else adT=0;lastIv=nw;
+        if(adT>180000){J.adLong=true;clearInterval(iv);return res()}   // 3 percnél hosszabb hirdetés: feladjuk, a sor végén újra
+        if(MAPST.abort||nw-t0-adMs>limit){clearInterval(iv);return res()}
         if(S.ps===0&&J.D0>0&&J.lastTc>J.D0-4){clearInterval(iv);return res()}
         if(S.ps===0&&J.lastTc<(J.D0||1e9)-4){try{J.pl.playVideo()}catch(e){}}   // hirdetés vége után a lejátszó megállhat – tovább
         const ad=S.ps===1&&J.D0>0&&Math.abs((S.dur||0)-J.D0)>1.5;
         onRow(job,{k:'run',pc:J.D0?Math.min(99,100*J.lastTc/J.D0):0,msg:ad?'hirdetés fut – várok':S.good?'hallgatom '+fmtT(J.lastTc)+(J.D0?' / '+fmtT(J.D0):''):'indul…'})},400)});
       if(MAPST.abort)throw new Error('Megszakítva.');
+      if(J.adLong){const er=new Error('Túl hosszú hirdetés – a sor végén újra próbálom.');er.retry=true;throw er}
       J.done=true;MAPST.cur=null;
       const dur=J.D0||Math.ceil(J.lastTc),M=mapBuild(J.frames,dur);
       if(!M)throw new Error('Kevés használható hang ('+J.frames.length+' részlet) – hirdetés, némítás vagy félbehagyott lejátszás?');
@@ -4362,10 +4365,10 @@ function initTV(){
       const now=performance.now();if(now-J.A.last>=240){J.A.last=now;const f=stTake(J.A,Math.max(0,tc-.12));if(f)J.frames.push(f)}
       if(tc>=J.w0&&tc<J.w0+24){J.pcm.push(new Float32Array(x));J.pcmN+=x.length}};
     const out={ok:0,fail:0,skip:0};
-    try{for(const job of jobs){if(MAPST.abort)break;
+    try{for(let ji=0;ji<jobs.length;ji++){const job=jobs[ji];if(MAPST.abort)break;
         try{if(!opt.redo&&await mapIsDone(job.id)){out.skip++;onRow(job,{k:'skip',msg:'már optimalizált – kihagyva'});continue}
           const r=await mapOne(job,onRow,sr);out.ok++;onRow(job,{k:'ok',msg:`kész – ${r.bpm?Math.round(r.bpm)+' BPM · ':''}${r.style} · ${r.chz} refrén, ${r.brk} kiállás`,title:r.title})}
-        catch(e){if(MAPST.abort){onRow(job,{k:'err',msg:'megszakítva'});break}out.fail++;onRow(job,{k:'err',msg:String(e&&e.message||e)})}}}
+        catch(e){if(MAPST.abort){onRow(job,{k:'err',msg:'megszakítva'});break}if(e&&e.retry&&!job._r){job._r=1;jobs=jobs.concat([job]);onRow(job,{k:'run',pc:0,msg:'hosszú hirdetés – sor végére téve'});continue}out.fail++;onRow(job,{k:'err',msg:String(e&&e.message||e)})}}}
     finally{MAPST.busy=false;MAPST.cur=null;try{sp.onaudioprocess=null;sp.disconnect()}catch(e){}try{ac.close()}catch(e){}stream.getTracks().forEach(t=>{try{t.stop()}catch(e){}})}
     return out}
   function chorusSave(r){const ct=r&&r.ct,ch=r&&r.ch;if(!ct||!ch||!curVid)return;const ev=Object.keys(ct.lab).length;if(!ct.man.length&&ev<ch.segs.length*.45)return;
