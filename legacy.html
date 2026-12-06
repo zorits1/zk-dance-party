@@ -300,7 +300,12 @@ html:not(.touch) .tv.needtap #tapplay{display:none}
 .skin canvas{width:52px;height:73px}
 .skin small{font-size:.65em;opacity:.75}
 .teamwrap{display:flex;align-items:center;gap:.5em}
-#team{display:flex;gap:.4em;font-size:.75em;color:var(--mut);max-width:24em}
+#team{display:flex;gap:1.6em;font-size:.75em;color:var(--mut);max-width:none;flex-wrap:wrap}
+#team .pl{display:flex;flex-direction:column;align-items:center;gap:.25em;min-width:7em}
+#team .pl .face{width:96px;height:96px;border-radius:50%;background:#0b0912 center 0/300% auto no-repeat;box-shadow:0 0 0 3px var(--pc);display:flex;align-items:center;justify-content:center;font:700 2em var(--fd);color:#fff}
+#team .pl b{font:400 1.9em/1.1 "Sedgwick Ave Display",var(--fd);color:var(--pc);margin-top:.35em;text-shadow:0 0 12px var(--pc)}
+#team .pl small{font-size:1em;opacity:.65}
+.rd-side #skins{display:none!important}   /* a profilfotós figura itt nem kell – a játékost a 3D táncosa képviseli */
 #team .tm{display:flex;flex-direction:column;align-items:center;gap:.15em}
 #team img{width:62px;height:62px;border-radius:10px;object-fit:cover;border:1.5px solid var(--line2)}
 #team .tm:first-child img{border-color:var(--pink)}
@@ -754,8 +759,10 @@ body.ytl-on{overflow:hidden}
 .nogap .skinrow .col>*{margin:calc(.4em / 2) calc(.4em / 2)}
 .nogap #skins>*{margin:calc(.6em / 2) calc(.6em / 2)}
 .nogap .teamwrap>*{margin:calc(.5em / 2) calc(.5em / 2)}
-.nogap #team>*{margin:calc(.4em / 2) calc(.4em / 2)}
-.nogap #team .tm>*{margin:calc(.15em / 2) calc(.15em / 2)}
+.nogap #team>*{margin:calc(1.6em / 2) calc(1.6em / 2)}
+.nogap #team .pl>*{margin:calc(.25em / 2) calc(.25em / 2)}
+.nogap /* a profilfotós figura itt nem kell – a játékost a 3D táncosa képviseli */
+#team .tm>*{margin:calc(.15em / 2) calc(.15em / 2)}
 .nogap .tvq>*{margin:calc(.3em / 2) calc(.3em / 2)}
 .nogap .qrow>*{margin:calc(6px / 2) calc(6px / 2)}
 .nogap .plist>*{margin:calc(6px / 2) calc(6px / 2)}
@@ -928,7 +935,7 @@ body.ytl-on{overflow:hidden}
       <div class="hint">Stílus, táncosok, fotó, szinkron – a telefonon állítod (a nehézséget itt is).</div>
     </div>
     <div class="rd-side">
-      <div class="kicker">Táncosok</div>
+      <div class="kicker">Játékosok</div>
       <div id="team"></div>
       <div id="skins"></div>
       <div class="sub small" id="rd-info"></div>
@@ -9635,6 +9642,10 @@ function initTV() {
           w[1] = { sex: d.me === "b" || d.me === "m" ? "m" : "f", age: kid ? "child" : "adult", a: kid ? 9 : +d.a >= 14 ? +d.a : 28, man: true };
           V3D.want = w;
           reTeam2();
+          try {
+            renderTeam();
+          } catch (e) {
+          }
         }
         break;
       }
@@ -13595,6 +13606,10 @@ Ez nem vonható vissza.`)) return;
   }
   const PEND = [];
   function resolveNames() {
+    try {
+      renderTeam();
+    } catch (e) {
+    }
     try {
       for (let k = PEND.length - 1; k >= 0; k--) {
         const q = PEND[k], nm = plName(q.p.i);
@@ -19897,26 +19912,34 @@ Ez nem vonható vissza.`)) return;
       box.textContent = V3D.failed ? "A 3D táncosok ezen az eszközön nem érhetők el – a rajzolt edző táncol." : "3D táncosok betöltése…";
       return;
     }
-    for (const e of V3D.team) {
-      const a = e.a, d = document.createElement("div");
-      d.className = "tm";
-      if (a.thumb) {
-        const im = document.createElement("img");
-        im.src = "avatars/" + a.thumb;
-        im.alt = a.name;
-        d.appendChild(im);
-      } else {
-        const sw = document.createElement("div");
-        sw.className = "sw";
-        sw.style.background = e.tint ? `linear-gradient(135deg,${e.tint.hair} 0 33%,${e.tint.tops} 33% 70%,${e.tint.bottoms} 70%)` : "linear-gradient(135deg,#6ef 0,#f6c 100%)";
-        sw.textContent = a.name[0];
-        d.appendChild(sw);
+    let e2 = null;
+    if (phoneNick2) {
+      try {
+        e2 = V3D.duo && V3D.team[1] ? V3D.team[1] : V3D.pickTeam(V3D.seed || Date.now() & 4294967295, teamMode)[1];
+      } catch (e) {
       }
-      const s = document.createElement("small");
-      s.textContent = a.name;
-      d.appendChild(s);
-      box.appendChild(d);
     }
+    const card = (e, nm, i) => {
+      if (!e) return;
+      const a = e.a, d = document.createElement("div");
+      d.className = "pl";
+      d.style.setProperty("--pc", PCOL[i]);
+      const f = document.createElement("div");
+      f.className = "face";
+      if (a.thumb) f.style.backgroundImage = `url("avatars/${a.thumb}")`;
+      else {
+        f.style.background = e.tint ? `linear-gradient(135deg,${e.tint.hair} 0 33%,${e.tint.tops} 33% 70%,${e.tint.bottoms} 70%)` : "linear-gradient(135deg,#6ef 0,#f6c 100%)";
+        f.textContent = a.name[0];
+      }
+      const n = document.createElement("b");
+      n.textContent = nm;
+      const t = document.createElement("small");
+      t.textContent = a.name;
+      d.append(f, n, t);
+      box.appendChild(d);
+    };
+    card(V3D.team[0], plName(0) || "1. játékos", 0);
+    if (e2) card(e2, plName(1), 1);
     $("#b-teammode").textContent = teamMode === "real" ? "Élethű csapat" : teamMode === "fun" ? "Vicces csapat" : "Stúdió csapat";
     box.title = V3D.team.map((e) => e.a.credit || "100Avatars (CC0)").filter((v, i, a) => a.indexOf(v) === i).join(" · ");
     sendState();

@@ -271,7 +271,12 @@ html:not(.touch) .tv.needtap #tapplay{display:none}
 .skin canvas{width:52px;height:73px}
 .skin small{font-size:.65em;opacity:.75}
 .teamwrap{display:flex;align-items:center;gap:.5em}
-#team{display:flex;gap:.4em;font-size:.75em;color:var(--mut);max-width:24em}
+#team{display:flex;gap:1.6em;font-size:.75em;color:var(--mut);max-width:none;flex-wrap:wrap}
+#team .pl{display:flex;flex-direction:column;align-items:center;gap:.25em;min-width:7em}
+#team .pl .face{width:96px;height:96px;border-radius:50%;background:#0b0912 center 0/300% auto no-repeat;box-shadow:0 0 0 3px var(--pc);display:flex;align-items:center;justify-content:center;font:700 2em var(--fd);color:#fff}
+#team .pl b{font:400 1.9em/1.1 "Sedgwick Ave Display",var(--fd);color:var(--pc);margin-top:.35em;text-shadow:0 0 12px var(--pc)}
+#team .pl small{font-size:1em;opacity:.65}
+.rd-side #skins{display:none!important}   /* a profilfotós figura itt nem kell – a játékost a 3D táncosa képviseli */
 #team .tm{display:flex;flex-direction:column;align-items:center;gap:.15em}
 #team img{width:62px;height:62px;border-radius:10px;object-fit:cover;border:1.5px solid var(--line2)}
 #team .tm:first-child img{border-color:var(--pink)}
@@ -809,7 +814,7 @@ body.ytl-on{overflow:hidden}
       <div class="hint">Stílus, táncosok, fotó, szinkron – a telefonon állítod (a nehézséget itt is).</div>
     </div>
     <div class="rd-side">
-      <div class="kicker">Táncosok</div>
+      <div class="kicker">Játékosok</div>
       <div id="team"></div>
       <div id="skins"></div>
       <div class="sub small" id="rd-info"></div>
@@ -3426,7 +3431,7 @@ function initTV(){
       case'js':psResults(d);break;
       case'pose':onPose(d);break;
       case'idswap':{toast(d.auto?'A telefon felismerte, ki kicsoda – a nevek a helyükre kerültek':'Játékosok felcserélve');break}
-      case'p2':{phoneNick2=typeof d.nm==='string'?cleanNm(d.nm):'';p2Man=!!(d.me&&/^[bgmf]$/.test(d.me));resolveNames();if(d.me&&/^[bgmf]$/.test(d.me)){const kid=d.me==='b'||d.me==='g',w=(V3D.want||[]).slice();w[1]={sex:d.me==='b'||d.me==='m'?'m':'f',age:kid?'child':'adult',a:kid?9:(+d.a>=14?+d.a:28),man:true};V3D.want=w;reTeam2()}break}   /* a második játékos neve (a telefonon a mentett játékosok közül választva) – az eredménylapon és a pályarangban ezen a néven szerepel */
+      case'p2':{phoneNick2=typeof d.nm==='string'?cleanNm(d.nm):'';p2Man=!!(d.me&&/^[bgmf]$/.test(d.me));resolveNames();if(d.me&&/^[bgmf]$/.test(d.me)){const kid=d.me==='b'||d.me==='g',w=(V3D.want||[]).slice();w[1]={sex:d.me==='b'||d.me==='m'?'m':'f',age:kid?'child':'adult',a:kid?9:(+d.a>=14?+d.a:28),man:true};V3D.want=w;reTeam2();try{renderTeam()}catch(e){}}break}   /* a második játékos neve (a telefonon a mentett játékosok közül választva) – az eredménylapon és a pályarangban ezen a néven szerepel */
       case'who':{const ps=(d.ps||[]).slice(0,2),ab=p=>p.age==='child'||p.a&&p.a<14?'k':p.a>=50?'o':'y',key=JSON.stringify(ps.map(p=>[p.sex,ab(p)]));if(key===whoKey)break;whoKey=key;const w1=p2Man&&V3D.want&&V3D.want[1];V3D.want=ps.map((p,i)=>i===1&&w1?w1:({sex:(p.man||i===1)?(p.sex||''):'',age:(p.age==='child'||(p.a&&p.a<14))?'child':((p.man||i===1)?(p.age||''):''),a:p.a||0,man:!!p.man}));   /* a 2. játékosnál (nincs „Ki táncol?”) az arcból becsült nem / kor is számít, hacsak kézzel nem adták meg */   /* kamerából csak a gyerek-felismerés számít: gyerek → kisgyerek táncos; nem / kor / egyéb nem */
         if(ps[0]&&ps[0].man&&teamMode!=='real'){teamMode='real';store.set('zk_teammode4',teamMode)}   // kézi „Ki táncol?” → élethű, hozzád igazított csapat
         if(V3D.duo&&ps.length>=2)reTeam2();if(teamMode==='real'){if(!run)newTeam();else V3D.teamStale=true}break}
@@ -4453,7 +4458,7 @@ function initTV(){
   /* név bekérése a telefonon (a TV kéri; a telefon megnyitja a névválasztót) */
   function askName(i){try{if(conn&&conn.open)conn.send({t:'askname',i})}catch(e){}}
   const PEND=[];   /* eredményhirdetésnél név nélküli játékosok kártyái – a név megérkezésekor frissülnek */
-  function resolveNames(){try{for(let k=PEND.length-1;k>=0;k--){const q=PEND[k],nm=plName(q.p.i);if(nm){PEND.splice(k,1);q.fill(nm)}}}catch(e){console.warn('nevek',e)}
+  function resolveNames(){try{renderTeam()}catch(e){}try{for(let k=PEND.length-1;k>=0;k--){const q=PEND[k],nm=plName(q.p.i);if(nm){PEND.splice(k,1);q.fill(nm)}}}catch(e){console.warn('nevek',e)}
     try{const r=run,L=r&&r.lineup;if(L&&L.wait&&phoneNick2){L.wait=false;L.named=true;if(L.pend)lineupGo(r,2,'named')}}catch(e){}}
   function guideUpdate(){try{guideUpd()}catch(e){}}
   function guideUpd(){const g=$('#guide'),o=$('#gsteps'),lb=$('#p-lobby');if(!g||!lb)return;lb.classList.toggle('hasq',!!(curVid||queue.length));
@@ -6160,11 +6165,14 @@ function initTV(){
   function newTeam(keep){if(!V3D.ok)return;if(!keep||!V3D.seed)V3D.seed=Date.now()&0xffffffff;V3D.setTeam(V3D.pickTeam(V3D.seed,teamMode)).then(()=>{renderTeam();setTimeout(v3dWarm,250)});renderTeam()}
   /* bemelegítés betöltés után: a shaderek előre lefordulnak (a normál és a kártya-sziluett anyag is), hogy a tánc első másodperceiben ne akadjon */
   function v3dWarm(){if(run||!V3D.ready())return;try{V3D.rd.compile(V3D.sc,V3D.cam)}catch(e){}try{V3D.cardSil([fk3(idlePose(0,null))],SILW,SILH)}catch(e){}}
+  /* 2026-12-06: a „Táncosok” helyén a JÁTÉKOSOK: név + annak a 3D táncosnak az arca, aki a parketten képviseli (1. játékos: a fő táncos,
+     2. játékos – ha a telefonon kiválasztották – a mellé álló táncos). Háttértáncos és profilfotó itt nem látszik. */
   function renderTeam(){const box=$('#team');if(!box)return;box.innerHTML='';if(!V3D.ok){box.textContent=V3D.failed?'A 3D táncosok ezen az eszközön nem érhetők el – a rajzolt edző táncol.':'3D táncosok betöltése…';return}
-    for(const e of V3D.team){const a=e.a,d=document.createElement('div');d.className='tm';
-      if(a.thumb){const im=document.createElement('img');im.src='avatars/'+a.thumb;im.alt=a.name;d.appendChild(im)}
-      else{const sw=document.createElement('div');sw.className='sw';sw.style.background=e.tint?`linear-gradient(135deg,${e.tint.hair} 0 33%,${e.tint.tops} 33% 70%,${e.tint.bottoms} 70%)`:'linear-gradient(135deg,#6ef 0,#f6c 100%)';sw.textContent=a.name[0];d.appendChild(sw)}
-      const s=document.createElement('small');s.textContent=a.name;d.appendChild(s);box.appendChild(d)}
+    let e2=null;if(phoneNick2){try{e2=V3D.duo&&V3D.team[1]?V3D.team[1]:V3D.pickTeam(V3D.seed||(Date.now()&0xffffffff),teamMode)[1]}catch(e){}}
+    const card=(e,nm,i)=>{if(!e)return;const a=e.a,d=document.createElement('div');d.className='pl';d.style.setProperty('--pc',PCOL[i]);
+      const f=document.createElement('div');f.className='face';if(a.thumb)f.style.backgroundImage=`url("avatars/${a.thumb}")`;else{f.style.background=e.tint?`linear-gradient(135deg,${e.tint.hair} 0 33%,${e.tint.tops} 33% 70%,${e.tint.bottoms} 70%)`:'linear-gradient(135deg,#6ef 0,#f6c 100%)';f.textContent=a.name[0]}
+      const n=document.createElement('b');n.textContent=nm;const t=document.createElement('small');t.textContent=a.name;d.append(f,n,t);box.appendChild(d)};
+    card(V3D.team[0],plName(0)||'1. játékos',0);if(e2)card(e2,plName(1),1);
     $('#b-teammode').textContent=teamMode==='real'?'Élethű csapat':teamMode==='fun'?'Vicces csapat':'Stúdió csapat';
     box.title=V3D.team.map(e=>e.a.credit||'100Avatars (CC0)').filter((v,i,a)=>a.indexOf(v)===i).join(' · ');sendState()}
   loadSkins();
