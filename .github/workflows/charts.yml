@@ -1,0 +1,36 @@
+name: Heti slágerlisták (országonként top 20)
+
+# 2026-12-06: hetente egyszer lekéri a YouTube hivatalos „legnépszerűbb zene” listáját országonként (és összesíti a Global listát),
+#  és a data/charts/ mappába írja. A játék innen olvas (nincs élő YouTube-kvótahasználat, akárhány játékos van).
+# Kell hozzá egy GitHub-titok: YT_API_KEY (Google Cloud → YouTube Data API v3 → API-kulcs). Nélküle a futás csak figyelmeztet.
+on:
+  schedule:
+    - cron: '17 4 * * 1'   # hétfő hajnal (UTC)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: charts
+  cancel-in-progress: false
+
+jobs:
+  charts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Listák építése
+        env:
+          YT_API_KEY: ${{ secrets.YT_API_KEY }}
+        run: node tools/charts_build.mjs data/charts
+      - name: Mentés (ha változott)
+        run: |
+          git config user.name "cutrug-bot"; git config user.email "info@cutrug.com"
+          git add data/charts
+          if git diff --cached --quiet; then echo "Nincs változás."; exit 0; fi
+          git commit -m "Heti slágerlisták frissítése"
+          git pull --rebase -q origin main && git push -q origin HEAD:main

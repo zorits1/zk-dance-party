@@ -829,6 +829,9 @@ body.ytl-on{overflow:hidden}
       <div class="phint" id="p-hint">Tipp: a YouTube appban <b>Megosztás → Cut The Rug</b>, vagy másold a linket és nyomd meg a gombot.</div>
       <div class="plist" id="psearch"></div>
     </div>
+  <div class="card" id="c-charts"><div class="lbl2">Slágerlista <small id="ch-upd"></small></div>
+    <div class="row"><div class="seg" id="ch-seg"><button data-v="own"></button><button data-v="GLOBAL">Világ</button></div><select id="ch-cc" title="Ország"></select></div>
+    <div class="plist" id="ch-list" style="max-height:340px"><div class="phint">Betöltés…</div></div></div>
   <div class="card" id="c-gyors"><div class="lbl2">Gyors dalok <small>(koppints – indul a TV-n)</small></div><div class="qcards" id="pquick"><div class="phint">Betöltés…</div></div></div>
   </div>
   <div class="card lv3"><div class="lbl2">Nehézség</div>
@@ -1511,6 +1514,7 @@ function clapPhase(ev,bpm,minN){
   return{bpm:Math.round(6000/p)/100,r,t0:((a%P4)+P4)%P4,n:ev.length}}
 function detectCountry(){
   const o=store.get('zk_cc',null);if(o)return o;
+  if(window.ZK_IPCC)return window.ZK_IPCC;   // pontos, IP alapú ország (ha a mérőmodul már lekérte); a felhasználó saját választása (zk_cc) előbb számít
   try{const tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'';
     const M={'Europe/Budapest':'HU','Europe/Vienna':'AT','Europe/Berlin':'DE','Europe/London':'GB','Europe/Bratislava':'SK','Europe/Bucharest':'RO','Europe/Belgrade':'RS','Europe/Zagreb':'HR','Europe/Ljubljana':'SI','Europe/Warsaw':'PL','Europe/Prague':'CZ','Europe/Paris':'FR','Europe/Rome':'IT','Europe/Madrid':'ES','Europe/Amsterdam':'NL','Europe/Brussels':'BE','Europe/Zurich':'CH','Europe/Dublin':'IE','Europe/Stockholm':'SE','Europe/Oslo':'NO','Europe/Copenhagen':'DK','Europe/Helsinki':'FI','Europe/Athens':'GR','Europe/Kiev':'UA','Europe/Kyiv':'UA','America/New_York':'US','America/Chicago':'US','America/Denver':'US','America/Los_Angeles':'US','America/Toronto':'CA','Australia/Sydney':'AU'};
     if(M[tz])return M[tz]}catch(e){}
@@ -1830,7 +1834,7 @@ const ZS=(()=>{
     // minden gomb / kapcsoló / választó használata (a beállításokban is) – a statisztika-oldal ebből látja, mit használnak és mit soha
     document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button,a.btn,[role=button],summary,input[type=checkbox],input[type=radio]');if(!b||b.closest('#testbar,#zk-consent'))return;ev('ui_'+uiName(b))},true);
     document.addEventListener('change',e=>{const b=e.target;if(!b||!b.matches||!b.matches('select,input[type=range]')||b.closest('#testbar'))return;ev('ui_'+uiName(b))},true);
-    visitor();ipCountry().then(c=>{if(S&&c){S.rec.c=c;S.rec.cs='ip';dirty=true}});S.rec.cs=S.rec.c?'tz':'';
+    visitor();ipCountry().then(c=>{if(c){window.ZK_IPCC=c;try{dispatchEvent(new Event('zk-ipcc'))}catch(e){}}if(S&&c){S.rec.c=c;S.rec.cs='ip';dirty=true}});S.rec.cs=S.rec.c?'tz':'';
     if(consent()==null&&!/[?&]tvframe=1\b/.test(q))setTimeout(askConsent,3500)}
   /* ---- visszatérő látogató: CSAK hozzájárulással (zk_stat_ok=1) – véletlen azonosító ezen a készüléken, látogatásszám, első és előző látogatás napja ---- */
   const lsG=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsS=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
@@ -6233,6 +6237,28 @@ function initPhone(){
       box.innerHTML='';renderQuick();if(!popItems.length){box.innerHTML='<div class="phint">Még nincs adat.</div>';return}
       for(const s of popItems)qrow(box,{id:s.id,title:s.title,sub:`${s.style||'–'} · ${s.dancers} táncos`,btns:songBtns(s.id,s.title)})}
     catch(e){box.innerHTML='<div class="phint">A népszerű dalok most nem érhetők el.</div>';renderQuick()}}
+  /* ---- Slágerlista: heti, országonként top 20 (data/charts/*.json – tools/charts_build.mjs + charts.yml állítja elő) ---- */
+  const CH={cc:store.get('zk_chcc','')||'',idx:null,cache:{}};
+  async function chGet(cc){if(CH.cache[cc])return CH.cache[cc];try{const r=await fetch('data/charts/'+cc+'.json',{cache:'no-cache'});if(!r.ok)return null;const j=await r.json();if(j&&Array.isArray(j.items))return CH.cache[cc]=j}catch(e){}return null}
+  async function chRender(){const box=$('#ch-list');if(!box)return;const cc=CH.cc||detectCountry();box.innerHTML='<div class="phint">Betöltés…</div>';
+    const j=await chGet(cc);if(cc!==(CH.cc||detectCountry()))return;box.innerHTML='';
+    if(!j||!j.items.length){box.innerHTML='<div class="phint">Ehhez az országhoz még nincs heti lista. Válassz másikat, vagy nyisd meg a Világ listát.</div>';return}
+    $('#ch-upd').textContent='frissítve: '+j.updated;
+    j.items.forEach((s,i)=>qrow(box,{id:s.id,title:(i+1)+'. '+s.t,sub:s.a,thumb:'https://i.ytimg.com/vi/'+s.id+'/default.jpg',btns:songBtns(s.id,s.t)}))}
+  async function chInit(){const card=$('#c-charts');if(!card)return;
+    if(!store.get('zk_cc',null)&&!window.ZK_IPCC)await new Promise(res=>{addEventListener('zk-ipcc',res,{once:true});setTimeout(res,2200)});   // várunk az IP-alapú országra (legfeljebb 2 mp)
+    try{const r=await fetch('data/charts/index.json',{cache:'no-cache'});if(r.ok)CH.idx=await r.json()}catch(e){}
+    if(!CH.idx||!CH.idx.countries||!CH.idx.countries.length){card.hidden=true;return}   // amíg nincs adat, a kártya rejtve marad
+    const own=detectCountry(),list=CH.idx.countries,sel=$('#ch-cc');sel.innerHTML='';
+    const mk=(v,t)=>{const o=document.createElement('option');o.value=v;o.textContent=t;sel.appendChild(o)};
+    mk('','Más ország…');for(const cc of list.slice().sort((a,b)=>countryName(a).localeCompare(countryName(b),window.ZK_LANG==='en'?'en':'hu')))mk(cc,countryName(cc));
+    const hasOwn=list.includes(own);const segOwn=document.querySelector('#ch-seg [data-v=own]');segOwn.textContent=hasOwn?countryName(own):'Saját ország';segOwn.hidden=!hasOwn;
+    if(!CH.cc)CH.cc=hasOwn?own:'GLOBAL';
+    const mark=()=>{document.querySelectorAll('#ch-seg button').forEach(b=>b.classList.toggle('on',(b.dataset.v==='own'?own:b.dataset.v)===CH.cc));sel.value=list.includes(CH.cc)&&CH.cc!==own?CH.cc:''};
+    document.querySelectorAll('#ch-seg button').forEach(b=>b.onclick=()=>{CH.cc=b.dataset.v==='own'?own:b.dataset.v;store.set('zk_chcc',CH.cc);mark();chRender()});
+    sel.onchange=()=>{if(!sel.value)return;CH.cc=sel.value;store.set('zk_chcc',CH.cc);mark();chRender()};
+    mark();chRender()}
+  setTimeout(chInit,600);
   function renderQuick(){const box=$('#pquick');if(!box)return;const seen=new Set(),L=[];
     for(const[id,f]of Object.entries(U.fav).filter(x=>!x[1].off).sort((a,b)=>b[1].ts-a[1].ts))if(!seen.has(id)){seen.add(id);L.push([{id,title:f.t},'♥ Kedvenc'])}
     for(const s of libItems)if(s&&s.id&&!seen.has(s.id)){seen.add(s.id);L.push([s,'Korábbi'])}
