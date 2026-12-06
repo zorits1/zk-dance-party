@@ -6784,7 +6784,7 @@ body.ed-page{overflow:auto;background:#07060c}
   const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const H=el('div','st-h');H.innerHTML='<img src="logo-t.png" alt="Cut The Rug"><h1>Használati statisztika</h1><span class="sp"></span>';root.appendChild(H);
   const adm=el('span','st-chip');H.appendChild(adm);const csvB=el('button',null,'CSV letöltése');H.appendChild(csvB);const delB=el('button',null,'13 hónapnál régebbi adatok törlése');H.appendChild(delB);
-  const back=el('a','b','Admin ↗');back.href=location.pathname+'?admin';back.target='_blank';back.rel='noopener';H.appendChild(back);
+  const back=el('a','b','Admin ↗︎');back.href=location.pathname+'?admin';back.target='_blank';back.rel='noopener';H.appendChild(back);
   const F=el('div','st-f');root.appendChild(F);const body=el('div');root.appendChild(body);
   const ST={days:30,test:false,role:'',data:[],songs:[]};
   for(const[d,l]of[[1,'Ma'],[7,'7 nap'],[30,'30 nap'],[90,'90 nap'],[365,'1 év']]){const b=el('button',null,l);b.dataset.d=d;b.onclick=()=>{ST.days=d;load()};F.appendChild(b)}
@@ -6799,10 +6799,20 @@ body.ed-page{overflow:auto;background:#07060c}
     go.onclick=async()=>{go.disabled=true;msg.textContent='Belépés…';try{await fbAdminLogin(em.value.trim(),pw.value);m.remove();drawAdm();load()}catch(e){msg.textContent='Nem sikerült: '+e.message}go.disabled=false};pw.addEventListener('keydown',e=>{if(e.key==='Enter')go.onclick()})}
   drawAdm();
   const dayKey=d=>d.toISOString().slice(0,10);
-  async function load(){paintF();body.innerHTML='<div class="st-empty">Betöltés…</div>';const days=[];const now=new Date();for(let i=0;i<ST.days;i++){const d=new Date(now.getTime()-i*864e5);days.push(dayKey(d))}
+  function loginInline(why){body.innerHTML='';const c=el('div','st-card');c.style.cssText='max-width:460px;margin:30px auto';body.appendChild(c);
+    c.appendChild(el('h3',null,'Firebase admin-belépés'));c.appendChild(el('div','sub',why||'A statisztikát csak a Firebase admin-fiók olvashatja. Lépj be az admin e-mail-címeddel és jelszavaddal (ezen az eszközön megmarad).'));
+    const em=el('input');em.type='email';em.placeholder='E-mail';em.autocomplete='username';const pw=el('input');pw.type='password';pw.placeholder='Jelszó';pw.autocomplete='current-password';
+    for(const x of[em,pw])x.style.cssText='width:100%;margin:5px 0;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:#0e0d14;color:#fff;font:16px Inter,sans-serif';
+    const go=el('button','btn','Belépés');go.style.cssText='width:100%;margin-top:8px;min-height:46px';const msg=el('div','sub');msg.style.marginTop='8px';c.append(em,pw,go,msg);
+    go.onclick=async()=>{go.disabled=true;msg.textContent='Belépés…';try{await fbAdminLogin(em.value.trim(),pw.value);drawAdm();load()}catch(e){msg.textContent='Nem sikerült: '+({INVALID_LOGIN_CREDENTIALS:'hibás e-mail vagy jelszó',INVALID_PASSWORD:'hibás jelszó',EMAIL_NOT_FOUND:'nincs ilyen fiók',OPERATION_NOT_ALLOWED:'az e-mail + jelszavas belépés nincs bekapcsolva a Firebase-ben'}[e.message]||e.message);go.disabled=false}};
+    pw.addEventListener('keydown',e=>{if(e.key==='Enter')go.onclick()})}
+  async function load(){paintF();{const s=store.get('zk_fba',{});if(!(s.admin&&s.uid)){loginInline();return}}body.innerHTML='<div class="st-empty">Betöltés…</div>';const days=[];const now=new Date();for(let i=0;i<ST.days;i++){const d=new Date(now.getTime()-i*864e5);days.push(dayKey(d))}
     let err='';const res=await Promise.all(days.map(async d=>{try{const g=await fbGet('stats/s/'+d);return Object.entries(g||{}).map(([id,v])=>Object.assign({id,day:d},v))}catch(e){err=e.message;return[]}}));
     ST.data=res.flat();try{const g=await fbGet('songs','orderBy=%22dancers%22&limitToLast=15')||{};ST.songs=Object.entries(g).map(([id,v])=>({id,title:v.title||id,n:+v.dancers||0})).sort((a,b)=>b.n-a.n)}catch(e){ST.songs=[]}
-    if(err&&!ST.data.length){body.innerHTML='';const d=el('div','st-empty','Nem sikerült olvasni ('+err+'). Lépj be Firebase-adminként (fent), és a firebase-rules.json „stats” ágának élesítve kell lennie.');body.appendChild(d);return}
+    if(err&&!ST.data.length){body.innerHTML='';const d=el('div','st-card');d.style.cssText='max-width:640px;margin:30px auto';body.appendChild(d);d.appendChild(el('h3',null,'A Firebase nem engedte az olvasást ('+err.replace('fb ','HTTP ')+')'));
+      const s=store.get('zk_fba',{});d.appendChild(el('div','sub','Belépve: '+(s.email||'admin')+'. Két oka lehet:'));
+      const ol=el('ol');ol.style.cssText='margin:6px 0 0 18px;padding:0;line-height:1.55;color:var(--text1)';ol.innerHTML='<li><b>A Firebase-ben még a régi szabályok élnek.</b> Firebase-konzol → Realtime Database → Szabályok (Rules): a teljes <code>firebase-rules.json</code> tartalmát (GitHub: zorits1/zk-dance-party) be kell másolni, majd Közzététel (Publish).</li><li><b>Ez a fiók nincs az admins listában.</b> Realtime Database → Adatok (Data) → <code>admins</code> alá kell felvenni ezt az azonosítót <code>true</code> értékkel: <code style="user-select:all">'+esc(s.uid||'')+'</code></li>';d.appendChild(ol);
+      const rb=el('button','btn','Újrapróbálom');rb.style.cssText='margin-top:12px';rb.onclick=load;const lo=el('button','btn alt','Kilépés (másik fiók)');lo.style.cssText='margin:12px 0 0 8px';lo.onclick=()=>{try{fbAdminLogout()}catch(e){}drawAdm();load()};d.append(rb,lo);return}
     render()}
   // ---- segédek ----
   const fmtDur=s=>s<60?Math.round(s)+' mp':s<3600?Math.round(s/60)+' perc':(s/3600).toFixed(1)+' óra';
@@ -7019,7 +7029,7 @@ body.ed-page{overflow:auto;background:#07060c}
   const adm=el('span','ed-chip');H.appendChild(adm);
   const dirtyEl=el('span','ed-dirty');H.appendChild(dirtyEl);
   const saveB=el('button','btn','Mentés (Ctrl+S)');H.appendChild(saveB);
-  const back=el('a','ed-chip','Admin ↗');back.href=location.pathname+'?admin';back.target='_blank';back.rel='noopener';back.style.textDecoration='none';H.appendChild(back);
+  const back=el('a','ed-chip','Admin ↗︎');back.href=location.pathname+'?admin';back.target='_blank';back.rel='noopener';back.style.textDecoration='none';H.appendChild(back);
   function drawAdm(){const s=store.get('zk_fba',{});const ok=!FIREBASE_API_KEY||(s.admin&&s.uid);adm.className='ed-chip '+(ok?'ok':'warn');adm.textContent=ok?'✓ Mentés engedélyezve':'Firebase admin-belépés kell a mentéshez';adm.style.cursor=ok?'default':'pointer';adm.onclick=ok?null:loginModal}
   function loginModal(){const m=el('div','ed-modal'),c=el('div','card');m.appendChild(c);c.appendChild(el('h3',null,'Firebase admin-belépés'));
     const em=el('input');em.type='email';em.placeholder='E-mail';em.autocomplete='username';const pw=el('input');pw.type='password';pw.placeholder='Jelszó';pw.autocomplete='current-password';
@@ -7182,7 +7192,7 @@ async function initAdmin(){
   const root=document.createElement('div');root.className='phone';root.id='admin';root.style.maxWidth='980px';root.style.margin='0 auto';root.style.position='relative';document.body.appendChild(root);
   const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
   const head=el('header');head.innerHTML='<span class="logo"><img class="logoimg" src="logo-sm.jpg" alt="Cut The Rug" width="560" height="402"></span><span class="pill">Admin</span>';
-  {const sl=el('a','btn alt','Statisztika ↗');sl.href=location.pathname+'?stats';sl.target='_blank';sl.rel='noopener';sl.style.cssText='min-height:36px;padding:6px 12px;display:inline-flex;align-items:center;text-decoration:none;margin-left:auto';head.appendChild(sl)}
+  {const sl=el('a','btn alt','Statisztika ↗︎');sl.href=location.pathname+'?stats';sl.target='_blank';sl.rel='noopener';sl.style.cssText='min-height:36px;padding:6px 12px;display:inline-flex;align-items:center;text-decoration:none;margin-left:auto';head.appendChild(sl)}
   {const lo=el('button','btn alt','Kilépés');lo.style.cssText='min-height:36px;padding:6px 12px';lo.onclick=()=>{try{localStorage.removeItem('zk_admin_ok')}catch(e){}location.reload()};head.appendChild(lo)}root.appendChild(head);
   /* Firebase admin-belépés: e-mail + jelszó (a Firebase-konzolban létrehozott admin fiók). Ezen az eszközön a stúdió is ezzel ír. */
   {const box=el('div','card');box.style.marginBottom='14px';root.appendChild(box);
@@ -7549,7 +7559,7 @@ async function initAdmin(){
     const sel=el('select');sel.style.width='100%';sel.appendChild(new Option('– válassz dalt –',''));for(const x of songs.slice().sort((a,b)=>String(a.title).localeCompare(String(b.title))))sel.appendChild(new Option((CUSTOM[x.id]?'':'')+(x.title||x.id)+(x.bpm?' · '+Math.round(x.bpm)+' BPM':''),x.id));
     if(ED.song)sel.value=ED.song.id;sel.onchange=()=>{if(ED.dirty&&!confirm('Van mentetlen változás – eldobod?'))return;sel.value&&pickSong(sel.value)};s1.appendChild(sel);
     const r=el('div','row');r.style.marginTop='8px';const u=el('input');u.type='url';u.placeholder='…vagy YouTube-link';const ub=el('button','btn alt','Kiválaszt');ub.onclick=()=>{const id=parseYT(u.value.trim());if(id)pickSong(id,'');else alert('Ez nem YouTube-link.')};r.append(u,ub);s1.appendChild(r);
-    s1.appendChild(el('div','phint','= már van saját koreográfiád. A TV a dal betöltésekor átveszi; az üresen hagyott nyolcasokban a játék saját koreográfiája megy.'));{const o=el('a','btn','Megnyitás külön oldalon (nagy képernyős szerkesztő) ↗');o.href=location.pathname+'?editor'+(ED.song?'&v='+ED.song.id:'');o.target='_blank';o.rel='noopener';o.style.cssText='display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:10px';s1.appendChild(o)}secE.appendChild(s1);
+    s1.appendChild(el('div','phint','= már van saját koreográfiád. A TV a dal betöltésekor átveszi; az üresen hagyott nyolcasokban a játék saját koreográfiája megy.'));{const o=el('a','btn','Megnyitás külön oldalon (nagy képernyős szerkesztő) ↗︎');o.href=location.pathname+'?editor'+(ED.song?'&v='+ED.song.id:'');o.target='_blank';o.rel='noopener';o.style.cssText='display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:10px';s1.appendChild(o)}secE.appendChild(s1);
     if(!ED.song)return;
     // 2. lejátszó + előnézet + vezérlők
     const s2=el('div','card');s2.style.cssText+=';position:sticky;top:0;z-index:5';s2.appendChild(el('h3',null,'2. '+(ED.song.title||ED.song.id)));
