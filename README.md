@@ -671,3 +671,8 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - Ketten: a két eredménykártya egymás mellett, a „SESSION ÁLLÁS” alattuk.
 - Ki kicsoda: a hely (bal/jobb) nem azonosít – tükrözött kamerával meg is fordult. Most a telefon a profil „Ki táncol” (nem/kor) és a 2. játékos megadott neme/kora alapján, arcbecsléssel dönti el, melyik alak a telefon gazdája (beálláskor / dal előtt, tánc közben soha). Ha azonos nemű a két játékos, marad a hely szerinti; ilyenkor a telefonon „⇄ Felcserélődtünk – csere”.
 - A TV ketten a pontszám mellé és a beállás ikonjaihoz is kiírja a neveket.
+
+### 2026-12-06 (6) – Két játékos tánc közben
+- Egy sorban, azonos méretű két doboz: 1. játékos bal oldalt a klip alatt, 2. játékos jobb oldalt a kártyák alatt.
+- A név a doboz fölött graffitis betűvel (Sedgwick Ave Display), a pontszám a dobozban arany színátmenettel; a kamera-sziluett a dobozba vágva (nem lóg ki).
+- Nagyobb táncosok (közelebbi 3D kamera), kisebb instrukciós kártyák és kicsit kisebb klip (a YouTube minimuma megmarad).
