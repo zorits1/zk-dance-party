@@ -619,3 +619,8 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - Kettős (teszt) módban a hívás megállítja a TV-keret zenéjét, és a böngésző csak koppintásra indítja újra (vagy némán megy tovább) – eddig ezt a telefon-nézetből nem lehetett látni, ezért állt a figura is. Most a TV-keret jelez a keretnek: a TV-kép magától előre jön egy sárga „A zene megállt – koppints a TV-képre” felirattal, és egy koppintás után visszaáll a telefon-nézet.
 - A lap újra láthatóvá válásakor (hívás vége) a TV azonnal megpróbálja folytatni a dalt.
 - Javítva: a dal közben kért SZÜNET-et az önjavító újraindítás 3 mp után felülírta (a zene magától továbbment) – most a kért szünet megmarad, amíg nem folytatod (`run.userPause`).
+
+### 2026-12-06 – Haladó szint: kicsavart kar, kitolt mellkas
+- Mérés (`V3D.anat()`, renderelt 3D figurán, 3 stílus × 150 mp, haladó szint): a könyök hajlása és a felkar csavarása ütközött (a 17 pontos felvételből a felkar saját tengely körüli csavarása nem mérhető) – hiphopnál a képkockák 4,5%-ában „hátrafelé tört” a könyök; a felkar 70°-ig a test síkja mögé ment (kitárt kar → előretolt mellkas hatás); a felső mellkas 17°-ig hátrahajlott.
+- Javítás (`anatFix`, a pont- és a forgás-alapú úton is): a felső mellkas legfeljebb 10°-ot hajolhat hátra; a felkar legfeljebb 30°-kal (lelógó karnál 55°-kal) mehet a test síkja mögé; a felkart a saját tengelye körül úgy fordítjuk, hogy a könyök a valódi hajlás irányába törjön – a kéz és a könyök helye nem változik, a javítás simítva (~0,25 mp, legfeljebb 240°/mp) követi a célt, így nem rándul.
+- Eredmény: hátrafelé törő könyök hiphopnál 67 → 9 képkocka, popnál 12 → 4; 55°-nál jobban hátra álló kar 25 → 0; 11°-nál jobban hátrahajló mellkas 12 → 0. Kikapcsolás teszthez: `V3D.noFix=true`.
