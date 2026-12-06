@@ -36,3 +36,14 @@ for (const hz of [16, 30]) ok(`freestyle: lendületes tánc (${hz}/mp) → PERFE
 ok('freestyle: mérsékelt tánc → legalább OK', () => { const S = noisy(sway(30), 30, 4); for (let tt = 2; tt < 7; tt += .5) { const r = env.scoreFree(chF, { t: tt }, S); assert(env.freeRate(r.per, 1) <= 2, 'per=' + r.per) } });
 ok('stillGuard: mozdulatlan játékos (9° zaj, 30/mp), mozgó edző → igen', () => { assert(env.stillGuard(ch, 5, noisy(() => idle, 30, 9))) });
 ok('stillGuard: az edzőt követő játékos → nem', () => { assert(!env.stillGuard(ch, 5, noisy(t => pose(t - .15), 30, 3))) });
+
+/* 2026-12-06: szigorúbb értékelés – a helyes mozgás (akár 8° kamerazajjal) PERFECT, a találomra kalimpálás és a félamplitúdós mozgás nem */
+{
+  const coach = t => Object.fromEntries(K.map((k, i) => [k, 45 * Math.sin(2 * Math.PI * t / 2 + i * 1.3) + 10 * Math.sin(2 * Math.PI * t * 1.5 + i)]));
+  const e2 = new Function('poseAt', 'mirrorPose', code)((c, t) => coach(t), p => ({ ...p, rU: p.lU, lU: p.rU, rF: p.lF, lF: p.rF, rT: p.lT, lT: p.rT, rS: p.lS, lS: p.rS, lean: -p.lean }));
+  const S = fn => noisy(fn, 30, 4), jj = tt => ({ t: tt, span: 2, si: 0, free: false });
+  const E = (fn, tt) => e2.scoreBeat({ bd: .5, t0: 0, segs: [] }, jj(tt), noisy(fn, 30, 4)).E;
+  ok('helyes mozgás (zajjal) → PERFECT (E<13)', () => { for (const tt of [4, 5.5, 7]) assert(E(t => coach(t - .2), tt) < 13) });
+  for (const w of [.35, .7, 1.1, 1.8]) ok(`kalimpálás f=${w} → HOPPÁ (E>=31)`, () => { for (const tt of [4, 5.5, 7]) assert(E(t => Object.fromEntries(K.map((k, i) => [k, 50 * Math.sin(2 * Math.PI * t * w + i * 1.7)])), tt) >= 31) });
+  ok('félamplitúdós mozgás nem PERFECT', () => { assert(E(t => { const c = coach(t - .2); return Object.fromEntries(K.map(k => [k, c[k] * .5])) }, 5) >= 13) });
+}

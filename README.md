@@ -638,3 +638,6 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - **Állapotjelzők** dalsoronként (telefon: Slágerlista, keresés, korábbi dalok, kedvenc kártyák): „Optimalizált koreó” (`songs/<id>/map/n` ≥ 5: a gép végighallgatta, vagy sokszor játszották), „Finomhangolás alatt” (n = 1–4: a térkép a lejátszásokból épül), „Profi táncostól” (van admin / saját felvételű koreográfia: `custom/<id>`).
 - **Telefon:** a „Gyors dalok” kártya új neve „Kedvenc és korábban játszott dalok” (kedvencek (♥) elöl, utána a korábban játszottak; a népszerű dalok nem keverednek bele).
 - Tesztek: `tests/browser/station.py` (szintetikus dal a valódi térképépítőn át: refrén / kiállás / 120 BPM), `tests/browser/station_run.py` (teljes futás hamis lejátszóval és hamis lap-hanggal, hirdetéssel az elején; ~50 mp).
+
+### Hirdetés-kihagyó (Zenetérkép, admin)
+`tools/zk-skip-ad.user.js` – Tampermonkey-szkript a saját böngészőben: a YouTube beágyazott lejátszójában megnyomja a "Hirdetés kihagyása" gombot, amint megjelenik. A játék kódja nem tud az idegen eredetű iframe-be belenyúlni, ezért kell böngészőoldali szkript. Nem kihagyható hirdetésnél a Zenetérkép vár (3 percnél hosszabbnál a dal a sor végére kerül).
