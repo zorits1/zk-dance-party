@@ -701,3 +701,6 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - Az eredménykártyák gombjai a kártya alján, egy sorban – két játékosnál egy vonalban; a ritmus-tipp a közös sorok után, így a sorok is egy vonalban vannak.
 - „Kihívás küldése” egyelőre szürke, nem aktív – egy játékosnál is látszik.
 - Főcím: „TÁNCOLJ A KEDVENC DALODRA / PROFI KOREOGRÁFIÁVAL” – nagybetűs, dőlt display-betű, pont nélkül.
+
+### 2026-12-06 (12) – Egyedül is az egységes elrendezés
+- Egy játékosnál is ugyanaz, mint ketten: bal oldalt álló doboz (név fölötte graffitivel, pont jobb felül, „+N” bal felül, sziluett), az értékelés a doboz alatt, Szünet / Kilépés jobbra fent, ugyanakkora kártyák és klip, a 3D színpad a teljes képernyő. A jobb felső „pts” kapszula megszűnt.
