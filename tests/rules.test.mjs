@@ -94,11 +94,14 @@ await t('stats: más kulccsal nem írja felül', assertFails(anon.ref(`stats/s/$
 await t('stats: névtelen nem töröl', assertFails(anon.ref(`stats/s/${D}/${SID}`).remove()));
 await t('stats: idegen mező tiltva', assertFails(anon.ref(`stats/s/${D}/bbbbbbbbbbb2`).set({...REC,ip:'1.2.3.4'})));
 await t('stats: rossz szerep tiltva', assertFails(anon.ref(`stats/s/${D}/cccccccccccc`).set({...REC,r:'x'})));
-await t('stats: túl hosszú funkciónév tiltva', assertFails(anon.ref(`stats/s/${D}/dddddddddddd`).set({...REC,f:{['a'.repeat(30)]:1}})));
+await t('stats: túl hosszú funkciónév tiltva', assertFails(anon.ref(`stats/s/${D}/dddddddddddd`).set({...REC,f:{['a'.repeat(45)]:1}})));
 await t('stats: rossz napkulcs tiltva', assertFails(anon.ref(`stats/s/2026-1-6/${SID}`).set(REC)));
 await t('stats: rossz azonosító-hossz tiltva', assertFails(anon.ref(`stats/s/${D}/rovid`).set(REC)));
 await t('stats: névtelen nem olvas', assertFails(anon.ref('stats/s').get()));
 await t('stats: belépett (nem admin) nem olvas', assertFails(u1.ref(`stats/s/${D}`).get()));
+await t('stats: visszatérő látogató mezői (hozzájárulással)', assertSucceeds(anon.ref(`stats/s/${D}/eeeeeeeeeeee`).set({...REC,v:'abcdefghijk2',n:3,fs:'2026-11-30',dl:2,ok:1,cs:'ip',f:{ui_psheet__p_backd__1:1}})));
+await t('stats: rossz látogató-azonosító tiltva', assertFails(anon.ref(`stats/s/${D}/ffffffffffff`).set({...REC,v:'rovid'})));
+await t('stats: 40 karakternél hosszabb funkciónév tiltva', assertFails(anon.ref(`stats/s/${D}/gggggggggggg`).set({...REC,f:{['u'.repeat(41)]:1}})));
 await t('stats: admin olvas', assertSucceeds(adm2.ref(`stats/s/${D}`).get()));
 await t('stats: admin törli a régi napot', assertSucceeds(adm2.ref(`stats/s/${D}`).remove()));}
 

@@ -590,3 +590,10 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - **Megtekintés:** `index.html?stats` (admin PIN + Firebase admin-belépés; az admin oldalon „Statisztika ↗”). Időszak, TV/telefon, teszt-forgalom szűrő; CSV-export; 13 hónapnál régebbi adatok törlése.
 - **Új funkció mérése:** a funkció kódjában `ZS.ev('rovid_nev')` (a–z, 0–9, _ – max. 24 karakter), a statisztika-oldal `FN` táblájában magyar felirat.
 - Jogi oldal (legal.html) adatkezelési táblázata kiegészítve (HU/EN), megőrzés: 13 hónap.
+
+### 2026-12-06 – Statisztika bővítése: visszatérő látogató, IP-alapú ország, minden gomb
+- **Visszatérő látogató – csak hozzájárulással:** első látogatáskor egy kis kérdés (telefonon alul, TV-n bal alul): „Segíts jobbá tenni a játékot” – Rendben / Nem. Igen esetén véletlen azonosító a készüléken (`zk_vid`), látogatásszám (`zk_vn`), első / előző nap → a rekordba: `v, n, fs, dl, ok`. Visszavonás: telefon Beállítások → Segítség → „Névtelen statisztika”, TV: lent „Statisztika” (törli az azonosítót).
+- **Ország IP alapján:** country.is, tartalék GeoJS (ingyenes, kulcs nélkül); csak a kétbetűs kód kerül tárolásra (`cs:'ip'`), hiba esetén időzónából (`cs:'tz'`).
+- **Minden gomb és beállítás mérése:** automatikus (`ui_<gombnév>`): saját id › parancs › tároló + érték; a dinamikus listák elemei `__elem`. A statisztika-oldal a felületből építi a teljes gomblistát, és megmutatja a soha nem használtakat is (telefon és TV külön; a beállításoknál a beállításokat megnyitók arányában is).
+- Statisztika-oldal új részei: egyedi / visszatérő látogató, hozzájárulási arány, hányadik látogatás, mennyi idő után jöttek vissza, heti megtartás.
+- **Élesítés:** a frissített firebase-rules.json-t újra be kell másolni a Firebase-konzolba (Rules → Publish).
