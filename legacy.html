@@ -17534,6 +17534,35 @@ Ez nem vonható vissza.`)) return;
         pts: ["leftUpperArm", "leftLowerArm", "leftHand", "rightUpperArm", "rightLowerArm", "rightHand", "leftUpperLeg", "leftLowerLeg", "leftFoot", "rightUpperLeg", "rightLowerLeg", "rightFoot"].map(wp)
       };
     },
+    /* 2026-12-06: anatómiai mérés (teszthez): ext = a felső mellkas hátrahajlása a csípőhöz képest (fok, + = hátra, mellkas kitolva),
+       bh = a felkar hány fokkal mutat a mellkas síkja MÖGÉ, el = könyökhajlás iránya (+ = rendes, − = hátrafelé törik), sw = felkar-csavarás a mellkashoz képest */
+    anat() {
+      const R = this.dancers[0];
+      if (!R) return null;
+      const T2 = this.T, B = R.B, rest = R.rest, dq = (n) => B[n] && rest[n] ? B[n].getWorldQuaternion(new T2.Quaternion()).multiply(rest[n].q.clone().invert()) : null;
+      const ch = B.upperChest ? "upperChest" : "chest", qh = dq("hips"), qc = dq(ch);
+      if (!qh || !qc) return null;
+      const V2 = (x, y, z, q) => new T2.Vector3(x, y, z).applyQuaternion(q);
+      const hf = V2(0, 0, 1, qh), hu = V2(0, 1, 0, qh), cu = V2(0, 1, 0, qc), cf = V2(0, 0, 1, qc), deg = (r) => +(r * 180 / Math.PI).toFixed(1);
+      const ext = deg(Math.atan2(-cu.dot(hf), cu.dot(hu))), o = { ext, lean: deg(Math.atan2(-hu.dot(new T2.Vector3(0, 0, 1)), hu.y)) };
+      {
+        const P2 = (n) => B[n].getWorldPosition(new T2.Vector3()), kn = (s) => P2(s + "LowerLeg").sub(P2(s + "UpperLeg").add(P2(s + "Foot")).multiplyScalar(0.5)).dot(hf);
+        o.kn = +(kn("left") + kn("right")).toFixed(3);
+      }
+      for (const s of ["left", "right"]) {
+        const nu = s + "UpperArm", nl = s + "LowerArm";
+        const a = B[nu].getWorldPosition(new T2.Vector3()), b = B[nl].getWorldPosition(new T2.Vector3()), c = (B[s + "Hand"] || B[nl]).getWorldPosition(new T2.Vector3());
+        const du = b.clone().sub(a).normalize(), dl = c.clone().sub(b).normalize(), k = s[0];
+        o["bh" + k] = deg(Math.asin(Math.max(-1, Math.min(1, -du.dot(cf)))));
+        const hinge = V2(0, 1, 0, dq(nu)), cr = new T2.Vector3().crossVectors(du, dl);
+        o["el" + k] = deg(Math.asin(Math.max(-1, Math.min(1, cr.length()))) * Math.sign(cr.dot(hinge)) * (s === "left" ? -1 : 1));
+        const rel = qc.clone().invert().multiply(dq(nu)), ax = rest[nu].d.clone().normalize(), pr = rel.x * ax.x + rel.y * ax.y + rel.z * ax.z;
+        let tq = 2 * Math.atan2(pr, rel.w);
+        tq = Math.atan2(Math.sin(tq), Math.cos(tq));
+        o["sw" + k] = deg(tq);
+      }
+      return o;
+    },
     // fókusz: a felvett táncos vándorlását kiszűrjük (lassú középre húzás), a helyi lépések megmaradnak, de max. ±lim
     focus(R, J, dt) {
       const hx = (J[33] + J[36]) / 2, hz = (J[35] + J[38]) / 2;
@@ -18182,7 +18211,71 @@ Ez nem vonható vissza.`)) return;
         B.hips.updateWorldMatrix(false, false);
       }
       if (tSec > 0 && this.footLock !== false && R.legLen && !noTail) this.legLock(R, J, offX, offZ, R.k, R.base == null ? 0 : R.base, dt, tSec, hZ.clone());
+      if (!noTail) this.anatFix(R, dt);
       if (!noTail) this.tail(R, dt);
+    },
+    /* 2026-12-06: ANATÓMIAI HATÁROK (haladó szint: a videóból tanult / felvett mozgásnál a kar hátracsavarodott, a mellkas előre-ki tolódott).
+       1) a felső mellkas legfeljebb 10°-ot hajolhat hátra a csípőhöz képest (a „kitolt mellkas”);
+       2) a felkar a mellkas síkja MÖGÉ legfeljebb 30°-ot mutathat (lelógó karnál legfeljebb 55°-ot) – a többletet előre forgatjuk, az alkar és a kéz követi;
+       3) a felkar csavarása a könyök valódi hajlásához igazodik (lásd lent) – a kéz és a könyök helye nem változik.
+       Mérés: V3D.anat(); kikapcsolás teszthez: V3D.noFix=true. */
+    anatFix(R, dt) {
+      if (this.noFix) return;
+      dt = Math.max(1e-3, Math.min(0.2, dt || 0.016));
+      const tw = R.twFix || (R.twFix = { left: 0, right: 0 }), aT = 1 - Math.exp(-dt / 0.25);
+      const T2 = this.T, B = R.B, rest = R.rest, chN = B.upperChest ? "upperChest" : "chest";
+      if (!B.hips || !B[chN] || !rest.hips || !rest[chN]) return;
+      const wq = (n) => B[n].getWorldQuaternion(new T2.Quaternion()), dq = (n) => wq(n).multiply(rest[n].q.clone().invert()), V2 = (x, y, z, q) => new T2.Vector3(x, y, z).applyQuaternion(q), P2 = (n) => B[n].getWorldPosition(new T2.Vector3());
+      const setW = (n, q) => {
+        const o = B[n], pq = o.parent.getWorldQuaternion(new T2.Quaternion());
+        o.quaternion.copy(pq.invert().multiply(q));
+        o.updateWorldMatrix(false, true);
+      }, D = Math.PI / 180;
+      const rot = (n, a, b, ang) => {
+        const ax = new T2.Vector3().crossVectors(a, b);
+        if (ax.lengthSq() < 1e-8 || !(ang > 0)) return;
+        ax.normalize();
+        setW(n, new T2.Quaternion().setFromAxisAngle(ax, ang).multiply(wq(n)));
+      };
+      {
+        const qh = dq("hips"), qc = dq(chN), hf = V2(0, 0, 1, qh), hu = V2(0, 1, 0, qh), cu = V2(0, 1, 0, qc), ext = Math.atan2(-cu.dot(hf), cu.dot(hu));
+        if (ext > 10 * D) rot(B.chest ? "chest" : chN, cu, hf, ext - 10 * D);
+      }
+      for (const s of ["left", "right"]) {
+        const nu = s + "UpperArm", nl = s + "LowerArm", nh = s + "Hand";
+        if (!B[nu] || !B[nl] || !rest[nu]) continue;
+        const qc = dq(chN), cf = V2(0, 0, 1, qc), cu = V2(0, 1, 0, qc);
+        let du = P2(nl).sub(P2(nu)).normalize();
+        const bh = Math.asin(Math.max(-1, Math.min(1, -du.dot(cf)))), lim = (30 + 25 * Math.max(0, -du.dot(cu))) * D;
+        if (bh > lim) rot(nu, du, cf, bh - lim);
+        if (!B[nh]) continue;
+        du = P2(nl).sub(P2(nu)).normalize();
+        const dl = P2(nh).sub(P2(nl));
+        if (dl.lengthSq() < 1e-8) continue;
+        dl.normalize();
+        const ang = du.angleTo(dl);
+        let tgt = 0;
+        const hc = V2(0, 1, 0, dq(nu));
+        hc.addScaledVector(du, -hc.dot(du));
+        if (ang >= 20 * D && hc.lengthSq() > 1e-6) {
+          hc.normalize();
+          const want = new T2.Vector3().crossVectors(du, dl).normalize().multiplyScalar(s === "left" ? -1 : 1);
+          tgt = Math.atan2(du.dot(new T2.Vector3().crossVectors(hc, want)), hc.dot(want));
+          tgt *= Math.min(1, (ang - 20 * D) / (15 * D));
+        }
+        {
+          const mx = 4.2 * dt;
+          tw[s] += Math.max(-mx, Math.min(mx, Math.atan2(Math.sin(tgt - tw[s]), Math.cos(tgt - tw[s])) * aT));
+        }
+        tw[s] = Math.atan2(Math.sin(tw[s]), Math.cos(tw[s]));
+        const phi = tw[s];
+        if (Math.abs(phi) < 2 * D) continue;
+        const qH = wq(nh);
+        setW(nu, new T2.Quaternion().setFromAxisAngle(du, phi).multiply(wq(nu)));
+        const dl2 = P2(nh).sub(P2(nl)).normalize();
+        setW(nl, new T2.Quaternion().setFromUnitVectors(dl2, dl).multiply(wq(nl)));
+        setW(nh, qH);
+      }
     },
     /* ===== ÍZÜLETI FORGÁSOKBÓL (a játék új mozgása, 2026-12-04) =====
        F = {q: a 20 SMPL-ízület globális forgása a színpad keretében, w: mennyi jön ebből (0–1, a többi a pont-alapú útból), ls: a forrás lábhossza}.
@@ -18314,6 +18407,7 @@ Ez nem vonható vissza.`)) return;
         hw.y += dy * sc;
         putHips(hw);
       }
+      this.anatFix(R, dt);
       this.tail(R, dt);
     },
     draw(J, pulse, W3, H2, dpr2, now, Jb, hype, X) {
