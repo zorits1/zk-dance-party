@@ -7233,7 +7233,9 @@ function buildChoreo({ vid, bpm, t0, duration, energy, level, style, chz }) {
   }
   return finalizeChoreo({ segs, bd, p, t0, bpm, level });
 }
+let CH_VER = 0;
 function finalizeChoreo(ch) {
+  ch._ver = ++CH_VER;
   const J = [];
   ch.segs.forEach((s, i) => {
     const L2 = s.m.len, o = s.off || 0;
@@ -7329,6 +7331,182 @@ function addGroove(o, ch, t, s) {
     o.lean += 1.4 * g * Math.sin(Math.PI * bt);
   }
   return o;
+}
+const W8 = { rU: 1, rF: 0.8, lU: 1, lF: 0.8, lean: 0.4, rT: 0.6, lT: 0.6, rS: 0.3, lS: 0.3 };
+function poseErr(f, t) {
+  let s = 0, w = 0;
+  for (const k in W8) {
+    if (f[k] == null) continue;
+    s += Math.abs(angDiff(f[k], t[k])) * W8[k];
+    w += W8[k];
+  }
+  return w >= 1.5 ? s / w : Infinity;
+}
+function scoreBeat(ch, j, samples) {
+  const N = 8, span = j.span, ct = [];
+  for (let i = 0; i <= N; i++) ct.push(j.t - span + span * i / N);
+  const C = ct.map((x) => poseAt(ch, x)), CM = C.map(mirrorPose);
+  const at = (x) => {
+    let lo = 0, hi = samples.length - 1;
+    if (hi < 0 || x < samples[0].t - 0.2 || x > samples[hi].t + 0.2) return null;
+    while (lo < hi) {
+      const m = lo + hi >> 1;
+      if (samples[m].t < x) lo = m + 1;
+      else hi = m;
+    }
+    const a = samples[Math.max(0, lo - 1)], b = samples[lo];
+    return Math.abs(a.t - x) < Math.abs(b.t - x) ? a.f : b.f;
+  };
+  let best = null;
+  for (const L of [-0.16, -0.08, 0, 0.08, 0.16, 0.24, 0.32, 0.4, 0.48, 0.56]) for (const [CC, pen] of [[C, 0], [CM, 8]]) {
+    const P2 = ct.map((x) => at(x + L));
+    if (P2.some((p) => !p)) continue;
+    let pe = 0, pw = 0, dot = 0, cc = 0, pp = 0, cm = 0, pm = 0;
+    for (let i = 0; i <= N; i++) for (const k in W8) {
+      if (!Number.isFinite(P2[i][k]) || !Number.isFinite(CC[i][k])) continue;
+      const d = Math.abs(angDiff(P2[i][k], CC[i][k]));
+      pe += d * W8[k];
+      pw += W8[k];
+      if (i && Number.isFinite(P2[i - 1][k]) && Number.isFinite(CC[i - 1][k])) {
+        const dc = angDiff(CC[i][k], CC[i - 1][k]) * W8[k], dp = angDiff(P2[i][k], P2[i - 1][k]) * W8[k];
+        dot += dc * dp;
+        cc += dc * dc;
+        pp += dp * dp;
+        cm += Math.abs(dc);
+        pm += Math.abs(dp);
+      }
+    }
+    if (pw < 5) continue;
+    pe /= pw;
+    const corr = cc > 1 && pp > 1 ? dot / Math.sqrt(cc * pp) : cc <= 1 && pp <= 1 ? 1 : 0, act = Math.min(1, cm / 60);
+    let E = pe * (1 + 0.7 * Math.max(0, 1 - corr) * act);
+    if (cm > 40) E += 14 * Math.abs(Math.log((pm + 15) / (cm + 15)));
+    E += pen;
+    if (!Number.isFinite(E)) continue;
+    if (!best || E < best.E) best = { E, L };
+  }
+  if (best && stillGuard(ch, j.t, samples)) best.E = 99;
+  return best;
+}
+const KS8 = Object.keys(W8);
+function rangeOf(seq) {
+  const r = {};
+  for (const k of KS8) {
+    const v = seq.map((f) => f && f[k]).filter((x) => Number.isFinite(x));
+    if (v.length < 5) continue;
+    const sm = v.map((x, i) => (v[Math.max(0, i - 1)] + x + v[Math.min(v.length - 1, i + 1)]) / 3);
+    r[k] = Math.max(...sm) - Math.min(...sm);
+  }
+  return r;
+}
+function stillGuard(ch, t, samples) {
+  const T0 = t - 2, P2 = samples.filter((q) => q.t >= T0 && q.t <= t + 0.3).map((q) => q.f);
+  if (P2.length < 8) return false;
+  const C = [];
+  for (let x = T0; x <= t; x += 0.1) C.push(poseAt(ch, x));
+  const rp = rangeOf(P2), rc = rangeOf(C);
+  let sp = 0, sc = 0;
+  for (const k of KS8) {
+    if (rp[k] == null || rc[k] == null) continue;
+    sp += rp[k];
+    sc += rc[k];
+  }
+  return sc > 120 && sp < Math.max(180, 0.42 * sc);
+}
+function scoreFree(ch, j, samples) {
+  const t1 = j.t + 0.45, t0 = t1 - ch.bd * 1.15;
+  let prev = null, mot = 0, pk = 0, pkT = 0;
+  for (const s of samples) {
+    if (s.t < t0 || s.t > t1) continue;
+    if (prev) {
+      let d = 0;
+      for (const k in W8) {
+        if (!Number.isFinite(s.f[k]) || !Number.isFinite(prev.f[k])) continue;
+        d += Math.abs(angDiff(s.f[k], prev.f[k])) * W8[k];
+      }
+      mot += d;
+      const v = d / Math.max(0.02, s.t - prev.t);
+      if (v > pk) {
+        pk = v;
+        pkT = s.t;
+      }
+    }
+    prev = s;
+  }
+  if (!prev) return null;
+  const per = mot * (ch.bd * 1.15) / Math.max(0.2, t1 - t0) / 1.15, ph = ((pkT - 0.25 - ch.t0) / ch.bd % 1 + 1) % 1, onb = Math.min(ph, 1 - ph) < 0.22 || Math.abs(ph - 0.5) < 0.12;
+  return { per: per * (onb ? 1.15 : 1) };
+}
+function psLite(ch, sent) {
+  const K = {}, kid = ch._kid || (ch._kid = /* @__PURE__ */ new Map());
+  const S = ch.segs.map((s) => {
+    let id = kid.get(s.keys);
+    if (id == null) {
+      const js = JSON.stringify(s.keys.map(([b, p]) => [+(+b).toFixed(4), PKEYS.map((k) => p[k] == null || !isFinite(p[k]) ? null : Math.round(p[k] * 10) / 10)]));
+      id = psLite.ids.get(js);
+      if (id == null) {
+        id = psLite.ids.size + 1;
+        psLite.ids.set(js, id);
+        psLite.byId.set(id, js);
+      }
+      kid.set(s.keys, id);
+    }
+    if (!sent.has(id)) {
+      sent.add(id);
+      K[id] = JSON.parse(psLite.byId.get(id));
+    }
+    return [+s.start.toFixed(4), +s.bd.toFixed(5), id, s.m.len || 8, s.m.snap ? 1 : 0, s.free ? 1 : 0];
+  });
+  return { t0: ch.t0, p: ch.p, bd: ch.bd, level: ch.level || "", torna: ch.torna ? 1 : 0, pk: PKEYS, K, S };
+}
+psLite.ids = /* @__PURE__ */ new Map();
+psLite.byId = /* @__PURE__ */ new Map();
+function psFromLite(L, store2) {
+  for (const id in L.K || {}) store2[id] = L.K[id].map(([b, a]) => {
+    const p = {};
+    L.pk.forEach((k, i) => {
+      if (a[i] != null) p[k] = a[i];
+    });
+    return [b, p];
+  });
+  const segs = [];
+  for (const a of L.S || []) {
+    const K = store2[a[2]];
+    if (!K) return null;
+    segs.push({ start: a[0], bd: a[1], keys: K, m: { len: a[3], snap: !!a[4] }, free: !!a[5] });
+  }
+  const ch = { t0: L.t0, p: L.p, bd: L.bd, level: L.level, torna: !!L.torna, segs }, J = [];
+  segs.forEach((s, i) => {
+    for (let b = 1; b <= s.m.len; b++) J.push({ t: s.start + b * s.bd, si: i, span: Math.max(0.6, s.bd * 1.2), free: s.free ? 1 : 0 });
+  });
+  J.sort((a, b) => a.t - b.t);
+  ch.judges = J;
+  return ch;
+}
+const KPC = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+function kpEnc(kp) {
+  let s = "";
+  for (const q of kp) for (const v of q) {
+    const n = Math.max(0, Math.min(4095, Math.round((v + 0.5) / 2 * 4095)));
+    s += KPC[n >> 6] + KPC[n & 63];
+  }
+  return s;
+}
+function kpDec(s) {
+  const o = [];
+  for (let i = 0; i + 3 < s.length; i += 4) {
+    const c = (j) => (KPC.indexOf(s[j]) << 6 | KPC.indexOf(s[j + 1])) / 4095 * 2 - 0.5;
+    o.push([c(i), c(i + 2)]);
+  }
+  return o;
+}
+function psScore(ch, j, S) {
+  if (j.free) {
+    const f = scoreFree(ch, j, S);
+    return f && Number.isFinite(f.per) ? [1, Math.round(f.per * 10) / 10, null] : null;
+  }
+  const b = scoreBeat(ch, j, S);
+  return b && Number.isFinite(b.E) ? [0, Math.round(b.E * 100) / 100, Math.round(b.L * 100) / 100] : null;
 }
 function fftInPlace(re, im) {
   const n = re.length;
@@ -8818,6 +8996,26 @@ function initTV() {
       case "q":
         onQueue(d);
         break;
+      case "psok":
+        if (run && d.rid === run.rid) {
+          run.psReady = true;
+          run.psOkAt = performance.now();
+          for (const pl of players) {
+            pl.ps = true;
+            pl.pq = [];
+            pl.pres = [];
+          }
+        }
+        break;
+      case "psneed":
+        if (run && d.rid === run.rid) {
+          run.psSent = /* @__PURE__ */ new Set();
+          run.psv = null;
+        }
+        break;
+      case "js":
+        psResults(d);
+        break;
       case "pose":
         onPose(d);
         break;
@@ -9051,11 +9249,17 @@ function initTV() {
   const FA9 = ["lean", "rU", "rF", "lU", "lF", "rT", "lT", "rS", "lS"];
   function onPose(d) {
     const now = performance.now();
-    for (const p of d.ps || []) if (p.fa && !p.f) {
-      p.f = {};
-      FA9.forEach((k, i) => {
-        if (p.fa[i] != null) p.f[k] = p.fa[i];
-      });
+    for (const p of d.ps || []) {
+      if (p.fa && !p.f) {
+        p.f = {};
+        FA9.forEach((k, i) => {
+          if (p.fa[i] != null) p.f[k] = p.fa[i];
+        });
+      }
+      if (typeof p.k === "string" && !p.kp) {
+        p.kp = kpDec(p.k);
+        p.lite = 1;
+      }
     }
     if (run && run.kind === "learn") {
       const p = (d.ps || [])[0];
@@ -9080,7 +9284,17 @@ function initTV() {
     for (const p of d.ps || []) {
       const pl = players[p.id];
       if (!pl) continue;
-      if (p.kp) pl.kp = p.kp;
+      if (p.kp) {
+        if (p.lite && pl.kp && pl.kp.length === p.kp.length) {
+          pl.kpA = pl.kp;
+          pl.kpB = p.kp;
+          pl.kpD = clamp(now - (pl.kpT || now - 400), 120, 900);
+          pl.kpT = now;
+        } else {
+          pl.kp = p.kp;
+          pl.kpB = null;
+        }
+      }
       pl.a = p.a || pl.a;
       pl.lastSeen = now;
       if (tc != null && p.f) {
@@ -12072,111 +12286,6 @@ Ez nem vonható vissza.`)) return;
     }
     showResults(was.kind);
   }
-  const W8 = { rU: 1, rF: 0.8, lU: 1, lF: 0.8, lean: 0.4, rT: 0.6, lT: 0.6, rS: 0.3, lS: 0.3 };
-  function poseErr(f, t) {
-    let s = 0, w = 0;
-    for (const k in W8) {
-      if (f[k] == null) continue;
-      s += Math.abs(angDiff(f[k], t[k])) * W8[k];
-      w += W8[k];
-    }
-    return w >= 1.5 ? s / w : Infinity;
-  }
-  function scoreBeat(ch, j, samples) {
-    const N = 8, span = j.span, ct = [];
-    for (let i = 0; i <= N; i++) ct.push(j.t - span + span * i / N);
-    const C = ct.map((x) => poseAt(ch, x)), CM = C.map(mirrorPose);
-    const at = (x) => {
-      let lo = 0, hi = samples.length - 1;
-      if (hi < 0 || x < samples[0].t - 0.2 || x > samples[hi].t + 0.2) return null;
-      while (lo < hi) {
-        const m = lo + hi >> 1;
-        if (samples[m].t < x) lo = m + 1;
-        else hi = m;
-      }
-      const a = samples[Math.max(0, lo - 1)], b = samples[lo];
-      return Math.abs(a.t - x) < Math.abs(b.t - x) ? a.f : b.f;
-    };
-    let best = null;
-    for (const L of [-0.16, -0.08, 0, 0.08, 0.16, 0.24, 0.32, 0.4, 0.48, 0.56]) for (const [CC, pen] of [[C, 0], [CM, 8]]) {
-      const P2 = ct.map((x) => at(x + L));
-      if (P2.some((p) => !p)) continue;
-      let pe = 0, pw = 0, dot = 0, cc = 0, pp = 0, cm = 0, pm = 0;
-      for (let i = 0; i <= N; i++) for (const k in W8) {
-        if (!Number.isFinite(P2[i][k]) || !Number.isFinite(CC[i][k])) continue;
-        const d = Math.abs(angDiff(P2[i][k], CC[i][k]));
-        pe += d * W8[k];
-        pw += W8[k];
-        if (i && Number.isFinite(P2[i - 1][k]) && Number.isFinite(CC[i - 1][k])) {
-          const dc = angDiff(CC[i][k], CC[i - 1][k]) * W8[k], dp = angDiff(P2[i][k], P2[i - 1][k]) * W8[k];
-          dot += dc * dp;
-          cc += dc * dc;
-          pp += dp * dp;
-          cm += Math.abs(dc);
-          pm += Math.abs(dp);
-        }
-      }
-      if (pw < 5) continue;
-      pe /= pw;
-      const corr = cc > 1 && pp > 1 ? dot / Math.sqrt(cc * pp) : cc <= 1 && pp <= 1 ? 1 : 0, act = Math.min(1, cm / 60);
-      let E = pe * (1 + 0.7 * Math.max(0, 1 - corr) * act);
-      if (cm > 40) E += 14 * Math.abs(Math.log((pm + 15) / (cm + 15)));
-      E += pen;
-      if (!Number.isFinite(E)) continue;
-      if (!best || E < best.E) best = { E, L };
-    }
-    if (best && stillGuard(ch, j.t, samples)) best.E = 99;
-    return best;
-  }
-  const KS8 = Object.keys(W8);
-  function rangeOf(seq) {
-    const r = {};
-    for (const k of KS8) {
-      const v = seq.map((f) => f && f[k]).filter((x) => Number.isFinite(x));
-      if (v.length < 5) continue;
-      const sm = v.map((x, i) => (v[Math.max(0, i - 1)] + x + v[Math.min(v.length - 1, i + 1)]) / 3);
-      r[k] = Math.max(...sm) - Math.min(...sm);
-    }
-    return r;
-  }
-  function stillGuard(ch, t, samples) {
-    const T0 = t - 2, P2 = samples.filter((q) => q.t >= T0 && q.t <= t + 0.3).map((q) => q.f);
-    if (P2.length < 8) return false;
-    const C = [];
-    for (let x = T0; x <= t; x += 0.1) C.push(poseAt(ch, x));
-    const rp = rangeOf(P2), rc = rangeOf(C);
-    let sp = 0, sc = 0;
-    for (const k of KS8) {
-      if (rp[k] == null || rc[k] == null) continue;
-      sp += rp[k];
-      sc += rc[k];
-    }
-    return sc > 120 && sp < Math.max(180, 0.42 * sc);
-  }
-  function scoreFree(ch, j, samples) {
-    const t1 = j.t + 0.45, t0 = t1 - ch.bd * 1.15;
-    let prev = null, mot = 0, pk = 0, pkT = 0;
-    for (const s of samples) {
-      if (s.t < t0 || s.t > t1) continue;
-      if (prev) {
-        let d = 0;
-        for (const k in W8) {
-          if (!Number.isFinite(s.f[k]) || !Number.isFinite(prev.f[k])) continue;
-          d += Math.abs(angDiff(s.f[k], prev.f[k])) * W8[k];
-        }
-        mot += d;
-        const v = d / Math.max(0.02, s.t - prev.t);
-        if (v > pk) {
-          pk = v;
-          pkT = s.t;
-        }
-      }
-      prev = s;
-    }
-    if (!prev) return null;
-    const per = mot * (ch.bd * 1.15) / Math.max(0.2, t1 - t0) / 1.15, ph = ((pkT - 0.25 - ch.t0) / ch.bd % 1 + 1) % 1, onb = Math.min(ph, 1 - ph) < 0.22 || Math.abs(ph - 0.5) < 0.12;
-    return { per: per * (onb ? 1.15 : 1) };
-  }
   function rhythmNote(pl, L, now) {
     pl.lags.push(L);
     if (pl.lags.length > 6) pl.lags.shift();
@@ -12195,7 +12304,13 @@ Ez nem vonható vissza.`)) return;
     const now = performance.now(), tol = LV[level].tol, ch = run && run.ch;
     if (!ch) return;
     for (const pl of players) {
-      if (now - pl.lastSeen > 3e3 || pl.samples.length < 4) continue;
+      if (now - pl.lastSeen > 3e3) continue;
+      if (pl.ps && run.psReady) {
+        pl.pq = pl.pq || [];
+        pl.pq.push({ j, ch, at: now });
+        continue;
+      }
+      if (pl.samples.length < 4) continue;
       let r, b0 = null;
       if (j.free) {
         const f = scoreFree(ch, j, pl.samples);
@@ -12207,61 +12322,158 @@ Ez nem vonható vissza.`)) return;
         b0 = b;
         r = b.E < 16 * tol ? 0 : b.E < 26 * tol ? 1 : b.E < 40 * tol ? 2 : 3;
       }
-      const bar = Math.floor((j.t - ch.t0) / (4 * ch.bd) - 1e-3);
-      if (bar !== pl.bar) {
-        if (pl.bar >= 0 && pl.bn > 0) {
-          if (pl.bh / pl.bn >= 0.5) {
-            pl.tally++;
-            if (pl.tally >= 5) {
-              pl.fives++;
-              pl.x2 = bar;
-              try {
-                V3D.confetti(pl.i, 4 * ch.bd);
-              } catch (e) {
-              }
-              confetti2D = { t: now, i: pl.i, dur: 4 * ch.bd * 1e3 };
-            }
-          } else pl.tally = 0;
-          try {
-            V3D.setTally(pl.i, pl.tally);
-          } catch (e) {
-          }
-          if (pl.tally >= 5) setTimeout(() => {
-            pl.tally = 0;
+      judgeApply(pl, j, ch, r, b0 ? b0.L : null, now);
+    }
+    psFlush();
+  }
+  function judgeApply(pl, j, ch, r, L, now) {
+    const bar = Math.floor((j.t - ch.t0) / (4 * ch.bd) - 1e-3);
+    if (bar !== pl.bar) {
+      if (pl.bar >= 0 && pl.bn > 0) {
+        if (pl.bh / pl.bn >= 0.5) {
+          pl.tally++;
+          if (pl.tally >= 5) {
+            pl.fives++;
+            pl.x2 = bar;
             try {
-              V3D.setTally(pl.i, 0);
+              V3D.confetti(pl.i, 4 * ch.bd);
             } catch (e) {
             }
-          }, 4 * ch.bd * 1e3);
+            confetti2D = { t: now, i: pl.i, dur: 4 * ch.bd * 1e3 };
+          }
+        } else pl.tally = 0;
+        try {
+          V3D.setTally(pl.i, pl.tally);
+        } catch (e) {
         }
-        pl.bar = bar;
-        pl.bh = 0;
-        pl.bn = 0;
+        if (pl.tally >= 5) setTimeout(() => {
+          pl.tally = 0;
+          try {
+            V3D.setTally(pl.i, 0);
+          } catch (e) {
+          }
+        }, 4 * ch.bd * 1e3);
       }
-      pl.bn++;
-      if (r <= 2) pl.bh++;
+      pl.bar = bar;
+      pl.bh = 0;
+      pl.bn = 0;
+    }
+    pl.bn++;
+    if (r <= 2) pl.bh++;
+    {
+      const sg = !j.free && ch.segs[j.si];
+      if (sg) {
+        const mv = pl.mv = pl.mv || {}, e = mv[sg.m.id] = mv[sg.m.id] || { n: 0, s: 0, nm: sg.nm || sg.m.name };
+        e.n++;
+        e.s += r;
+      }
+    }
+    if (!j.free && r <= 2 && L != null) rhythmNote(pl, L, now);
+    const dbl = pl.x2 === bar, pts = [100, 70, 40, 0][r] * (dbl ? 2 : 1);
+    if (r < 3) {
+      pl.combo++;
+      pl.best = Math.max(pl.best, pl.combo);
+    } else pl.combo = 0;
+    pl.n++;
+    pl.cnt[r]++;
+    pl.raw += Math.min(100, pts);
+    pl.max += 100;
+    pl.score += Math.round(pts * (1 + Math.min(pl.combo, 20) * 0.02));
+    pl.pop = { r, t: now };
+    if (r <= 1) cardHit = { t: now, c: RATE[r].c };
+    if (!bigPop || now - bigPop.t > 500 || pl.i === 0) bigPop = { r, t: now, i: pl.i };
+  }
+  let RID = 0;
+  const PS_FORCE = qs.has("pscore") || store.get("zk_pscore", 0) === 1;
+  const psOn = () => !!(conn && conn.open && caps.ps && (conn.relay || PS_FORCE));
+  function psTick(r, ch, tc, now) {
+    if (r.kind === "learn") return;
+    if (!psOn() || r.psDead) {
+      if (r.psReady) {
+        r.psReady = false;
+        for (const pl of players) {
+          pl.ps = false;
+          pl.pq = [];
+        }
+      }
+      return;
+    }
+    if (!r.rid) r.rid = ++RID;
+    if (!r.psSent) r.psSent = /* @__PURE__ */ new Set();
+    if (r.psv !== ch._ver) {
+      r.psv = ch._ver;
+      try {
+        conn.send(Object.assign({ t: "psch", rid: r.rid, v: ch._ver }, psLite(ch, r.psSent)));
+      } catch (e) {
+        console.warn("psch", e);
+      }
+      r.psClk = 0;
+    }
+    const on = !r.cd && !r.pausedAt && !r.sync && (r.kind !== "song" || vclock.playing) ? 1 : 0, co = clockOff();
+    if (on !== r.psOnF || now - (r.psClk || 0) > 3e3 || co != null && r.psOff == null) {
+      r.psOnF = on;
+      r.psClk = now;
+      r.psOff = co;
+      const nx = ch.judges[r.ji];
+      try {
+        conn.send({ t: "vc", rid: r.rid, v: +tc.toFixed(4), a: Math.round(now * 10) / 10, on, off: co == null ? null : Math.round(co * 10) / 10, from: nx ? +(nx.t - 1e-3).toFixed(3) : 1e9 });
+      } catch (e) {
+      }
+    }
+    if (r.psReady && (r.psMiss || 0) >= 4 && now - (r.psLastJs || r.psOkAt || now) > 8e3) {
       {
-        const sg = !j.free && ch.segs[j.si];
-        if (sg) {
-          const mv = pl.mv = pl.mv || {}, e = mv[sg.m.id] = mv[sg.m.id] || { n: 0, s: 0, nm: sg.nm || sg.m.name };
-          e.n++;
-          e.s += r;
+        r.psDead = true;
+        r.psReady = false;
+        for (const pl of players) {
+          pl.ps = false;
+          pl.pq = [];
         }
+        try {
+          conn.send({ t: "psoff", rid: r.rid });
+        } catch (e) {
+        }
+        diag("Telefonos pontozás: nem jött eredmény – a TV pontoz");
       }
-      if (!j.free && r <= 2 && b0 && b0.L != null) rhythmNote(pl, b0.L, now);
-      const dbl = pl.x2 === bar, pts = [100, 70, 40, 0][r] * (dbl ? 2 : 1);
-      if (r < 3) {
-        pl.combo++;
-        pl.best = Math.max(pl.best, pl.combo);
-      } else pl.combo = 0;
-      pl.n++;
-      pl.cnt[r]++;
-      pl.raw += Math.min(100, pts);
-      pl.max += 100;
-      pl.score += Math.round(pts * (1 + Math.min(pl.combo, 20) * 0.02));
-      pl.pop = { r, t: now };
-      if (r <= 1) cardHit = { t: now, c: RATE[r].c };
-      if (!bigPop || now - bigPop.t > 500 || pl.i === 0) bigPop = { r, t: now, i: pl.i };
+    }
+    for (const pl of players) if (pl.kpB) {
+      const u = clamp((now - pl.kpT) / pl.kpD, 0, 1);
+      const A = pl.kpA, B = pl.kpB;
+      pl.kp = B.map((q, i) => A[i] ? [A[i][0] + (q[0] - A[i][0]) * u, A[i][1] + (q[1] - A[i][1]) * u] : q);
+    }
+    psFlush();
+  }
+  function psResults(d) {
+    const r = run;
+    if (!r || d.rid !== r.rid || !r.psReady) return;
+    r.psLastJs = performance.now();
+    for (const a of d.R || []) {
+      const pl = players[a[0]];
+      if (!pl || !pl.ps) continue;
+      pl.pres = pl.pres || [];
+      pl.pres.push(a);
+      if (pl.pres.length > 40) pl.pres.shift();
+    }
+    psFlush();
+  }
+  function psFlush() {
+    const r = run;
+    if (!r || !r.psReady) return;
+    const now = performance.now(), tol = LV[level].tol;
+    for (const pl of players) {
+      if (!pl.pq || !pl.pq.length) continue;
+      pl.pq = pl.pq.filter((q) => {
+        const k = (pl.pres || []).findIndex((a2) => Math.abs(a2[1] - q.j.t) < 4e-3);
+        if (k < 0) {
+          if (now - q.at < 5e3) return true;
+          r.psMiss = (r.psMiss || 0) + 1;
+          return false;
+        }
+        const a = pl.pres.splice(k, 1)[0];
+        if (a[3] == null) return false;
+        const rr2 = a[2] === 1 ? a[3] >= 105 / tol ? 0 : a[3] >= 62 / tol ? 1 : a[3] >= 28 / tol ? 2 : 3 : a[3] < 16 * tol ? 0 : a[3] < 26 * tol ? 1 : a[3] < 40 * tol ? 2 : 3;
+        judgeApply(pl, q.j, q.ch, rr2, a[2] === 1 ? null : a[4], now);
+        return false;
+      });
     }
   }
   function weakMoves(p) {
@@ -18390,6 +18602,12 @@ Ez nem vonható vissza.`)) return;
       phoneUI();
       sendState();
     },
+    run: () => run,
+    players: () => players,
+    choreo: () => choreo,
+    relay: () => {
+      if (conn) conn.relay = true;
+    },
     fakeReady: (title, style, bpm) => {
       curVid2 = "testvid0001";
       vidTitle = title;
@@ -18475,6 +18693,12 @@ Ez nem vonható vissza.`)) return;
       r.cdN = Math.max(1, n);
       r.cdLeft = left;
     } else tc = r.clock();
+    if (r.cd && tc != null && r.kind !== "learn") {
+      try {
+        psTick(r, ch, tc, now);
+      } catch (e) {
+      }
+    }
     if (!r.cd) {
       if (r.metro && !r.pausedAt) {
         const b = Math.floor((tc - ch.t0) / ch.p);
@@ -18517,6 +18741,11 @@ Ez nem vonható vissza.`)) return;
       while (r.ji < ch.judges.length && ch.judges[r.ji].t + 0.62 < tc) {
         if (!inBreak(r, ch.judges[r.ji].t)) judge(ch.judges[r.ji]);
         r.ji++;
+      }
+      try {
+        psTick(r, ch, tc, now);
+      } catch (e) {
+        console.warn("telefonos pontozás", e);
       }
       try {
         chorusTick(r, ch, tc);
@@ -18737,7 +18966,7 @@ function initPhone() {
     if (pconn && pconn.open) pconn.send(o);
   };
   const hello = () => {
-    psend({ t: "hello", caps: { cam: !!(stream && lm), mic: !!micStream } });
+    psend({ t: "hello", caps: { cam: !!(stream && lm), mic: !!micStream, ps: 1 } });
     if (store.get("zk_me", "")) setTimeout(() => whoSend(lastWho), 400);
   };
   function onPOpen() {
@@ -18850,7 +19079,11 @@ function initPhone() {
     } };
     pstat("TV: TEST", true);
     renderNow();
-  }, tv: (d) => onTV(d) };
+  }, tv: (d) => onTV(d), psFeed: (id, f, ts) => {
+    (PSS[id] || (PSS[id] = [])).push({ ts, f });
+  }, ps: () => PS, relay: () => {
+    if (pconn) pconn.relay = true;
+  }, lm: (l, W2, H) => handle([l], W2 || 720, H || 1280) };
   const STATE_HU = { splash: "kezdőképernyő", lobby: "dalválasztás", analyzing: "elemzés…", ready: "kész az indulásra", song: "tánc közben", practice: "gyakorlás", demo: "demó", results: "eredmények", top: "toplista", learn: "tanuló mód" };
   let tvInfo = {}, queueN = 0;
   const cmd = (c, v) => psend({ t: "cmd", c, v });
@@ -19089,8 +19322,82 @@ function initPhone() {
       $("#p-topstyle").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === i.top.style));
     }
   }
+  let PS = null;
+  const PSK = {}, PSS = {};
+  function psConv(ts) {
+    const c = PS && PS.clk;
+    if (!c || c.off == null) return null;
+    return c.v + (ts - c.off - c.a) / 1e3;
+  }
+  function psTickPhone() {
+    if (!PS || !PS.clk || !PS.clk.on || PS.clk.off == null) return;
+    const vt = psConv(performance.now()), J = PS.ch.judges, R = [];
+    while (PS.ji < J.length && J[PS.ji].t + 0.62 < vt) {
+      const j = J[PS.ji++], key = Math.round(j.t * 1e3);
+      if (j.t < (PS.from || 0) || PS.done.has(key)) continue;
+      PS.done.add(key);
+      for (const id in PSS) {
+        const S = [];
+        for (const q of PSS[id]) {
+          const tv = psConv(q.ts);
+          if (tv != null && tv > j.t - 3 && tv < j.t + 1.2) S.push({ t: tv, f: q.f });
+        }
+        if (S.length < 4) continue;
+        let sc = null;
+        try {
+          sc = psScore(PS.ch, j, S);
+        } catch (e) {
+          console.warn("psScore", e);
+        }
+        R.push([+id, +j.t.toFixed(4), sc ? sc[0] : 0, sc ? sc[1] : null, sc ? sc[2] : null]);
+      }
+    }
+    if (R.length) {
+      const relay = !!(pconn && pconn.relay);
+      if (relay && PS.last && PS.last.length) {
+        lastSend = performance.now();
+        psend({ t: "pose", ps: PS.last.map((it) => ({ id: it.id, a: Math.round(it.a * 100) / 100, k: kpEnc(it.kp) })), ts: Math.round(lastSend) });
+      }
+      psend({ t: "js", rid: PS.rid, R });
+      PS.lastJs = performance.now();
+    }
+  }
+  setInterval(psTickPhone, 100);
   function onTV(d) {
     if (!d) return;
+    if (d.t === "psch") {
+      let ch = null;
+      try {
+        ch = psFromLite(d, PSK);
+      } catch (e) {
+        console.warn("psch", e);
+      }
+      if (!ch) {
+        psend({ t: "psneed", rid: d.rid });
+        return;
+      }
+      if (!PS || PS.rid !== d.rid) {
+        PS = { rid: d.rid, ch, ji: 0, clk: null, from: 0, done: /* @__PURE__ */ new Set() };
+      } else {
+        PS.ch = ch;
+        let k = 0;
+        while (k < ch.judges.length && PS.done.has(Math.round(ch.judges[k].t * 1e3))) k++;
+        PS.ji = 0;
+      }
+      psend({ t: "psok", rid: d.rid, v: d.v });
+      return;
+    }
+    if (d.t === "vc") {
+      if (PS && d.rid === PS.rid) {
+        PS.clk = d;
+        if (d.from != null && d.from < 1e8) PS.from = Math.max(PS.from || 0, d.from);
+      }
+      return;
+    }
+    if (d.t === "psoff") {
+      if (PS && (d.rid == null || d.rid === PS.rid)) PS = null;
+      return;
+    }
     if (d.t === "learned") {
       try {
         lsList(d);
@@ -19112,6 +19419,7 @@ function initPhone() {
     }
     if (d.t === "state") {
       tvS = d.s;
+      if (PS && !["song", "practice", "demo"].includes(tvS)) PS = null;
       tvInfo = d.info || {};
       if (tvInfo.level && LV[tvInfo.level] && tvInfo.level !== prof.lv && (tvInfo.lvAt || 0) > (prof.lvAt || 0) + 1500) {
         prof.lv = tvInfo.level;
@@ -20232,6 +20540,23 @@ function initPhone() {
         for (const j of MP17) item.w3.push(Math.round(w[j].x * 100), Math.round(w[j].y * 100), Math.round(w[j].z * 100));
       }
       ps.push(item);
+    }
+    if (!learnMode) for (const it of ps) {
+      const a = PSS[it.id] || (PSS[it.id] = []);
+      a.push({ ts: now, f: it.f });
+      while (a.length && a[0].ts < now - 5e3) a.shift();
+    }
+    {
+      const busyTV = learnMode || tvInfo && (tvInfo.lineup || tvInfo.sync);
+      if (PS && PS.clk && !busyTV) {
+        const relay = !!(pconn && pconn.relay);
+        PS.last = ps;
+        if (now - lastSend > (relay ? 1e3 : 60)) {
+          lastSend = now;
+          psend({ t: "pose", ps: ps.map((it) => relay ? { id: it.id, a: Math.round(it.a * 100) / 100, k: kpEnc(it.kp) } : { id: it.id, a: it.a, kp: it.kp }), ts: Math.round(now) });
+        }
+        return;
+      }
     }
     {
       const relay = !!(pconn && pconn.relay), full = !relay || learnMode || tvS !== "song" || tvInfo && (tvInfo.lineup || tvInfo.sync);
