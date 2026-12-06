@@ -18694,6 +18694,63 @@ Ez nem vonható vissza.`)) return;
         setW(nl, new T2.Quaternion().setFromUnitVectors(dl2, dl).multiply(wq(nl)));
         setW(nh, qH);
       }
+      this.bodyClear(R);
+    },
+    /* A kéz és a könyök NEM mehet a törzsbe (a „hand on chest” jellegű pózoknál a kéz eltűnt a mellkasban, a felkar behorpadt a testbe).
+       A törzset a mellkas keretében egy ellipszis-hengerrel közelítjük (méretei a váll-szélességhez viszonyítva); ha a könyök vagy a csukló belül van,
+       a felkar / az alkar a könyök / váll körül kifelé fordul, hogy a felszínen álljon meg. Folytonos (a határon 0), nem ugrál. */
+    bodyClear(R) {
+      if (this.noClear) return;
+      const T2 = this.T, B = R.B, rest = R.rest, chN = B.upperChest ? "upperChest" : "chest";
+      if (!B[chN] || !rest[chN] || !B.leftUpperArm || !B.rightUpperArm || !B.hips) return;
+      const P2 = (n) => B[n].getWorldPosition(new T2.Vector3()), wq = (n) => B[n].getWorldQuaternion(new T2.Quaternion());
+      const setW = (n, q) => {
+        const o = B[n], pq = o.parent.getWorldQuaternion(new T2.Quaternion());
+        o.quaternion.copy(pq.invert().multiply(q));
+        o.updateWorldMatrix(false, true);
+      };
+      const rot = (n, a, b) => {
+        a = a.clone().normalize();
+        b = b.clone().normalize();
+        const ang = a.angleTo(b);
+        if (!(ang > 1e-4)) return;
+        const ax = new T2.Vector3().crossVectors(a, b);
+        if (ax.lengthSq() < 1e-10) return;
+        setW(n, new T2.Quaternion().setFromAxisAngle(ax.normalize(), ang).multiply(wq(n)));
+      };
+      const qc = wq(chN).multiply(rest[chN].q.clone().invert()), cf = new T2.Vector3(0, 0, 1).applyQuaternion(qc), cu = new T2.Vector3(0, 1, 0).applyQuaternion(qc), cr = new T2.Vector3().crossVectors(cu, cf);
+      const sw = P2("leftUpperArm").distanceTo(P2("rightUpperArm"));
+      if (!(sw > 0.05)) return;
+      const push = (p, cc, a, cF, cB) => {
+        const r = p.clone().sub(cc), x = r.dot(cr) / sw, y = r.dot(cu) / sw, z = r.dot(cf) / sw;
+        if (y < -1.1 || y > 0.35) return null;
+        const c = z >= 0 ? cF : cB, rho = Math.hypot(x / a, z / c);
+        if (rho >= 1) return null;
+        let x2, z2;
+        if (rho < 0.05) {
+          x2 = 0;
+          z2 = cF;
+        } else {
+          x2 = x / rho;
+          z2 = z / rho;
+        }
+        return cc.clone().addScaledVector(cr, x2 * sw).addScaledVector(cu, y * sw).addScaledVector(cf, z2 * sw);
+      };
+      for (const sd of ["left", "right"]) {
+        const nu = sd + "UpperArm", nl = sd + "LowerArm", nh = sd + "Hand";
+        if (!B[nu] || !B[nl] || !B[nh]) continue;
+        for (let it = 0; it < 2; it++) {
+          const cc = P2(chN);
+          let sh = P2(nu), el = P2(nl);
+          const te = push(el, cc, 0.5, 0.4, 0.3);
+          if (te) rot(nu, el.clone().sub(sh), te.clone().sub(sh));
+          sh = P2(nu);
+          el = P2(nl);
+          const hd = P2(nh), th = push(hd, cc, 0.55, 0.46, 0.34);
+          if (th) rot(nl, hd.clone().sub(el), th.clone().sub(el));
+          if (!te && !th) break;
+        }
+      }
     },
     /* ===== ÍZÜLETI FORGÁSOKBÓL (a játék új mozgása, 2026-12-04) =====
        F = {q: a 20 SMPL-ízület globális forgása a színpad keretében, w: mennyi jön ebből (0–1, a többi a pont-alapú útból), ls: a forrás lábhossza}.
