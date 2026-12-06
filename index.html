@@ -446,9 +446,11 @@ html:not(.touch) .tv.needtap #tapplay{display:none}
 .acct-box h3{margin:0 0 .6em}.acct-box input[type=email],.acct-box input:not([type]){width:100%;padding:.7em;border-radius:10px;border:1.5px solid var(--line2,#333);background:#0a0a14;color:#fff;font-size:1em}.acct-x{position:absolute;right:.6em;top:.5em;background:none;border:0;color:#fff;font-size:1.3em;cursor:pointer}
 /* nyitóoldal: a dallista helyén a bemutatóvideó (a kártya kerete marad) */
 #p-lobby.hasquick:not(.paired) .quick{justify-content:center;background:none;border:0;box-shadow:none;padding:0;overflow:visible;gap:1.2vh}
-#p-lobby .quick .pvid{position:relative;height:min(58vh,62vw*.5625);width:auto;max-width:none;align-self:center;margin:-4vh -3vw -3vh;aspect-ratio:16/9;
-  -webkit-mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 70%,transparent 100%);mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 70%,transparent 100%)}   /* nagyobb; fekete hátterű videó „screen” keveréssel – nem látszik az összemosás */
-#p-lobby .quick #promo,#p-lobby .quick #promoc{width:100%;height:100%;object-fit:cover;display:block;mix-blend-mode:screen}
+/* 2026-12-06 (v3): a bemutató KERETBEN van (nincs lágy szél / negatív margó – semmit nem takar), és az állókép már a betöltés előtt ott van háttérként (a TV-n a 5 MB-os videó ~10 mp-ig tölt, addig nem lehet üres hely) */
+#p-lobby .quick .pvid{position:relative;height:min(52vh,56vw*.5625);width:auto;max-width:100%;align-self:center;margin:0;aspect-ratio:16/9;border-radius:16px;overflow:hidden;
+  border:2px solid rgba(236,72,153,.6);box-shadow:0 0 28px rgba(236,72,153,.28),inset 0 0 0 1px rgba(255,255,255,.05);background:#05030b url(promo-28b07d39.jpg) center/cover no-repeat}
+#p-lobby.paired .quick .pvid{border:0;box-shadow:none;background:none;border-radius:0}   /* nagyobb; fekete hátterű videó „screen” keveréssel – nem látszik az összemosás */
+#p-lobby .quick #promo,#p-lobby .quick #promoc{width:100%;height:100%;object-fit:cover;display:block}
 /* 2026-12-06: TV-böngészőkön (LG webOS, Samsung Tizen) a <video> külön hardveres rétegen fut, rá a maszk és a „screen” keverés NEM hat – ott éles fekete téglalap lett belőle, ami eltakarta a szöveget és a címkéket. Ezért a képkockákat vászonra rajzoljuk (a lágy szélt a vászon maga kapja), a vászon pedig úgy keveredik a háttérrel, mint a logó. A videó csak képkocka-forrás (láthatatlan). */
 #promoc{display:none!important}
 #p-lobby .quick .pvid.cv #promoc{display:block!important}
@@ -494,7 +496,7 @@ body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,
   #p-lobby .pitch,#p-lobby .pchips{display:flex!important}
   #p-lobby .pitch{display:block!important}
   .pitch h1{font-size:26px!important;line-height:1.12}.pitch p{font-size:15px}
-  #p-lobby .quick .pvid{width:calc(100% + 32px)!important;height:auto!important;margin:-14px -16px -10px!important}
+  #p-lobby .quick .pvid{width:100%!important;height:auto!important;margin:0!important}
   .pchips{flex-wrap:wrap!important;white-space:normal!important}.pchips span{font-size:12.5px}
   #p-lobby.hasquick:not(.paired) .join{flex-direction:column;align-items:stretch;text-align:left;width:auto;max-width:none;padding:0;font-size:1em;gap:8px}
   #p-lobby:not(.paired) #qr,#p-lobby:not(.paired) .join .steps,#p-lobby:not(.paired) .join .code{display:none}
@@ -751,7 +753,7 @@ body.ytl-on{overflow:hidden}
           function fade(){x.save();x.globalCompositeOperation='destination-in';x.translate(W/2,H/2);x.scale(W/2,H/2);
             var g=x.createRadialGradient(0,0,0,0,0,1);g.addColorStop(0,'#000');g.addColorStop(.7,'#000');g.addColorStop(1,'rgba(0,0,0,0)');
             x.fillStyle=g;x.fillRect(-1,-1,2,2);x.restore()}
-          function paint(src){x.clearRect(0,0,W,H);try{x.drawImage(src,0,0,W,H)}catch(e){return false}fade();return true}
+          function paint(src){x.clearRect(0,0,W,H);try{x.drawImage(src,0,0,W,H)}catch(e){return false}return true}
           function off(){dead=true;pv.classList.remove('cv')}
           function check(){try{tx.clearRect(0,0,32,18);tx.drawImage(v,0,0,32,18);var d=tx.getImageData(0,0,32,18).data,m=0;
               for(var i=0;i<d.length;i+=4)m=Math.max(m,d[i],d[i+1],d[i+2]);return m}catch(e){return -1}}
@@ -3182,7 +3184,7 @@ function initTV(){
   let players=[newPl(0),newPl(1)];
   const PCOL=['#22e4ff','#ff3ea5'];   // 1. játékos cián (bal oldal), 2. játékos pink (jobb oldal) – mint a Dance Centralban
   const FD='"Clash Display",Outfit,Impact,sans-serif';   // display betű (vásznon)
-  const RATE=[{t:'PERFECT',c:'#22e4ff'},{t:'SZUPER',c:'#3dff9a'},{t:'JÓ',c:'#ffd23f'},{t:'HOPPÁ',c:'#ff5a5a'}];
+  const RATE=[{t:'PERFECT',c:'#22e4ff'},{t:'SZUPER',c:'#3dff9a'},{t:'ÜGYES VAGY',c:'#ffd23f'},{t:'MAJDNEM',c:'#ff9a3d'}];   /* 2026-12-06: a nagy felirat: JÓ → ÜGYES VAGY!; HOPPÁ nem jelenik meg, csak 4 egymás utáni tévesztés után egyszer: MAJDNEM! */
 
   const eq=$('#eq');for(let i=0;i<14;i++){const b=document.createElement('i');b.style.animationDelay=(i*.07%1)+'s';eq.appendChild(b)}
   let fi=Math.floor(Math.random()*FACTS.length);
@@ -4363,7 +4365,10 @@ function initTV(){
      legutóbbi 6 érvényes ütem MEDIÁNJÁBÓL jön (egy-egy kiugró érték nem villogtat). */
   function rhythmNote(pl,L,now){pl.lags.push(L);if(pl.lags.length>6)pl.lags.shift();pl.rhN++;pl.rhSum=(pl.rhSum||0)+L;if(Math.abs(L)<=.16)pl.rhOk++;
     if(pl.lags.length>=4){const m=[...pl.lags].sort((a,b)=>a-b),med=(m[2]+m[3])/2;
-      if(med>=.2)pl.rh={t:now,k:'late',txt:'Késel'};else if(med<=-.1)pl.rh={t:now,k:'early',txt:'Sietsz'};else if(pl.rh&&pl.rh.k!=='ok'&&Math.abs(med)<=.12)pl.rh={t:now,k:'ok',txt:'Ütemre! ✔'}}}
+      /* 2026-12-06: „Késel / Sietsz” csak akkor, ha legalább 4 mp-en át folyamatosan késik / siet, és két jelzés között 25 mp telik el */
+      const st=med>=.2?'late':med<=-.1?'early':'';if(st!==pl.rhSt){pl.rhSt=st;pl.rhSince=now}
+      if(st&&now-pl.rhSince>=4000&&now-(pl.rhShown||-1e9)>25000){pl.rhShown=now;pl.rh={t:now,k:st,txt:st==='late'?'Késel':'Sietsz'}}
+      else if(!st&&pl.rh&&pl.rh.k!=='ok'&&Math.abs(med)<=.12){pl.rh={t:now,k:'ok',txt:'Ütemre! ✔'}}}}
   const rhythmPct=p=>p.rhN>=6?Math.round(100*p.rhOk/p.rhN):null;
   /* ütem-hiba (E, fok) → értékelés. 2026-12-06: a valódi kamerán a túl szigorú (12,4/20/29) határ mindent HOPPÁ-ra ejtett → közbülső érték; az admin az eredményen látja az E-eloszlást, ebből finomítható */
   /* 2026-12-06: Profi szinten az ugrós / helyváltoztató mozdulatoknál (a kamera ott a legpontatlanabb) további 15% tűrés */
@@ -4389,7 +4394,8 @@ function initTV(){
     if(!j.free&&r<=2&&L!=null)rhythmNote(pl,L,now);
     const dbl=pl.x2===bar,pts=[100,70,40,0][r]*(dbl?2:1);   // az ötödik vonás utáni ütemben dupla pont
     if(r<3){pl.combo++;pl.best=Math.max(pl.best,pl.combo)}else pl.combo=0;
-    pl.n++;pl.cnt[r]++;pl.raw+=Math.min(100,pts);pl.max+=100;pl.score+=Math.round(pts*(1+Math.min(pl.combo,20)*.02));pl.pop={r,t:now};if(r<=1)cardHit={t:now,c:RATE[r].c};if(!bigPop||now-bigPop.t>500||pl.i===0)bigPop={r,t:now,i:pl.i}}
+    pl.n++;pl.cnt[r]++;pl.raw+=Math.min(100,pts);pl.max+=100;pl.score+=Math.round(pts*(1+Math.min(pl.combo,20)*.02));pl.missRun=r===3?(pl.missRun||0)+1:0;const showR=r<3?r:(pl.missRun>=4&&now-(pl.nmT||-1e9)>6000?(pl.nmT=now,pl.missRun=0,3):-1);
+    if(showR>=0){pl.pop={r:showR,t:now};if(r<=1)cardHit={t:now,c:RATE[r].c};if(!bigPop||now-bigPop.t>500||pl.i===0)bigPop={r:showR,t:now,i:pl.i}}else if(r<=1)cardHit={t:now,c:RATE[r].c}}
   /* ---- telefonos pontozás – TV oldal ---- */
   let RID=0;const PS_FORCE=qs.has('pscore')||store.get('zk_pscore',0)===1;
   const psOn=()=>!!(conn&&conn.open&&caps.ps&&(conn.relay||PS_FORCE));
@@ -4529,7 +4535,7 @@ function initTV(){
     if(pl.combo>1){cx.fillStyle='#ffd23f';cx.font=`italic 700 ${h*.06}px ${FD}`;cx.fillText('×'+pl.combo+' KOMBÓ',x+w*.07,y+h*.29)}
     if(act&&pl.kp){drawPuppetKP(null,pl.kp,pl.a,x+w*.08,y+h*.37,w*.84,h*.59,col,true);if(camOut(pl.kp)){cx.fillStyle='rgba(255,255,255,.45)';cx.font=`600 ${h*.04}px Inter,sans-serif`;cx.textAlign='center';cx.textBaseline='bottom';cx.fillText('Nem látlak jól – menj távolabb',x+w/2,y+h*.97,w*.92);cx.textAlign='left'}}   // sziluett (nem színes – nem vonja el a figyelmet)
     else{cx.fillStyle='rgba(255,255,255,.4)';cx.font=`600 ${h*.05}px Inter,sans-serif`;cx.textAlign='center';cx.fillText('nem látlak a kamerán',x+w/2,y+h*.62,w*.9);cx.textAlign='left'}
-    if(pl.rh&&now-pl.rh.t<2600&&act&&!BOXPOP)drawRhythmTag(pl,now,x+w/2,y+h*.47,w,h*.085);   // 2026-12-06: a dobozban csak a ritmus-tipp (Késel / Sietsz / Ütemre) – a PERFECT stb. a nagy képernyőn van
+    if(pl.rh&&now-pl.rh.t<2600&&act&&!BOXPOP)drawRhythmTag(pl,now,x+w/2,y+h+h*.12,w,h*.085);   // 2026-12-06: a dobozban csak a ritmus-tipp (Késel / Sietsz / Ütemre) – a PERFECT stb. a nagy képernyőn van
     if(BOXPOP&&pl.pop&&now-pl.pop.t<800){const k=(now-pl.pop.t)/800,R=RATE[pl.pop.r],ps=k<.15?1.7-k*4.67:1;   // kinetikus beugrás: nagyról élesen a helyére
       cx.save();cx.globalAlpha=k<.6?1:1-(k-.6)/.4;cx.translate(x+w/2,y+h*(.47-.06*k));cx.scale(ps,ps);cx.transform(1,0,-.12,1,0,0);cx.textAlign='center';cx.textBaseline='middle';
       cx.font=`italic 700 ${h*.12}px ${FD}`;cx.lineJoin='round';cx.lineWidth=h*.014;cx.strokeStyle='#050505';cx.strokeText(R.t,0,0,w*.92);cx.fillStyle=R.c;cx.fillText(R.t,0,0,w*.92);cx.restore()}
@@ -5183,7 +5189,7 @@ function initTV(){
   // kártyaoszlop: egy játékosnál jobbra; két játékosnál mindkét oldalon a saját színével (a pontszám és a kamera-doboz alatt)
   function drawFlashcards(ch,tc,side,th,duo){
     const G=cardGroups(ch);if(!G.length)return;let gi=G.findIndex(g=>tc<g.end);if(gi<0)return;side=side||'R';th=th||PTH[0];const st=CST[side];
-    const now=performance.now(),w=duo?W*.19:W<H?W*.34:W*.235,x=side==='R'?W*.985-w:W*.015,y0=SPL.port?SPL.sy+H*.07:duo?H*.36:H*.16,hc=Math.min(duo?H*.24:H*.34,w*.9),hn=Math.min(duo?H*.15:H*.2,w*.62),gap=H*.035;
+    const dd=duoMode||duo,now=performance.now(),w=dd?W*.145:W<H?W*.34:W*.235,x=side==='R'?W*.985-w:W*.015,y0=SPL.port?SPL.sy+H*.07:dd?H*.25:H*.16,hc=Math.min(dd?H*.19:H*.34,w*.9),hn=Math.min(dd?H*.12:H*.2,w*.62),gap=H*.03;   /* 2026-12-06: ketten kisebb instrukciós kártya, a felirat alatt, a színpadon kívül */
     try{silTick(ch,G,gi)}catch(e){}
     const g=G[gi],intro=tc<g.start;if(st.lastG&&st.lastG!==g&&G.indexOf(st.lastG)===gi-1)st.out={g:st.lastG,t:now};st.lastG=g;
     drawCard(ch,g,x,y0,w,hc,!intro,tc,1,now,false,th);
@@ -5206,7 +5212,7 @@ function initTV(){
     else{cx.fillStyle='rgba(255,255,255,.45)';cx.font=`600 ${bh*.11}px Inter,sans-serif`;cx.textAlign='center';cx.textBaseline='middle';cx.fillText((pl.i+1)+'. játékos – nem látlak',mx,my,w*.92)}
     cx.setTransform(dpr,0,0,dpr,0,0);
     if(pl.rh&&now-pl.rh.t<2600&&act){if(BOXPOP){const k=(now-pl.rh.t)/2600;cx.save();cx.globalAlpha=k<.75?1:1-(k-.75)/.25;cx.textAlign='center';cx.textBaseline='middle';cx.font=`700 ${H*.03}px ${FD}`;cx.lineJoin='round';cx.lineWidth=H*.006;cx.strokeStyle='#050505';const ry=by-H*.012;cx.strokeText(pl.rh.txt,mx,ry,w);cx.fillStyle=pl.rh.k==='ok'?'#3dff9a':'#ffd23f';cx.fillText(pl.rh.txt,mx,ry,w);cx.restore()}
-      else drawRhythmTag(pl,now,mx,my-bh*.1,w,H*.042)}   // 2026-12-06: a ritmus-tipp a doboz közepén, nagyobban – a PERFECT stb. csak a nagy képernyőn
+      else drawRhythmTag(pl,now,mx,Math.min(by+bh+H*.04,H*.965),w,H*.036)}   // 2026-12-06: a ritmus-tipp a sziluett-doboz ALATT (nem a sziluetten)
     if(pl.combo>1){cx.textAlign=side==='R'?'right':'left';cx.textBaseline='top';cx.fillStyle='#ffd23f';cx.font=`italic 700 ${H*.026}px ${FD}`;cx.fillText('×'+pl.combo+' KOMBÓ',sx,by+bh+H*.008)}
     if(BOXPOP&&pl.pop&&now-pl.pop.t<800){const k=(now-pl.pop.t)/800,R=RATE[pl.pop.r],ps=k<.15?1.7-k*4.67:1;   // kinetikus beugrás a játékos doboza előtt (2026-12-06: kikapcsolva, BOXPOP)
       cx.save();cx.globalAlpha=k<.6?1:1-(k-.6)/.4;cx.translate(mx,my-bh*.1-H*.03*k);cx.scale(ps,ps);cx.transform(1,0,-.12,1,0,0);cx.textAlign='center';cx.textBaseline='middle';
@@ -5230,7 +5236,7 @@ function initTV(){
       const t='★ DUPLA PONT ×2 ★';cx.strokeText(t,W/2,H*.3);cx.fillStyle='#ffd23f';cx.fillText(t,W/2,H*.3)}
     cx.restore()}
   function drawBigPop(now){if(!bigPop)return;const k=(now-bigPop.t)/900;if(k>1){bigPop=null;return}const R=RATE[bigPop.r];
-    const fr=curFree&&!FREE_OLD&&run&&!run.cd,fw=Math.min(W*.4,SPL.sw||W),t=R.t+(bigPop.r===0?'!':'');   /* freestyle alatt: a „FREESTYLE!” mellett jobbra, kisebben (nem takarják egymást) */
+    const fr=curFree&&!FREE_OLD&&run&&!run.cd,fw=Math.min(W*.4,SPL.sw||W),t=R.t+(bigPop.r===0||bigPop.r===2||bigPop.r===3?'!':'');   /* freestyle alatt: a „FREESTYLE!” mellett jobbra, kisebben (nem takarják egymást) */
     const x=fr?(SC||W/2)+fw*.27:SC||W*.48,y=fr?figBase()+H*.035-k*H*.02:H*.86-k*H*.035;
     drawTag(t,x,y,H*.1*(fr?.62:1),R.c,W*.5,{k,rot:-.05,sh:'#050505',a:k<.65?1:1-(k-.65)/.35})}   /* 2026-12-06: az értékelés is graffiti-stílusú (mint a cím és a visszaszámlálás) */
   function drawPictos(ch,tc){
@@ -5952,7 +5958,7 @@ function initTV(){
       if(this.qLock)this.q=2;dpr*=[1,.86,.74][this.q|0];
       const cw=Math.round(W*dpr),chh=Math.round(H*dpr);if(this.cw!==cw||this.chh!==chh){this.rd.setPixelRatio(dpr);this.rd.setSize(W,H,false);this.cam.aspect=W/H;this.narrow=W/H<1.2;this.cw=cw;this.chh=chh}
       // kamera: rögzített, nyugodt nagytotál (nincs vágás, nincs ütemre zoomolás – zavaró volt); csak egészen lassú, alig észrevehető lebegés
-      {const n=this.narrow,solo=!this.duo&&this.dancers.length===1,cx0=n||this.duo?0:solo?.2:.3,dz=this.duo?.7:solo?-.3:0,F=this.stage?(this.duo?[[0,1.1,5.2,0,.98,-.3,38]]:solo?[[0,1.02,4.3,0,.94,-.2,32]]:[[0,1.15,5.5,0,.98,-.3,38]]):n?[[0,1.2,6.4,0,.92,-.3,42]]:[[cx0,1.2,5.6+dz,cx0,.92,-.3,30],[cx0*.7,1.3,4.5+dz*1.4,cx0*.7,1.02,0,30],[cx0-1.0,1.35,5.3+dz,cx0+.15,.95,-.3,30],[cx0+1.1,1.35,5.3+dz,cx0-.05,.95,-.3,30],[cx0,.75,5.0+dz,cx0,1.05,-.3,32]];
+      {const n=this.narrow,solo=!this.duo&&this.dancers.length===1,cx0=n||this.duo?0:solo?.2:.3,dz=this.duo?.7:solo?-.3:0,F=this.stage?(this.duo?[[0,1.1,5.2,0,.98,-.3,47]]:solo?[[0,1.02,4.3,0,.94,-.2,32]]:[[0,1.15,5.5,0,.98,-.3,38]]):n?[[0,1.2,6.4,0,.92,-.3,42]]:[[cx0,1.2,5.6+dz,cx0,.92,-.3,30],[cx0*.7,1.3,4.5+dz*1.4,cx0*.7,1.02,0,30],[cx0-1.0,1.35,5.3+dz,cx0+.15,.95,-.3,30],[cx0+1.1,1.35,5.3+dz,cx0-.05,.95,-.3,30],[cx0,.75,5.0+dz,cx0,1.05,-.3,32]];
         const t=now/1000;
         const tgt=F[0];if(!this.camS)this.camS=tgt.slice();const a=1-Math.exp(-dt/1.4);for(let i=0;i<7;i++)this.camS[i]+=(tgt[i]-this.camS[i])*a;
         const c=this.camS,sw=Math.sin(t*.18)*.05;this.cam.position.set(c[0]+sw,c[1],c[2]);this.cam.lookAt(c[3]+sw*.3,c[4],c[5]);this.cam.fov=c[6];this.cam.updateProjectionMatrix();
