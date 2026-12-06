@@ -102,6 +102,7 @@ await t('stats: belépett (nem admin) nem olvas', assertFails(u1.ref(`stats/s/${
 await t('stats: visszatérő látogató mezői (hozzájárulással)', assertSucceeds(anon.ref(`stats/s/${D}/eeeeeeeeeeee`).set({...REC,v:'abcdefghijk2',n:3,fs:'2026-11-30',dl:2,ok:1,cs:'ip',f:{ui_psheet__p_backd__1:1}})));
 await t('stats: rossz látogató-azonosító tiltva', assertFails(anon.ref(`stats/s/${D}/ffffffffffff`).set({...REC,v:'rovid'})));
 await t('stats: 40 karakternél hosszabb funkciónév tiltva', assertFails(anon.ref(`stats/s/${D}/gggggggggggg`).set({...REC,f:{['u'.repeat(41)]:1}})));
+await t('stats: a beépített admin-azonosító is olvas', assertSucceeds(adm.ref(`stats/s/${D}`).get()));
 await t('stats: admin olvas', assertSucceeds(adm2.ref(`stats/s/${D}`).get()));
 await t('stats: admin törli a régi napot', assertSucceeds(adm2.ref(`stats/s/${D}`).remove()));}
 
