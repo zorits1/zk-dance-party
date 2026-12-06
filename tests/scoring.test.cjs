@@ -4,7 +4,7 @@ const fs = require('fs'), assert = require('assert');
 const src = fs.readFileSync(__dirname + '/../index.html', 'utf8');
 const cut = (a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); assert(i >= 0 && j > i, 'nem található: ' + a); return src.slice(i, j) };
 const code = [
-  cut('const angDiff=', '\n'), cut('const W8=', '\n'), cut('function scoreBeat(', '/* RITMUS (HitReg-minta)')].join('\n') + '\nreturn{scoreBeat,scoreFree,stillGuard,W8}';
+  cut('const angDiff=', '\n'), cut('const W8=', '\n'), cut('function scoreBeat(', '/* PONTOZÁS VÉGE */')].join('\n') + '\nreturn{scoreBeat,scoreFree,stillGuard,W8}';
 const K = ['lean', 'rU', 'rF', 'lU', 'lF', 'rT', 'lT', 'rS', 'lS'];
 const pose = t => Object.fromEntries(K.map((k, i) => [k, 30 * Math.sin(t * 3 + i)]));
 const env = new Function('poseAt', 'mirrorPose', code)((ch, t) => pose(t), p => ({ ...p }));
