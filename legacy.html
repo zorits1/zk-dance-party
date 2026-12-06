@@ -8760,7 +8760,7 @@ function initTV() {
   }
   {
     const pv = () => document.getElementById("promo"), btn = () => document.getElementById("promo-snd");
-    let off = false, tried = false, want = false;
+    let off = false, tried = false, want = false, snd = false;
     try {
       localStorage.removeItem("zk_promo_mute");
     } catch (e) {
@@ -8783,16 +8783,22 @@ function initTV() {
       v.muted = false;
       v.volume = 0.8;
       const pr = v.play();
-      if (pr && pr.then) pr.then(draw).catch(() => {
+      if (pr && pr.then) pr.then(() => {
+        snd = true;
+        draw();
+      }).catch(() => {
+        snd = false;
         v.muted = true;
         v.play().catch(() => {
         });
         draw();
       });
+      else snd = true;
       draw();
     };
     const quiet = () => {
       const v = pv();
+      snd = false;
       if (v) {
         v.muted = true;
       }
@@ -8850,8 +8856,11 @@ function initTV() {
             v.play().catch(() => {
             });
           }
-        } else if (v.paused) v.play().catch(() => {
-        });
+        } else {
+          if (v.paused) v.play().catch(() => {
+          });
+          if (snd && !off && v.muted) loud();
+        }
       } else if (!v.paused || !v.muted) stop();
       draw();
     }, 400);
