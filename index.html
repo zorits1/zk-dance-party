@@ -398,6 +398,14 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:12px}
 .qgrid .song small{color:var(--mut)}
 .qgrid .song:focus,.qgrid .song:hover{border-color:var(--cyan);background:rgba(6,182,212,.16);transform:scale(1.03)}
 #p-lobby.paired .quick{display:none}
+/* 2026-12-06: ha a telefon csatlakozva van, de nem lát játékost (pl. lezárt telefon / nincs senki a kamera előtt), a kezdőoldal (bemutató táncosokkal) látszik a kamera-keret helyett, középen: „Várunk a játékosra” */
+#p-lobby.paired.waitp .camframe{display:none}
+#p-lobby.paired.waitp .quick{display:flex;position:absolute;left:0;right:0;top:18%;bottom:6%;opacity:.55;pointer-events:none;z-index:0;padding:0;background:none;border:0;box-shadow:none}
+#p-lobby.paired.waitp .lobbyhero>*:not(.quick){position:relative;z-index:1}
+#p-lobby.paired.waitp .nowq{background:rgba(5,5,20,.55);border-radius:14px}
+#waitmsg{display:none;position:absolute;left:50%;top:60%;transform:translateX(-50%);z-index:6;pointer-events:none;padding:.5em 1.4em;border-radius:999px;background:rgba(5,5,20,.72);border:2px solid #3dff9a;color:#fff;font:700 clamp(18px,2.4vw,40px) Inter,sans-serif;box-shadow:0 0 24px rgba(61,255,154,.35);animation:waitp 1.8s ease-in-out infinite;white-space:nowrap}
+#p-lobby.paired.waitp #waitmsg{display:block}
+@keyframes waitp{0%,100%{opacity:.75}50%{opacity:1}}
 #p-lobby.hasquick:not(.paired) .camframe,#p-lobby.hasquick:not(.paired) .enterbar{display:none}
 /* ===== 2026-12-05 – KEZDŐKÉPERNYŐ ÚJRARENDEZVE (telefon nélkül): bal oldalon kompakt csatlakozó-kártya, jobb oldalon SZÉLES, olvasható dallista (egy oszlop, teljes cím, görgethető) ===== */
 #p-lobby.hasquick:not(.paired) .lobbyhero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:3vw;align-items:center;padding:.4em .6em;overflow:hidden}
@@ -726,6 +734,7 @@ body.ytl-on{overflow:hidden}
       </div>
     </div>
     <div class="enterbar" id="enterbar"><button class="btn big-btn" id="b-enter2">Belépés ▶</button><small class="mut">Egy kattintás / OK gomb – utána egész este nem kell. Hogy ez se kelljen: Edge-ben <b>edge://settings/content/mediaAutoplay</b> → Engedélyezés → <b>https://zorits1.github.io</b> hozzáadása.</small></div>
+    <div id="waitmsg">Várunk a játékosra…</div>
     <div class="tvfoot"><div class="fact" id="fact1"></div><div class="foot-btns"><button class="btn ghost" id="b-top" hidden>Toplista</button><nav class="legal-links"><a href="legal.html#feltetelek" target="_blank" rel="noopener">Feltételek</a><a href="legal.html#adatkezeles" target="_blank" rel="noopener">Adatkezelés</a><a href="legal.html#keszitok" target="_blank" rel="noopener">Készítők</a><a href="#" class="langsw" translate="no" onclick="zkSetLang(window.ZK_LANG==='en'?'hu':'en');return false">English</a><a href="#" onclick="ZS.askConsent();return false">Statisztika</a></nav></div></div>
     <div hidden><input id="i-url" type="url"><button id="b-load"></button><button id="b-analyze" disabled></button><div id="prosrc"></div><div class="seg" id="seg-level"></div><div id="lvdesc"></div>
       <div class="box libbox" id="libbox"><div class="songs" id="lib"></div></div></div>
@@ -4508,8 +4517,9 @@ function initTV(){
   /* a játékos kilóg a kamera keretéből / nem látszik tetőtől talpig → halvány útmutatás */
   function camOut(kp){if(!kp||!kp.length)return false;let lo=1,hi=0,miss=0;for(const q of kp){if(!q||!isFinite(q[0])||!isFinite(q[1])){miss++;continue}if(q[0]<.03||q[0]>.97||q[1]<.02||q[1]>.985)miss++;lo=Math.min(lo,q[1]);hi=Math.max(hi,q[1])}return miss>=2||hi-lo<.45}
   /* lobby kamera-keret: a telefon kamerájának élő sziluettje (már a dalválasztás előtt segít beállni) */
-  let lobT=0;function drawLobCam(){const now=performance.now();if(now-lobT<66)return;lobT=now;const c=$('#lobcam');if(!c||!c.isConnected)return;const g=c.getContext('2d'),w=c.width,h=c.height;g.clearRect(0,0,w,h);
+  let lobT=0,lobSeen=performance.now();function drawLobCam(){const now=performance.now();if(now-lobT<66)return;lobT=now;const c=$('#lobcam');if(!c||!c.isConnected)return;const g=c.getContext('2d'),w=c.width,h=c.height;g.clearRect(0,0,w,h);
     const vis=players.filter(p=>p.kp&&now-p.lastSeen<2500);const hint=$('#camhint');
+    {const lb=$('#p-lobby');if(lb){if(vis.length)lobSeen=now;const wait=!!(conn&&conn.open)&&now-lobSeen>6000;if(wait!==lb.classList.contains('waitp')){lb.classList.toggle('waitp',wait);if(wait){$('#dot-cam').classList.remove('ok');$('#t-cam').textContent='Kamera: várakozás'}else phoneUI()}if(wait){const m=$('#waitmsg'),t=caps.cam?'Várunk a játékosra…':'Várunk a telefon kamerájára…';if(m&&m.textContent!==t)m.textContent=t}}}   // zöld marad: a telefon-jelző
     if(!vis.length){g.strokeStyle='rgba(255,255,255,.18)';g.setLineDash([8,8]);g.lineWidth=3;g.strokeRect(w*.22,h*.08,w*.56,h*.84);g.setLineDash([]);if(hint)hint.textContent=conn&&conn.open?(caps.cam?'Állj a kamera elé, tetőtől talpig':'A telefonon indítsd el a kamerát'):'Csatlakoztasd a telefont a QR-kóddal';return}
     vis.forEach((p,k)=>{const kp=p.kp,a=p.a||.75,bw=vis.length>1?w/2:w,bx=vis.length>1?k*w/2:0,S=Math.min(bw/a,h)*.92,ox=bx+(bw-S*a)/2,oy=(h-S)/2,M=q=>[ox+(1-q[0])*S*a,oy+q[1]*S],col=PCOL[p.i];
       g.save();g.strokeStyle=col;g.fillStyle=col;g.lineWidth=Math.max(4,S*.035);g.lineCap='round';g.shadowColor=col;g.shadowBlur=12;
