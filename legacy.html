@@ -13029,10 +13029,21 @@ Ez nem vonható vissza.`)) return;
         }
         MAPST.cur = J;
         const t0 = performance.now(), limit = ((D0 || 600) + 150) * 1e3;
+        let adMs = 0, adT = 0, lastIv = t0;
         yield new Promise((res2) => {
           const iv = setInterval(() => {
-            const S2 = J.state || {};
-            if (MAPST.abort || performance.now() - t0 > limit) {
+            const S2 = J.state || {}, nw = performance.now(), adNow = S2.ps === 1 && J.D0 > 0 && Math.abs((S2.dur || 0) - J.D0) > 1.5;
+            if (adNow) {
+              adMs += nw - lastIv;
+              adT += nw - lastIv;
+            } else adT = 0;
+            lastIv = nw;
+            if (adT > 18e4) {
+              J.adLong = true;
+              clearInterval(iv);
+              return res2();
+            }
+            if (MAPST.abort || nw - t0 - adMs > limit) {
               clearInterval(iv);
               return res2();
             }
@@ -13051,6 +13062,11 @@ Ez nem vonható vissza.`)) return;
           }, 400);
         });
         if (MAPST.abort) throw new Error("Megszakítva.");
+        if (J.adLong) {
+          const er = new Error("Túl hosszú hirdetés – a sor végén újra próbálom.");
+          er.retry = true;
+          throw er;
+        }
         J.done = true;
         MAPST.cur = null;
         const dur = J.D0 || Math.ceil(J.lastTc), M = mapBuild(J.frames, dur);
@@ -13158,7 +13174,8 @@ Ez nem vonható vissza.`)) return;
       };
       const out = { ok: 0, fail: 0, skip: 0 };
       try {
-        for (const job of jobs) {
+        for (let ji = 0; ji < jobs.length; ji++) {
+          const job = jobs[ji];
           if (MAPST.abort) break;
           try {
             if (!opt.redo && (yield mapIsDone(job.id))) {
@@ -13173,6 +13190,12 @@ Ez nem vonható vissza.`)) return;
             if (MAPST.abort) {
               onRow(job, { k: "err", msg: "megszakítva" });
               break;
+            }
+            if (e && e.retry && !job._r) {
+              job._r = 1;
+              jobs = jobs.concat([job]);
+              onRow(job, { k: "run", pc: 0, msg: "hosszú hirdetés – sor végére téve" });
+              continue;
             }
             out.fail++;
             onRow(job, { k: "err", msg: String(e && e.message || e) });
