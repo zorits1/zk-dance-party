@@ -503,7 +503,7 @@ html:not(.touch) .tv.needtap #tapplay{display:none}
 .pitch h1{margin:0;font:800 clamp(20px,4.8vh,56px)/1.08 Inter,system-ui,sans-serif;color:#fff;letter-spacing:-.02em}
 .pitch h1 em{font-style:normal;background:linear-gradient(90deg,#EC4899 10%,#F59E0B);-webkit-background-clip:text;background-clip:text;color:transparent}
 .pitch p{margin:.55em 0 0;color:rgba(255,255,255,.8);font-size:clamp(13px,2.2vh,22px);line-height:1.45}
-.pchips{display:flex;flex-wrap:nowrap;gap:.5em;white-space:nowrap;max-width:100%}.pchips span{display:inline-flex;align-items:center;gap:.5em;font:700 clamp(10px,1.75vh,18px)/1 Inter,sans-serif;color:#fff;padding:.65em .95em;border-radius:99px;background:linear-gradient(#0b0912,#0b0912) padding-box,linear-gradient(90deg,#EC4899,#F59E0B) border-box;border:1.5px solid transparent;box-shadow:0 0 14px rgba(236,72,153,.25)}.pchips span svg{color:#F59E0B;flex:none}
+.pchips{display:flex;flex-wrap:nowrap;justify-content:space-between;gap:.5em;white-space:nowrap;max-width:100%}.pchips span{display:inline-flex;align-items:center;gap:.5em;font:700 clamp(10px,1.75vh,18px)/1 Inter,sans-serif;color:#fff;padding:.65em .95em;border-radius:99px;background:linear-gradient(#0b0912,#0b0912) padding-box,linear-gradient(90deg,#EC4899,#F59E0B) border-box;border:1.5px solid transparent;box-shadow:0 0 14px rgba(236,72,153,.25)}.pchips span svg{color:#F59E0B;flex:none}
 #p-lobby.paired .pitch,#p-lobby.paired .pchips{display:none}
 #quickgrid{display:none!important}
 @media (min-width:761px) and (max-width:1100px){#p-lobby .pitch,#p-lobby .pchips{display:none}#p-lobby .quick .pvid{margin:0;width:100%}}   /* keskeny ablakban csak a videó (ne takarja a csatlakozó kártyát) */   /* a nyitóoldalon nincs dallista (csak a bemutatóvideó) */
@@ -856,7 +856,7 @@ body.ytl-on{overflow:hidden}
         </div>
       </div>
       <div class="camframe" id="camframe"><div class="kicker">Kamera-keret</div><canvas id="lobcam" width="360" height="460"></canvas><div class="camhint" id="camhint">Állj a kamera elé, tetőtől talpig</div></div>
-      <div class="quick" id="quick"><div class="pitch"><h1>Táncolj a kedvenc dalodra – <em>profi koreográfiával.</em></h1><p>Bármelyik zeneklip a YouTube-ról – a telefonod figyel, a TV-n te vagy a sztár. Hívd ki a barátaidat vagy az egész világot, és légy te a Cut The Rug királya!</p></div>
+      <div class="quick" id="quick"><div class="pitch"><h1>Táncolj a kedvenc dalodra<br><em>Profi koreográfiával.</em></h1><p>Bármelyik zeneklip a YouTube-ról – a telefonod figyel, a TV-n te vagy a sztár. Hívd ki a barátaidat vagy az egész világot, és légy te a Cut The Rug királya!</p></div>
         <div class="pvid"><video id="promo" data-src="promo-28b07d39.mp4" data-msrc="promo-m-da56289a.mp4" poster="promo-28b07d39.jpg" autoplay muted loop playsinline preload="auto" disablepictureinpicture></video><canvas id="promoc" width="1280" height="720" aria-hidden="true"></canvas></div>
         <script>/* 2026-12-06: telefonon a kisebb (640x360, ~1,5 MB) változat töltődik; adattakarékos módban csak az állókép */
         (function(){var v=document.getElementById('promo');if(!v)return;var c=navigator.connection||{};
@@ -1113,23 +1113,28 @@ body.ytl-on{overflow:hidden}
 <script>/* 2026-12-06: nyitóoldal jobb oszlop – a videó magasságát a tényleges szabad helyhez igazítjuk,
    hogy a cím ne csússzon a gombok alá, a címkesor pedig soha ne lógjon ki alul (bármilyen nagyítás/ablakméret mellett) */
 (function(){
+  /* 2026-12-06 (v4): a jobb oszlop egyetlen egység – cím, videó, címkesor UGYANOLYAN széles (bal és jobb szél egy vonalban),
+     a cím a felső jelzők alá simul; ha nincs elég magasság, az egész oszlop keskenyedik (16:9 marad), nem csak a videó */
+  function fitChips(ch){var sp=ch.children,j,k;for(j=0;j<sp.length;j++)sp[j].style.fontSize='';
+    for(k=0;k<12&&ch.scrollWidth>ch.clientWidth+1;k++){var fs=parseFloat(getComputedStyle(sp[0]||ch).fontSize)||14,nf=fs*Math.max(.8,ch.clientWidth/ch.scrollWidth)*.98;for(j=0;j<sp.length;j++)sp[j].style.fontSize=nf+'px'}}
   function fitLobbyHero(){
     var L=document.getElementById('p-lobby');if(!L)return;
-    var pv=L.querySelector('.quick .pvid'),pi=L.querySelector('.quick .pitch'),ch=L.querySelector('.quick .pchips'),pl=L.querySelector('.tvtop .pills');
-    if(!pv)return;
-    pv.style.height='';pv.style.width='';
-    if(ch){var sp=ch.children;for(var j=0;j<sp.length;j++)sp[j].style.fontSize='';if(!L.classList.contains('paired')&&innerWidth>1100&&ch.offsetWidth){for(var k=0;k<12&&ch.scrollWidth>ch.clientWidth+1;k++){var fs=parseFloat(getComputedStyle(sp[0]||ch).fontSize)||14,nf=fs*Math.max(.8,ch.clientWidth/ch.scrollWidth)*.98;for(j=0;j<sp.length;j++)sp[j].style.fontSize=nf+'px'}}}   /* a címkesor egy sorban, az oszlop szélességében */
+    var Q=L.querySelector('.quick'),pv=L.querySelector('.quick .pvid'),pi=L.querySelector('.quick .pitch'),ch=L.querySelector('.quick .pchips'),pl=L.querySelector('.tvtop .pills');
+    if(!pv||!Q)return;
+    pv.style.height='';pv.style.width='';Q.style.maxWidth='';Q.style.position='';Q.style.top='';
+    if(ch){var sp=ch.children;for(var j=0;j<sp.length;j++)sp[j].style.fontSize=''}
     if(L.classList.contains('paired')||innerWidth<=1100||!pi||!ch||!pi.offsetHeight||!ch.offsetHeight)return;
-    var topLim=(pl&&pl.offsetHeight?pl.getBoundingClientRect().bottom:0)+Math.max(10,innerHeight*.015);
+    fitChips(ch);
+    var topLim=(pl&&pl.offsetHeight?pl.getBoundingClientRect().bottom:0)+Math.max(14,innerHeight*.03);
     var botLim=innerHeight-Math.max(12,innerHeight*.022);
     for(var i=0;i<8;i++){
-      var a=pi.getBoundingClientRect().top,b=ch.getBoundingClientRect().bottom;
-      var over=Math.max(0,b-botLim),overT=Math.max(0,topLim-a);
-      if(over<1&&overT<1)break;
-      var h=pv.getBoundingClientRect().height,d=Math.max(over,overT)+2,nh=Math.max(140,h-d);
-      pv.style.width=(nh*16/9)+'px';   /* a 16:9 arány marad, bal széle egy vonalban a szöveggel */
+      var need=ch.getBoundingClientRect().bottom-pi.getBoundingClientRect().top,av=botLim-topLim;
+      if(need<=av+1)break;
+      var h=pv.getBoundingClientRect().height,nh=Math.max(140,h-(need-av)-2);
+      Q.style.maxWidth=(nh*16/9)+'px';fitChips(ch);
       if(nh<=140)break;
     }
+    var sh=pi.getBoundingClientRect().top-topLim;if(Math.abs(sh)>1){Q.style.position='relative';Q.style.top=(-sh)+'px'}   /* a cím közvetlenül a jelzők alatt kezdődik */
   }
   window.fitLobbyHero=fitLobbyHero;
   var raf=0;function q(){cancelAnimationFrame(raf);raf=requestAnimationFrame(fitLobbyHero)}
