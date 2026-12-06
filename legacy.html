@@ -202,6 +202,7 @@ input:focus{border-color:var(--cyan)}
 #rate .ract{display:flex;justify-content:center;gap:.6em}
 #rate .ract .btn{padding:.5em 1.2em;font-size:.9em}
 .results{display:flex;gap:1.4em;justify-content:center;flex-wrap:wrap;margin:1.2em 0}
+#res-cards.duo{flex-wrap:nowrap;align-items:stretch}#res-cards.duo .rcard{flex:1 1 0;min-width:0;max-width:30em}   /* 2026-12-06: ketten – a két kártya egymás mellett */
 .rcard{min-width:13em;padding:1.2em;border-radius:12px;background:rgba(5,5,5,.7);border:1.5px solid var(--line2)}
 .rcard .big{color:#fff}
 .stars{font-size:1.7em;color:var(--yel);letter-spacing:.1em}
@@ -994,6 +995,7 @@ body.ytl-on{overflow:hidden}
     <div id="p2box" hidden style="margin-top:8px"><div class="seg wrap full" id="p2-list"></div>
       <div class="grid2" style="margin-top:8px"><input id="p2-name" type="text" maxlength="16" autocomplete="off" placeholder="Új játékos neve"><button class="btn alt" id="p2-add">Hozzáad</button></div>
       <div class="seg wrap full" id="p2-me" style="margin-top:8px"><button data-v="b">Fiú</button><button data-v="g">Lány</button><button data-v="m">Férfi</button><button data-v="f">Nő</button></div>
+      <button class="btn alt" id="p2-swap" style="width:100%;margin-top:8px">⇄ Felcserélődtünk – csere</button>
       <button class="btn alt" id="p2-none" style="width:100%;margin-top:8px">Nincs második játékos</button></div></div>
   <div class="tab on" id="tab-songs">
     <div class="card">
@@ -9616,6 +9618,10 @@ function initTV() {
       case "pose":
         onPose(d);
         break;
+      case "idswap": {
+        toast(d.auto ? "A telefon felismerte, ki kicsoda – a nevek a helyükre kerültek" : "Játékosok felcserélve");
+        break;
+      }
       case "p2": {
         phoneNick2 = typeof d.nm === "string" ? cleanNm(d.nm) : "";
         p2Man = !!(d.me && /^[bgmf]$/.test(d.me));
@@ -12370,6 +12376,12 @@ Ez nem vonható vissza.`)) return;
       cx.fill();
       rr(x - H * 0.014, y - H * 0.012, H * 0.028, H * 0.045, 6 * q);
       cx.fill();
+      const nn = on && n === 2 ? plName(i) : "";
+      if (nn) {
+        cx.font = `700 ${H * 0.02}px Inter,sans-serif`;
+        cx.fillText(nn, x + (i ? 1 : -1) * H * 0.035, y + H * 5e-3, H * 0.12);
+        cx.textAlign = "center";
+      }
     }
     cx.globalAlpha = 1;
     cx.fillStyle = "rgba(255,255,255,.55)";
@@ -13703,9 +13715,9 @@ Ez nem vonható vissza.`)) return;
       return;
     }
     el.className = "mut";
-    el.style.cssText = "width:100%;flex-basis:100%;text-align:center;margin-top:10px;font-size:.95em";
+    el.style.cssText = "width:100%;text-align:center;margin:-4px 0 8px;font-size:.95em";
     el.innerHTML = "SESSION ÁLLÁS: " + L.map((q, i) => (i ? " · " : "") + `<b style="color:${i ? "#cfd3ff" : "#ffd23f"}">${escH(q.n)}</b> ${q.pts.toLocaleString("hu-HU")}`).join("");
-    box.appendChild(el);
+    if (el.previousElementSibling !== box) box.after(el);
   }
   function showResults(kind, early) {
     lastKind = kind;
@@ -13727,6 +13739,11 @@ Ez nem vonható vissza.`)) return;
     const box = $("#res-cards");
     box.innerHTML = "";
     const act = players.filter((p) => p.n > 0);
+    box.classList.toggle("duo", act.length === 2);
+    {
+      const o = $("#res-sess");
+      if (o) o.remove();
+    }
     if (!act.length) {
       box.innerHTML = conn && conn.open && caps.cam ? '<div class="rcard">Nem láttam táncosokat<br><small class="mut">Ellenőrizd, hogy a telefon kamerája fut-e, és tetőtől talpig látszotok-e.</small></div>' : '<div class="rcard">Most nem volt pontozás<br><small class="mut">A pontokhoz csatlakoztasd a telefont (QR-kód a kezdőképernyőn), és indítsd el rajta a kamerát.</small></div>';
     }
@@ -13815,11 +13832,6 @@ Ez nem vonható vissza.`)) return;
       {
         const W3 = weakMoves(p);
         if (W3.length) {
-          const t = document.createElement("div");
-          t.className = "mut";
-          t.style.cssText = "margin-top:6px;font-size:.85em";
-          t.textContent = "Gyakorold: " + W3.map((w) => w.nm).join(" · ");
-          d.appendChild(t);
           const b = document.createElement("button");
           b.className = "btn alt";
           b.style.marginTop = "8px";
@@ -16660,7 +16672,7 @@ Ez nem vonható vissza.`)) return;
     cx.lineJoin = "round";
     cx.lineWidth = H * 8e-3;
     cx.strokeStyle = "#050505";
-    const sx = side === "R" ? x + w : x, sTxt = pl.score.toLocaleString(window.ZK_LANG === "en" ? "en-GB" : "hu-HU");
+    const sx = side === "R" ? x + w : x, nmH = two ? plName(pl.i) : "", sTxt = (nmH && side !== "R" ? nmH + "  " : "") + pl.score.toLocaleString(window.ZK_LANG === "en" ? "en-GB" : "hu-HU") + (nmH && side === "R" ? "  " + nmH : "");
     cx.font = `italic 700 ${H * 0.05}px ${FD}`;
     cx.strokeText(sTxt, sx, by - H * 0.062);
     cx.fillStyle = col;
@@ -16695,7 +16707,7 @@ Ez nem vonható vissza.`)) return;
       cx.font = `600 ${bh * 0.11}px Inter,sans-serif`;
       cx.textAlign = "center";
       cx.textBaseline = "middle";
-      cx.fillText(pl.i + 1 + ". játékos – nem látlak", mx, my, w * 0.92);
+      cx.fillText((plName(pl.i) || pl.i + 1 + ". játékos") + " – nem látlak", mx, my, w * 0.92);
     }
     cx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (pl.rh && now - pl.rh.t < 2600 && act) {
@@ -22163,6 +22175,52 @@ function initPhone() {
   }
   let FA = null, whoT = 0, tvS = "", whoBusy = false, lastWho = [];
   const whoAcc = [];
+  let whoX = [], whoXT = 0, idMan = false, idDone = false, idAskT = 0;
+  const catOf = (me) => ({ b: "mc", g: "fc", m: "ma", f: "fa" })[me] || "";
+  function swapSlots() {
+    for (const A of [tracks, smooth, bodyS, lastBody, colS, OEM, OEK]) {
+      const t = A[0];
+      A[0] = A[1];
+      A[1] = t;
+    }
+    lastAsg = [];
+  }
+  function idCanSwap() {
+    return !(tvS === "song" && !(tvInfo && tvInfo.lineup)) && !["practice", "demo"].includes(tvS);
+  }
+  function idMatch() {
+    if (idMan || !idCanSwap()) return;
+    const now = Date.now();
+    if (now - whoXT > 5e3 || lastWho.length < 2 || whoX.length < 2) return;
+    if (tracks[0].x == null || tracks[1].x == null) return;
+    const f = p2List().find((x) => x.n === p2), c0 = catOf(prof.me), c1 = catOf(f && f.me);
+    if (!c0 || !c1 || c0 === c1) return;
+    const m = (w, c) => (w.sex ? w.sex === c[0] ? 1 : -1 : 0) + (w.age === "child" === (c[1] === "c") ? 0.6 : -0.6), a = m(lastWho[0], c0) + m(lastWho[1], c1), b = m(lastWho[1], c0) + m(lastWho[0], c1);
+    if (Math.abs(a - b) < 1) return;
+    const k = a > b ? 0 : 1, xo = whoX[k], xs = whoX[1 - k], keep = Math.abs(tracks[0].x - xo) + Math.abs(tracks[1].x - xs), sw = Math.abs(tracks[1].x - xo) + Math.abs(tracks[0].x - xs);
+    idDone = true;
+    if (sw + 0.04 < keep) {
+      swapSlots();
+      toastP("Felismertelek – a nevek a helyükre kerültek");
+      try {
+        psend({ t: "idswap", auto: 1 });
+      } catch (e) {
+      }
+    }
+  }
+  function idTick() {
+    const now = Date.now(), two = tracks[0].x != null && tracks[1].x != null;
+    if (!two) {
+      idDone = false;
+      idMan = false;
+      return;
+    }
+    if (idDone || idMan || !idCanSwap() || now - idAskT < 3500) return;
+    const f = p2List().find((x) => x.n === p2);
+    if (!catOf(prof.me) || !catOf(f && f.me) || catOf(prof.me) === catOf(f && f.me)) return;
+    idAskT = now;
+    whoDetect();
+  }
   function whoSend(det) {
     const me = store.get("zk_me", ""), ps = (det || []).map((p) => Object.assign({}, p));
     if (me) {
@@ -22188,7 +22246,7 @@ function initPhone() {
   function whoDetect() {
     return __async(this, null, function* () {
       const v = $("#vid");
-      if (rec || tvS === "song" || tvS === "analyzing" || whoBusy || !v || !v.videoWidth || !(pconn && pconn.open)) return;
+      if (rec || tvS === "song" && !(tvInfo && tvInfo.lineup) || tvS === "analyzing" || whoBusy || !v || !v.videoWidth || !(pconn && pconn.open)) return;
       whoBusy = true;
       try {
         yield loadFA();
@@ -22207,7 +22265,13 @@ function initPhone() {
           return { sex: pm > 0.6 ? "m" : pm < 0.4 ? "f" : "", age: a < 14 ? "child" : "adult", a };
         });
         lastWho = out;
+        whoX = ps.map((p) => p.x / v.videoWidth);
+        whoXT = Date.now();
         whoSend(out);
+        try {
+          idMatch();
+        } catch (e) {
+        }
         if (out.length >= 2 && !p2 && !p2Asked && whoAcc.length >= 3) {
           p2Asked = true;
           p2Open(true);
@@ -22339,6 +22403,10 @@ function initPhone() {
       poses.sort((a, b) => sz(b) - sz(a));
       asg = [[0, poses[0]]];
     } else asg = assignPoses(poses, now, sz);
+    try {
+      idTick();
+    } catch (e) {
+    }
     const ps = [];
     lastAsg = asg.map(([id, p]) => [id, p.l]);
     for (const [id, p] of asg) {
@@ -23190,6 +23258,22 @@ function initPhone() {
     }
     document.querySelectorAll("#p2-me button").forEach((x) => x.classList.toggle("on", x.dataset.v === p2Me));
   }
+  setTimeout(() => {
+    const b = $("#p2-swap");
+    if (b) b.onclick = () => {
+      if (!idCanSwap()) {
+        toastP("Tánc közben nem lehet cserélni – a dal végén vagy beálláskor igen.");
+        return;
+      }
+      swapSlots();
+      idMan = true;
+      toastP("Megcseréltem a két játékost.");
+      try {
+        psend({ t: "idswap" });
+      } catch (e) {
+      }
+    };
+  }, 0);
   function p2Open(on) {
     const bx = $("#p2box");
     if (!bx) return;

@@ -665,3 +665,9 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - Cím két sorban: „Táncolj a kedvenc dalodra” / „Profi koreográfiával.” (kötőjel nélkül), közvetlenül a felső jelzők alatt.
 - Cím, bemutató és címkesor azonos szélességű egység: a videó jobb széle pontosan a Világranglista címke jobb széléig ér; alacsony képernyőn az egész oszlop keskenyedik (16:9 marad).
 - **Párosított képernyő:** nincs bemutató videó; középen a logó, az üzenet és mindig az 1-2-3-4 lépéssor (az első dal után sem tűnik el).
+
+### 2026-12-06 (5) – Eredmény ketten, ki kicsoda
+- Az eredményen nincs „Gyakorold: …” lépésnév-sor (pontatlan volt); a „Hibás részek gyakorlása” gomb marad.
+- Ketten: a két eredménykártya egymás mellett, a „SESSION ÁLLÁS” alattuk.
+- Ki kicsoda: a hely (bal/jobb) nem azonosít – tükrözött kamerával meg is fordult. Most a telefon a profil „Ki táncol” (nem/kor) és a 2. játékos megadott neme/kora alapján, arcbecsléssel dönti el, melyik alak a telefon gazdája (beálláskor / dal előtt, tánc közben soha). Ha azonos nemű a két játékos, marad a hely szerinti; ilyenkor a telefonon „⇄ Felcserélődtünk – csere”.
+- A TV ketten a pontszám mellé és a beállás ikonjaihoz is kiírja a neveket.
