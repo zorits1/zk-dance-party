@@ -482,6 +482,8 @@ details summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:12px}
 #p-lobby.paired .pitch,#p-lobby.paired .pchips{display:none}
 #quickgrid{display:none!important}
 @media (min-width:761px) and (max-width:1100px){#p-lobby .pitch,#p-lobby .pchips{display:none}#p-lobby .quick .pvid{margin:0;width:100%}}   /* keskeny ablakban csak a videó (ne takarja a csatlakozó kártyát) */   /* a nyitóoldalon nincs dallista (csak a bemutatóvideó) */
+/* 2026-12-06 (telefon menü egyszerűsítés): .hide2 = senkinek sem látszik (a kód marad, csak rejtve); .devgate = csak ?dev / ?admin címmel */
+.hide2{display:none!important}
 body:not(.isadmin) .adm{display:none!important}   /* adminos / fejlesztői funkciók: átlagfelhasználó nem látja */
 body:not(.devgate) .devgate{display:none!important}
 #b-top[hidden]{display:none!important}
@@ -964,7 +966,7 @@ body.ytl-on{overflow:hidden}
     <div class="plist" id="ch-list" style="max-height:340px"><div class="phint">Betöltés…</div></div></div>
   <div class="card" id="c-gyors"><div class="lbl2">Kedvenc és korábban játszott dalok <small>(koppints – indul a TV-n)</small></div><div class="qcards" id="pquick"><div class="phint">Betöltés…</div></div></div>
   </div>
-  <div class="card lv3"><div class="lbl2">Nehézség</div>
+  <div class="card lv3 hide2"><div class="lbl2">Nehézség</div>
     <div class="seg full" id="plv3"><button data-v="kid">Gyerek</button><button data-v="junior">Könnyű</button><button data-v="halado">Közepes</button><button data-v="profi">Nehéz</button></div>
     <div class="phint" id="plv3-note"></div></div>
   <!-- MOST: a TV állapota és a hozzá illő gombok -->
@@ -983,9 +985,8 @@ body.ytl-on{overflow:hidden}
       <div class="grid2" style="margin-top:8px"><button class="btn alt" id="b-qnext">Következő</button><button class="btn alt" id="b-qclear">Lista ürítése</button></div>
       <button class="btn alt" id="b-qsave" style="width:100%;margin-top:8px">Mentés saját listaként</button>
     </div>
-  <div class="grid2 adm" id="av-row" style="margin-bottom:10px"><button class="btn alt" id="b-avcam">Táncos a kamerámból</button><button class="btn alt" id="b-avmy">Saját 3D avatar (fotókból)</button></div>
-  <button class="btn alt" id="b-learnmode" hidden style="width:100%;margin-bottom:10px">Tanító mód – lépések YouTube-videóból</button>
-  <div class="phint" id="p-studiohint" hidden style="margin:-4px 0 10px">Profi minőséghez (oldalra lépés, forgás): számítógépen a <b>Tanuló stúdió</b> – zorits1.github.io/zk-dance-party/?studio</div>
+  <button class="btn alt adm" id="b-learnmode" hidden style="width:100%;margin-bottom:10px">Tanító mód – lépések YouTube-videóból</button>
+  <div class="phint adm" id="p-studiohint" hidden style="margin:-4px 0 10px">Profi minőséghez (oldalra lépés, forgás): számítógépen a <b>Tanuló stúdió</b> – zorits1.github.io/zk-dance-party/?studio</div>
   <!-- TANÍTÓ MÓD egy képernyőn: link → a TV középen lejátssza → a telefon (hátsó kamerával) a TV-t nézi → átnézés 3D figurán → mentés névvel, stílussal -->
   <section class="sheet" id="lsheet" hidden aria-label="Tanító mód">
     <div class="sheet-head"><b>Tanító mód</b><button class="btn alt" id="b-lsx">✕ Bezár</button></div>
@@ -1021,15 +1022,16 @@ body.ytl-on{overflow:hidden}
   <!-- profil, speciális módok, figura -->
   <div class="card" id="c-quick">
     <div class="profrow" id="p-prof"><div class="phimg sm" id="p-prof-img"></div><div class="pinfo"><b id="p-prof-t">Profil</b><small id="p-prof-s"></small></div><button class="btn alt" id="b-prof">✎ Profil</button></div>
-    <div class="lbl2" style="margin-top:12px">Pontos nehézség és speciális módok <small>(Kisgyerek, Senior, Torna, Profi)</small></div>
-      <div class="seg wrap full" id="pseg"><button data-v="kid">Kisgyerek</button><button data-v="junior">Junior</button><button data-v="halado">Haladó</button><button data-v="senior">Senior</button><button data-v="profi">Profi</button><button data-v="torna">Torna</button></div>
-      <div class="phint" id="p-lvdesc"></div>
+    <div class="grid2 adm" id="av-row" style="margin-top:10px"><button class="btn alt" id="b-avcam">Táncos a kamerámból</button><button class="btn alt" id="b-avmy">Saját 3D avatar (fotókból)</button></div>
+    <div class="lbl2 hide2" style="margin-top:12px">Pontos nehézség és speciális módok <small>(Kisgyerek, Senior, Torna, Profi)</small></div>
+      <div class="seg wrap full hide2" id="pseg"><button data-v="kid">Kisgyerek</button><button data-v="junior">Junior</button><button data-v="halado">Haladó</button><button data-v="senior">Senior</button><button data-v="profi">Profi</button><button data-v="torna">Torna</button></div>
+      <div class="phint hide2" id="p-lvdesc"></div>
     <div class="lbl2" id="p-avlbl" style="margin-top:12px">A te táncosod <small>(koppints egy figurára)</small></div>
     <div class="avpick strip" id="p-avpick"></div>
   </div>
     <div class="card"><h3>Beállítás</h3><button class="btn" id="b-wiz" style="width:100%">Minden beállítás egy oldalon (profil)</button></div>
-    <div class="card adm"><h3>Stílus <small id="p-stylesrc"></small></h3><div class="chipsel" id="p-styles"></div><div class="phint">A koreográfia a stílushoz igazodik – a felismerést itt felülírhatod.</div></div>
-    <div class="card"><h3>Táncosok</h3>
+    <div class="card devgate"><h3>Stílus <small id="p-stylesrc"></small></h3><div class="chipsel" id="p-styles"></div><div class="phint">A koreográfia a stílushoz igazodik – a felismerést itt felülírhatod.</div></div>
+    <div class="card devgate"><h3>Táncosok</h3>
       <div class="lbl2">Ki táncol? <small>(a vezető táncos hozzád igazodik)</small></div>
       <div class="seg wrap full" id="p-me"><button data-v="">Automatikus</button><button data-v="m">Férfi</button><button data-v="f">Nő</button><button data-v="b">Fiú</button><button data-v="g">Lány</button></div>
       <div class="phint adm" id="p-whoinfo">A kamera az arc alapján becsli (a kép nem hagyja el a telefont).</div>
@@ -1043,7 +1045,7 @@ body.ytl-on{overflow:hidden}
     <div class="card"><h3>Még</h3><div class="grid2">
       <button class="btn alt" data-cmd="practice">Gyakorlás (fél tempó)</button><button class="btn alt adm" data-cmd="learn">Tanulás a videóból</button>
       <button class="btn alt adm" data-cmd="demo">Demó zene nélkül</button><button class="btn alt" data-cmd="back">↩ Másik dal</button></div></div>
-    <div class="card"><h3>Toplista a TV-n</h3>
+    <div class="card hide2"><h3>Toplista a TV-n</h3>
       <div class="seg full" id="p-topscope"><button data-v="tv">Ez a TV</button><button data-v="world">Világ</button><button data-v="country">Ország</button></div>
       <select id="p-topcc" style="margin-top:8px;width:100%"></select>
       <div class="chipsel" id="p-topstyle" style="margin-top:8px"></div>
@@ -20469,11 +20471,11 @@ function initPhone() {
       lvRow();
       {
         const n = document.createElement("div");
-        n.className = "note";
+        n.className = "note adm";
         n.textContent = "Stílus: " + (i.style || "?") + (i.styleSrc === "user" ? " (te választottad)" : " – ha nem stimmel, koppints a jóra (ehhez igazodik a koreográfia, és megjegyzem):");
         A.appendChild(n);
         const r = document.createElement("div");
-        r.className = "chipsel";
+        r.className = "chipsel adm";
         r.style.gridColumn = "1/-1";
         for (const x of STYLES) {
           const b2 = document.createElement("button");
