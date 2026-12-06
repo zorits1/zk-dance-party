@@ -20092,6 +20092,7 @@ function initPhone() {
     if (store.get("zk_me", "")) setTimeout(() => whoSend(lastWho), 400);
   };
   window.zkHello = () => hello();
+  window.zkCanReload = () => !PS && !["song", "practice", "demo", "learn"].includes(tvS);
   function onPOpen() {
     setTimeout(() => {
       try {
@@ -27003,6 +27004,31 @@ else if (window.__zkFrameHost) {
 } else initTV();
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.getRegistrations().then((r) => r.forEach((x) => x.unregister())).catch(() => {
 });
+if (location.protocol === "https:") (function() {
+  let base = null;
+  const idle = () => {
+    try {
+      if (document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) return false;
+      return window.zkCanReload ? !!window.zkCanReload() : !!document.querySelector("#p-lobby.on,#p-results.on,#p-splash.on");
+    } catch (e) {
+      return false;
+    }
+  };
+  const sig = () => __async(this, null, function* () {
+    const r = yield fetch(location.pathname, { method: "HEAD", cache: "no-store" });
+    return (r.headers.get("etag") || "") + "|" + (r.headers.get("last-modified") || "");
+  });
+  const tick = () => __async(this, null, function* () {
+    try {
+      const v = yield sig();
+      if (base === null) base = v;
+      else if (v !== base && v !== "|" && idle()) location.reload();
+    } catch (e) {
+    }
+  });
+  tick();
+  setInterval(tick, 9e4);
+})();
 
 (function(){try{var d=document.createElement('div');d.style.display='flex';d.style.flexDirection='column';d.style.rowGap='1px';d.appendChild(document.createElement('div'));d.appendChild(document.createElement('div'));document.body.appendChild(d);var ok=d.scrollHeight===1;d.parentNode.removeChild(d);if(!ok)document.documentElement.className+=' nogap'}catch(e){}})();</script>
 </body>
