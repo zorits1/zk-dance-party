@@ -4,6 +4,73 @@
 <!-- Cut The Rug – Dance Party. (c) 2026 Cut The Rug Team. Minden jog fenntartva / All rights reserved. Lásd: LICENSE, legal.html -->
 <meta name="copyright" content="(c) 2026 Cut The Rug Team. All rights reserved.">
 <meta charset="utf-8">
+<script>/* 2026-12-06: nyelv (HU/EN). Magyar böngészőnél magyar, minden másnál angol; ?lang=en|hu vagy a nyelvváltó felülírja (zk_lang).
+   Angolnál az i18n-en.js szótár alapján a megjelenő szövegeket (DOM, attribútumok, vászonra rajzolt feliratok, felugró ablakok) cseréljük.
+   A forráskód magyar marad – új szöveg: data/i18n/en.json + node tools/i18n_build.mjs */
+(function(){
+  var L=null;try{L=(location.search.match(/[?&]lang=(en|hu)\b/)||[])[1]||null;if(L)localStorage.setItem('zk_lang',L);else L=localStorage.getItem('zk_lang')}catch(e){}
+  if(L!=='hu'&&L!=='en'){var ls=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'hu'];L='en';for(var i=0;i<ls.length;i++){if(/^hu\b/i.test(ls[i]||'')){L='hu';break}}}
+  window.ZK_LANG=L;document.documentElement.lang=L;
+  window.zkSetLang=function(l){try{localStorage.setItem('zk_lang',l)}catch(e){}var u=location.href.replace(/([?&])lang=(en|hu)&?/,'$1').replace(/[?&]$/,'');location.replace(u)};
+  window.tr=function(s){return s};
+  document.addEventListener('DOMContentLoaded',function(){var e=document.querySelectorAll('.langsw');for(var i=0;i<e.length;i++)e[i].textContent=L==='en'?'Magyar':'English'});
+  if(L!=='en')return;
+  document.write('<script src="i18n-en.js"><\/script>');
+})();
+</script>
+<script>(function(){
+  if(window.ZK_LANG!=='en')return;
+  var D=window.ZK_I18N_EN||{},P=[],PX={},cache={},nc=0;
+  var DEC=/^([\s▶↩■❚✓✔✕✘✗✎★☆♥♡＋+⬆⬇↻◀⧉⇉●·•–—\-:;,.!?()\[\]"„”“'%\/\d]*)([\s\S]*?)([\s▶↩■❚✓✔✕✘✗✎★☆♥♡＋+⬆⬇↻◀⧉⇉●·•–—\-:;,.!?()\[\]"„”“'%\/\d]*)$/;
+  function esc(s){return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}
+  var LC={},ks=Object.keys(D);
+  for(var q=0;q<ks.length;q++){var k=ks[q],e=D[k],mk=DEC.exec(k),me=DEC.exec(e);
+    if(mk&&mk[2]&&mk[2]!==k&&!D.hasOwnProperty(mk[2])&&me&&me[2])D[mk[2]]=me[2];
+    if(k.indexOf('{x}')>=0){var lit=k.replace(/\{x\}/g,'');P.push({re:new RegExp('^'+k.split('{x}').map(esc).join('([\\s\\S]+?)')+'$'),en:e,w:lit.length});PX[k]=e}}
+  for(var k2 in D)LC[k2.toLowerCase()]=D[k2];
+  P.sort(function(a,b){return b.w-a.w});
+  function sub(v){if(v==null)return '';var r=core(v.trim(),1);return r==null?v:v.replace(v.trim(),r)}
+  function fill(en,m){var i=1;return en.replace(/\{x\}/g,function(){return sub(m[i++])})}
+  function core(k,deep){
+    if(D.hasOwnProperty(k))return D[k];
+    if(deep)return null;
+    if(k.length>1&&k===k.toUpperCase()&&k!==k.toLowerCase()){var lc=k.toLowerCase();if(LC.hasOwnProperty(lc))return LC[lc].toUpperCase()}
+    var kn=k.replace(/\d+(?:[.,]\d+)?/g,'{x}');
+    if(kn!==k&&PX.hasOwnProperty(kn)){var nums=k.match(/\d+(?:[.,]\d+)?/g)||[];var j=0;return PX[kn].replace(/\{x\}/g,function(){return nums[j++]||''})}
+    for(var i=0;i<P.length;i++){var m=P[i].re.exec(k);if(m)return fill(P[i].en,m)}
+    if(k.indexOf(' · ')>0){var ps=k.split(' · '),any=false;for(var j2=0;j2<ps.length;j2++){var r2=tr(ps[j2]);if(r2!==ps[j2])any=true;ps[j2]=r2}if(any)return ps.join(' · ')}
+    return null}
+  function tr(s){
+    if(s==null)return s;s=String(s);
+    if(!/[A-Za-zÀ-ž]/.test(s))return s;
+    if(cache.hasOwnProperty(s))return cache[s];
+    var lead=s.match(/^\s*/)[0],trail=s.match(/\s*$/)[0],k=s.replace(/\s+/g,' ').trim(),r=core(k);
+    if(r==null){var m=DEC.exec(k);if(m&&m[2]&&(m[1]||m[3])){var c=core(m[2]);if(c!=null)r=m[1]+c+m[3]}}
+    var out=r==null?s:lead+r+trail;
+    if(nc++>4000){cache={};nc=0}cache[s]=out;return out}
+  window.tr=tr;
+  var SKIP={SCRIPT:1,STYLE:1,TEXTAREA:1,NOSCRIPT:1,CODE:1,PRE:1};
+  var ATTR=['title','placeholder','aria-label','alt'];
+  function skipEl(el){for(var e=el;e&&e.nodeType===1;e=e.parentNode){if(SKIP[e.tagName]||e.getAttribute('translate')==='no'||(e.classList&&e.classList.contains('notranslate'))||e.isContentEditable)return true}return false}
+  function txt(n){var v=n.nodeValue;if(!v||n.__zt===v)return;if(n.parentNode&&skipEl(n.parentNode)){n.__zt=v;return}var t=tr(v);n.__zt=t;if(t!==v)n.nodeValue=t}
+  function attrs(el){for(var i=0;i<ATTR.length;i++){var a=el.getAttribute&&el.getAttribute(ATTR[i]);if(a){var t=tr(a);if(t!==a)el.setAttribute(ATTR[i],t)}}
+    if(el.tagName==='INPUT'&&/^(button|submit|reset)$/i.test(el.type)&&el.value){var t2=tr(el.value);if(t2!==el.value)el.value=t2}}
+  function walk(root){if(!root)return;if(root.nodeType===3){txt(root);return}if(root.nodeType!==1&&root.nodeType!==11)return;
+    if(root.nodeType===1){if(skipEl(root))return;attrs(root)}
+    var w=document.createTreeWalker(root,5,null,false),n;while((n=w.nextNode())){if(n.nodeType===3)txt(n);else if(SKIP[n.tagName])continue;else attrs(n)}}
+  window.zkTrWalk=walk;
+  var busy=false;
+  function onMut(ms){if(busy)return;busy=true;try{for(var i=0;i<ms.length;i++){var m=ms[i];
+    if(m.type==='characterData')txt(m.target);
+    else if(m.type==='attributes'){if(m.target.nodeType===1&&!skipEl(m.target))attrs(m.target)}
+    else for(var j=0;j<m.addedNodes.length;j++)walk(m.addedNodes[j])}}finally{busy=false}}
+  function start(){walk(document.body);document.title=tr(document.title);
+    new MutationObserver(onMut).observe(document.documentElement,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:ATTR})}
+  if(document.body)start();else document.addEventListener('DOMContentLoaded',start);
+  try{var C=CanvasRenderingContext2D.prototype;['fillText','strokeText','measureText'].forEach(function(f){var o=C[f];C[f]=function(t){var a=Array.prototype.slice.call(arguments);a[0]=tr(t);return o.apply(this,a)}})}catch(e){}
+  try{if(window.OffscreenCanvasRenderingContext2D){var O=OffscreenCanvasRenderingContext2D.prototype;['fillText','strokeText','measureText'].forEach(function(f){var o=O[f];O[f]=function(t){var a=Array.prototype.slice.call(arguments);a[0]=tr(t);return o.apply(this,a)}})}}catch(e){}
+  ['alert','confirm','prompt'].forEach(function(f){var o=window[f];if(o)window[f]=function(m){var a=Array.prototype.slice.call(arguments);a[0]=tr(m);return o.apply(window,a)}});
+})();</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#050505">
 <link rel="manifest" href="manifest.webmanifest">
@@ -431,6 +498,7 @@ body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,
   .mjrow .btn{min-height:52px;padding:0 18px}
 }
 .legal-links{display:flex;gap:1.2em}.legal-links a{color:rgba(255,255,255,.45);font:500 .75vw/1 Inter,sans-serif;text-decoration:none}.legal-links a:hover,.legal-links a:focus{color:#fff}
+.legal-links .langsw{border-left:1px solid rgba(255,255,255,.2);padding-left:1.2em}
 #p-lobby.paired .legal-links{display:none}
 #p-lobby:not(.paired) .legal-links{position:absolute;left:4vw;bottom:2.4vh}   /* bal alul, nem ütközik a címkékkel */
 @media (max-width:760px){#p-lobby:not(.paired) .legal-links{position:static}}
@@ -758,7 +826,11 @@ body.ytl-on{overflow:hidden}
       </div>
       <div class="camframe" id="camframe"><div class="kicker">Kamera-keret</div><canvas id="lobcam" width="360" height="460"></canvas><div class="camhint" id="camhint">Állj a kamera elé, tetőtől talpig</div></div>
       <div class="quick" id="quick"><div class="pitch"><h1>Táncolj a kedvenc dalodra – <em>profi koreográfiával.</em></h1><p>Bármelyik zeneklip a YouTube-ról – a telefonod figyel, a TV-n te vagy a sztár. Hívd ki a barátaidat vagy az egész világot, és légy te a Cut The Rug királya!</p></div>
-        <div class="pvid"><video id="promo" src="promo-28b07d39.mp4" poster="promo-28b07d39.jpg" autoplay muted loop playsinline preload="auto" disablepictureinpicture></video></div>
+        <div class="pvid"><video id="promo" data-src="promo-28b07d39.mp4" data-msrc="promo-m-da56289a.mp4" poster="promo-28b07d39.jpg" autoplay muted loop playsinline preload="auto" disablepictureinpicture></video></div>
+        <script>/* 2026-12-06: telefonon a kisebb (640x360, ~1,5 MB) változat töltődik; adattakarékos módban csak az állókép */
+        (function(){var v=document.getElementById('promo');if(!v)return;var c=navigator.connection||{};
+          if(c.saveData||/(^|-)2g$/.test(c.effectiveType||'')){v.removeAttribute('autoplay');v.preload='none';return}
+          var m=matchMedia('(max-width:760px), (max-height:500px)').matches;v.src=v.getAttribute(m?'data-msrc':'data-src');})();</script>
         <div class="pchips"><span><svg viewBox="0 0 24 24" width="1.25em" height="1.25em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="4"/><path d="m10 9 5 3-5 3z" fill="currentColor"/></svg>Bármelyik YouTube-dal</span><span><svg viewBox="0 0 24 24" width="1.25em" height="1.25em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg>Profi koreográfia</span><span><svg viewBox="0 0 24 24" width="1.25em" height="1.25em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="4.5" r="2"/><path d="M12 7v6l-3 7M12 13l3 7M7 10l5-2 5 2"/></svg>Valódi táncosok mozdulatai</span><span><svg viewBox="0 0 24 24" width="1.25em" height="1.25em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 6h3a3 3 0 0 1-3 4M7 6H4a3 3 0 0 0 3 4"/></svg>Világranglista</span></div><div class="qgrid" id="quickgrid" hidden></div></div>
       <div class="nowq" id="nowq">
         <div class="kicker">Lejátszási lista</div>
@@ -769,7 +841,7 @@ body.ytl-on{overflow:hidden}
       </div>
     </div>
     <div class="enterbar" id="enterbar"><button class="btn big-btn" id="b-enter2">Belépés ▶</button><small class="mut">Egy kattintás / OK gomb – utána egész este nem kell. Hogy ez se kelljen: Edge-ben <b>edge://settings/content/mediaAutoplay</b> → Engedélyezés → <b>https://zorits1.github.io</b> hozzáadása.</small></div>
-    <div class="tvfoot"><div class="fact" id="fact1"></div><div class="foot-btns"><button class="btn ghost" id="b-top" hidden>Toplista</button><nav class="legal-links"><a href="legal.html#feltetelek" target="_blank" rel="noopener">Feltételek</a><a href="legal.html#adatkezeles" target="_blank" rel="noopener">Adatkezelés</a><a href="legal.html#keszitok" target="_blank" rel="noopener">Készítők</a></nav></div></div>
+    <div class="tvfoot"><div class="fact" id="fact1"></div><div class="foot-btns"><button class="btn ghost" id="b-top" hidden>Toplista</button><nav class="legal-links"><a href="legal.html#feltetelek" target="_blank" rel="noopener">Feltételek</a><a href="legal.html#adatkezeles" target="_blank" rel="noopener">Adatkezelés</a><a href="legal.html#keszitok" target="_blank" rel="noopener">Készítők</a><a href="#" class="langsw" translate="no" onclick="zkSetLang(window.ZK_LANG==='en'?'hu':'en');return false">English</a></nav></div></div>
     <div hidden><input id="i-url" type="url"><button id="b-load"></button><button id="b-analyze" disabled></button><div id="prosrc"></div><div class="seg" id="seg-level"></div><div id="lvdesc"></div>
       <div class="box libbox" id="libbox"><div class="songs" id="lib"></div></div></div>
   </section>
@@ -970,7 +1042,7 @@ body.ytl-on{overflow:hidden}
       <div class="grid2" style="margin-top:12px"><button class="btn alt" id="b-cam2">Indítás</button><button class="btn alt" id="b-flip">Kamera váltás</button></div>
       <div class="tvstate" id="camstat">A mikrofon a TV hangját hallgatja az elemzéshez, a kamera a mozgásotokat figyeli.</div>
     </div>
-    <div class="card"><h3>Segítség</h3><div class="grid2"><a class="btn alt" id="b-bug" href="mailto:info@cutrug.com?subject=Cut%20The%20Rug%20%E2%80%93%20hibajelent%C3%A9s" style="text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center">Hiba jelentése</a><a class="btn alt" href="legal.html" target="_blank" rel="noopener" style="text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center">Feltételek és adatkezelés</a></div><div class="phint">Hibát, panaszt, ötletet az info@cutrug.com címre küldhetsz.</div></div>
+    <div class="card"><h3>Segítség</h3><div class="grid2"><a class="btn alt" id="b-bug" href="mailto:info@cutrug.com?subject=Cut%20The%20Rug%20%E2%80%93%20hibajelent%C3%A9s" style="text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center">Hiba jelentése</a><a class="btn alt" href="legal.html" target="_blank" rel="noopener" style="text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center">Feltételek és adatkezelés</a></div><div class="phint">Hibát, panaszt, ötletet az info@cutrug.com címre küldhetsz.</div><button class="btn alt langsw" translate="no" style="width:100%;margin-top:8px" onclick="zkSetLang(window.ZK_LANG==='en'?'hu':'en')">English</button></div>
     <div class="card"><h3>TV váltása</h3><div class="grid2"><button class="btn alt" id="b-newtv">Másik TV-kód</button><button class="btn alt" id="b-reconnect">Újracsatlakozás</button></div></div>
     <div class="card devgate" id="c-devlock"><h3>Fejlesztői eszközök</h3><div class="phint">Koreográfia-motor, szinkron (ms), tanulás videóból, TV-napló, API-kulcs, Firebase – csak admin PIN-nel.</div>
       <div class="row" style="margin-top:8px"><input id="p-pin" type="password" inputmode="numeric" placeholder="Admin PIN" autocomplete="off"><button class="btn alt" id="b-pin">Feloldás</button></div></div>
@@ -1006,6 +1078,39 @@ body.ytl-on{overflow:hidden}
   </div>
 </div>
 
+<script>/* 2026-12-06: nyitóoldal jobb oszlop – a videó magasságát a tényleges szabad helyhez igazítjuk,
+   hogy a cím ne csússzon a gombok alá, a címkesor pedig soha ne lógjon ki alul (bármilyen nagyítás/ablakméret mellett) */
+(function(){
+  function fitLobbyHero(){
+    var L=document.getElementById('p-lobby');if(!L)return;
+    var pv=L.querySelector('.quick .pvid'),pi=L.querySelector('.quick .pitch'),ch=L.querySelector('.quick .pchips'),pl=L.querySelector('.tvtop .pills');
+    if(!pv)return;
+    pv.style.height='';
+    if(L.classList.contains('paired')||innerWidth<=1100||!pi||!ch||!pi.offsetHeight||!ch.offsetHeight)return;
+    var topLim=(pl&&pl.offsetHeight?pl.getBoundingClientRect().bottom:0)+Math.max(10,innerHeight*.015);
+    var botLim=innerHeight-Math.max(12,innerHeight*.022);
+    for(var i=0;i<8;i++){
+      var a=pi.getBoundingClientRect().top,b=ch.getBoundingClientRect().bottom;
+      var over=Math.max(0,b-botLim),overT=Math.max(0,topLim-a);
+      if(over<1&&overT<1)break;
+      var h=pv.getBoundingClientRect().height,d=Math.max(over,overT)*2+2;
+      pv.style.height=Math.max(120,h-d)+'px';
+      if(h-d<=120)break;
+    }
+  }
+  window.fitLobbyHero=fitLobbyHero;
+  var raf=0;function q(){cancelAnimationFrame(raf);raf=requestAnimationFrame(fitLobbyHero)}
+  addEventListener('resize',q);addEventListener('load',q);
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(q);
+  try{var L=document.getElementById('p-lobby');
+    if(window.ResizeObserver){var ro=new ResizeObserver(q);ro.observe(L);var pi=L.querySelector('.quick .pitch');if(pi)ro.observe(pi);var pl=L.querySelector('.tvtop');if(pl)ro.observe(pl);['.lobbyhero','.join','.quick .pchips'].forEach(function(s){var e=L.querySelector(s);if(e)ro.observe(e)})}
+    new MutationObserver(q).observe(L,{attributes:true,attributeFilter:['class','style']});
+  }catch(e){}
+  q();setTimeout(q,800);setTimeout(q,2500);
+  /* biztonsági háló: késve betöltődő QR/betűtípus/kép miatti eltolódás – csak ha a váró látszik */
+  setInterval(function(){var L=document.getElementById('p-lobby');if(L&&L.offsetParent!==null&&!document.hidden)fitLobbyHero()},1000);
+})();
+</script>
 <script>"use strict";
 var __defProp = Object.defineProperty;
 var __defProps = Object.defineProperties;
@@ -2598,7 +2703,7 @@ function detectCountry() {
 const CC_LIST = ["HU", "AT", "DE", "SK", "RO", "RS", "HR", "SI", "PL", "CZ", "GB", "IE", "FR", "IT", "ES", "NL", "BE", "CH", "SE", "NO", "DK", "FI", "GR", "UA", "US", "CA", "AU"];
 function countryName(cc) {
   try {
-    return new Intl.DisplayNames(["hu"], { type: "region" }).of(cc);
+    return new Intl.DisplayNames([window.ZK_LANG === "en" ? "en" : "hu"], { type: "region" }).of(cc);
   } catch (e) {
     return cc;
   }
@@ -2803,7 +2908,7 @@ function acctTerms(sec, done) {
   if (m) m.remove();
   m = document.createElement("div");
   m.id = "terms-modal";
-  m.innerHTML = '<div class="tm-box"><div class="tm-head"><b>Felhasználási feltételek és adatkezelés</b><button class="tm-x" aria-label="Bezár">✕</button></div><iframe src="legal.html?embed=1&lang=hu#' + (sec || "feltetelek") + '" title="Felhasználási feltételek"></iframe><div class="tm-foot"><button class="btn" id="tm-ok">Elolvastam és elfogadom</button><button class="btn alt" id="tm-no">Mégsem</button></div></div>';
+  m.innerHTML = '<div class="tm-box"><div class="tm-head"><b>Felhasználási feltételek és adatkezelés</b><button class="tm-x" aria-label="Bezár">✕</button></div><iframe src="legal.html?embed=1&lang=' + (window.ZK_LANG || "hu") + "#" + (sec || "feltetelek") + '" title="Felhasználási feltételek"></iframe><div class="tm-foot"><button class="btn" id="tm-ok">Elolvastam és elfogadom</button><button class="btn alt" id="tm-no">Mégsem</button></div></div>';
   document.body.appendChild(m);
   const close = (ok) => {
     m.remove();
@@ -8174,6 +8279,10 @@ function initTV() {
         e.stopPropagation();
         const v = pv();
         if (!v) return;
+        if (!v.getAttribute("src")) {
+          v.src = v.getAttribute(matchMedia("(max-width:760px), (max-height:500px)").matches ? "data-msrc" : "data-src");
+          v.preload = "auto";
+        }
         if (!v.muted && !v.paused) {
           off = true;
           quiet();
@@ -10280,7 +10389,7 @@ function initTV() {
         const t = document.createElement("b");
         t.textContent = v.title;
         const sm = document.createElement("small");
-        sm.textContent = `${v.style || ""} · ${v.n || "?"} lépés · ${Math.round(v.bpm || 0)} BPM · ${new Date(v.ts).toLocaleString("hu-HU", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}`;
+        sm.textContent = `${v.style || ""} · ${v.n || "?"} lépés · ${Math.round(v.bpm || 0)} BPM · ${new Date(v.ts).toLocaleString(window.ZK_LANG === "en" ? "en-GB" : "hu-HU", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}`;
         const bb = document.createElement("div");
         bb.className = "st-b";
         const mk = (tx, c, f) => {
@@ -15021,7 +15130,7 @@ Ez nem vonható vissza.`)) return;
     cx.lineJoin = "round";
     cx.lineWidth = H * 8e-3;
     cx.strokeStyle = "#050505";
-    const sx = side === "R" ? x + w : x, sTxt = pl.score.toLocaleString("hu-HU");
+    const sx = side === "R" ? x + w : x, sTxt = pl.score.toLocaleString(window.ZK_LANG === "en" ? "en-GB" : "hu-HU");
     cx.font = `italic 700 ${H * 0.05}px ${FD}`;
     cx.strokeText(sTxt, sx, by - H * 0.062);
     cx.fillStyle = col;
@@ -19358,7 +19467,7 @@ function initPhone() {
     }
     for (const h of U.hist.slice(0, 25)) {
       const d = new Date(h.ts), m = Math.max(0, ...h.sc);
-      qrow(Hh, { id: h.vid, title: prettyTitle(h.t) || h.vid, sub: `${h.sc.map((x) => x.toLocaleString("hu-HU")).join(" / ")} pont · ${h.pc.join(" / ")}%${h.stars ? " · " + "★".repeat(h.stars) : ""} · ${LV[h.lv] ? LV[h.lv].name : h.lv || ""} · ${d.toLocaleDateString("hu-HU", { month: "short", day: "numeric" })}${m && m === best[h.vid] ? " · legjobb" : ""}`, btns: [["▶", () => addSong(h.vid, h.t, "now"), "go"]] });
+      qrow(Hh, { id: h.vid, title: prettyTitle(h.t) || h.vid, sub: `${h.sc.map((x) => x.toLocaleString(window.ZK_LANG === "en" ? "en-GB" : "hu-HU")).join(" / ")} pont · ${h.pc.join(" / ")}%${h.stars ? " · " + "★".repeat(h.stars) : ""} · ${LV[h.lv] ? LV[h.lv].name : h.lv || ""} · ${d.toLocaleDateString(window.ZK_LANG === "en" ? "en-GB" : "hu-HU", { month: "short", day: "numeric" })}${m && m === best[h.vid] ? " · legjobb" : ""}`, btns: [["▶", () => addSong(h.vid, h.t, "now"), "go"]] });
     }
     const ls = Object.entries(U.lists).filter((x) => !x[1].off).sort((a, b) => b[1].ts - a[1].ts);
     if (!ls.length) Ls.innerHTML = '<div class="phint">A lejátszási listát a „ Mentés saját listaként” gombbal mentheted.</div>';
@@ -19384,7 +19493,7 @@ function initPhone() {
       toastP("A lista üres");
       return;
     }
-    const def = "Lista " + (/* @__PURE__ */ new Date()).toLocaleDateString("hu-HU", { month: "short", day: "numeric" });
+    const def = "Lista " + (/* @__PURE__ */ new Date()).toLocaleDateString(window.ZK_LANG === "en" ? "en-GB" : "hu-HU", { month: "short", day: "numeric" });
     let nm = prompt("A lista neve:", def);
     if (nm == null) return;
     nm = cut(nm.trim() || def, 40).replace(/[.#$\[\]\/]/g, "");
