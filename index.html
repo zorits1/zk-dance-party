@@ -2844,7 +2844,7 @@ function buildPro0({vid,bpm,t0,duration,energy,level,style,chz},RAW,DC){
     if(DC&&sec==='bridge'&&SPIN){push(SPIN,1,false,'same');if(n>1)fill(B,n-1,true,'free');continue}   // híd: lassú, ütemre forgás tapssal
     if(DC&&sec==='outro'&&(CL||FIN)){const fs=n>=4?2:n>=2?1:0;   // a végén taps, majd FREESTYLE (kisgyerek: bolondos tánc), és a záró póz
       if(n-fs-1>0&&CL)push(CL,n-fs-1,false,'same');
-      for(let e=0;e<fs;e++){const m=tag==='k'&&SL.length?SL[(slK++)%SL.length]:FR[(fi++)%FR.length];push(m,1,true,'same')}
+      for(let e=0;e<fs;e++){const m=C&&C.length?C[(e+1)%C.length]:CL;push(m,1,false,'same')}   /* 2026-12-07: a végén NINCS freestyle – a refrén mozdulataiból összeállított, összetettebb kilépő koreó (pontozott) */
       push(FIN||CL,1,false,'same');continue}
     if(sec==='intro'){if(PH.length)show(n,'free');else for(let e=0;e<n;e++)push(FR[(fi++)%FR.length],1,true,'free')}
     else if((sec==='verse'||sec==='verse2')&&ST.length>=2){for(let e=0;e<n;e++){   // mese: a kellékes jelenetek egyenletesen szétosztva az egész dalban, közöttük mozgalmas mozdulatok (2×)
@@ -2854,12 +2854,12 @@ function buildPro0({vid,bpm,t0,duration,energy,level,style,chz},RAW,DC){
     else if(sec==='pre')fill([Pm],n,true,'same');
     else if(sec==='chorus')fill(C,n,easy||DC,'same');   // Dance Central: a refrén mozdulatai is kétszer (×2) – megtanulható   // refrén: az egész csapat egyszerre, ugyanazt – katarzis
     else if(sec==='bridge'){if(PH.length&&n>=2&&!DC)show(n,'same');else fill(B,n,true,'free')}   // híd: „Nézd a profit” – az egész csapat egy profi vágatlan koreográfiáját táncolja (nem kell utánozni)
-    else if(sec==='outro'){if(PH.length)show(n,'same');else for(let e=0;e<n;e++)push(FR[(fi++)%FR.length],1,true,'same')}}
+    else if(sec==='outro'){for(let e=0;e<n;e++)push(C[(e+(nCh>1?1:0))%C.length],1,false,'same')}}   /* kilépő: a refrén mozdulatai (nem freestyle) */
   /* BELÉPŐ / KILÉPŐ (2026-12-05): az első nyolcas = belépő (pl. breakdance „Ready” / uprock), az utolsó = kilépő (fagyasztás, záró póz) – a dal stílusához illően,
      dalonként állandóan (külön, saját véletlen-sorozat: a többi választást nem borítja). Kisgyerek és Dance Central módban nincs. */
   const entryExit=(()=>{const info={in:null,out:null};if(tag==='k'||(DC&&(tag==='s'||tag==='j'))||segs.length<5)return info;const R2=rng(hashStr(vid+'|io'+(pv0?'|p'+pv0:'')));
     const pick=L=>{const c=L.filter(m=>!adminBanned(m.id,code)&&r2StyleW(m,code)>=.3);if(!c.length)return null;let tot=0;const ws=c.map(m=>{const w=Math.pow(r2StyleW(m,code)+.05,2)*(.3+(tag==='p'||m.e<=2?1:0));return tot+=w,w});let r=R2()*tot;for(let i=0;i<c.length;i++){r-=ws[i];if(r<=0)return c[i]}return c[0]};
-    const a=DC?null:pick(ENTRY),z=pick(EXIT);
+    const a=DC?null:pick(ENTRY),z=null;   /* kilépő freestyle/fagyasztás helyett a refrén-koreó zár (2026-12-07) */
     if(a){segs[0].m=a;segs[0].nm=a.name;segs[0].role='intro';segs[0].free=true;if(bsegs[0])bsegs[0].m=a;info.in=a.id}
     if(z){const k=segs.length-1;segs[k].m=z;segs[k].nm=z.name;segs[k].role='outro';segs[k].free=true;if(bsegs[k])bsegs[k].m=z;info.out=z.id}
     return info})();

@@ -721,6 +721,8 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - A belépés a telefonon megmarad (a frissítő token a `zk_acct`-ban), kilépésig nem kell újra belépni. A már belépett, de hiányos profilú fiókok a hiányzó adatokat kérik be.
 - Gyerekek (Kisgyerek mód) a szülő fiókjával táncolnak; 16 év alatt nincs saját fiók.
 - `firebase-rules.json`: `accounts/<uid>` kötelező mezői: `name`, `cc`, `by` is. **A szabályokat újra be kell másolni a Firebase-konzolba** (Realtime Database → Rules).
+### 2026-12-07 – záró koreó freestyle nélkül
+- A dal végén (és a belépő/kilépő cserénél) már nincs freestyle: a záró nyolcasok a refrén mozdulataiból épülnek (összetettebb, a korábbi koreóhoz illő, pontozott), Kisgyereknél a „Záró póz” zár. A kilépő fagyasztás/freestyle csere kikapcsolva. Mérés: mind az 5 szinten az utolsó 4 szakasz `free=0`.
 ### 2026-12-07 – vendég oldala, pontdoboz, visszakapcsolás
 - **Vendég (2. játékos) oldala:** a telefon elküldi, melyik játékos áll a kamera képén jobbra/balra; a TV ezt 0,8 mp-es állandóság után veszi át (dal közben nem vált), így a táncos oda kerül a színpadon és a pontdobozban is, ahová először állt.
 - **Pontdoboz:** a sárga összpontszám kisebb és a doboz szélességéhez igazodik (6 jegyű pontnál sem érnek össze a számok), a zöld „+N” felvillanás mérete nem változott.
