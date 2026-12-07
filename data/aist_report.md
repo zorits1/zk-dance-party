@@ -1,6 +1,6 @@
 # AIST++ tanulási jelentés
 
-Felvételek: 1408, futásidő: 30 s, mozdulatok: 186
+Felvételek: 1408, futásidő: 43 s, mozdulatok: 186
 
 | Stílus | Típus | Nyolcas ablak | Mozdulat |
 |---|---|---|---|
