@@ -704,3 +704,7 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 
 ### 2026-12-06 (12) – Egyedül is az egységes elrendezés
 - Egy játékosnál is ugyanaz, mint ketten: bal oldalt álló doboz (név fölötte graffitivel, pont jobb felül, „+N” bal felül, sziluett), az értékelés a doboz alatt, Szünet / Kilépés jobbra fent, ugyanakkora kártyák és klip, a 3D színpad a teljes képernyő. A jobb felső „pts” kapszula megszűnt.
+
+### 2026-12-07 (1) – Gyorsabban induló nyitóoldali videó
+- A TV-s bemutatóvideó 5 MB-ról 2,7 MB-ra csökkent (960×540, kb. 600 kb/s, a minőség alig változik), így lassabb hálón is hamarabb elindul.
+- A böngésző már az oldal betöltésekor elkezdi letölteni (`preload`), nem csak akkor, amikor a lejátszó elem sorra kerül. Telefonon a korábbi kis változat marad.
