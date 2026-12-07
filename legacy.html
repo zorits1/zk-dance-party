@@ -7414,8 +7414,8 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
       const fs = n >= 4 ? 2 : n >= 2 ? 1 : 0;
       if (n - fs - 1 > 0 && CL2) push(CL2, n - fs - 1, false, "same");
       for (let e = 0; e < fs; e++) {
-        const m = tag === "k" && SL2.length ? SL2[slK++ % SL2.length] : FR[fi++ % FR.length];
-        push(m, 1, true, "same");
+        const m = C && C.length ? C[(e + 1) % C.length] : CL2;
+        push(m, 1, false, "same");
       }
       push(FIN || CL2, 1, false, "same");
       continue;
@@ -7447,8 +7447,7 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
       if (PH.length && n >= 2 && !DC) show(n, "same");
       else fill(B, n, true, "free");
     } else if (sec === "outro") {
-      if (PH.length) show(n, "same");
-      else for (let e = 0; e < n; e++) push(FR[fi++ % FR.length], 1, true, "same");
+      for (let e = 0; e < n; e++) push(C[(e + (nCh > 1 ? 1 : 0)) % C.length], 1, false, "same");
     }
   }
   const entryExit = (() => {
@@ -7470,7 +7469,7 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
       }
       return c[0];
     };
-    const a = DC ? null : pick(ENTRY), z = pick(EXIT);
+    const a = DC ? null : pick(ENTRY), z = null;
     if (a) {
       segs[0].m = a;
       segs[0].nm = a.name;

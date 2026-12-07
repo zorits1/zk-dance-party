@@ -715,3 +715,6 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - **Mellkas:** 20° fölött lágyan visszavesszük az előre-görnyedést (Senior szinten korábban ütemenként 40–58°-ig hajolt; mérés: legrosszabb −58° → −26°).
 - **Könyök:** mozdulatváltáskor a könyök már nem törik hátra (a legrosszabb mért −73° → −14°), mert nagy eltérésnél gyorsabban zár a csavarás-korrekció.
 - Mérőeszköz: `scripts`-szerű teszt a `__zk.gstep` + `V3D.anat()` hívásokkal (Senior/Junior/Haladó, lassú dal).
+
+### 2026-12-07 – záró koreó freestyle nélkül
+- A dal végén (és a belépő/kilépő cserénél) már nincs freestyle: a záró nyolcasok a refrén mozdulataiból épülnek (összetettebb, a korábbi koreóhoz illő, pontozott), Kisgyereknél a „Záró póz” zár. A kilépő fagyasztás/freestyle csere kikapcsolva. Mérés: mind az 5 szinten az utolsó 4 szakasz `free=0`.
