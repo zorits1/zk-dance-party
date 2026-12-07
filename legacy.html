@@ -6653,7 +6653,7 @@ function fbkLoadLocal() {
 fbkLoadLocal();
 let PRO2 = [], PRO2RAW = [];
 const PERF = { cur: 0, saved() {
-  const v = +store.get("zk_perf", 0);
+  const v = +store.get("zk_perf2", 0);
   return v >= 0 && v <= 3 ? v | 0 : 0;
 } };
 let BACKD = (() => {
@@ -16535,7 +16535,7 @@ Ez nem vonható vissza.`)) return;
     function frame2(now) {
       requestAnimationFrame(frame2);
       if (document.hidden || now - last < 33) return;
-      if (still && stillK === (curVid2 || "lobby") + "|" + (W2 | 0)) {
+      if (still && stillK === (curVid2 || "lobby") + "|" + (W2 | 0) + "|" + th) {
         last = now;
         return;
       }
@@ -16575,6 +16575,15 @@ Ez nem vonható vissza.`)) return;
       tt += dt * (songing ? bpm / 120 : 0.4);
       flash = Math.max(0, flash - dt * 1.6);
       I = songing ? 1 : 0.62;
+      if (still) {
+        B = 0.4;
+        HY = 0;
+        tt = 1.7;
+        bi = 0;
+        I = 0.9;
+        flash = 0;
+        rings = [];
+      }
       prep();
       X0 = W2 ? clamp((SC || W2 / 2) / W2, 0.3, 0.7) * W0 : W0 / 2;
       HZ = H0 * 0.6;
@@ -16647,7 +16656,7 @@ Ez nem vonható vissza.`)) return;
       }
       g.globalAlpha = 1;
       g.globalCompositeOperation = "source-over";
-      if (still) stillK = (curVid2 || "lobby") + "|" + (W2 | 0);
+      if (still) stillK = (curVid2 || "lobby") + "|" + (W2 | 0) + "|" + th;
     }
     requestAnimationFrame(frame2);
     return { still: (v) => {
@@ -18108,7 +18117,7 @@ Ez nem vonható vissza.`)) return;
     setTeam(team) {
       return __async(this, null, function* () {
         if (!this.ok) return;
-        if (!this.duo && (!BACKD || PERF.cur >= 1 || PERF.saved() >= 1) && team.length > 1) team = team.slice(0, 1);
+        if (!this.duo && (!BACKD || PERF.cur >= 3 || PERF.saved() >= 3) && team.length > 1) team = team.slice(0, 1);
         const key = team.map((e) => e.key + JSON.stringify(e.tint || "")).join("|");
         if (key === this.loadingKey) return;
         this.loadingKey = key;
@@ -19164,6 +19173,14 @@ Ez nem vonható vissza.`)) return;
       {
         const qh = dq("hips"), qc = dq(chN), hf = V2(0, 0, 1, qh), hu = V2(0, 1, 0, qh), cu = V2(0, 1, 0, qc), ext = Math.atan2(-cu.dot(hf), cu.dot(hu));
         if (ext > 10 * D) rot(B.chest ? "chest" : chN, cu, hf, ext - 10 * D);
+        {
+          const hk = this.hunchK == null ? 0.75 : this.hunchK;
+          if (hk > 0) for (const [n, fr] of [["spine", 0.5], [B.chest ? "chest" : chN, 1]]) {
+            if (!B[n]) continue;
+            const qh2 = dq("hips"), qc2 = dq(chN), hu2 = V2(0, 1, 0, qh2), hf2 = V2(0, 0, 1, qh2), cu2 = V2(0, 1, 0, qc2), e2 = Math.atan2(-cu2.dot(hf2), cu2.dot(hu2)), over = -e2 - 20 * D;
+            if (over > 0) rot(n, cu2, hu2, over * hk * fr);
+          }
+        }
       }
       for (const s of ["left", "right"]) {
         const nu = s + "UpperArm", nl = s + "LowerArm", nh = s + "Hand";
@@ -19188,8 +19205,8 @@ Ez nem vonható vissza.`)) return;
           tgt *= Math.min(1, (ang - 20 * D) / (15 * D));
         }
         {
-          const mx = 4.2 * dt;
-          tw[s] += Math.max(-mx, Math.min(mx, Math.atan2(Math.sin(tgt - tw[s]), Math.cos(tgt - tw[s])) * aT));
+          const er = Math.atan2(Math.sin(tgt - tw[s]), Math.cos(tgt - tw[s])), big = Math.min(1, Math.max(0, (Math.abs(er) - 40 * D) / (40 * D))), mx = (4.2 + 9 * big) * dt, aa = aT + (1 - aT) * big * 0.7;
+          tw[s] += Math.max(-mx, Math.min(mx, er * aa));
         }
         tw[s] = Math.atan2(Math.sin(tw[s]), Math.cos(tw[s]));
         const phi = tw[s];
@@ -19502,15 +19519,18 @@ Ez nem vonható vissza.`)) return;
         }
         if (lead[1] && this.ring2.visible) at(lead[1], this.ring2);
       }
-      this.ring.material.opacity = 0.5 + 0.08 * pulse + 0.1 * hype;
-      this.ring.scale.setScalar(1.05);
-      if (this.ring2.visible) {
-        this.ring2.material.opacity = 0.5 + 0.08 * pulse;
-        this.ring2.scale.setScalar(1.05);
+      {
+        const sp = this.still ? 0 : 1;
+        this.ring.material.opacity = 0.5 + (0.08 * pulse + 0.1 * hype) * sp;
+        this.ring.scale.setScalar(1.05);
+        if (this.ring2.visible) {
+          this.ring2.material.opacity = 0.5 + 0.08 * pulse * sp;
+          this.ring2.scale.setScalar(1.05);
+        }
+        this.glow.material.opacity = 0.3 + 0.06 * pulse * sp;
       }
-      this.glow.material.opacity = 0.3 + 0.06 * pulse;
       const tt = now / 1e3;
-      this.beams.forEach((b, i) => {
+      if (!this.still) this.beams.forEach((b, i) => {
         b.rotation.z = Math.sin(tt * (0.6 + 0.9 * hype) + i * 2.1) * (0.35 + 0.25 * hype);
         b.material.opacity = 0.035 + 0.025 * hype;
       });
@@ -20383,20 +20403,21 @@ Ez nem vonható vissza.`)) return;
     }).filter(Boolean)).then(renderTeam)
   };
   let fpsL = 0, fpsA = [], fpsT = 0;
-  const PSTEP = ["teljes minőség", "háttértáncosok nélkül", "álló háttér és színpad", "kisebb felbontás"];
+  const PSTEP = ["teljes minőség", "álló háttér és parkett", "kisebb felbontás", "háttértáncosok nélkül"];
   function perfApply() {
     const l = PERF.cur;
-    V3D.noBack = l >= 1;
+    V3D.noBack = l >= 3;
+    V3D.still = l >= 1;
     try {
-      if (BGFX.still) BGFX.still(l >= 2);
+      if (BGFX.still) BGFX.still(l >= 1);
     } catch (e) {
     }
     try {
-      for (const b of V3D.beams || []) b.visible = l < 2;
+      for (const b of V3D.beams || []) b.visible = l < 1;
     } catch (e) {
     }
-    V3D.qLock = l >= 3;
-    if (l >= 3) {
+    V3D.qLock = l >= 2;
+    if (l >= 2) {
       V3D.q = 2;
       V3D.cw = 0;
     }
@@ -20404,7 +20425,7 @@ Ez nem vonható vissza.`)) return;
   function fpsTick(t) {
     if (PERF.r !== run) {
       PERF.r = run;
-      PERF.cur = PERF.saved();
+      PERF.cur = Math.max(PERF.saved(), V3D.tvLike && V3D.tvLike() ? 1 : 0);
       PERF.good = 0;
       PERF.told = false;
       fpsA = [];
@@ -20422,7 +20443,7 @@ Ez nem vonható vissza.`)) return;
     if (fps < 26 && PERF.cur < 3 && !(run && run.cd)) {
       PERF.cur++;
       perfApply();
-      store.set("zk_perf", PERF.cur);
+      store.set("zk_perf2", PERF.cur);
       PERF.good = 0;
       diag("Lassú kép (~" + fps + " kép/mp) → könnyítés: " + PSTEP[PERF.cur]);
       if (!PERF.told) {
@@ -20432,7 +20453,7 @@ Ez nem vonható vissza.`)) return;
     } else if (fps >= 55 && PERF.saved() > 0) {
       if (++PERF.good >= 6) {
         PERF.good = 0;
-        store.set("zk_perf", PERF.saved() - 1);
+        store.set("zk_perf2", PERF.saved() - 1);
         diag("Tartósan gyors kép → a következő táncnál egy lépéssel jobb minőség");
       }
     } else PERF.good = 0;
@@ -20585,6 +20606,7 @@ Ez nem vonható vissza.`)) return;
       R3.show(false);
       V3D.show(true);
       V3D.stage = !!SPL.sw;
+      V3D.hunchK = level === "profi" || level === "torna" ? 0.45 : 0.75;
       if (ROT && !idle) {
         try {
           V3D.rotL = rot3dRaw(ch, tP + 0.03);

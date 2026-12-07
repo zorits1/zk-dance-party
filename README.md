@@ -708,3 +708,10 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 ### 2026-12-07 (1) – Gyorsabban induló nyitóoldali videó
 - A TV-s bemutatóvideó 5 MB-ról 2,7 MB-ra csökkent (960×540, kb. 600 kb/s, a minőség alig változik), így lassabb hálón is hamarabb elindul.
 - A böngésző már az oldal betöltésekor elkezdi letölteni (`preload`), nem csak akkor, amikor a lejátszó elem sorra kerül. Telefonon a korábbi kis változat marad.
+
+### 2026-12-07 (2) – Teljesítmény: előbb a háttér és a parkett áll meg; karok és mellkas javítása
+- **Új könnyítési sorrend** (a játék a lassú képet mérve lépked, és a következő táncot már a megtalált szinttel indítja): 1. álló háttér és álló parkett (a háttér egyszer rajzolódik, a padlókör és a fény nem lüktet, nincs fénycsóva), 2. kisebb felbontás, 3. csak a háttértáncosok elhagyása – az a játékélményből a legtöbbet elvenné, ezért utolsó. TV-böngészőkön (webOS, Tizen, Android TV) az 1. szinttel indul.
+- Az álló háttér mindig ugyanazt a szép állóképet kapja (nem a lüktetés véletlen pillanatát), és refrénváltásnál újrarajzolódik.
+- **Mellkas:** 20° fölött lágyan visszavesszük az előre-görnyedést (Senior szinten korábban ütemenként 40–58°-ig hajolt; mérés: legrosszabb −58° → −26°).
+- **Könyök:** mozdulatváltáskor a könyök már nem törik hátra (a legrosszabb mért −73° → −14°), mert nagy eltérésnél gyorsabban zár a csavarás-korrekció.
+- Mérőeszköz: `scripts`-szerű teszt a `__zk.gstep` + `V3D.anat()` hívásokkal (Senior/Junior/Haladó, lassú dal).
