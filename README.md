@@ -719,3 +719,9 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 ### 2026-12-07 – élő kezek, törzs-korlát
 - **Kezek:** az ujjak állása már nem egyetlen fix, behajlított („pohárfogó”) póz: a kéz sebességétől függően nyílt (gyors mozdulat) ↔ laza (lassú), apró hullámzással (`V3D.fingerAnim`, minden VRM-figurán, 30 ujjcsont).
 - **Törzs:** a mellkas oldaldőlése (max ~22°) és a csípőhöz képesti csavarása (max ~45°) fölött a fölös rész 70%-át visszavesszük (`V3D.torsoK`). Mérés (Senior, a `V3D.anat()` új `cl`/`cy` mezőivel): oldaldőlés max 31° → 24°, csavarás max 58° → 48°.
+### 2026-12-07 – vendég oldala, pontdoboz, visszakapcsolás
+- **Vendég (2. játékos) oldala:** a telefon elküldi, melyik játékos áll a kamera képén jobbra/balra; a TV ezt 0,8 mp-es állandóság után veszi át (dal közben nem vált), így a táncos oda kerül a színpadon és a pontdobozban is, ahová először állt.
+- **Pontdoboz:** a sárga összpontszám kisebb és a doboz szélességéhez igazodik (6 jegyű pontnál sem érnek össze a számok), a zöld „+N” felvillanás mérete nem változott.
+- **Teljesítmény – visszakapcsolás:** ha 3×8 mp-ig 50 kép/mp fölött megy, a játék visszakapcsol (előbb a parkett, aztán az animált háttér); ha újra lassul, 3 percig nem próbálja újra.
+- **Háttér-optimalizálás:** a nagy radiális fény és az alapszínátmenet egyszer rajzolódik offscreen vászonra, utána csak másolódik; az animált háttér ~24 kép/mp. Ha az álló háttérre váltás után a kép 35%-nál jobban gyorsul, az addigi háttér „lassú” listára kerül (`zk_bgbad`), és többet nem választja a játék.
+- Mérés: a szoftveres (swiftshader) tesztben mind a 8 háttér ~ugyanannyit (7,5–8,5 kép/mp) ad, a 3D színpad a fő költség; a háttérnél a CPU-idő alapján a 0., 1. és 6. téma a legdrágább.
