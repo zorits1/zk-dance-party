@@ -2866,6 +2866,9 @@ const ACCT = { s: store.get("zk_acct", {}) || {}, tok: "", exp: 0, p: null, prof
 const NICK_BAD = ["admin", "cutrug", "moderator", "support", "fasz", "kurva", "geci", "buzi", "nigger", "nazi", "hitler", "cigany", "szar"];
 const nickOk = (n) => /^[a-z0-9_.-]{3,16}$/.test(n) && !NICK_BAD.some((b) => n.includes(b));
 const acctIn = () => !!(ACCT.s && ACCT.s.rt && ACCT.s.uid);
+const acctFull = (p) => !!(p && p.nick && p.name && p.cc && p.by);
+const acctGateOn = () => !!window.zkGate;
+const acctReady = () => acctIn() && acctFull(ACCT.prof);
 function acctKeep(j) {
   const s = { rt: j.refreshToken || j.refresh_token || ACCT.s.rt, uid: j.localId || j.user_id || ACCT.s.uid, email: j.email || ACCT.s.email || "", prov: j.providerId || ACCT.s.prov || "" };
   ACCT.s = s;
@@ -2988,16 +2991,22 @@ function acctTerms(sec, done) {
   m.querySelector("#tm-ok").onclick = () => close(true);
 }
 function acctRegister(_0) {
-  return __async(this, arguments, function* ({ nick, nl, age16, terms }) {
+  return __async(this, arguments, function* ({ nick, nl, age16, terms, name, cc, by }) {
     nick = String(nick || "").trim();
     const k = nick.toLowerCase();
+    name = String(name || "").replace(/[\u0000-\u001f<>"\\{}]/g, "").replace(/\s+/g, " ").trim();
+    if (name.length < 3 || name.length > 60 || !/\s/.test(name)) throw new Error("Add meg a teljes nevedet (vezeték- és keresztnév) – a számlázáshoz kell.");
+    cc = String(cc || "").toUpperCase();
+    if (!/^[A-Z]{2}$/.test(cc)) throw new Error("Válaszd ki az országodat.");
+    by = +by | 0;
+    if (!(by >= 1900 && by <= (/* @__PURE__ */ new Date()).getFullYear() - 16)) throw new Error("A regisztrációhoz legalább 16 évesnek kell lenned (a gyerekek a szülő fiókjával táncolhatnak).");
     if (!age16) throw new Error("A regisztrációhoz legalább 16 évesnek kell lenned. (Regisztráció nélkül is játszhatsz.)");
     if (!terms) throw new Error("A szolgáltatási feltételek elfogadása szükséges.");
     if (!nickOk(k)) throw new Error("A becenév 3–16 karakter (a–z, 0–9, _ . -), és nem lehet sértő vagy félrevezető.");
     const uid = ACCT.s.uid, cur = yield acctDb("GET", "nicks/" + k);
     if (cur && cur !== uid) throw new Error("Ez a becenév már foglalt.");
     if (!cur) yield acctDb("PUT", "nicks/" + k, uid);
-    const rec = { nick, svc: Date.now(), nl: !!nl, nlAt: nl ? Date.now() : 0, em: ACCT.s.email || "", ts: Date.now(), v: TERMS_V };
+    const rec = { nick, name, cc, by, svc: Date.now(), nl: !!nl, nlAt: nl ? Date.now() : 0, em: ACCT.s.email || "", ts: Date.now(), v: TERMS_V };
     try {
       yield acctDb("PUT", "accounts/" + uid, rec);
     } catch (e) {
@@ -3037,11 +3046,43 @@ function acctDelete() {
 }
 function acctUI() {
   return __async(this, null, function* () {
-    for (const id of ["c-acct-body", "acct-modal-body"]) {
+    for (const id of ["c-acct-body", "acct-modal-body", "acct-gate-body"]) {
       const b = document.getElementById(id);
       if (b) yield acctDraw(b);
     }
     acctPill();
+    try {
+      yield acctGateCheck();
+    } catch (e) {
+    }
+  });
+}
+function acctGateCheck() {
+  return __async(this, null, function* () {
+    if (!acctGateOn()) return;
+    if (!FIREBASE_API_KEY || !fbUrl()) return;
+    if (acctIn()) yield acctLoad();
+    const ok = acctReady();
+    let g = document.getElementById("acct-gate");
+    if (ok) {
+      if (g) {
+        g.remove();
+        try {
+          window.zkHello && window.zkHello();
+        } catch (e) {
+        }
+      }
+      return;
+    }
+    if (!g) {
+      g = document.createElement("div");
+      g.id = "acct-gate";
+      g.style.cssText = "position:fixed;inset:0;z-index:9999;background:#0b0714;overflow:auto;padding:18px 16px 40px;color:#fff;font-family:system-ui,sans-serif";
+      g.innerHTML = '<div style="max-width:460px;margin:0 auto"><h2 style="margin:.2em 0">Üdv a Cut The Rug-ban!</h2><div class="phint" style="margin-bottom:12px">A játékhoz regisztráció kell: így tudod a pontjaidat, a ranglistát és a versenyeket használni minden eszközön. Belépés e-mail-linkkel (ezzel az e-mail-címedet is megerősíted) vagy Google-fiókkal.</div><div id="acct-gate-body"></div></div>';
+      document.body.appendChild(g);
+      const b = g.querySelector("#acct-gate-body");
+      yield acctDraw(b);
+    }
   });
 }
 function acctToast(t) {
@@ -3097,7 +3138,7 @@ function acctDraw(box) {
       return;
     }
     if (!acctIn()) {
-      box.append(E("div", "phint", "Regisztrálj becenévvel a globális ranglistához és a versenyekhez (16 éves kortól). Regisztráció nélkül is játszhatsz."));
+      if (!acctGateOn()) box.append(E("div", "phint", "Regisztrálj becenévvel a globális ranglistához és a versenyekhez (16 éves kortól)."));
       const em = E("input");
       em.type = "email";
       em.placeholder = "e-mail-cím";
@@ -3133,13 +3174,38 @@ function acctDraw(box) {
     const p = yield acctLoad();
     if (box._ag !== gen) return;
     box.innerHTML = "";
-    if (!p) {
-      box.append(E("div", "phint", "Belépve: " + (ACCT.s.email || "") + ". Már csak egy becenév kell."));
+    if (!acctFull(p)) {
+      box.append(E("div", "phint", "Belépve: " + (ACCT.s.email || "") + " ✓ Még néhány adat kell."));
       const nk = E("input");
-      nk.placeholder = "becenév (3–16 karakter)";
+      nk.placeholder = "becenév (3–16 karakter, a ranglistán ez látszik)";
       nk.maxLength = 16;
       nk.autocapitalize = "off";
       nk.style.width = "100%";
+      if (p && p.nick) {
+        nk.value = p.nick;
+      }
+      const fn = E("input");
+      fn.placeholder = "teljes név (vezeték- és keresztnév – számlázáshoz)";
+      fn.maxLength = 60;
+      fn.autocomplete = "name";
+      fn.style.cssText = "width:100%;margin-top:8px";
+      if (p && p.name) fn.value = p.name;
+      const sc = E("select");
+      sc.style.cssText = "width:100%;margin-top:8px";
+      {
+        const cc0 = p && p.cc || detectCountry(), L = CC_LIST.slice();
+        if (cc0 && cc0 !== "XX" && !L.includes(cc0)) L.push(cc0);
+        for (const c2 of L) sc.appendChild(new Option(countryName(c2), c2));
+        sc.value = cc0 && cc0 !== "XX" ? cc0 : "HU";
+      }
+      const by = E("input");
+      by.type = "number";
+      by.inputMode = "numeric";
+      by.min = 1900;
+      by.max = (/* @__PURE__ */ new Date()).getFullYear() - 16;
+      by.placeholder = "születési év (pl. 1990)";
+      by.style.cssText = "width:100%;margin-top:8px";
+      if (p && p.by) by.value = p.by;
       const lab = (t, id) => {
         const l = E("label");
         l.style.cssText = "display:flex;gap:8px;align-items:flex-start;margin-top:8px;font-size:.9em";
@@ -3184,7 +3250,7 @@ function acctDraw(box) {
         go.disabled = true;
         say("Mentés…");
         try {
-          yield acctRegister({ nick: nk.value, age16: a16.querySelector("input").checked, terms: tm.querySelector("input").checked, nl: nl2.querySelector("input").checked });
+          yield acctRegister({ nick: nk.value, name: fn.value, cc: sc.value, by: by.value, age16: a16.querySelector("input").checked, terms: tm.querySelector("input").checked, nl: nl2.querySelector("input").checked });
           acctToast("✓ Üdv, " + nk.value + "!");
           acctUI();
         } catch (e) {
@@ -3198,7 +3264,7 @@ function acctDraw(box) {
         acctOut();
         acctUI();
       };
-      box.append(nk, a16, tm, nl2, go, out2, msg);
+      box.append(nk, fn, sc, by, a16, tm, nl2, go, out2, msg);
       return;
     }
     box.append(E("div", "pinfo", "")), box.lastChild.innerHTML = `<b>${p.nick.replace(/[<>&]/g, "")}</b><br><small>${(p.em || "").replace(/[<>&]/g, "")}</small>`;
@@ -20812,6 +20878,11 @@ Ez nem vonható vissza.`)) return;
   }
 }
 function initPhone() {
+  window.zkGate = true;
+  setTimeout(() => {
+    acctGateCheck().catch(() => {
+    });
+  }, 700);
   $("#phone").hidden = false;
   document.body.style.overflow = "auto";
   let room = (qs.get("phone") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -20858,6 +20929,7 @@ function initPhone() {
     }
   };
   const hello = () => {
+    if (acctGateOn() && FIREBASE_API_KEY && fbUrl() && !acctReady()) return;
     psend({ t: "hello", caps: { cam: !!(stream && lm), mic: !!micStream, ps: 1 }, nm: typeof acctIn === "function" && acctIn() && ACCT.prof && ACCT.prof.nick || prof && prof.nick || "", pf: prof && prof.ok ? 1 : 0 });
     if (store.get("zk_me", "")) setTimeout(() => whoSend(lastWho), 400);
   };

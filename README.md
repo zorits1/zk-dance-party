@@ -715,3 +715,9 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - **Mellkas:** 20° fölött lágyan visszavesszük az előre-görnyedést (Senior szinten korábban ütemenként 40–58°-ig hajolt; mérés: legrosszabb −58° → −26°).
 - **Könyök:** mozdulatváltáskor a könyök már nem törik hátra (a legrosszabb mért −73° → −14°), mert nagy eltérésnél gyorsabban zár a csavarás-korrekció.
 - Mérőeszköz: `scripts`-szerű teszt a `__zk.gstep` + `V3D.anat()` hívásokkal (Senior/Junior/Haladó, lassú dal).
+
+### 2026-12-07 – kötelező regisztráció a telefonon
+- A telefonon nincs vendég mód: a játék (és a TV-hez csatlakozás, `hello`) csak teljes, megerősített fiókkal indul. Teljes képernyős belépő: e-mail-link (a link megnyitása igazolja az e-mail-címet) vagy Google, majd becenév, teljes név (számlázáshoz), ország, születési év (16+), feltételek.
+- A belépés a telefonon megmarad (a frissítő token a `zk_acct`-ban), kilépésig nem kell újra belépni. A már belépett, de hiányos profilú fiókok a hiányzó adatokat kérik be.
+- Gyerekek (Kisgyerek mód) a szülő fiókjával táncolnak; 16 év alatt nincs saját fiók.
+- `firebase-rules.json`: `accounts/<uid>` kötelező mezői: `name`, `cc`, `by` is. **A szabályokat újra be kell másolni a Firebase-konzolba** (Realtime Database → Rules).
