@@ -723,6 +723,9 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - `firebase-rules.json`: `accounts/<uid>` kötelező mezői: `name`, `cc`, `by` is. **A szabályokat újra be kell másolni a Firebase-konzolba** (Realtime Database → Rules).
 ### 2026-12-07 – záró koreó freestyle nélkül
 - A dal végén (és a belépő/kilépő cserénél) már nincs freestyle: a záró nyolcasok a refrén mozdulataiból épülnek (összetettebb, a korábbi koreóhoz illő, pontozott), Kisgyereknél a „Záró póz” zár. A kilépő fagyasztás/freestyle csere kikapcsolva. Mérés: mind az 5 szinten az utolsó 4 szakasz `free=0`.
+### 2026-12-07 – élő kezek, törzs-korlát
+- **Kezek:** az ujjak állása már nem egyetlen fix, behajlított („pohárfogó”) póz: a kéz sebességétől függően nyílt (gyors mozdulat) ↔ laza (lassú), apró hullámzással (`V3D.fingerAnim`, minden VRM-figurán, 30 ujjcsont).
+- **Törzs:** a mellkas oldaldőlése (max ~22°) és a csípőhöz képesti csavarása (max ~45°) fölött a fölös rész 70%-át visszavesszük (`V3D.torsoK`). Mérés (Senior, a `V3D.anat()` új `cl`/`cy` mezőivel): oldaldőlés max 31° → 24°, csavarás max 58° → 48°.
 ### 2026-12-07 – vendég oldala, pontdoboz, visszakapcsolás
 - **Vendég (2. játékos) oldala:** a telefon elküldi, melyik játékos áll a kamera képén jobbra/balra; a TV ezt 0,8 mp-es állandóság után veszi át (dal közben nem vált), így a táncos oda kerül a színpadon és a pontdobozban is, ahová először állt.
 - **Pontdoboz:** a sárga összpontszám kisebb és a doboz szélességéhez igazodik (6 jegyű pontnál sem érnek össze a számok), a zöld „+N” felvillanás mérete nem változott.
