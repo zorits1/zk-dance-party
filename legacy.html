@@ -17652,7 +17652,7 @@ Ez nem vonható vissza.`)) return;
       }
       R.norm = (a && a.age === "child" ? 1.3 : a && a.sex === "m" ? 1.72 : 1.64) / R.height;
       if (vrm.plain) try {
-        this.relaxHands(vrm.scene);
+        this.relaxHands(vrm.scene, R);
       } catch (e) {
         console.warn("kéz", e);
       }
@@ -17662,8 +17662,14 @@ Ez nem vonható vissza.`)) return;
       return R;
     },
     // ujjak: a T-pózban kinyújtott, merev ujjak helyett természetes, lazán behajlított kéz (mint a mozgásrögzített táncosoknál)
-    relaxHands(root) {
+    relaxHands(root, R) {
       const T2 = this.T, by = {};
+      if (R) {
+        R.fng = [];
+        R.hbn = [];
+        R.hp = [null, null];
+        R.hs = [0, 0];
+      }
       root.traverse((o) => {
         const n = String(o.name || "").replace(/^mixamorig\d*[:_]?/i, "");
         if (o.isBone || /Hand/.test(n)) by[n] = o;
@@ -17672,6 +17678,7 @@ Ez nem vonható vissza.`)) return;
       const wp = (o) => o.getWorldPosition(new T2.Vector3());
       for (const side of ["Left", "Right"]) {
         const g = (k) => by[side + "Hand" + k];
+        if (R && by[side + "Hand"]) R.hbn.push(by[side + "Hand"]);
         if (!g("Middle1") || !g("Middle2") || !g("Index1") || !g("Pinky1")) continue;
         const dir = wp(g("Middle2")).sub(wp(g("Middle1"))).normalize(), acr = wp(g("Index1")).sub(wp(g("Pinky1"))).normalize();
         const nrm = side === "Left" ? new T2.Vector3().crossVectors(dir, acr).normalize() : new T2.Vector3().crossVectors(acr, dir).normalize();
@@ -17683,9 +17690,31 @@ Ez nem vonható vissza.`)) return;
           if (ax.lengthSq() < 1e-6) continue;
           ax.normalize();
           const ang = f === "Thumb" ? a : a * (k === 1 ? 0.8 : 1.15), qw = new T2.Quaternion().setFromAxisAngle(ax, ang).multiply(o.getWorldQuaternion(new T2.Quaternion())), pq = o.parent.getWorldQuaternion(new T2.Quaternion());
-          o.quaternion.copy(pq.invert().multiply(qw));
+          const q0 = o.quaternion.clone();
+          const pqi = pq.clone().invert();
+          o.quaternion.copy(pqi.clone().multiply(qw));
           o.updateMatrixWorld(true);
+          if (R) R.fng.push({ o, q0, axL: ax.clone().applyQuaternion(pqi), ang, ph: Math.random() * 6.28, f: f === "Thumb" ? 0 : 1 });
         }
+      }
+    },
+    /* ÉLŐ KÉZ (2026-12-07): az ujjak állása nem fix „pohárfogó” – a kéz sebességétől függően nyílt (gyors mozdulat, nyitott tenyér) ↔ laza (lassú), enyhe hullámzással */
+    fingerAnim(R, t, dt) {
+      if (!R.fng || !R.fng.length || !R.hbn.length) return;
+      const T2 = this.T;
+      for (let i = 0; i < R.hbn.length && i < 2; i++) {
+        const p = R.hbn[i].getWorldPosition(this._fv || (this._fv = new T2.Vector3()));
+        if (R.hp[i]) {
+          const v = p.distanceTo(R.hp[i]) / Math.max(dt, 8e-3);
+          R.hs[i] += (Math.min(v, 3.5) - R.hs[i]) * Math.min(1, dt * 6);
+          R.hp[i].copy(p);
+        } else R.hp[i] = p.clone();
+      }
+      const sp = (R.hs[0] + (R.hs[1] || 0)) / 2, open = Math.min(1, sp / 2.2), q = this._fq || (this._fq = new T2.Quaternion());
+      for (const F of R.fng) {
+        const s = Math.max(0, 0.62 - 0.5 * open + (F.f ? 0.1 : 0.05) * Math.sin(t * 3.1 + F.ph));
+        q.setFromAxisAngle(F.axL, F.ang * s);
+        F.o.quaternion.copy(q).multiply(F.q0);
       }
     },
     // csapat: vezető + 2 háttértáncos, minden dalnál más (véletlen), egymástól különbözők
@@ -18423,6 +18452,10 @@ Ez nem vonható vissza.`)) return;
       if (R.vrm.lookAt) {
         R.vrm.lookAt.target = this.cam;
       }
+      try {
+        this.fingerAnim(R, performance.now() / 1e3, dt);
+      } catch (e) {
+      }
       R.vrm.update(dt);
       if (R.shadow) {
         const hp = B.hips.getWorldPosition(new T2.Vector3());
@@ -18478,6 +18511,11 @@ Ez nem vonható vissza.`)) return;
       const V2 = (x, y, z, q) => new T2.Vector3(x, y, z).applyQuaternion(q);
       const hf = V2(0, 0, 1, qh), hu = V2(0, 1, 0, qh), cu = V2(0, 1, 0, qc), cf = V2(0, 0, 1, qc), deg = (r) => +(r * 180 / Math.PI).toFixed(1);
       const ext = deg(Math.atan2(-cu.dot(hf), cu.dot(hu))), o = { ext, lean: deg(Math.atan2(-hu.dot(new T2.Vector3(0, 0, 1)), hu.y)) };
+      {
+        const hr = V2(1, 0, 0, qh), cp = cf.clone().addScaledVector(hu, -cf.dot(hu)), hp = hf.clone().addScaledVector(hu, -hf.dot(hu));
+        o.cl = deg(Math.atan2(cu.dot(hr), cu.dot(hu)));
+        o.cy = cp.lengthSq() > 1e-6 && hp.lengthSq() > 1e-6 ? deg(Math.atan2(cp.clone().cross(hp).dot(hu), cp.dot(hp))) : 0;
+      }
       {
         const P2 = (n) => B[n].getWorldPosition(new T2.Vector3()), kn = (s) => P2(s + "LowerLeg").sub(P2(s + "UpperLeg").add(P2(s + "Foot")).multiplyScalar(0.5)).dot(hf);
         o.kn = +(kn("left") + kn("right")).toFixed(3);
@@ -18939,6 +18977,10 @@ Ez nem vonható vissza.`)) return;
       if (R.vrm.lookAt) {
         R.vrm.lookAt.target = this.cam;
       }
+      try {
+        this.fingerAnim(R, performance.now() / 1e3, dt);
+      } catch (e) {
+      }
       R.vrm.update(dt);
       if (R.shadow) {
         const hp = B.hips.getWorldPosition(new T2.Vector3());
@@ -19179,6 +19221,22 @@ Ez nem vonható vissza.`)) return;
             if (!B[n]) continue;
             const qh2 = dq("hips"), qc2 = dq(chN), hu2 = V2(0, 1, 0, qh2), hf2 = V2(0, 0, 1, qh2), cu2 = V2(0, 1, 0, qc2), e2 = Math.atan2(-cu2.dot(hf2), cu2.dot(hu2)), over = -e2 - 20 * D;
             if (over > 0) rot(n, cu2, hu2, over * hk * fr);
+          }
+        }
+      }
+      {
+        const tk = this.torsoK == null ? 0.7 : this.torsoK;
+        if (tk > 0) for (const [n, fr] of [["spine", 0.5], [B.chest ? "chest" : chN, 1]]) {
+          if (!B[n]) continue;
+          const qh = dq("hips"), qc = dq(chN), hu = V2(0, 1, 0, qh), hf = V2(0, 0, 1, qh), hr = V2(1, 0, 0, qh), cu = V2(0, 1, 0, qc), cf = V2(0, 0, 1, qc);
+          const lat = Math.atan2(cu.dot(hr), cu.dot(hu)), ol = Math.abs(lat) - 22 * D;
+          if (ol > 0) rot(n, cu, hu, ol * tk * fr);
+          const cp = cf.clone().addScaledVector(hu, -cf.dot(hu)), hp2 = hf.clone().addScaledVector(hu, -hf.dot(hu));
+          if (cp.lengthSq() > 1e-6 && hp2.lengthSq() > 1e-6) {
+            cp.normalize();
+            hp2.normalize();
+            const yaw = Math.acos(Math.max(-1, Math.min(1, cp.dot(hp2)))), oy = yaw - 45 * D;
+            if (oy > 0) rot(n, cp, hp2, oy * tk * fr);
           }
         }
       }

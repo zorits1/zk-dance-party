@@ -5521,18 +5521,24 @@ function initTV(){
       const legMid=wp('leftUpperLeg').add(wp('rightUpperLeg')).multiplyScalar(.5),armMid=wp('leftUpperArm').add(wp('rightUpperArm')).multiplyScalar(.5);
       R.k=legMid.distanceTo(armMid)/1.55;R.hipsOff=wp('hips').sub(legMid);R.legMid0=legMid.clone();
       R.legLen=(wp('leftUpperLeg').distanceTo(wp('leftLowerLeg'))+wp('leftLowerLeg').distanceTo(wp('leftFoot'))+wp('rightUpperLeg').distanceTo(wp('rightLowerLeg'))+wp('rightLowerLeg').distanceTo(wp('rightFoot')))/2;/* PRÓBA: forgásos lejátszáshoz */R.footY=Math.min(wp('leftFoot').y,wp('rightFoot').y);{const bb=new T.Box3().setFromObject(vrm.scene,true);R.height=Math.max(.5,bb.max.y-Math.min(bb.min.y,R.footY))}R.norm=(a&&a.age==='child'?1.3:a&&a.sex==='m'?1.72:1.64)/R.height;   // minden karakter kb. 1,62 m magas
-      if(vrm.plain)try{this.relaxHands(vrm.scene)}catch(e){console.warn('kéz',e)}
+      if(vrm.plain)try{this.relaxHands(vrm.scene,R)}catch(e){console.warn('kéz',e)}
       R.grp.add(vrm.scene);R.base=null;R.blink=0;return R},
     // ujjak: a T-pózban kinyújtott, merev ujjak helyett természetes, lazán behajlított kéz (mint a mozgásrögzített táncosoknál)
-    relaxHands(root){const T=this.T,by={};root.traverse(o=>{const n=String(o.name||'').replace(/^mixamorig\d*[:_]?/i,'');if(o.isBone||/Hand/.test(n))by[n]=o});root.updateMatrixWorld(true);
+    relaxHands(root,R){const T=this.T,by={};if(R){R.fng=[];R.hbn=[];R.hp=[null,null];R.hs=[0,0]}root.traverse(o=>{const n=String(o.name||'').replace(/^mixamorig\d*[:_]?/i,'');if(o.isBone||/Hand/.test(n))by[n]=o});root.updateMatrixWorld(true);
       const wp=o=>o.getWorldPosition(new T.Vector3());
-      for(const side of['Left','Right']){const g=k=>by[side+'Hand'+k];if(!g('Middle1')||!g('Middle2')||!g('Index1')||!g('Pinky1'))continue;
+      for(const side of['Left','Right']){const g=k=>by[side+'Hand'+k];if(R&&by[side+'Hand'])R.hbn.push(by[side+'Hand']);if(!g('Middle1')||!g('Middle2')||!g('Index1')||!g('Pinky1'))continue;
         const dir=wp(g('Middle2')).sub(wp(g('Middle1'))).normalize(),acr=wp(g('Index1')).sub(wp(g('Pinky1'))).normalize();
         const nrm=side==='Left'?new T.Vector3().crossVectors(dir,acr).normalize():new T.Vector3().crossVectors(acr,dir).normalize();   // a tenyér felőli irány
         for(const[f,a]of[['Index',.22],['Middle',.3],['Ring',.36],['Pinky',.42],['Thumb',.12]])for(let k=1;k<=3;k++){const o=g(f+k),c=g(f+(k+1));if(!o||!c)continue;
           root.updateMatrixWorld(true);const d=wp(c).sub(wp(o)).normalize(),ax=new T.Vector3().crossVectors(d,nrm);if(ax.lengthSq()<1e-6)continue;ax.normalize();
           const ang=f==='Thumb'?a:a*(k===1?.8:1.15),qw=new T.Quaternion().setFromAxisAngle(ax,ang).multiply(o.getWorldQuaternion(new T.Quaternion())),pq=o.parent.getWorldQuaternion(new T.Quaternion());
-          o.quaternion.copy(pq.invert().multiply(qw));o.updateMatrixWorld(true)}}},
+          const q0=o.quaternion.clone();const pqi=pq.clone().invert();o.quaternion.copy(pqi.clone().multiply(qw));o.updateMatrixWorld(true);
+          if(R)R.fng.push({o,q0,axL:ax.clone().applyQuaternion(pqi),ang,ph:Math.random()*6.28,f:f==='Thumb'?0:1})}}},
+    /* ÉLŐ KÉZ (2026-12-07): az ujjak állása nem fix „pohárfogó” – a kéz sebességétől függően nyílt (gyors mozdulat, nyitott tenyér) ↔ laza (lassú), enyhe hullámzással */
+    fingerAnim(R,t,dt){if(!R.fng||!R.fng.length||!R.hbn.length)return;const T=this.T;
+      for(let i=0;i<R.hbn.length&&i<2;i++){const p=R.hbn[i].getWorldPosition(this._fv||(this._fv=new T.Vector3()));if(R.hp[i]){const v=p.distanceTo(R.hp[i])/Math.max(dt,.008);R.hs[i]+=(Math.min(v,3.5)-R.hs[i])*Math.min(1,dt*6);R.hp[i].copy(p)}else R.hp[i]=p.clone()}
+      const sp=(R.hs[0]+(R.hs[1]||0))/2,open=Math.min(1,sp/2.2),q=this._fq||(this._fq=new T.Quaternion());
+      for(const F of R.fng){const s=Math.max(0,(.62-.5*open)+(F.f?.1:.05)*Math.sin(t*3.1+F.ph));q.setFromAxisAngle(F.axL,F.ang*s);F.o.quaternion.copy(q).multiply(F.q0)}},
     // csapat: vezető + 2 háttértáncos, minden dalnál más (véletlen), egymástól különbözők
     // Stúdió csapat (alap): a két igényes VRoid-karakter, a háttértáncosok színezett ruhában – minden dalnál más színekkel.
     // Vicces csapat: a 100Avatars stilizált figurái.
@@ -5707,6 +5713,7 @@ function initTV(){
         const minF=(Math.min(lf.y,rf.y)-gy)/sc,dy=(R.footY+(F.lift||0)*ratio)-minF;const hw=B.hips.getWorldPosition(new T.Vector3());hw.y+=dy*sc;B.hips.parent.updateWorldMatrix(true,false);B.hips.position.copy(B.hips.parent.worldToLocal(hw));B.hips.updateWorldMatrix(false,false);R.rotDy=dy}
       const em=R.vrm.expressionManager;if(em){try{em.setValue('happy',.35)}catch(e){}}
       if(R.vrm.lookAt){R.vrm.lookAt.target=this.cam}
+      try{this.fingerAnim(R,performance.now()/1000,dt)}catch(e){}
       R.vrm.update(dt);
       if(R.shadow){const hp=B.hips.getWorldPosition(new T.Vector3());R.grp.worldToLocal(hp);R.shadow.position.set(hp.x,.002,hp.z);R.shadow.scale.setScalar(1.1)}},
     // PRÓBA: mérés a kirajzolás után – a láb, a kéz helye és az alkar / csukló csavarása (a mai és a forgásos út összevetéséhez)
@@ -5723,7 +5730,7 @@ function initTV(){
     anat(){const R=this.dancers[0];if(!R)return null;const T=this.T,B=R.B,rest=R.rest,dq=n=>B[n]&&rest[n]?B[n].getWorldQuaternion(new T.Quaternion()).multiply(rest[n].q.clone().invert()):null;
       const ch=B.upperChest?'upperChest':'chest',qh=dq('hips'),qc=dq(ch);if(!qh||!qc)return null;const V=(x,y,z,q)=>new T.Vector3(x,y,z).applyQuaternion(q);
       const hf=V(0,0,1,qh),hu=V(0,1,0,qh),cu=V(0,1,0,qc),cf=V(0,0,1,qc),deg=r=>+(r*180/Math.PI).toFixed(1);
-      const ext=deg(Math.atan2(-cu.dot(hf),cu.dot(hu))),o={ext,lean:deg(Math.atan2(-hu.dot(new T.Vector3(0,0,1)),hu.y))};
+      const ext=deg(Math.atan2(-cu.dot(hf),cu.dot(hu))),o={ext,lean:deg(Math.atan2(-hu.dot(new T.Vector3(0,0,1)),hu.y))};{const hr=V(1,0,0,qh),cp=cf.clone().addScaledVector(hu,-cf.dot(hu)),hp=hf.clone().addScaledVector(hu,-hf.dot(hu));o.cl=deg(Math.atan2(cu.dot(hr),cu.dot(hu)));o.cy=cp.lengthSq()>1e-6&&hp.lengthSq()>1e-6?deg(Math.atan2(cp.clone().cross(hp).dot(hu),cp.dot(hp))):0}   /* mellkas a csípőhöz képest: oldaldőlés és csavarás */
       {const P=n=>B[n].getWorldPosition(new T.Vector3()),kn=s=>P(s+'LowerLeg').sub(P(s+'UpperLeg').add(P(s+'Foot')).multiplyScalar(.5)).dot(hf);o.kn=+(kn('left')+kn('right')).toFixed(3)}   // térd előre (+), ha a „hf” valóban előre mutat
       for(const s of['left','right']){const nu=s+'UpperArm',nl=s+'LowerArm';const a=B[nu].getWorldPosition(new T.Vector3()),b=B[nl].getWorldPosition(new T.Vector3()),c=(B[s+'Hand']||B[nl]).getWorldPosition(new T.Vector3());
         const du=b.clone().sub(a).normalize(),dl=c.clone().sub(b).normalize(),k=s[0];o['bh'+k]=deg(Math.asin(Math.max(-1,Math.min(1,-du.dot(cf)))));
@@ -5862,6 +5869,7 @@ function initTV(){
     tail(R,dt){const T=this.T,B=R.B;
       const em=R.vrm.expressionManager;if(em){R.blink-=dt;let bl=0;if(R.blink<0){if(R.blink<-.14)R.blink=2+Math.random()*3;else bl=1}try{em.setValue('happy',.35);em.setValue('blink',bl)}catch(e){}}
       if(R.vrm.lookAt){R.vrm.lookAt.target=this.cam}
+      try{this.fingerAnim(R,performance.now()/1000,dt)}catch(e){}
       R.vrm.update(dt);
       if(R.shadow){const hp=B.hips.getWorldPosition(new T.Vector3());R.grp.worldToLocal(hp);R.shadow.position.set(hp.x,.002,hp.z);R.shadow.scale.setScalar(1.1)}},
     pose(R,J,dt,tSec,X,noTail){
@@ -5975,6 +5983,13 @@ function initTV(){
       {const hk=this.hunchK==null?.75:this.hunchK;if(hk>0)for(const[n,fr]of[['spine',.5],[B.chest?'chest':chN,1]]){if(!B[n])continue;
           const qh=dq('hips'),qc=dq(chN),hu=V(0,1,0,qh),hf=V(0,0,1,qh),cu=V(0,1,0,qc),e2=Math.atan2(-cu.dot(hf),cu.dot(hu)),over=(-e2)-20*D;
           if(over>0)rot(n,cu,hu,over*hk*fr)}}}
+      /* 2026-12-07: oldaldőlés (max ~22°) és a mellkas csavarása a csípőhöz képest (max ~45°) – a felvétel ennél jóval nagyobbat is adott („furán törő törzs”):
+         a fölös rész 70%-át visszavesszük (gerinc és mellkas között megosztva) */
+      {const tk=this.torsoK==null?.7:this.torsoK;if(tk>0)for(const[n,fr]of[['spine',.5],[B.chest?'chest':chN,1]]){if(!B[n])continue;
+          const qh=dq('hips'),qc=dq(chN),hu=V(0,1,0,qh),hf=V(0,0,1,qh),hr=V(1,0,0,qh),cu=V(0,1,0,qc),cf=V(0,0,1,qc);
+          const lat=Math.atan2(cu.dot(hr),cu.dot(hu)),ol=Math.abs(lat)-22*D;if(ol>0)rot(n,cu,hu,ol*tk*fr);
+          const cp=cf.clone().addScaledVector(hu,-cf.dot(hu)),hp2=hf.clone().addScaledVector(hu,-hf.dot(hu));if(cp.lengthSq()>1e-6&&hp2.lengthSq()>1e-6){cp.normalize();hp2.normalize();
+            const yaw=Math.acos(Math.max(-1,Math.min(1,cp.dot(hp2)))),oy=yaw-45*D;if(oy>0)rot(n,cp,hp2,oy*tk*fr)}}}
       for(const s of['left','right']){const nu=s+'UpperArm',nl=s+'LowerArm',nh=s+'Hand';if(!B[nu]||!B[nl]||!rest[nu])continue;
         const qc=dq(chN),cf=V(0,0,1,qc),cu=V(0,1,0,qc);
         let du=P(nl).sub(P(nu)).normalize();const bh=Math.asin(Math.max(-1,Math.min(1,-du.dot(cf)))),lim=(30+25*Math.max(0,-du.dot(cu)))*D;

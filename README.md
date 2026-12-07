@@ -715,3 +715,7 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - **Mellkas:** 20° fölött lágyan visszavesszük az előre-görnyedést (Senior szinten korábban ütemenként 40–58°-ig hajolt; mérés: legrosszabb −58° → −26°).
 - **Könyök:** mozdulatváltáskor a könyök már nem törik hátra (a legrosszabb mért −73° → −14°), mert nagy eltérésnél gyorsabban zár a csavarás-korrekció.
 - Mérőeszköz: `scripts`-szerű teszt a `__zk.gstep` + `V3D.anat()` hívásokkal (Senior/Junior/Haladó, lassú dal).
+
+### 2026-12-07 – élő kezek, törzs-korlát
+- **Kezek:** az ujjak állása már nem egyetlen fix, behajlított („pohárfogó”) póz: a kéz sebességétől függően nyílt (gyors mozdulat) ↔ laza (lassú), apró hullámzással (`V3D.fingerAnim`, minden VRM-figurán, 30 ujjcsont).
+- **Törzs:** a mellkas oldaldőlése (max ~22°) és a csípőhöz képesti csavarása (max ~45°) fölött a fölös rész 70%-át visszavesszük (`V3D.torsoK`). Mérés (Senior, a `V3D.anat()` új `cl`/`cy` mezőivel): oldaldőlés max 31° → 24°, csavarás max 58° → 48°.
