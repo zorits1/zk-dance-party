@@ -66,7 +66,7 @@ await t('songs: terv idegen mezővel tiltva', assertFails(u1.ref('songs/' + 'b'.
 const ga = env.authenticatedContext('g1', { firebase: { sign_in_provider: 'google.com' }, email_verified: true }).database();
 const gb = env.authenticatedContext('g2', { firebase: { sign_in_provider: 'password' }, email_verified: true }).database();
 const an = env.authenticatedContext('an1', { firebase: { sign_in_provider: 'anonymous' } }).database();
-const ACC = n => ({ nick: n, svc: 1, nl: false, nlAt: 0, em: 'a@b.hu', ts: 1, v: 1 });
+const ACC = n => ({ nick: n, svc: 1, nl: false, nlAt: 0, name: 'Teszt Elek', cc: 'HU', by: 1990, em: 'a@b.hu', ts: 1, v: 1 });
 await t('nicks: névtelen belépéssel nem foglalható', assertFails(an.ref('nicks/zori').set('an1')));
 await t('nicks: Google-belépéssel foglalható', assertSucceeds(ga.ref('nicks/zori').set('g1')));
 await t('nicks: más nem veheti el', assertFails(gb.ref('nicks/zori').set('g2')));
@@ -82,6 +82,7 @@ await t('accounts: saját fiókját olvashatja', assertSucceeds(ga.ref('accounts
 await t('accounts: admin olvashatja (hírlevélhez)', assertSucceeds(adm.ref('accounts/g1').get()));
 await t('accounts: más nem írhatja át', assertFails(gb.ref('accounts/g1').set(ACC('Zori'))));
 await t('accounts: idegen mező tiltva', assertFails(ga.ref('accounts/g1').set({ ...ACC('Zori'), admin: true })));
+await t('accounts: teljes név és ország nélkül nem írható', assertFails(ga.ref('accounts/g1').set({ nick: 'Zori', svc: 1, nl: false, v: 1 })));
 await t('accounts: gyökér listázás tiltva', assertFails(adm.ref('accounts').get()));
 await t('accounts: saját fiók törölhető', assertSucceeds(ga.ref('accounts/g1').remove()));
 await t('nicks: a tulajdonos felszabadíthatja', assertSucceeds(ga.ref('nicks/zori').remove()));

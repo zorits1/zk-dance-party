@@ -2866,6 +2866,9 @@ const ACCT = { s: store.get("zk_acct", {}) || {}, tok: "", exp: 0, p: null, prof
 const NICK_BAD = ["admin", "cutrug", "moderator", "support", "fasz", "kurva", "geci", "buzi", "nigger", "nazi", "hitler", "cigany", "szar"];
 const nickOk = (n) => /^[a-z0-9_.-]{3,16}$/.test(n) && !NICK_BAD.some((b) => n.includes(b));
 const acctIn = () => !!(ACCT.s && ACCT.s.rt && ACCT.s.uid);
+const acctFull = (p) => !!(p && p.nick && p.name && p.cc && p.by);
+const acctGateOn = () => !!window.zkGate;
+const acctReady = () => acctIn() && acctFull(ACCT.prof);
 function acctKeep(j) {
   const s = { rt: j.refreshToken || j.refresh_token || ACCT.s.rt, uid: j.localId || j.user_id || ACCT.s.uid, email: j.email || ACCT.s.email || "", prov: j.providerId || ACCT.s.prov || "" };
   ACCT.s = s;
@@ -2988,16 +2991,22 @@ function acctTerms(sec, done) {
   m.querySelector("#tm-ok").onclick = () => close(true);
 }
 function acctRegister(_0) {
-  return __async(this, arguments, function* ({ nick, nl, age16, terms }) {
+  return __async(this, arguments, function* ({ nick, nl, age16, terms, name, cc, by }) {
     nick = String(nick || "").trim();
     const k = nick.toLowerCase();
+    name = String(name || "").replace(/[\u0000-\u001f<>"\\{}]/g, "").replace(/\s+/g, " ").trim();
+    if (name.length < 3 || name.length > 60 || !/\s/.test(name)) throw new Error("Add meg a teljes nevedet (vezeték- és keresztnév) – a számlázáshoz kell.");
+    cc = String(cc || "").toUpperCase();
+    if (!/^[A-Z]{2}$/.test(cc)) throw new Error("Válaszd ki az országodat.");
+    by = +by | 0;
+    if (!(by >= 1900 && by <= (/* @__PURE__ */ new Date()).getFullYear() - 16)) throw new Error("A regisztrációhoz legalább 16 évesnek kell lenned (a gyerekek a szülő fiókjával táncolhatnak).");
     if (!age16) throw new Error("A regisztrációhoz legalább 16 évesnek kell lenned. (Regisztráció nélkül is játszhatsz.)");
     if (!terms) throw new Error("A szolgáltatási feltételek elfogadása szükséges.");
     if (!nickOk(k)) throw new Error("A becenév 3–16 karakter (a–z, 0–9, _ . -), és nem lehet sértő vagy félrevezető.");
     const uid = ACCT.s.uid, cur = yield acctDb("GET", "nicks/" + k);
     if (cur && cur !== uid) throw new Error("Ez a becenév már foglalt.");
     if (!cur) yield acctDb("PUT", "nicks/" + k, uid);
-    const rec = { nick, svc: Date.now(), nl: !!nl, nlAt: nl ? Date.now() : 0, em: ACCT.s.email || "", ts: Date.now(), v: TERMS_V };
+    const rec = { nick, name, cc, by, svc: Date.now(), nl: !!nl, nlAt: nl ? Date.now() : 0, em: ACCT.s.email || "", ts: Date.now(), v: TERMS_V };
     try {
       yield acctDb("PUT", "accounts/" + uid, rec);
     } catch (e) {
@@ -3037,11 +3046,43 @@ function acctDelete() {
 }
 function acctUI() {
   return __async(this, null, function* () {
-    for (const id of ["c-acct-body", "acct-modal-body"]) {
+    for (const id of ["c-acct-body", "acct-modal-body", "acct-gate-body"]) {
       const b = document.getElementById(id);
       if (b) yield acctDraw(b);
     }
     acctPill();
+    try {
+      yield acctGateCheck();
+    } catch (e) {
+    }
+  });
+}
+function acctGateCheck() {
+  return __async(this, null, function* () {
+    if (!acctGateOn()) return;
+    if (!FIREBASE_API_KEY || !fbUrl()) return;
+    if (acctIn()) yield acctLoad();
+    const ok = acctReady();
+    let g = document.getElementById("acct-gate");
+    if (ok) {
+      if (g) {
+        g.remove();
+        try {
+          window.zkHello && window.zkHello();
+        } catch (e) {
+        }
+      }
+      return;
+    }
+    if (!g) {
+      g = document.createElement("div");
+      g.id = "acct-gate";
+      g.style.cssText = "position:fixed;inset:0;z-index:9999;background:#0b0714;overflow:auto;padding:18px 16px 40px;color:#fff;font-family:system-ui,sans-serif";
+      g.innerHTML = '<div style="max-width:460px;margin:0 auto"><h2 style="margin:.2em 0">Üdv a Cut The Rug-ban!</h2><div class="phint" style="margin-bottom:12px">A játékhoz regisztráció kell: így tudod a pontjaidat, a ranglistát és a versenyeket használni minden eszközön. Belépés e-mail-linkkel (ezzel az e-mail-címedet is megerősíted) vagy Google-fiókkal.</div><div id="acct-gate-body"></div></div>';
+      document.body.appendChild(g);
+      const b = g.querySelector("#acct-gate-body");
+      yield acctDraw(b);
+    }
   });
 }
 function acctToast(t) {
@@ -3097,7 +3138,7 @@ function acctDraw(box) {
       return;
     }
     if (!acctIn()) {
-      box.append(E("div", "phint", "Regisztrálj becenévvel a globális ranglistához és a versenyekhez (16 éves kortól). Regisztráció nélkül is játszhatsz."));
+      if (!acctGateOn()) box.append(E("div", "phint", "Regisztrálj becenévvel a globális ranglistához és a versenyekhez (16 éves kortól)."));
       const em = E("input");
       em.type = "email";
       em.placeholder = "e-mail-cím";
@@ -3133,13 +3174,38 @@ function acctDraw(box) {
     const p = yield acctLoad();
     if (box._ag !== gen) return;
     box.innerHTML = "";
-    if (!p) {
-      box.append(E("div", "phint", "Belépve: " + (ACCT.s.email || "") + ". Már csak egy becenév kell."));
+    if (!acctFull(p)) {
+      box.append(E("div", "phint", "Belépve: " + (ACCT.s.email || "") + " ✓ Még néhány adat kell."));
       const nk = E("input");
-      nk.placeholder = "becenév (3–16 karakter)";
+      nk.placeholder = "becenév (3–16 karakter, a ranglistán ez látszik)";
       nk.maxLength = 16;
       nk.autocapitalize = "off";
       nk.style.width = "100%";
+      if (p && p.nick) {
+        nk.value = p.nick;
+      }
+      const fn = E("input");
+      fn.placeholder = "teljes név (vezeték- és keresztnév – számlázáshoz)";
+      fn.maxLength = 60;
+      fn.autocomplete = "name";
+      fn.style.cssText = "width:100%;margin-top:8px";
+      if (p && p.name) fn.value = p.name;
+      const sc = E("select");
+      sc.style.cssText = "width:100%;margin-top:8px";
+      {
+        const cc0 = p && p.cc || detectCountry(), L = CC_LIST.slice();
+        if (cc0 && cc0 !== "XX" && !L.includes(cc0)) L.push(cc0);
+        for (const c2 of L) sc.appendChild(new Option(countryName(c2), c2));
+        sc.value = cc0 && cc0 !== "XX" ? cc0 : "HU";
+      }
+      const by = E("input");
+      by.type = "number";
+      by.inputMode = "numeric";
+      by.min = 1900;
+      by.max = (/* @__PURE__ */ new Date()).getFullYear() - 16;
+      by.placeholder = "születési év (pl. 1990)";
+      by.style.cssText = "width:100%;margin-top:8px";
+      if (p && p.by) by.value = p.by;
       const lab = (t, id) => {
         const l = E("label");
         l.style.cssText = "display:flex;gap:8px;align-items:flex-start;margin-top:8px;font-size:.9em";
@@ -3184,7 +3250,7 @@ function acctDraw(box) {
         go.disabled = true;
         say("Mentés…");
         try {
-          yield acctRegister({ nick: nk.value, age16: a16.querySelector("input").checked, terms: tm.querySelector("input").checked, nl: nl2.querySelector("input").checked });
+          yield acctRegister({ nick: nk.value, name: fn.value, cc: sc.value, by: by.value, age16: a16.querySelector("input").checked, terms: tm.querySelector("input").checked, nl: nl2.querySelector("input").checked });
           acctToast("✓ Üdv, " + nk.value + "!");
           acctUI();
         } catch (e) {
@@ -3198,7 +3264,7 @@ function acctDraw(box) {
         acctOut();
         acctUI();
       };
-      box.append(nk, a16, tm, nl2, go, out2, msg);
+      box.append(nk, fn, sc, by, a16, tm, nl2, go, out2, msg);
       return;
     }
     box.append(E("div", "pinfo", "")), box.lastChild.innerHTML = `<b>${p.nick.replace(/[<>&]/g, "")}</b><br><small>${(p.em || "").replace(/[<>&]/g, "")}</small>`;
@@ -7414,8 +7480,8 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
       const fs = n >= 4 ? 2 : n >= 2 ? 1 : 0;
       if (n - fs - 1 > 0 && CL2) push(CL2, n - fs - 1, false, "same");
       for (let e = 0; e < fs; e++) {
-        const m = tag === "k" && SL2.length ? SL2[slK++ % SL2.length] : FR[fi++ % FR.length];
-        push(m, 1, true, "same");
+        const m = C && C.length ? C[(e + 1) % C.length] : CL2;
+        push(m, 1, false, "same");
       }
       push(FIN || CL2, 1, false, "same");
       continue;
@@ -7447,8 +7513,7 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
       if (PH.length && n >= 2 && !DC) show(n, "same");
       else fill(B, n, true, "free");
     } else if (sec === "outro") {
-      if (PH.length) show(n, "same");
-      else for (let e = 0; e < n; e++) push(FR[fi++ % FR.length], 1, true, "same");
+      for (let e = 0; e < n; e++) push(C[(e + (nCh > 1 ? 1 : 0)) % C.length], 1, false, "same");
     }
   }
   const entryExit = (() => {
@@ -7470,7 +7535,7 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
       }
       return c[0];
     };
-    const a = DC ? null : pick(ENTRY), z = pick(EXIT);
+    const a = DC ? null : pick(ENTRY), z = null;
     if (a) {
       segs[0].m = a;
       segs[0].nm = a.name;
@@ -17715,7 +17780,7 @@ Ez nem vonható vissza.`)) return;
       }
       R.norm = (a && a.age === "child" ? 1.3 : a && a.sex === "m" ? 1.72 : 1.64) / R.height;
       if (vrm.plain) try {
-        this.relaxHands(vrm.scene);
+        this.relaxHands(vrm.scene, R);
       } catch (e) {
         console.warn("kéz", e);
       }
@@ -17725,8 +17790,14 @@ Ez nem vonható vissza.`)) return;
       return R;
     },
     // ujjak: a T-pózban kinyújtott, merev ujjak helyett természetes, lazán behajlított kéz (mint a mozgásrögzített táncosoknál)
-    relaxHands(root) {
+    relaxHands(root, R) {
       const T2 = this.T, by = {};
+      if (R) {
+        R.fng = [];
+        R.hbn = [];
+        R.hp = [null, null];
+        R.hs = [0, 0];
+      }
       root.traverse((o) => {
         const n = String(o.name || "").replace(/^mixamorig\d*[:_]?/i, "");
         if (o.isBone || /Hand/.test(n)) by[n] = o;
@@ -17735,6 +17806,7 @@ Ez nem vonható vissza.`)) return;
       const wp = (o) => o.getWorldPosition(new T2.Vector3());
       for (const side of ["Left", "Right"]) {
         const g = (k) => by[side + "Hand" + k];
+        if (R && by[side + "Hand"]) R.hbn.push(by[side + "Hand"]);
         if (!g("Middle1") || !g("Middle2") || !g("Index1") || !g("Pinky1")) continue;
         const dir = wp(g("Middle2")).sub(wp(g("Middle1"))).normalize(), acr = wp(g("Index1")).sub(wp(g("Pinky1"))).normalize();
         const nrm = side === "Left" ? new T2.Vector3().crossVectors(dir, acr).normalize() : new T2.Vector3().crossVectors(acr, dir).normalize();
@@ -17746,9 +17818,31 @@ Ez nem vonható vissza.`)) return;
           if (ax.lengthSq() < 1e-6) continue;
           ax.normalize();
           const ang = f === "Thumb" ? a : a * (k === 1 ? 0.8 : 1.15), qw = new T2.Quaternion().setFromAxisAngle(ax, ang).multiply(o.getWorldQuaternion(new T2.Quaternion())), pq = o.parent.getWorldQuaternion(new T2.Quaternion());
-          o.quaternion.copy(pq.invert().multiply(qw));
+          const q0 = o.quaternion.clone();
+          const pqi = pq.clone().invert();
+          o.quaternion.copy(pqi.clone().multiply(qw));
           o.updateMatrixWorld(true);
+          if (R) R.fng.push({ o, q0, axL: ax.clone().applyQuaternion(pqi), ang, ph: Math.random() * 6.28, f: f === "Thumb" ? 0 : 1 });
         }
+      }
+    },
+    /* ÉLŐ KÉZ (2026-12-07): az ujjak állása nem fix „pohárfogó” – a kéz sebességétől függően nyílt (gyors mozdulat, nyitott tenyér) ↔ laza (lassú), enyhe hullámzással */
+    fingerAnim(R, t, dt) {
+      if (!R.fng || !R.fng.length || !R.hbn.length) return;
+      const T2 = this.T;
+      for (let i = 0; i < R.hbn.length && i < 2; i++) {
+        const p = R.hbn[i].getWorldPosition(this._fv || (this._fv = new T2.Vector3()));
+        if (R.hp[i]) {
+          const v = p.distanceTo(R.hp[i]) / Math.max(dt, 8e-3);
+          R.hs[i] += (Math.min(v, 3.5) - R.hs[i]) * Math.min(1, dt * 6);
+          R.hp[i].copy(p);
+        } else R.hp[i] = p.clone();
+      }
+      const sp = (R.hs[0] + (R.hs[1] || 0)) / 2, open = Math.min(1, sp / 2.2), q = this._fq || (this._fq = new T2.Quaternion());
+      for (const F of R.fng) {
+        const s = Math.max(0, 0.62 - 0.5 * open + (F.f ? 0.1 : 0.05) * Math.sin(t * 3.1 + F.ph));
+        q.setFromAxisAngle(F.axL, F.ang * s);
+        F.o.quaternion.copy(q).multiply(F.q0);
       }
     },
     // csapat: vezető + 2 háttértáncos, minden dalnál más (véletlen), egymástól különbözők
@@ -18486,6 +18580,10 @@ Ez nem vonható vissza.`)) return;
       if (R.vrm.lookAt) {
         R.vrm.lookAt.target = this.cam;
       }
+      try {
+        this.fingerAnim(R, performance.now() / 1e3, dt);
+      } catch (e) {
+      }
       R.vrm.update(dt);
       if (R.shadow) {
         const hp = B.hips.getWorldPosition(new T2.Vector3());
@@ -18541,6 +18639,11 @@ Ez nem vonható vissza.`)) return;
       const V2 = (x, y, z, q) => new T2.Vector3(x, y, z).applyQuaternion(q);
       const hf = V2(0, 0, 1, qh), hu = V2(0, 1, 0, qh), cu = V2(0, 1, 0, qc), cf = V2(0, 0, 1, qc), deg = (r) => +(r * 180 / Math.PI).toFixed(1);
       const ext = deg(Math.atan2(-cu.dot(hf), cu.dot(hu))), o = { ext, lean: deg(Math.atan2(-hu.dot(new T2.Vector3(0, 0, 1)), hu.y)) };
+      {
+        const hr = V2(1, 0, 0, qh), cp = cf.clone().addScaledVector(hu, -cf.dot(hu)), hp = hf.clone().addScaledVector(hu, -hf.dot(hu));
+        o.cl = deg(Math.atan2(cu.dot(hr), cu.dot(hu)));
+        o.cy = cp.lengthSq() > 1e-6 && hp.lengthSq() > 1e-6 ? deg(Math.atan2(cp.clone().cross(hp).dot(hu), cp.dot(hp))) : 0;
+      }
       {
         const P2 = (n) => B[n].getWorldPosition(new T2.Vector3()), kn = (s) => P2(s + "LowerLeg").sub(P2(s + "UpperLeg").add(P2(s + "Foot")).multiplyScalar(0.5)).dot(hf);
         o.kn = +(kn("left") + kn("right")).toFixed(3);
@@ -19002,6 +19105,10 @@ Ez nem vonható vissza.`)) return;
       if (R.vrm.lookAt) {
         R.vrm.lookAt.target = this.cam;
       }
+      try {
+        this.fingerAnim(R, performance.now() / 1e3, dt);
+      } catch (e) {
+      }
       R.vrm.update(dt);
       if (R.shadow) {
         const hp = B.hips.getWorldPosition(new T2.Vector3());
@@ -19242,6 +19349,22 @@ Ez nem vonható vissza.`)) return;
             if (!B[n]) continue;
             const qh2 = dq("hips"), qc2 = dq(chN), hu2 = V2(0, 1, 0, qh2), hf2 = V2(0, 0, 1, qh2), cu2 = V2(0, 1, 0, qc2), e2 = Math.atan2(-cu2.dot(hf2), cu2.dot(hu2)), over = -e2 - 20 * D;
             if (over > 0) rot(n, cu2, hu2, over * hk * fr);
+          }
+        }
+      }
+      {
+        const tk = this.torsoK == null ? 0.7 : this.torsoK;
+        if (tk > 0) for (const [n, fr] of [["spine", 0.5], [B.chest ? "chest" : chN, 1]]) {
+          if (!B[n]) continue;
+          const qh = dq("hips"), qc = dq(chN), hu = V2(0, 1, 0, qh), hf = V2(0, 0, 1, qh), hr = V2(1, 0, 0, qh), cu = V2(0, 1, 0, qc), cf = V2(0, 0, 1, qc);
+          const lat = Math.atan2(cu.dot(hr), cu.dot(hu)), ol = Math.abs(lat) - 22 * D;
+          if (ol > 0) rot(n, cu, hu, ol * tk * fr);
+          const cp = cf.clone().addScaledVector(hu, -cf.dot(hu)), hp2 = hf.clone().addScaledVector(hu, -hf.dot(hu));
+          if (cp.lengthSq() > 1e-6 && hp2.lengthSq() > 1e-6) {
+            cp.normalize();
+            hp2.normalize();
+            const yaw = Math.acos(Math.max(-1, Math.min(1, cp.dot(hp2)))), oy = yaw - 45 * D;
+            if (oy > 0) rot(n, cp, hp2, oy * tk * fr);
           }
         }
       }
@@ -20917,6 +21040,11 @@ Ez nem vonható vissza.`)) return;
   }
 }
 function initPhone() {
+  window.zkGate = true;
+  setTimeout(() => {
+    acctGateCheck().catch(() => {
+    });
+  }, 700);
   $("#phone").hidden = false;
   document.body.style.overflow = "auto";
   let room = (qs.get("phone") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -20963,6 +21091,7 @@ function initPhone() {
     }
   };
   const hello = () => {
+    if (acctGateOn() && FIREBASE_API_KEY && fbUrl() && !acctReady()) return;
     psend({ t: "hello", caps: { cam: !!(stream && lm), mic: !!micStream, ps: 1 }, nm: typeof acctIn === "function" && acctIn() && ACCT.prof && ACCT.prof.nick || prof && prof.nick || "", pf: prof && prof.ok ? 1 : 0 });
     if (store.get("zk_me", "")) setTimeout(() => whoSend(lastWho), 400);
   };
