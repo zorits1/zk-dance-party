@@ -2917,6 +2917,10 @@ function energyProfile(M){if(!M||!M.e||M.e.length<30)return null;const N=M.e.len
 /* a mozdulat megfelel-e az adott résznek (a sebesség a tár percentiliseihez viszonyítva) */
 function energyOK(m,lev){if(!lev||lev==='mid')return true;const sp=moveSp(m),j=m.jump||0;
   if(lev==='break')return sp<=spQ(.2)&&j<.08&&!m.travel;if(lev==='calm')return sp<=spQ(.45)&&j<.12;if(lev==='hot')return sp>=spQ(.12);return true}
+/* a dal tanult szerkezetének ujjlenyomata: a nyolcasok energia-szintjei + az elején/végén kimaradó rész. Ha egy újabb lejátszás után a térkép alapján a szerkezet
+   megváltozott, a mentett terv újraépül (a rendszer tanul); ha nem, a koreó változatlan marad. */
+function mapFp(M,t0,bpm,dur){try{const EP=energyProfile(M);if(!EP||!(bpm>0)||!(dur>0))return'';const q=8*60/bpm;let h=0,s='';for(let t=t0||0;t+q<=dur;t+=q){s+={break:'b',calm:'c',hot:'h',mid:'m'}[EP(t,t+q)]}
+    const Z=quietEnds(M,t0||0,bpm);if(Z)s+='|'+Math.round(Z.a)+'-'+(Z.b<1e9?Math.round(Z.b):'');for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;return h.toString(36)}catch(e){return''}}
 function energyFit(ch,a){const EP=energyProfile(a.map);if(!EP||!ch||!ch.segs)return;
   const tag=(LV[a.level]||LV.halado).tag,code=STY2[normStyle(a.style)]||'pop',P=ch.pal||{};
   const pal=[].concat(P.N||[],P.FR||[],P.C||[]).filter(m=>m&&m.k&&m.k.length);
@@ -2934,6 +2938,20 @@ function energyFit(ch,a){const EP=energyProfile(a.map);if(!EP||!ch||!ch.segs)ret
     if(ch.back){const b=ch.back.segs.find(x=>Math.abs(x.start-s.start)<.02);if(b){b.m=m;b.off=0}}});
   if(changed){finalizeChoreo(ch);ch._groups=ch._pictos=null;if(ch.back)finalizeChoreo(ch.back)}
   ch.energyFit=stats}
+/* ---- Fokozatos energia (2026-12-09): lassú lépések után nem jön egyből gyors mozdulat ----
+   Szomszédos nyolcasok közt a mozdulat sebessége legfeljebb ~1,7×-esére nőhet (a dal „heves” részén, ahol a hangtérkép is magas energiát mutat, ~3×-osra); ennél gyorsabb
+   mozdulat helyett a palettából / a tárból a megengedett leggyorsabb jön, így a tempó lépcsőzetesen emelkedik. Egy új elem „alap” (egyszerűsített) és teljes változata között nem avatkozunk be. */
+function rampFit(ch,a){if(!ch||!ch.segs||ch.torna)return ch;const EP=a&&a.map?energyProfile(a.map):null,tag=(LV[a.level]||LV.halado).tag,code=STY2[normStyle(a.style)]||'pop',P=ch.pal||{};
+  const pal=[].concat(P.N||[],P.FR||[],P.C||[]).filter(m=>m&&m.k&&m.k.length);let GP=null;const glob=()=>GP||(GP=PRO2.filter(m=>m.k&&m.k.length&&String(m.lv||'').includes(tag)&&j3Stand(m)===1&&!adminBanned(m.id,code)));
+  const fam=(x,y)=>x.id===y.id||String(x.id).startsWith(String(y.id))||String(y.id).startsWith(String(x.id));let n=0,prev=null;
+  ch.segs.forEach((s,i)=>{if(s.free||!s.m||!s.m.len)return;if(!prev||s.own||Math.abs(s.start-(prev.start+prev.m.len*prev.bd))>.02){prev=s;return}
+    const pv=moveSp(prev.m),cs=moveSp(s.m),lev=EP?EP(s.start,s.start+s.m.len*s.bd):'mid',lim=Math.max(spQ(.5),pv*(lev==='hot'?3:1.7));
+    if(cs>lim&&!fam(prev.m,s.m)){const L=s.m.len,ok=m=>m.len===L&&moveSp(m)<=lim&&!fam(m,prev.m)||m.len===L&&m.id===prev.m.id;let c=pal.filter(ok);
+      if(c.length<3)for(const m of glob())if(!c.includes(m)&&ok(m)&&styleWeight(m,a.style)>=2)c.push(m);
+      if(c.length){c.sort((x,y)=>moveSp(y)-moveSp(x));const m=c[(i*5)%Math.min(5,c.length)];s.m=m;s.nm=m.name;s.off=0;n++;
+        if(ch.back){const b=ch.back.segs.find(x=>Math.abs(x.start-s.start)<.02);if(b){b.m=m;b.off=0}}}}
+    prev=s});
+  if(n){finalizeChoreo(ch);ch._groups=ch._pictos=null;if(ch.back)finalizeChoreo(ch.back)}ch.ramp=n;return ch}
 /* ---- sima átvezetés a lépések között (2026-12-08) ----
    A mozdulatok (A–F) egymás után, ismételve, kombinációkban jönnek; a váltáskor a 3D-s végpóz és a következő kezdőpóza között nagy (akár egy törzsnyi) távolság is lehet.
    Ezért (1) a következő elemet a TÉNYLEGES 3D-s póz-/sebességillesztés alapján választjuk, (2) a kezdőütemét (off) minden váltásnál külön a legjobban illeszkedőre állítjuk,
@@ -2964,7 +2982,7 @@ function trimQuiet(ch,a){const Z=ch&&a&&a.map?quietEnds(a.map,a.t0||0,a.bpm):nul
   const keep=q=>q.start>=Z.a-.02&&q.start+q.m.len*q.bd<=Z.b+.02,n0=ch.segs.length;ch.segs=ch.segs.filter(keep);
   if(ch.back)ch.back.segs=ch.back.segs.filter(keep);if(ch.segs.length===n0||!ch.segs.length)return ch;
   finalizeChoreo(ch);ch._groups=ch._pictos=null;if(ch.back)finalizeChoreo(ch.back);ch.quiet={a:+Z.a.toFixed(1),b:Z.b<1e9?+Z.b.toFixed(1):null,cut:n0-ch.segs.length};return ch}
-function buildChoreo(a){const ch=buildChoreo0(a);try{if(ch&&a&&a.map&&!ch.torna&&!(ch.segs||[]).some(q=>q.own))energyFit(ch,a)}catch(e){console.warn('energia-illesztés',e)}try{alignPhases(ch)}catch(e){console.warn('váltás-illesztés',e)}try{if(ch&&!ch.torna&&!(ch.segs||[]).some(q=>q.own))trimQuiet(ch,a)}catch(e){console.warn('csendes szakasz',e)}return ch}
+function buildChoreo(a){const ch=buildChoreo0(a);try{if(ch&&a&&a.map&&!ch.torna&&!(ch.segs||[]).some(q=>q.own))energyFit(ch,a)}catch(e){console.warn('energia-illesztés',e)}try{if(ch&&!(ch.segs||[]).some(q=>q.own))rampFit(ch,a)}catch(e){console.warn('fokozatos energia',e)}try{alignPhases(ch)}catch(e){console.warn('váltás-illesztés',e)}try{if(ch&&!ch.torna&&!(ch.segs||[]).some(q=>q.own))trimQuiet(ch,a)}catch(e){console.warn('csendes szakasz',e)}return ch}
 function buildChoreo0({vid,bpm,t0,duration,energy,level,style,chz,map}){
   if(!buildChoreo.noCustom){const cf=customFor(vid,level);if(cf){try{const c=buildCustom({vid,bpm,t0,duration,energy,level,style,chz,map},cf.rec);if(c){c.cvar=cf.cvar;return c}}catch(e){console.warn('admin-koreográfia',e)}}}   // a te koreográfiád elsőbbséget kap
   const L=LV[level]||LV.halado,p=60/bpm,f=bpm>=L.ht?2:1,bd=p*f;
@@ -3356,7 +3374,7 @@ function initTV(){
   /* ÁLLANDÓ KOREOGRÁFIA (2026-12-05): a dal terve az első összeállításkor elmentődik (lib + Firebase songs/<id>/plans), és onnantól MINDEN lejátszásnál
      ugyanaz marad – nem változik, ha új mozdulat kerül a könyvtárba (korábban a tervező magja a mozdulatkészlet méretétől függött). A kulcs: szint, stílus,
      tempó, első ütem, hossz; ha ezek változnak (pl. újramért ütem), új terv készül. Ha egy mentett mozdulat már nem létezik, friss terv készül. */
-  function planKey(st){return [level,st||'',Math.round((analysis&&analysis.bpm)||0),Math.round(((analysis&&analysis.t0)||0)*50),Math.round(vidDur),'m'+Math.min(3,(((lib.get(curVid)||{}).map)||{}).n||0),'t3'].join('_').replace(/[^\w]/g,'_')+(planPv(curVid)?'_p'+planPv(curVid):'')}
+  function planKey(st){return [level,st||'',Math.round((analysis&&analysis.bpm)||0),Math.round(((analysis&&analysis.t0)||0)*50),Math.round(vidDur),'m'+Math.min(3,(((lib.get(curVid)||{}).map)||{}).n||0),'t4',mapFp((lib.get(curVid)||{}).map,analysis&&analysis.t0,analysis&&analysis.bpm,vidDur)].join('_').replace(/[^\w]/g,'_')+(planPv(curVid)?'_p'+planPv(curVid):'')}
   function lockPlan(ch,st){if(!ch||ch.custom||ch.torna||!curVid||!analysis||!ch.segs||!ch.segs.length||!(vidDur>0)||analysis.t0==null)return;
     const k=planKey(st),rec=lib.get(curVid)||{},pl=(rec.plans||{})[k],code=STY2[normStyle(st)]||'pop',tag=(LV[level]||LV.halado).tag;
     if(pl&&pl.v===1&&Array.isArray(pl.s)&&pl.s.length){

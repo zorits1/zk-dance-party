@@ -848,3 +848,7 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - A dal közepén a dobmentes részre továbbra is lassú mozdulat kerül (energia-illesztés), a kiállásra nagyon lassú.
 - Megjegyzés: a térkép csak energiát/ütősséget/ismétlődést ismer, beszédet közvetlenül nem; a „nincs dob az elején/végén” a jele. Hangtérkép nélküli dalnál nem változik semmi.
 - A mentett tervek kulcsa `t3`: egyszer újraépülnek.
+
+### 2026-12-09 (éjjel) – Fokozatos energia + a rendszer-koreó tanul
+- **Nincs hirtelen gyorsulás:** szomszédos nyolcasok közt a mozdulat sebessége legfeljebb ~1,7×-esére nőhet (a dal „heves” részén – ha a hangtérkép is magas energiát mutat – ~3×-osra); a lassú lépések után a következő a megengedett leggyorsabb, így a tempó lépcsőzetesen emelkedik. Az „alap → teljes” egyszerűsítési lépcsőbe nem nyúl bele. Mérés (3 dal × 5 szint/stílus): a szomszédos mozdulatok sebesség-aránya max. 1,7 (korábban akár 3–4×).
+- **Tanul, alkalmazkodik:** a tervkulcs mostantól tartalmazza a dal tanult szerkezetének ujjlenyomatát (`mapFp`: a nyolcasok energia-szintjei + a kimaradó eleje/vége). Ha egy újabb lejátszás után a hangtérkép alapján a szerkezet változik, a mentett terv újraépül; ha nem, a koreó változatlan marad. Játék közben továbbra is él a mikrofonos alkalmazkodás (refrén-felismerés, lassulás, kiállás). Tervkulcs: `t4`.
