@@ -26096,7 +26096,7 @@ body.ed-page{overflow:hidden;background:#07060c}
 .ed-lg .ed-card{height:clamp(168px,22vh,230px)}.ed-lg .ed-sh{grid-column:1/-1;grid-row:auto;height:auto;align-self:start;position:sticky;top:0;z-index:2;background:#0b0a12;border-bottom:1px solid var(--line2);padding:4px 2px;font-weight:800;font-size:13px;color:var(--cyan);display:flex;gap:10px;align-items:baseline}.ed-lg .ed-sh small{color:var(--mut);font-weight:400}
 .ed-sty{display:flex;gap:5px;flex-wrap:wrap;padding:0 10px 8px}.ed-sty .ed-b{min-height:26px;padding:2px 8px;font-size:12px}.ed-sty .ed-b.on{background:var(--pink);border-color:var(--pink);color:#fff}
 .ed-card{border:1px solid var(--line2);border-radius:10px;padding:6px;background:rgba(255,255,255,.03);display:flex;flex-direction:column;gap:4px;cursor:grab;outline:none;min-height:0}
-.ed-card:hover,.ed-card:focus{border-color:var(--cyan)}.ed-cell{position:relative}.ed-cell .en{position:absolute;top:2px;right:4px;font-size:11px;opacity:.85}.ed-cell .en.bad{background:#7a1f1f;border-radius:6px;padding:0 4px;opacity:1}.ed-card.fl{border-color:#ff5aa5;box-shadow:inset 0 0 0 1px #ff5aa5}.ed-sty .ed-b.ed-fl{border-color:#ff5aa5;color:#ffb3d4}.ed-sty .ed-b.ed-fl.on{background:#ff5aa5;border-color:#ff5aa5;color:#fff}.ed-card.foc{border-color:var(--pink);box-shadow:0 0 0 1px var(--pink)}
+.ed-card:hover,.ed-card:focus{border-color:var(--cyan)}.ed-cell{position:relative}.ed-cell .en{position:absolute;top:2px;right:4px;font-size:11px;opacity:.85}.ed-cell .lvx{position:absolute;bottom:22px;left:3px;font-size:10px;background:#7a4a00;color:#ffe;border-radius:6px;padding:0 4px}.ed-cell .en.bad{background:#7a1f1f;border-radius:6px;padding:0 4px;opacity:1}.ed-card.fl{border-color:#ff5aa5;box-shadow:inset 0 0 0 1px #ff5aa5}.ed-sty .ed-b.ed-fl{border-color:#ff5aa5;color:#ffb3d4}.ed-sty .ed-b.ed-fl.on{background:#ff5aa5;border-color:#ff5aa5;color:#fff}.ed-card.foc{border-color:var(--pink);box-shadow:0 0 0 1px var(--pink)}
 .ed-card canvas{flex:1;min-height:0;width:100%;background:#050505;border-radius:7px;object-fit:contain}
 .ed-card b{font-size:12px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ed-card small{color:var(--mut);font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ed-card .ed-btns{gap:4px;flex-wrap:nowrap}.ed-card .ed-b{flex:1;min-height:26px;padding:2px 4px;font-size:12px}
@@ -26209,6 +26209,7 @@ body.ed-page{overflow:hidden;background:#07060c}
       });
     };
     const bid = (id) => String(id || "").replace(/~m$/, ""), isMir = (id) => /~m$/.test(String(id || "")), findMove = (id) => ALL.find((x) => x.id === bid(id));
+    const KID_MX = /* @__PURE__ */ new Set(["MXe0f4c600", "MX343eaf00", "MX852afa00", "MX343eaf00v3", "MX766a4702"]), kidOK = (x) => !!(x.m.lv && String(x.m.lv).includes("k") && x.src === "Tervezett") || KID_MX.has(x.id) || ED.auto.some((a) => a && a.id === x.id);
     const j3of = (m) => {
       if (!m) return null;
       if (m._j3e) return m._j3e;
@@ -27173,8 +27174,17 @@ body.ed-page{overflow:hidden;background:#07060c}
       const okM = (x) => !(MOVEBAN[x.id] && MOVEBAN[x.id].all) && (x.m.len || 8) === 8;
       const inScope = (x) => noScope || inSel(x) && (!ED.src || ED.src === "BAN" || x.src === ED.src);
       const scoped = uniq(ALL.filter((x) => okM(x) && inScope(x)));
-      let pool = scoped.filter((x) => !x.m.lv || String(x.m.lv).includes(tag) || M.uni[x.id]);
-      if (pool.length < 8) pool = scoped;
+      const strict = ED.lv === "kid" || ED.lv === "junior" || ED.lv === "senior", lvOK = (x) => strict ? ED.lv === "kid" ? kidOK(x) : !!(x.m.lv && String(x.m.lv).includes(tag)) : !x.m.lv || String(x.m.lv).includes(tag);
+      let pool = scoped.filter((x) => lvOK(x) || !strict && M.uni[x.id]);
+      if (pool.length < 8) {
+        if (strict) {
+          const wide = uniq(ALL.filter((x) => okM(x) && lvOK(x)));
+          if (wide.length > pool.length) {
+            pool = wide;
+            scope.wide = 1;
+          }
+        } else pool = scoped;
+      }
       if (!pool.length) {
         pool = ALL.filter(okM);
         scope.empty = 1;
@@ -27213,7 +27223,7 @@ body.ed-page{overflow:hidden;background:#07060c}
         }
         out.push(pool[k].id);
       }
-      return { out, learned: M.n, pool: pool.length, scope: scope.empty ? "" : scopeTxt(), empty: !!scope.empty };
+      return { out, learned: M.n, pool: pool.length, scope: scope.empty ? "" : scopeTxt(), empty: !!scope.empty, wide: !!scope.wide, lvName: LV[ED.lv].name };
     }
     function autoChoreo() {
       if (!ED.ready) return;
@@ -27238,7 +27248,7 @@ body.ed-page{overflow:hidden;background:#07060c}
         hint("A kiválasztott szűrőben (" + scopeTxt() + ") nincs mozdulat – az egész tárból dolgoztam. Válassz másik stílust vagy listát.");
         return;
       }
-      hint("✨ Kész" + (g.scope ? " – csak ebből: " + g.scope + " (" + g.pool + " mozdulat)" : "") + (g.learned ? " · " + g.learned + " saját koreográfiádból tanulva" : " · még nincs saját koreográfiád, amiből tanulhatna") + (g.pool < 8 ? " · kevés mozdulat van itt, ezért ismétlődik" : "") + ". Nem tetszik? Nyomd meg újra, vagy Ctrl+Z.");
+      hint("✨ Kész" + (g.scope ? " – csak ebből: " + g.scope + " (" + g.pool + " mozdulat)" : "") + (g.learned ? " · " + g.learned + " saját koreográfiádból tanulva" : " · még nincs saját koreográfiád, amiből tanulhatna") + (g.wide ? " · ebben a szűrőben kevés " + g.lvName + " szintű mozdulat van, ezért az összes " + g.lvName + " szintűből dolgoztam" : "") + (g.pool < 8 ? " · kevés " + g.lvName + " szintű mozdulat van, ezért ismétlődik" : "") + ". Nem tetszik? Nyomd meg újra, vagy Ctrl+Z.");
     }
     function suggest() {
       if (ED.saved || ED.SL.some(Boolean) || !ED.auto.length) return;
@@ -27673,6 +27683,10 @@ body.ed-page{overflow:hidden;background:#07060c}
             const m0 = mv && mv.m || au && au.m, bad = m0 && !energyOK(m0, lv), t = { break: "⏸ kiállás – csak nagyon lassú mozdulat", calm: "🌙 halk, dob nélküli rész – lassú mozdulat", hot: "🔥 heves rész" }[lv];
             c.appendChild(Object.assign(el("span", "en" + (bad ? " bad" : ""), (bad ? "⚠ " : "") + { break: "⏸", calm: "🌙", hot: "🔥" }[lv]), { title: t + (bad ? " – ez a mozdulat ehhez túl gyors/heves" : "") }));
           }
+        }
+        {
+          const e1 = mv, m1 = e1 && e1.m;
+          if (m1 && m1.lv && (ED.lv === "kid" ? !kidOK(e1) : !String(m1.lv).includes(LV[ED.lv].tag))) c.appendChild(Object.assign(el("span", "lvx", "⚠ " + LV[ED.lv].name + "?"), { title: "Ez a mozdulat nem a(z) " + LV[ED.lv].name + " szint saját, tervezett mozdulata – nehezebb lehet, mint amit a szint kér" }));
         }
         if (isMir(id)) c.appendChild(el("span", "mr", "↔"));
         if (i >= nS) c.appendChild(el("div", "tl", "zene után"));
