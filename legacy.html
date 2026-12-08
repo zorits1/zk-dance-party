@@ -9126,7 +9126,24 @@ function initTV() {
       localStorage.removeItem("zk_promo_mute");
     } catch (e) {
     }
+    const NOPROMO = /[?&](editor|edprev|admin|studio|stats)\b/.test(location.search);
+    if (NOPROMO) setTimeout(() => {
+      try {
+        const v = pv();
+        if (v) {
+          v.pause();
+          v.muted = true;
+          v.removeAttribute("src");
+          v.removeAttribute("autoplay");
+          v.preload = "none";
+          v.remove();
+        }
+        document.querySelectorAll("link[rel=preload][as=video]").forEach((l) => l.remove());
+      } catch (e) {
+      }
+    }, 0);
     const lobbyOn = () => {
+      if (NOPROMO) return false;
       const l = document.getElementById("p-lobby");
       return !!(l && l.classList.contains("on") && !l.classList.contains("paired") && !run && !document.hidden);
     };
@@ -24683,6 +24700,75 @@ function pinHash(p) {
     return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
   });
 }
+const ADMIN_EMAIL = "zorits1@gmail.com";
+function jwtInfo(t) {
+  try {
+    const p = JSON.parse(atob(String(t).split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return { email: String(p.email || "").toLowerCase(), ver: p.email_verified === true };
+  } catch (e) {
+    return { email: "", ver: false };
+  }
+}
+function edAdminOk() {
+  return __async(this, null, function* () {
+    const s = store.get("zk_fba", {});
+    if (!s.admin || !s.rt) return false;
+    let t = "";
+    try {
+      t = yield fbToken(true);
+    } catch (e) {
+    }
+    if (!t) return false;
+    const c = jwtInfo(t);
+    return c.email === ADMIN_EMAIL && c.ver;
+  });
+}
+function edGoogleLogin() {
+  return __async(this, null, function* () {
+    const V2 = "10.12.2", B = "https://www.gstatic.com/firebasejs/" + V2 + "/";
+    const [{ initializeApp }, { getAuth, GoogleAuthProvider, signInWithPopup, signOut }] = yield Promise.all([__zkImport(B + "firebase-app.js"), __zkImport(B + "firebase-auth.js")]);
+    const app = initializeApp({ apiKey: FIREBASE_API_KEY, authDomain: FB_PROJ + ".firebaseapp.com", projectId: FB_PROJ }, "edadm"), auth = getAuth(app), pr = new GoogleAuthProvider();
+    pr.setCustomParameters({ login_hint: ADMIN_EMAIL, prompt: "select_account" });
+    const r = yield signInWithPopup(auth, pr), u = r.user;
+    if (String(u.email || "").toLowerCase() !== ADMIN_EMAIL || !u.emailVerified) {
+      try {
+        yield signOut(auth);
+      } catch (e) {
+      }
+      throw new Error("Ez a Google-fiók (" + (u.email || "?") + ") nem engedélyezett.");
+    }
+    FBA.fail = 0;
+    fbaKeep({ idToken: yield u.getIdToken(), refreshToken: u.refreshToken, localId: u.uid, email: u.email, expiresIn: 3600 }, true);
+    return true;
+  });
+}
+function edGoogleGate() {
+  return __async(this, null, function* () {
+    if (!FIREBASE_API_KEY) throw new Error("A játékban nincs beállítva a Firebase API-kulcs.");
+    if (yield edAdminOk()) return;
+    document.body.style.cssText = "background:#07060c;color:#fff;overflow:auto";
+    const w = document.createElement("div");
+    w.className = "phone";
+    w.style.cssText = "max-width:440px;margin:0 auto;position:relative;padding-top:12vh";
+    w.innerHTML = '<div class="card" style="text-align:center"><img class="logoimg" src="logo-sm.jpg" alt="Cut The Rug" style="width:160px;height:auto"><h3 style="margin-top:12px">Koreográfia-stúdió</h3><p style="color:#9aa;margin:6px 0 14px">Belépés csak a zorits1 Google-fiókkal.</p><button class="btn" id="eg-go" style="width:100%">Belépés Google-fiókkal</button><div class="phint" id="eg-msg" style="margin-top:10px;min-height:20px"></div></div>';
+    document.body.appendChild(w);
+    const b = w.querySelector("#eg-go"), m = w.querySelector("#eg-msg");
+    yield new Promise((res) => {
+      b.onclick = () => __async(this, null, function* () {
+        b.disabled = true;
+        m.textContent = "Megnyílik a Google-belépés…";
+        try {
+          yield edGoogleLogin();
+          w.remove();
+          res();
+        } catch (e) {
+          m.textContent = /popup-closed|cancelled/.test(e.message) ? "A belépés megszakadt." : /operation-not-allowed/.test(e.message) ? "A Google-belépés nincs bekapcsolva a Firebase-ben." : "Nem sikerült: " + e.message;
+        }
+        b.disabled = false;
+      });
+    });
+  });
+}
 function adminGate() {
   return __async(this, null, function* () {
     let ok = false;
@@ -25431,7 +25517,17 @@ function initEditor() {
       document.body.innerHTML = '<div style="max-width:520px"><h2 style="margin:0 0 10px">Koreográfia-stúdió</h2><p>Ez a felület csak számítógépen, nagy képernyőn, egérrel érhető el – telefonról, tabletről, TV-ről és az alkalmazásból nem nyílik meg.</p><p style="color:#9aa">Nyisd meg asztali böngészőben (legalább 1000 px széles ablak).</p></div>';
       return;
     }
-    yield adminGate();
+    yield edGoogleGate();
+    try {
+      const v = document.getElementById("promo");
+      if (v) {
+        v.pause();
+        v.removeAttribute("src");
+        v.load();
+        v.remove();
+      }
+    } catch (e) {
+    }
     document.title = "Cut The Rug – koreográfia-stúdió";
     document.body.classList.add("ed-page");
     const el = (t, c, x) => {
@@ -25748,6 +25844,18 @@ body.ed-page{overflow:hidden;background:#07060c}
     back.target = "_blank";
     back.rel = "noopener";
     H.appendChild(back);
+    const outB = el("button", "ed-chip", "Kilépés");
+    outB.style.cssText = "background:transparent;cursor:pointer";
+    outB.onclick = () => {
+      if (ED.dirty && !confirm("Van mentetlen változás – kilépsz?")) return;
+      fbAdminLogout();
+      try {
+        localStorage.removeItem("zk_admin_ok");
+      } catch (e) {
+      }
+      location.href = location.pathname + "?editor";
+    };
+    H.appendChild(outB);
     function drawAdm() {
       const s = store.get("zk_fba", {});
       const ok = !FIREBASE_API_KEY || s.admin && s.uid;
