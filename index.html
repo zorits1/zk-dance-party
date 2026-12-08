@@ -7657,6 +7657,7 @@ body.ed-page{overflow:hidden;background:#07060c}
     return x._ps=best};
   /* a zenei stílushoz illő táncstílusok kerüljenek előre */
   const famFit=(k,st)=>{st=normStyle(st);if(ALAP_S[k])return ALAP_S[k].includes(st)?2:0;const G=GENRE_W[st]||{};let b=0;for(const[g,n]of Object.entries(FAM_G))if(n===k)b=Math.max(b,G[g]||0);return b};
+  const stys=()=>ED.stys||(ED.stys=new Set());
   const bid=id=>String(id||'').replace(/~m$/,''),isMir=id=>/~m$/.test(String(id||'')),findMove=id=>ALL.find(x=>x.id===bid(id));
   const j3of=m=>{if(!m)return null;if(m._j3e)return m._j3e;let r=null;if(m.j3)r={J:m.j3,N:m.j3n,L:m.len||8};else{try{const B=r2Bake(m,'pop','h');r={J:B.j3,N:B.j3n,L:m.len||8}}catch(e){}}return m._j3e=r};
   let songs=Object.values(store.get('zk_lib',{})).map(x=>({id:x.id,title:x.title,bpm:x.bpm,t0:x.t0,style:x.style}));
@@ -7833,11 +7834,11 @@ if(ED.song&&!songs.some(x=>x.id===ED.song.id))songs.push({id:ED.song.id,title:ED
         for(const raw of sq){const id=bid(String(raw).trim());if(!id){prev='';continue}any=1;M.uni[id]=(M.uni[id]||0)+w;const S=M.st[sty]=M.st[sty]||{};S[id]=(S[id]||0)+w;if(prev){const k=prev+'>'+id;M.bi[k]=(M.bi[k]||0)+w;M.bsum[prev]=(M.bsum[prev]||0)+w}prev=id}
         if(any)M.n++}}
     return M}
-  function scopeTxt(){return[ED.sty,ED.src&&ED.src!=='BAN'?ED.src:'',ED.list?'♥ '+ED.list:''].filter(Boolean).join(' · ')}
+  function scopeTxt(){return[[...stys()].join(' + '),ED.src&&ED.src!=='BAN'?ED.src:'',ED.list?'♥ '+ED.list:''].filter(Boolean).join(' · ')}
   function genChoreo(noScope){const scope={},M=learnModel(),tag=LV[ED.lv].tag,fb=fbOf(),sty=normStyle(ED.style||fb.style||'Pop');
     const okM=x=>!(MOVEBAN[x.id]&&MOVEBAN[x.id].all)&&(x.m.len||8)===8;
     // csak abból dolgozik, amit a mozdulattárban kiválasztottál: stílus-chip, forrás-szűrő, kedvenc-lista
-    const inScope=x=>noScope||((!ED.sty||primSty(x)===ED.sty)&&(!ED.src||ED.src==='BAN'||x.src===ED.src)&&(!ED.list||!!(FAV[ED.list]&&FAV[ED.list][x.id])));
+    const inScope=x=>noScope||((!stys().size||stys().has(primSty(x)))&&(!ED.src||ED.src==='BAN'||x.src===ED.src)&&(!ED.list||!!(FAV[ED.list]&&FAV[ED.list][x.id])));
     const scoped=ALL.filter(x=>okM(x)&&inScope(x));
     let pool=scoped.filter(x=>!x.m.lv||String(x.m.lv).includes(tag)||M.uni[x.id]);if(pool.length<8)pool=scoped;
     if(!pool.length){pool=ALL.filter(okM);scope.empty=1}
@@ -7990,12 +7991,12 @@ if(ED.song&&!songs.some(x=>x.id===ED.song.id))songs.push({id:ED.song.id,title:ED
     const base=ALL.filter(x=>(ED.src==='BAN'?isBan(x):(!ED.src||x.src===ED.src)&&!isBan(x))&&(!ED.list||(FAV[ED.list]&&FAV[ED.list][x.id]))&&(!ED.q||String(x.name).toLowerCase().includes(ED.q)||String(x.m.st||'').toLowerCase().includes(ED.q)||inFav(x).some(n=>n.toLowerCase().includes(ED.q))));
     const cntS={};for(const x of base){const k=primSty(x);cntS[k]=(cntS[k]||0)+1}
     const gOrd=[...STY_ORD].sort((a,b)=>(ED.style?famFit(b,ED.style)-famFit(a,ED.style):0)||STY_ORD.indexOf(a)-STY_ORD.indexOf(b));
-    styH.innerHTML='';{const mk=(k,l)=>{const b=el('button','ed-b'+((ED.sty||'')===k?' on':''),l);b.onclick=()=>{ED.sty=k;renderLib();renderSel()};styH.appendChild(b)};styH.appendChild(el('span','ed-tm','Stílus:'));mk('','Mind ('+base.length+')');for(const k of gOrd)if(cntS[k])mk(k,k+' ('+cntS[k]+')')}
-    const res=base.filter(x=>!ED.sty||primSty(x)===ED.sty).map(x=>({x,w:fit(x)})).sort((a,b)=>gOrd.indexOf(primSty(a.x))-gOrd.indexOf(primSty(b.x))||b.w-a.w||String(a.x.name).localeCompare(String(b.x.name),'hu'));
+    styH.innerHTML='';{const SS=stys(),mk=(k,l)=>{const b=el('button','ed-b'+(k===''?(SS.size?'':' on'):SS.has(k)?' on':''),l);b.title=k===''?'Minden stílus':'Kattintásra bekapcsol / kikapcsol – több stílus is kijelölhető';b.onclick=()=>{if(k==='')SS.clear();else if(SS.has(k))SS.delete(k);else SS.add(k);renderLib();renderSel()};styH.appendChild(b)};styH.appendChild(el('span','ed-tm','Stílus (többet is):'));mk('','Mind ('+base.length+')');for(const k of gOrd)if(cntS[k])mk(k,k+' ('+cntS[k]+')')}
+    const res=base.filter(x=>!stys().size||stys().has(primSty(x))).map(x=>({x,w:fit(x)})).sort((a,b)=>gOrd.indexOf(primSty(a.x))-gOrd.indexOf(primSty(b.x))||b.w-a.w||String(a.x.name).localeCompare(String(b.x.name),'hu'));
     cnt.textContent=`${res.length} mozdulat`+(ED.style?` · elöl a „${ED.style}” stílushoz illők`:'');ED.libOrder=res.map(o=>o.x.id);drawLsel();
     lDel.hidden=!ED.list;
     let lastG=null;const gN={};for(const o of res){const k=primSty(o.x);gN[k]=(gN[k]||0)+1}
-    for(const{x,w}of res){if(!ED.sty&&primSty(x)!==lastG){lastG=primSty(x);const h=el('div','ed-sh',lastG);h.appendChild(el('small',null,gN[lastG]+' mozdulat'));grid.appendChild(h)}const c=el('div','ed-card'+(ED.lsel.has(x.id)?' foc':''));c.tabIndex=0;c.dataset.id=x.id;c.draggable=true;
+    for(const{x,w}of res){if(stys().size!==1&&primSty(x)!==lastG){lastG=primSty(x);const h=el('div','ed-sh',lastG);h.appendChild(el('small',null,gN[lastG]+' mozdulat'));grid.appendChild(h)}const c=el('div','ed-card'+(ED.lsel.has(x.id)?' foc':''));c.tabIndex=0;c.dataset.id=x.id;c.draggable=true;
       c.ondragstart=e=>{pvOff();const ids=ED.lsel.has(x.id)&&ED.lsel.size>1?res.map(o=>o.x.id).filter(id=>ED.lsel.has(id)):[x.id];e.dataTransfer.setData('text/plain','lib:'+ids.join(','));e.dataTransfer.effectAllowed='copyMove';ED.foc=x.id};
       const cv=el('canvas');cv.width=130;cv.height=170;cv._d=j3of(x.m);io.observe(cv);c.appendChild(cv);
       c.appendChild(el('b',null,x.name));c.appendChild(el('small',null,[x.src,(x.m.len||8)!==8?(x.m.len||8)+' ütem':'',w>=3?'★ illik':''].filter(Boolean).join(' · ')));
