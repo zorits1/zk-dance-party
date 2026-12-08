@@ -834,3 +834,11 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - Mindenre vonatkozik, ami a rendszertől jön: a játék saját koreográfiája (`buildChoreo` utólagos „energia-illesztés”), a stúdió automatikus javaslata, és az **Automata koreó** (nyolcasonként szűri a jelölteket). A te kézzel választott mozdulataidat és az admin-koreográfiát nem írja át.
 - A stúdió idővonalán a nyolcasokon ⏸ / 🌙 / 🔥 jelzés van; ha a te választásod túl gyors/heves az adott részhez, a jelzés piros és ⚠ látszik.
 - Csak olyan dalnál működik, aminek van hangtérképe (lejátszásonként/„Zenetérkép” fülön épül); nélküle minden marad a régi.
+
+### 2026-12-08 (késő este) – Simább átvezetés a lépések között
+- **Kezdőütem-illesztés:** minden váltásnál a következő mozdulat azzal az ütemével indul, amelyiknek a 3D-s kezdőpózza és mozgásiránya a legjobban illik az előző végéhez (korábban egy mozdulatnak egyetlen, az első szomszédjához igazított kezdőütem volt). A váltások pózkülönbsége átlagosan ~12%-kal csökkent. Mentett/admin koreón és saját (`own`) mozdulaton nem változtat.
+- **Váltás hossza:** a keresztúszás 1–2 ütem, a pózkülönbséggel nő (korábban mindig 1) – a nagy ugrást lágyabban vezeti át. A szöggyorsulás-csúcsok a váltásoknál ~15%-kal alacsonyabbak (p90: 2,02 → 1,70 az átlagos mozgáshoz képest).
+- **Elem-választás (A–F építő motor):** a következő elemet a tényleges 3D-s illesztés is súlyozza.
+- **Mentett tervek:** a terv kulcsa `t2` jelet kapott, így a már mentett dalok koreográfiája egyszer újraépül (az új illesztéssel és az energia-illesztéssel), utána megint állandó marad.
+- Kipróbálva és elvetve: inerciális váltás (az új mozdulat saját sebességével, lecsengő eltéréssel) – a mért szöggyorsulás rosszabb volt a keresztúszásnál (nagy pózkülönbségnél túl gyorsan kell „behúzni”), ezért nem került be.
+- Mérőfogantyú: `window.__zkP3 / __zkR3` (a 3D pózok / forgások az idő függvényében) – a tesztekhez.
