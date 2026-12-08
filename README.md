@@ -800,3 +800,9 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - **Piszkozat és publikálás:** a Ctrl+S csak piszkozatot ment (`adminlib/<uid>/drafts`), a játékban nem jelenik meg. A „Publikálás” teszi élessé; az előző publikált változat a „Verziók” közé kerül (`adminlib/<uid>/hist`, az utolsó 20). A Verziók menüből a piszkozat, a publikált, a korábbi publikáltak és a rendszer javaslata visszatölthető, a piszkozat eldobható. Megnyitáskor a frissebb piszkozat töltődik be; a dallistában ✎ jelzi.
 - **Listák:** a tárban Ctrl/Shift + kattintással több kártya jelölhető ki: „♥ Kijelöltek listába”, „＋ Kijelöltek az idővonalra”, vagy együtt húzhatók. Az idővonalon kijelölt nyolcasok mozdulatai a „♥ Listába” gombbal kerülnek listába. Új lista neve szabadon adható (pl. Kedvencek, Horvát, Szerb); a kiválasztott lista törölhető.
 - **Firebase-szabályok:** az `adminlib` ág új `drafts` és `hist` alága – a `firebase-rules.json`-t újra be kell másolni a konzolba.
+
+### 2026-12-08 (este) – Mozdulattár: csoportosítás valódi táncstílus szerint
+- Eddig a lépések zenei stílusokba (Techno, EDM, Trap…) voltak kényszerítve, ezért került pl. a Popping a Technóba. Most a csoport a **valódi táncstílus** (az AIST++ műfajcímke): Breaking, Popping, Locking, Waacking, Krump, Hip-hop, LA hip-hop / R&B, House, Street jazz, Balett-jazz, Latin, Slágertáncok, Retro.
+- A kézzel írt alaplépések 4 „Alap ·” gyűjtőbe kerülnek (Gyerek, Hip-hop / R&B, EDM / House, Pop / Disco / Latin). Minden csoportban legalább 5 lépés van.
+- A dal zenei stílusához illő táncstílusok kerülnek előre (Techno → House, EDM alap, majd Popping).
+- Techno/EDM műfajsúlyok: Popping 3,5→1,2 (Techno), 3→2 (EDM) – ez a játék automatikus koreójában is érvényes.
