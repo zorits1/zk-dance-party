@@ -25849,6 +25849,7 @@ body.ed-page{overflow:hidden;background:#07060c}
       for (const [g, n] of Object.entries(FAM_G)) if (n === k) b = Math.max(b, G[g] || 0);
       return b;
     };
+    const stys = () => ED.stys || (ED.stys = /* @__PURE__ */ new Set());
     const bid = (id) => String(id || "").replace(/~m$/, ""), isMir = (id) => /~m$/.test(String(id || "")), findMove = (id) => ALL.find((x) => x.id === bid(id));
     const j3of = (m) => {
       if (!m) return null;
@@ -26694,12 +26695,12 @@ body.ed-page{overflow:hidden;background:#07060c}
       return M;
     }
     function scopeTxt() {
-      return [ED.sty, ED.src && ED.src !== "BAN" ? ED.src : "", ED.list ? "♥ " + ED.list : ""].filter(Boolean).join(" · ");
+      return [[...stys()].join(" + "), ED.src && ED.src !== "BAN" ? ED.src : "", ED.list ? "♥ " + ED.list : ""].filter(Boolean).join(" · ");
     }
     function genChoreo(noScope) {
       const scope = {}, M = learnModel(), tag = LV[ED.lv].tag, fb = fbOf(), sty = normStyle(ED.style || fb.style || "Pop");
       const okM = (x) => !(MOVEBAN[x.id] && MOVEBAN[x.id].all) && (x.m.len || 8) === 8;
-      const inScope = (x) => noScope || (!ED.sty || primSty(x) === ED.sty) && (!ED.src || ED.src === "BAN" || x.src === ED.src) && (!ED.list || !!(FAV[ED.list] && FAV[ED.list][x.id]));
+      const inScope = (x) => noScope || (!stys().size || stys().has(primSty(x))) && (!ED.src || ED.src === "BAN" || x.src === ED.src) && (!ED.list || !!(FAV[ED.list] && FAV[ED.list][x.id]));
       const scoped = ALL.filter((x) => okM(x) && inScope(x));
       let pool = scoped.filter((x) => !x.m.lv || String(x.m.lv).includes(tag) || M.uni[x.id]);
       if (pool.length < 8) pool = scoped;
@@ -27435,20 +27436,23 @@ body.ed-page{overflow:hidden;background:#07060c}
       const gOrd = [...STY_ORD].sort((a, b) => (ED.style ? famFit(b, ED.style) - famFit(a, ED.style) : 0) || STY_ORD.indexOf(a) - STY_ORD.indexOf(b));
       styH.innerHTML = "";
       {
-        const mk = (k, l) => {
-          const b = el("button", "ed-b" + ((ED.sty || "") === k ? " on" : ""), l);
+        const SS = stys(), mk = (k, l) => {
+          const b = el("button", "ed-b" + (k === "" ? SS.size ? "" : " on" : SS.has(k) ? " on" : ""), l);
+          b.title = k === "" ? "Minden stílus" : "Kattintásra bekapcsol / kikapcsol – több stílus is kijelölhető";
           b.onclick = () => {
-            ED.sty = k;
+            if (k === "") SS.clear();
+            else if (SS.has(k)) SS.delete(k);
+            else SS.add(k);
             renderLib();
             renderSel();
           };
           styH.appendChild(b);
         };
-        styH.appendChild(el("span", "ed-tm", "Stílus:"));
+        styH.appendChild(el("span", "ed-tm", "Stílus (többet is):"));
         mk("", "Mind (" + base.length + ")");
         for (const k of gOrd) if (cntS[k]) mk(k, k + " (" + cntS[k] + ")");
       }
-      const res = base.filter((x) => !ED.sty || primSty(x) === ED.sty).map((x) => ({ x, w: fit(x) })).sort((a, b) => gOrd.indexOf(primSty(a.x)) - gOrd.indexOf(primSty(b.x)) || b.w - a.w || String(a.x.name).localeCompare(String(b.x.name), "hu"));
+      const res = base.filter((x) => !stys().size || stys().has(primSty(x))).map((x) => ({ x, w: fit(x) })).sort((a, b) => gOrd.indexOf(primSty(a.x)) - gOrd.indexOf(primSty(b.x)) || b.w - a.w || String(a.x.name).localeCompare(String(b.x.name), "hu"));
       cnt.textContent = `${res.length} mozdulat` + (ED.style ? ` · elöl a „${ED.style}” stílushoz illők` : "");
       ED.libOrder = res.map((o) => o.x.id);
       drawLsel();
@@ -27460,7 +27464,7 @@ body.ed-page{overflow:hidden;background:#07060c}
         gN[k] = (gN[k] || 0) + 1;
       }
       for (const { x, w } of res) {
-        if (!ED.sty && primSty(x) !== lastG) {
+        if (stys().size !== 1 && primSty(x) !== lastG) {
           lastG = primSty(x);
           const h = el("div", "ed-sh", lastG);
           h.appendChild(el("small", null, gN[lastG] + " mozdulat"));
