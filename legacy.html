@@ -25935,52 +25935,124 @@ body.ed-page{overflow:hidden;background:#07060c}
       if (!r.ok) throw new Error(fbDenied(r.status));
     });
     const myUid = () => (store.get("zk_fba", {}) || {}).uid || "";
-    let FAV = store.get("zk_ed_fav", {});
+    const myMail = () => (store.get("zk_fba", {}) || {}).email || "";
+    const uk = (k) => {
+      const u = myUid();
+      return u ? k + "_" + u : k;
+    };
+    if (myUid() && myMail() === "zorits1@gmail.com") {
+      for (const k of ["zk_ed_fav", "zk_ed_drafts"]) try {
+        const o = store.get(k, null);
+        if (o && !store.get(uk(k), null)) store.set(uk(k), o);
+      } catch (e) {
+      }
+    }
+    const bak = (name, obj) => {
+      try {
+        const k = uk("zk_bak_" + name), a = store.get(k, []), j = JSON.stringify(obj);
+        if (j === "{}" || a[0] && JSON.stringify(a[0].d) === j) return;
+        a.unshift({ ts: Date.now(), d: obj });
+        store.set(k, a.slice(0, 10));
+      } catch (e) {
+      }
+    };
+    let FAV = store.get(uk("zk_ed_fav"), {}), TR = store.get(uk("zk_ed_favtr"), {});
+    bak("fav", FAV);
+    const favSave = () => {
+      store.set(uk("zk_ed_fav"), FAV);
+      store.set(uk("zk_ed_favtr"), TR);
+    };
     try {
       const u = myUid();
       if (u) {
         const g = (yield fbGet("adminlib/" + u + "/lists")) || {}, loc = FAV || {}, up = [];
         FAV = g;
-        for (const [n, L] of Object.entries(loc)) for (const id of Object.keys(L || {})) {
-          if (L[id] && !(FAV[n] && FAV[n][id])) {
-            (FAV[n] = FAV[n] || {})[id] = true;
-            up.push([n, id]);
+        for (const [n, L] of Object.entries(loc)) {
+          if (!FAV[n]) FAV[n] = {};
+          for (const id of Object.keys(L || {})) {
+            if (L[id] && !FAV[n][id]) {
+              FAV[n][id] = true;
+              up.push([n, id]);
+            }
           }
         }
-        store.set("zk_ed_fav", FAV);
         up.forEach(([n, id], k) => setTimeout(() => putFb(`adminlib/${u}/lists/${n}/${id}`, true).catch(() => 0), k * 40));
       }
     } catch (e) {
     }
-    let DRAFTS = store.get("zk_ed_drafts", {});
     try {
       const u = myUid();
       if (u) {
-        const g = yield fbGet("adminlib/" + u + "/drafts");
-        if (g) {
-          DRAFTS = {};
-          for (const [k, v] of Object.entries(g)) {
-            try {
-              DRAFTS[k] = JSON.parse(v);
-            } catch (e) {
-            }
+        const gt = (yield fbGet("adminlib/" + u + "/listTrash")) || {};
+        for (const [n, L] of Object.entries(gt)) TR[n] = Object.assign({}, L, TR[n] || {});
+      }
+    } catch (e) {
+    }
+    favSave();
+    bak("fav", FAV);
+    let DRAFTS = store.get(uk("zk_ed_drafts"), {});
+    try {
+      const u = myUid();
+      if (u) {
+        const g = (yield fbGet("adminlib/" + u + "/drafts")) || {}, cl = {}, up = [];
+        for (const [k, v] of Object.entries(g)) {
+          try {
+            cl[k] = JSON.parse(v);
+          } catch (e) {
           }
-          store.set("zk_ed_drafts", DRAFTS);
         }
+        for (const [k, d] of Object.entries(DRAFTS || {})) if (d && (!cl[k] || (+d.ts || 0) > (+cl[k].ts || 0))) {
+          cl[k] = d;
+          up.push(k);
+        }
+        DRAFTS = cl;
+        store.set(uk("zk_ed_drafts"), DRAFTS);
+        up.forEach((k, i) => setTimeout(() => putFb(`adminlib/${u}/drafts/${k}`, JSON.stringify(DRAFTS[k])).catch(() => 0), i * 60));
       }
     } catch (e) {
     }
     const favKey = (n) => String(n).replace(/[.$#\[\]\/]/g, "_").trim().slice(0, 40);
     function favDel(list) {
       return __async(this, null, function* () {
-        if (!confirm("Törlöd a(z) „" + list + "” listát? (A mozdulatok megmaradnak a tárban.)")) return;
+        if (!confirm("Törlöd a(z) „" + list + "” listát? A „↺ Törölt listák” gombbal bármikor visszahozhatod.")) return;
+        TR[list] = Object.assign({}, FAV[list] || {});
         delete FAV[list];
-        store.set("zk_ed_fav", FAV);
+        favSave();
+        bak("fav", FAV);
         try {
           const u = myUid();
-          if (u) yield putFb(`adminlib/${u}/lists/${favKey(list)}`, null);
+          if (u) {
+            if (Object.keys(TR[list]).length) try {
+              yield putFb(`adminlib/${u}/listTrash/${favKey(list)}`, TR[list]);
+            } catch (e) {
+              hint("A visszaállítás csak ezen a gépen működik (" + e.message + ")");
+            }
+            yield putFb(`adminlib/${u}/lists/${favKey(list)}`, null);
+          }
         } catch (e) {
-          hint("Nem sikerült törölni (" + e.message + ")");
+          hint("Nem sikerült törölni a felhőből (" + e.message + ")");
+        }
+      });
+    }
+    function favRestore(n) {
+      return __async(this, null, function* () {
+        const ids = TR[n];
+        if (!ids) return;
+        const k = favKey(n);
+        FAV[k] = Object.assign(FAV[k] || {}, ids);
+        delete TR[n];
+        favSave();
+        try {
+          const u = myUid();
+          if (u) {
+            yield putFb(`adminlib/${u}/lists/${k}`, FAV[k]);
+            try {
+              yield putFb(`adminlib/${u}/listTrash/${k}`, null);
+            } catch (e) {
+            }
+          }
+        } catch (e) {
+          hint("A lista csak ezen a gépen állt vissza (" + e.message + ")");
         }
       });
     }
@@ -25991,14 +26063,54 @@ body.ed-page{overflow:hidden;background:#07060c}
         const L = FAV[list] || (FAV[list] = {});
         if (on) L[id] = true;
         else delete L[id];
-        if (!Object.keys(L).length && !on && 0) delete FAV[list];
-        store.set("zk_ed_fav", FAV);
+        favSave();
         try {
           const u = myUid();
           if (u) yield putFb(`adminlib/${u}/lists/${list}/${id}`, on ? true : null);
         } catch (e) {
           hint("A kedvenc csak ezen a gépen mentődött (" + e.message + ")");
         }
+      });
+    }
+    function favExport() {
+      const j = JSON.stringify({ app: "cutrug", v: 1, uid: myUid(), ts: Date.now(), lists: FAV }, null, 1), a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([j], { type: "application/json" }));
+      a.download = "cutrug-listak-" + (/* @__PURE__ */ new Date()).toISOString().slice(0, 10) + ".json";
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        URL.revokeObjectURL(a.href);
+        a.remove();
+      }, 500);
+    }
+    function favImport(file) {
+      return __async(this, null, function* () {
+        let o;
+        try {
+          o = JSON.parse(yield file.text());
+        } catch (e) {
+          alert("Ez nem lista-fájl.");
+          return 0;
+        }
+        const src = o && o.lists || o;
+        let n = 0;
+        const u = myUid();
+        for (const [nm, L] of Object.entries(src || {})) {
+          const k = favKey(nm);
+          if (!k || typeof L !== "object") continue;
+          const d = FAV[k] || (FAV[k] = {});
+          for (const id of Object.keys(L || {})) if (L[id] && String(id).length <= 40 && !d[id]) {
+            d[id] = true;
+            n++;
+          }
+          if (u) try {
+            yield putFb(`adminlib/${u}/lists/${k}`, d);
+          } catch (e) {
+          }
+        }
+        favSave();
+        bak("fav", FAV);
+        return n;
       });
     }
     const THR = () => +store.get("zk_ed_thr", 50) || 50;
@@ -27454,7 +27566,7 @@ body.ed-page{overflow:hidden;background:#07060c}
         const k = primSty(x);
         cntS[k] = (cntS[k] || 0) + 1;
       }
-      const gOrd = [...STY_ORD].sort((a, b) => (ED.style ? famFit(b, ED.style) - famFit(a, ED.style) : 0) || STY_ORD.indexOf(a) - STY_ORD.indexOf(b));
+      const gOrd = [...STY_ORD].sort((a, b) => a.localeCompare(b, "hu"));
       styH.innerHTML = "";
       {
         const SS = stys(), mk = (k, l) => {
@@ -27488,6 +27600,52 @@ body.ed-page{overflow:hidden;background:#07060c}
             };
             styH.appendChild(b);
           }
+        }
+        {
+          const tn = Object.keys(TR).filter((n) => Object.keys(TR[n] || {}).length).sort();
+          if (tn.length) {
+            const tb = el("button", "ed-b", "↺ Törölt listák (" + tn.length + ")");
+            tb.title = "A törölt listáidat innen hozhatod vissza";
+            tb.onclick = () => {
+              ED.tr = !ED.tr;
+              renderLib();
+            };
+            styH.appendChild(tb);
+            if (ED.tr) for (const n of tn) {
+              const r = el("button", "ed-b ed-fl", "↺ " + n + " (" + Object.keys(TR[n]).length + ")");
+              r.title = "Visszaállítás";
+              r.onclick = () => __async(this, null, function* () {
+                yield favRestore(n);
+                ED.tr = false;
+                lists().add(favKey(n));
+                renderLib();
+                renderSel();
+              });
+              styH.appendChild(r);
+            }
+          }
+        }
+        {
+          const ex = el("button", "ed-b", "⬇ Listák mentése");
+          ex.title = "A saját listáid mentése fájlba (biztonsági másolat)";
+          ex.onclick = favExport;
+          const im = el("button", "ed-b", "⬆ Listák betöltése");
+          im.title = "Lista-fájl betöltése (egyesül a meglévőkkel, semmit nem ír felül)";
+          im.onclick = () => {
+            const f = document.createElement("input");
+            f.type = "file";
+            f.accept = ".json,application/json";
+            f.onchange = () => __async(this, null, function* () {
+              if (f.files[0]) {
+                const n = yield favImport(f.files[0]);
+                hint(n + " új lista-elem betöltve");
+                renderLib();
+                renderSel();
+              }
+            });
+            f.click();
+          };
+          styH.append(ex, im);
         }
       }
       const res = uniq(base.filter(inSel)).map((x) => ({ x, w: fit(x) })).sort((a, b) => gOrd.indexOf(primSty(a.x)) - gOrd.indexOf(primSty(b.x)) || b.w - a.w || String(a.x.name).localeCompare(String(b.x.name), "hu"));
@@ -27778,7 +27936,7 @@ body.ed-page{overflow:hidden;background:#07060c}
         saveB.disabled = true;
         try {
           DRAFTS[dkey()] = v;
-          store.set("zk_ed_drafts", DRAFTS);
+          store.set(uk("zk_ed_drafts"), DRAFTS);
           const u = myUid();
           if (u) yield putFb(`adminlib/${u}/drafts/${dkey()}`, JSON.stringify(v));
           ED.dirty = false;
@@ -27855,7 +28013,7 @@ body.ed-page{overflow:hidden;background:#07060c}
             m.remove();
             if (!confirm("Eldobod a piszkozatot? A publikált koreó töltődik vissza.")) return;
             delete DRAFTS[dkey()];
-            store.set("zk_ed_drafts", DRAFTS);
+            store.set(uk("zk_ed_drafts"), DRAFTS);
             try {
               if (u) yield putFb(`adminlib/${u}/drafts/${dkey()}`, null);
             } catch (e) {
@@ -27892,7 +28050,7 @@ body.ed-page{overflow:hidden;background:#07060c}
         yield putFb(`choreo/${ED.song.id}/${ED.lv}`, v);
         if (DRAFTS[dkey()]) {
           delete DRAFTS[dkey()];
-          store.set("zk_ed_drafts", DRAFTS);
+          store.set(uk("zk_ed_drafts"), DRAFTS);
           try {
             const u = myUid();
             if (u) yield putFb(`adminlib/${u}/drafts/${dkey()}`, null);

@@ -820,3 +820,10 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - A mozdulattár chip-sávjában a stílusok mellett megjelennek a **♥ saját listák** (rózsaszín chipek). Stílusok és listák tetszőleges számban kapcsolhatók, a mozdulattár és az **Automata koreó** az **egyesítésükből** dolgozik (stílus VAGY lista); a lista kártyái rózsaszín keretet kapnak.
 - Duplikátum nélkül: ugyanaz a lépés (azonos azonosító, vagy azonos név + azonos mozgásadat) csak egyszer szerepel. Az Automata az azonos nevű lépést sem ismétli 4 cellán belül.
 - A régi lista-legördülő megszűnt (a chipek váltják); a „Lista törlése” gomb akkor jelenik meg, ha pontosan egy lista van kijelölve.
+
+### 2026-12-08 (este) – Adatvesztés ellen: felhasználónkénti, egyesülő, visszaállítható listák; ABC-sorrend
+- **Felhasználónként külön:** a kedvenc listák és a piszkozatok helyi tárolója a belépett felhasználó azonosítójához kötött (`zk_ed_fav_<uid>`, `zk_ed_drafts_<uid>`) – a tánctanárok ugyanazon a gépen is csak a saját listáikat látják, és a felhőben is csak a sajátjuk (`adminlib/<uid>`) van. A korábbi, közös helyi adat csak a tulajdonoshoz (zorits1) kerül át.
+- **Soha nem írja felül egyik a másikat:** betöltéskor a felhő és a helyi lista/piszkozat egyesül (a piszkozatnál az újabb nyer), a csak helyben lévők feltöltődnek.
+- **Törlés visszavonható:** a törölt lista a „↺ Törölt listák” gombbal visszahozható (helyben és a felhőben: `adminlib/<uid>/listTrash`). **A `firebase-rules.json` új `listTrash` szabályát be kell másolni a Firebase konzolba** (Rules → Publish), különben a visszaállítás csak az adott gépen működik.
+- **Biztonsági másolat:** helyben a legutóbbi 10 állapot (`zk_bak_fav_<uid>`), és „⬇ Listák mentése” / „⬆ Listák betöltése” (JSON; betöltéskor egyesül, semmit nem ír felül).
+- A stílus-chipek és a szakaszok ABC-sorrendben vannak.

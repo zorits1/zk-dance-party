@@ -7678,19 +7678,37 @@ body.ed-page{overflow:hidden;background:#07060c}
   const putFb=async(path,val)=>{const u=fbUrl();if(!u)throw new Error('nincs Firebase beállítva');const r=await fetch(`${u}/${path}.json`,{method:val==null?'DELETE':'PUT',headers:{'Content-Type':'application/json'},body:val==null?undefined:JSON.stringify(val)});if(!r.ok)throw new Error(fbDenied(r.status))};
   /* kedvencek (saját listák) – adminlib/<uid>/lists/<lista>/<mozdulat> */
   const myUid=()=>(store.get('zk_fba',{})||{}).uid||'';
-  let FAV=store.get('zk_ed_fav',{});
-  /* a felhőből jövő lista NEM írja felül a gépen lévőt: egyesítjük (különben az, ami csak helyben mentődött, eltűnik), a helyi-only elemek feltöltődnek */
+  /* ADATVESZTÉS ELLEN: minden helyi tároló FELHASZNÁLÓNKÉNT külön kulcson van (a tánctanárok is használhatják ugyanazt a gépet – mindenki csak a sajátját látja),
+     a felhő és a helyi adat mindig EGYESÜL (soha nem írja felül egyik a másikat), a törölt lista a „↺ Törölt listák” alól visszahozható, és van helyi biztonsági másolat + fájlba mentés */
+  const myMail=()=>(store.get('zk_fba',{})||{}).email||'';
+  const uk=k=>{const u=myUid();return u?k+'_'+u:k};
+  if(myUid()&&myMail()==='zorits1@gmail.com'){for(const k of['zk_ed_fav','zk_ed_drafts'])try{const o=store.get(k,null);if(o&&!store.get(uk(k),null))store.set(uk(k),o)}catch(e){}}   /* a régi, közös kulcsok csak a tulajdonoshoz kerülnek át */
+  const bak=(name,obj)=>{try{const k=uk('zk_bak_'+name),a=store.get(k,[]),j=JSON.stringify(obj);if(j==='{}'||(a[0]&&JSON.stringify(a[0].d)===j))return;a.unshift({ts:Date.now(),d:obj});store.set(k,a.slice(0,10))}catch(e){}};
+  let FAV=store.get(uk('zk_ed_fav'),{}),TR=store.get(uk('zk_ed_favtr'),{});bak('fav',FAV);
+  const favSave=()=>{store.set(uk('zk_ed_fav'),FAV);store.set(uk('zk_ed_favtr'),TR)};
   try{const u=myUid();if(u){const g=await fbGet('adminlib/'+u+'/lists')||{},loc=FAV||{},up=[];FAV=g;
-    for(const[n,L]of Object.entries(loc))for(const id of Object.keys(L||{})){if(L[id]&&!(FAV[n]&&FAV[n][id])){(FAV[n]=FAV[n]||{})[id]=true;up.push([n,id])}}
-    store.set('zk_ed_fav',FAV);up.forEach(([n,id],k)=>setTimeout(()=>putFb(`adminlib/${u}/lists/${n}/${id}`,true).catch(()=>0),k*40))}}catch(e){}
+    for(const[n,L]of Object.entries(loc)){if(!FAV[n])FAV[n]={};for(const id of Object.keys(L||{})){if(L[id]&&!FAV[n][id]){FAV[n][id]=true;up.push([n,id])}}}
+    up.forEach(([n,id],k)=>setTimeout(()=>putFb(`adminlib/${u}/lists/${n}/${id}`,true).catch(()=>0),k*40))}}catch(e){}
+  try{const u=myUid();if(u){const gt=await fbGet('adminlib/'+u+'/listTrash')||{};for(const[n,L]of Object.entries(gt))TR[n]=Object.assign({},L,TR[n]||{})}}catch(e){}
+  favSave();bak('fav',FAV);
   /* PISZKOZAT + VERZIÓK (2026-12-08): a Ctrl+S csak piszkozatot ment (a játékban nem jelenik meg), a Publikálás teszi élessé;
      publikáláskor az előző publikált változat a verziók közé kerül, és bármikor visszatölthető. adminlib/<uid>/drafts/<videó>_<szint>, …/hist/<videó>_<szint>/<idő> */
-  let DRAFTS=store.get('zk_ed_drafts',{});
-  try{const u=myUid();if(u){const g=await fbGet('adminlib/'+u+'/drafts');if(g){DRAFTS={};for(const[k,v]of Object.entries(g)){try{DRAFTS[k]=JSON.parse(v)}catch(e){}}store.set('zk_ed_drafts',DRAFTS)}}}catch(e){}
+  let DRAFTS=store.get(uk('zk_ed_drafts'),{});
+  try{const u=myUid();if(u){const g=await fbGet('adminlib/'+u+'/drafts')||{},cl={},up=[];for(const[k,v]of Object.entries(g)){try{cl[k]=JSON.parse(v)}catch(e){}}
+    for(const[k,d]of Object.entries(DRAFTS||{}))if(d&&(!cl[k]||(+d.ts||0)>(+cl[k].ts||0))){cl[k]=d;up.push(k)}   /* egyesítés: az újabb piszkozat nyer, a csak helyben lévő feltöltődik */
+    DRAFTS=cl;store.set(uk('zk_ed_drafts'),DRAFTS);up.forEach((k,i)=>setTimeout(()=>putFb(`adminlib/${u}/drafts/${k}`,JSON.stringify(DRAFTS[k])).catch(()=>0),i*60))}}catch(e){}
   const favKey=n=>String(n).replace(/[.$#\[\]\/]/g,'_').trim().slice(0,40);
-  async function favDel(list){if(!confirm('Törlöd a(z) „'+list+'” listát? (A mozdulatok megmaradnak a tárban.)'))return;delete FAV[list];store.set('zk_ed_fav',FAV);try{const u=myUid();if(u)await putFb(`adminlib/${u}/lists/${favKey(list)}`,null)}catch(e){hint('Nem sikerült törölni ('+e.message+')')}}
-  async function favSet(list,id,on){list=favKey(list);if(!list)return;const L=FAV[list]||(FAV[list]={});if(on)L[id]=true;else delete L[id];if(!Object.keys(L).length&&!on&&0)delete FAV[list];store.set('zk_ed_fav',FAV);
+  async function favDel(list){if(!confirm('Törlöd a(z) „'+list+'” listát? A „↺ Törölt listák” gombbal bármikor visszahozhatod.'))return;
+    TR[list]=Object.assign({},FAV[list]||{});delete FAV[list];favSave();bak('fav',FAV);
+    try{const u=myUid();if(u){if(Object.keys(TR[list]).length)try{await putFb(`adminlib/${u}/listTrash/${favKey(list)}`,TR[list])}catch(e){hint('A visszaállítás csak ezen a gépen működik ('+e.message+')')}await putFb(`adminlib/${u}/lists/${favKey(list)}`,null)}}catch(e){hint('Nem sikerült törölni a felhőből ('+e.message+')')}}
+  async function favRestore(n){const ids=TR[n];if(!ids)return;const k=favKey(n);FAV[k]=Object.assign(FAV[k]||{},ids);delete TR[n];favSave();
+    try{const u=myUid();if(u){await putFb(`adminlib/${u}/lists/${k}`,FAV[k]);try{await putFb(`adminlib/${u}/listTrash/${k}`,null)}catch(e){}}}catch(e){hint('A lista csak ezen a gépen állt vissza ('+e.message+')')}}
+  async function favSet(list,id,on){list=favKey(list);if(!list)return;const L=FAV[list]||(FAV[list]={});if(on)L[id]=true;else delete L[id];favSave();
     try{const u=myUid();if(u)await putFb(`adminlib/${u}/lists/${list}/${id}`,on?true:null)}catch(e){hint('A kedvenc csak ezen a gépen mentődött ('+e.message+')')}}
+  function favExport(){const j=JSON.stringify({app:'cutrug',v:1,uid:myUid(),ts:Date.now(),lists:FAV},null,1),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([j],{type:'application/json'}));a.download='cutrug-listak-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+  async function favImport(file){let o;try{o=JSON.parse(await file.text())}catch(e){alert('Ez nem lista-fájl.');return 0}const src=o&&o.lists||o;let n=0;const u=myUid();
+    for(const[nm,L]of Object.entries(src||{})){const k=favKey(nm);if(!k||typeof L!=='object')continue;const d=FAV[k]||(FAV[k]={});for(const id of Object.keys(L||{}))if(L[id]&&String(id).length<=40&&!d[id]){d[id]=true;n++}if(u)try{await putFb(`adminlib/${u}/lists/${k}`,d)}catch(e){}}
+    favSave();bak('fav',FAV);return n}
   // ---- állapot ----
   const THR=()=>+store.get('zk_ed_thr',50)||50;
   const ED={lv:LV[store.get('zk_ed_lv','halado')]?store.get('zk_ed_lv','halado'):'halado',auto:[],song:null,bpm:120,t0:0,dur:0,sel:0,a:0,loop:false,dirty:false,taps:[],q:'',src:'',list:'',ready:false,SL:[],timingKnown:false,style:'',foc:null,clip:null,
@@ -7999,9 +8017,13 @@ if(ED.song&&!songs.some(x=>x.id===ED.song.id))songs.push({id:ED.song.id,title:ED
     const isBan=x=>!!(MOVEBAN[x.id]&&MOVEBAN[x.id].all),inFav=x=>Object.keys(FAV).filter(n=>FAV[n]&&FAV[n][x.id]);
     const base=ALL.filter(x=>(ED.src==='BAN'?isBan(x):(!ED.src||x.src===ED.src)&&!isBan(x))&&(!ED.q||String(x.name).toLowerCase().includes(ED.q)||String(x.m.st||'').toLowerCase().includes(ED.q)||inFav(x).some(n=>n.toLowerCase().includes(ED.q))));
     const cntS={};for(const x of base){const k=primSty(x);cntS[k]=(cntS[k]||0)+1}
-    const gOrd=[...STY_ORD].sort((a,b)=>(ED.style?famFit(b,ED.style)-famFit(a,ED.style):0)||STY_ORD.indexOf(a)-STY_ORD.indexOf(b));
+    const gOrd=[...STY_ORD].sort((a,b)=>a.localeCompare(b,'hu'));
     styH.innerHTML='';{const SS=stys(),mk=(k,l)=>{const b=el('button','ed-b'+(k===''?(SS.size||lists().size?'':' on'):SS.has(k)?' on':''),l);b.title=k===''?'Minden mozdulat':'Kattintásra bekapcsol / kikapcsol – több stílus és saját lista együtt is kijelölhető (egyesítve, duplikátum nélkül)';b.onclick=()=>{if(k===''){SS.clear();lists().clear()}else if(SS.has(k))SS.delete(k);else SS.add(k);renderLib();renderSel()};styH.appendChild(b)};styH.appendChild(el('span','ed-tm','Stílus (többet is):'));mk('','Mind ('+base.length+')');for(const k of gOrd)if(cntS[k])mk(k,k+' ('+cntS[k]+')');
-      const fl=Object.keys(FAV).sort();if(fl.length){styH.appendChild(el('span','ed-tm','♥ Saját listák:'));for(const n of fl){const b=el('button','ed-b ed-fl'+(lists().has(n)?' on':''),'♥ '+n+' ('+Object.keys(FAV[n]||{}).length+')');b.title='Saját lista – bekapcsolva a stílusokkal EGYESÍTVE jelenik meg (a lista kártyái rózsaszín kerettel), és az Automata is ezekből dolgozik';b.onclick=()=>{if(lists().has(n))lists().delete(n);else lists().add(n);renderLib();renderSel()};styH.appendChild(b)}}}
+      const fl=Object.keys(FAV).sort();if(fl.length){styH.appendChild(el('span','ed-tm','♥ Saját listák:'));for(const n of fl){const b=el('button','ed-b ed-fl'+(lists().has(n)?' on':''),'♥ '+n+' ('+Object.keys(FAV[n]||{}).length+')');b.title='Saját lista – bekapcsolva a stílusokkal EGYESÍTVE jelenik meg (a lista kártyái rózsaszín kerettel), és az Automata is ezekből dolgozik';b.onclick=()=>{if(lists().has(n))lists().delete(n);else lists().add(n);renderLib();renderSel()};styH.appendChild(b)}}
+      {const tn=Object.keys(TR).filter(n=>Object.keys(TR[n]||{}).length).sort();if(tn.length){const tb=el('button','ed-b','↺ Törölt listák ('+tn.length+')');tb.title='A törölt listáidat innen hozhatod vissza';tb.onclick=()=>{ED.tr=!ED.tr;renderLib()};styH.appendChild(tb);
+        if(ED.tr)for(const n of tn){const r=el('button','ed-b ed-fl','↺ '+n+' ('+Object.keys(TR[n]).length+')');r.title='Visszaállítás';r.onclick=async()=>{await favRestore(n);ED.tr=false;lists().add(favKey(n));renderLib();renderSel()};styH.appendChild(r)}}}
+      {const ex=el('button','ed-b','⬇ Listák mentése');ex.title='A saját listáid mentése fájlba (biztonsági másolat)';ex.onclick=favExport;const im=el('button','ed-b','⬆ Listák betöltése');im.title='Lista-fájl betöltése (egyesül a meglévőkkel, semmit nem ír felül)';
+        im.onclick=()=>{const f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.onchange=async()=>{if(f.files[0]){const n=await favImport(f.files[0]);hint(n+' új lista-elem betöltve');renderLib();renderSel()}};f.click()};styH.append(ex,im)}}
     const res=uniq(base.filter(inSel)).map(x=>({x,w:fit(x)})).sort((a,b)=>gOrd.indexOf(primSty(a.x))-gOrd.indexOf(primSty(b.x))||b.w-a.w||String(a.x.name).localeCompare(String(b.x.name),'hu'));
     if(!res.length){const m=el('div','ed-tm','Nincs találat – a kijelölt stílus(ok), a lista, a forrás és a kereső együtt üres metszetet adnak. A „Mind” gomb és a lista „Összes mozdulat” pontja feloldja.');m.style.gridColumn='1/-1';m.style.padding='14px';grid.appendChild(m)}
     cnt.textContent=`${res.length} mozdulat`+(ED.style?` · elöl a „${ED.style}” stílushoz illők`:'');ED.libOrder=res.map(o=>o.x.id);drawLsel();
@@ -8053,7 +8075,7 @@ if(ED.song&&!songs.some(x=>x.id===ED.song.id))songs.push({id:ED.song.id,title:ED
     const v={v:2,seq,bpm:+ED.bpm.toFixed(2),t0:+ED.t0.toFixed(3),title:String(ED.song.title||'').slice(0,150),ts:Date.now(),lock:!!ED.lock};
     const V={};for(const k of Object.keys(ED.vars)){const s=trim(ED.SLs[k]||[]);if(s)V[k]={seq:s,off:!!ED.vars[k].off,ts:ED.vars[k].ts||Date.now()}}if(Object.keys(V).length)v.vars=V;return v}
   async function saveDraft(){if(!ED.song)return;const v=buildObj();if(!v){hint('Még egy nyolcashoz sem tettél mozdulatot.');return}
-    saveB.disabled=true;try{DRAFTS[dkey()]=v;store.set('zk_ed_drafts',DRAFTS);const u=myUid();if(u)await putFb(`adminlib/${u}/drafts/${dkey()}`,JSON.stringify(v));
+    saveB.disabled=true;try{DRAFTS[dkey()]=v;store.set(uk('zk_ed_drafts'),DRAFTS);const u=myUid();if(u)await putFb(`adminlib/${u}/drafts/${dkey()}`,JSON.stringify(v));
       ED.dirty=false;ED.isDraft=true;hint('✎ Piszkozat elmentve – a játékban még a publikált koreó megy.');renderSongs();renderAll()}
     catch(e){alert('A piszkozat csak ezen a gépen mentődött ('+e.message+'). A Firebase-szabályokat (adminlib/drafts) be kell másolni a konzolba.')}saveB.disabled=false}
   async function histPush(old){try{const u=myUid();if(!u||!old||!old.seq)return;await putFb(`adminlib/${u}/hist/${dkey()}/${+old.ts||Date.now()}`,JSON.stringify(old));
@@ -8065,13 +8087,13 @@ if(ED.song&&!songs.some(x=>x.id===ED.song.id))songs.push({id:ED.song.id,title:ED
     const u=myUid();let h={};try{if(u)h=await fbGet(`adminlib/${u}/hist/${dkey()}`)||{}}catch(e){}
     for(const k of Object.keys(h).sort().reverse()){try{add('↺ Korábbi publikált · '+dt(k),JSON.parse(h[k]))}catch(e){}}
     add('⚙ A rendszer javaslata (újrakezdés)',null);
-    if(dr){const b=el('button',null,'🗑 Piszkozat eldobása');b.onclick=async()=>{m.remove();if(!confirm('Eldobod a piszkozatot? A publikált koreó töltődik vissza.'))return;delete DRAFTS[dkey()];store.set('zk_ed_drafts',DRAFTS);try{if(u)await putFb(`adminlib/${u}/drafts/${dkey()}`,null)}catch(e){}loadRec();renderSongs();renderAll()};m.appendChild(b)}
+    if(dr){const b=el('button',null,'🗑 Piszkozat eldobása');b.onclick=async()=>{m.remove();if(!confirm('Eldobod a piszkozatot? A publikált koreó töltődik vissza.'))return;delete DRAFTS[dkey()];store.set(uk('zk_ed_drafts'),DRAFTS);try{if(u)await putFb(`adminlib/${u}/drafts/${dkey()}`,null)}catch(e){}loadRec();renderSongs();renderAll()};m.appendChild(b)}
     const rr=verB.getBoundingClientRect();m.style.left=Math.min(innerWidth-300,rr.left)+'px';m.style.top=(rr.bottom+6)+'px';
     setTimeout(()=>document.addEventListener('click',function h2(){m.remove();document.removeEventListener('click',h2)}),0)}
   verB.onclick=e=>{e.stopPropagation();verMenu()};
   async function doSave(silent){if(!ED.song)return;const v=buildObj();if(!v){if(!silent)hint('Még egy nyolcashoz sem tettél mozdulatot.');return}const seq=v.seq;
     await histPush(rec());
-    await putFb(`choreo/${ED.song.id}/${ED.lv}`,v);if(DRAFTS[dkey()]){delete DRAFTS[dkey()];store.set('zk_ed_drafts',DRAFTS);try{const u=myUid();if(u)await putFb(`adminlib/${u}/drafts/${dkey()}`,null)}catch(e){}}ED.isDraft=false;(CHOREO[ED.song.id]||(CHOREO[ED.song.id]={}))[ED.lv]=v;store.set('zk_choreo',CHOREO);ED.dirty=false;ED.saved=true;ED.sugg=false;
+    await putFb(`choreo/${ED.song.id}/${ED.lv}`,v);if(DRAFTS[dkey()]){delete DRAFTS[dkey()];store.set(uk('zk_ed_drafts'),DRAFTS);try{const u=myUid();if(u)await putFb(`adminlib/${u}/drafts/${dkey()}`,null)}catch(e){}}ED.isDraft=false;(CHOREO[ED.song.id]||(CHOREO[ED.song.id]={}))[ED.lv]=v;store.set('zk_choreo',CHOREO);ED.dirty=false;ED.saved=true;ED.sugg=false;
     /* TANULÁS a te koreográfiáidból: a használt mozdulatok ennél a zenei stílusnál nagyobb súlyt kapnak (4) */
     if(ED.style&&!silent)for(const id of [...new Set(seq.split(',').filter(Boolean).map(bid))]){const x=findMove(id);if(x)styleBoost(x,4).catch(()=>{})}
     renderSongs();renderAll()}
