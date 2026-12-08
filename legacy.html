@@ -24750,7 +24750,7 @@ function edGoogleGate() {
     const w = document.createElement("div");
     w.className = "phone";
     w.style.cssText = "max-width:440px;margin:0 auto;position:relative;padding-top:12vh";
-    w.innerHTML = '<div class="card" style="text-align:center"><img class="logoimg" src="logo-sm.jpg" alt="Cut The Rug" style="width:160px;height:auto"><h3 style="margin-top:12px">Koreográfia-stúdió</h3><p style="color:#9aa;margin:6px 0 14px">Belépés csak a zorits1 Google-fiókkal.</p><button class="btn" id="eg-go" style="width:100%">Belépés Google-fiókkal</button><div class="phint" id="eg-msg" style="margin-top:10px;min-height:20px"></div></div>';
+    w.innerHTML = '<div class="card" style="text-align:center"><img class="logoimg" src="logo-sm.jpg" alt="Cut The Rug" style="width:160px;height:auto;display:block;margin:0 auto"><h3 style="margin-top:12px">Koreográfia-stúdió</h3><p style="color:#9aa;margin:6px 0 14px">Belépés csak a zorits1 Google-fiókkal.</p><button class="btn" id="eg-go" style="width:100%">Belépés Google-fiókkal</button><div class="phint" id="eg-msg" style="margin-top:10px;min-height:20px"></div></div>';
     document.body.appendChild(w);
     const b = w.querySelector("#eg-go"), m = w.querySelector("#eg-msg");
     yield new Promise((res) => {
@@ -25517,17 +25517,20 @@ function initEditor() {
       document.body.innerHTML = '<div style="max-width:520px"><h2 style="margin:0 0 10px">Koreográfia-stúdió</h2><p>Ez a felület csak számítógépen, nagy képernyőn, egérrel érhető el – telefonról, tabletről, TV-ről és az alkalmazásból nem nyílik meg.</p><p style="color:#9aa">Nyisd meg asztali böngészőben (legalább 1000 px széles ablak).</p></div>';
       return;
     }
-    yield edGoogleGate();
     try {
       const v = document.getElementById("promo");
       if (v) {
         v.pause();
         v.removeAttribute("src");
+        v.removeAttribute("autoplay");
+        v.preload = "none";
         v.load();
         v.remove();
       }
+      document.querySelectorAll("link[rel=preload][as=video]").forEach((l) => l.remove());
     } catch (e) {
     }
+    yield edGoogleGate();
     document.title = "Cut The Rug – koreográfia-stúdió";
     document.body.classList.add("ed-page");
     const el = (t, c, x) => {
@@ -29131,6 +29134,21 @@ try {
   document.querySelectorAll(".siteo").forEach((e) => {
     e.textContent = location.origin + (e.dataset.p ? location.pathname + e.dataset.p : "");
   });
+} catch (e) {
+}
+try {
+  if (/[?&](admin|editor|edprev|stats|studio)\b/.test(location.search)) {
+    const v = document.getElementById("promo");
+    if (v) {
+      v.pause();
+      v.removeAttribute("src");
+      v.removeAttribute("autoplay");
+      v.preload = "none";
+      v.load();
+      v.remove();
+    }
+    document.querySelectorAll("link[rel=preload][as=video]").forEach((l) => l.remove());
+  }
 } catch (e) {
 }
 try {
