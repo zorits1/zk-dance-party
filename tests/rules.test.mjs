@@ -134,4 +134,9 @@ await t('google-admin: más Google-fiók nem ír moveban-t', assertFails(gx.ref(
 await t('google-admin: igazolatlan e-mail nem ír choreo-t', assertFails(gu.ref(`choreo/${V}/halado`).set({ v: 2, seq: 'a' })));
 await t('google-admin: igazolatlan e-mail nem ír adminlib-et', assertFails(gu.ref('adminlib/goog3/lists/X/m1').set(true)));}
 
+// --- piszkozatok és verziók (2026-12-08)
+await t('adminlib: admin piszkozatot ment', assertSucceeds(adm.ref(`adminlib/${ADMIN}/drafts/${'e'.repeat(11)}_halado`).set('{"seq":"a"}')));
+await t('adminlib: admin verziót ment', assertSucceeds(adm.ref(`adminlib/${ADMIN}/hist/${'e'.repeat(11)}_halado/1765200000000`).set('{"seq":"a"}')));
+await t('adminlib: nem-admin nem ment piszkozatot', assertFails(u1.ref(`adminlib/u1/drafts/${'e'.repeat(11)}_halado`).set('{}')));
+
 await env.cleanup(); process.exit(fail ? 1 : 0);

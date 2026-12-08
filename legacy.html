@@ -25589,6 +25589,9 @@ body.ed-page{overflow:hidden;background:#07060c}
 .ed-cell.rng{background:rgba(236,72,153,.16)}.ed-cell.sel{border-color:var(--pink)}.ed-cell.over{border-color:var(--yel);background:rgba(255,210,63,.14)}
 .ed-cell.play::after{content:'';position:absolute;left:0;right:0;bottom:-2px;height:4px;border-radius:2px;background:var(--yel)}
 .ed-cell .mr{position:absolute;right:6px;top:4px;color:var(--yel);font-weight:800}
+.ed-cell.insL{box-shadow:-6px 0 0 0 var(--yel)}.ed-cell.insR{box-shadow:6px 0 0 0 var(--yel)}
+.ed-cell.tail{opacity:.5;border-style:dashed}.ed-cell .tl{color:#ff6b6b;font-size:10px;font-weight:700}
+.ed-ver{font-size:12px;color:var(--mut)}
 .ed-lh{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:0 10px 8px}.ed-lh input{flex:1 1 200px;max-width:380px}
 .ed-lg{flex:1;min-height:0;display:grid;grid-auto-flow:column;grid-template-rows:1fr;grid-auto-columns:clamp(124px,8.2vw,190px);gap:8px;overflow-x:auto;overflow-y:hidden;padding:0 10px 10px}
 .ed-card{border:1px solid var(--line2);border-radius:10px;padding:6px;background:rgba(255,255,255,.03);display:flex;flex-direction:column;gap:4px;cursor:grab;outline:none;min-height:0}
@@ -25721,7 +25724,38 @@ body.ed-page{overflow:hidden;background:#07060c}
       }
     } catch (e) {
     }
+    let DRAFTS = store.get("zk_ed_drafts", {});
+    try {
+      const u = myUid();
+      if (u) {
+        const g = yield fbGet("adminlib/" + u + "/drafts");
+        if (g) {
+          DRAFTS = {};
+          for (const [k, v] of Object.entries(g)) {
+            try {
+              DRAFTS[k] = JSON.parse(v);
+            } catch (e) {
+            }
+          }
+          store.set("zk_ed_drafts", DRAFTS);
+        }
+      }
+    } catch (e) {
+    }
     const favKey = (n) => String(n).replace(/[.$#\[\]\/]/g, "_").trim().slice(0, 40);
+    function favDel(list) {
+      return __async(this, null, function* () {
+        if (!confirm("Törlöd a(z) „" + list + "” listát? (A mozdulatok megmaradnak a tárban.)")) return;
+        delete FAV[list];
+        store.set("zk_ed_fav", FAV);
+        try {
+          const u = myUid();
+          if (u) yield putFb(`adminlib/${u}/lists/${favKey(list)}`, null);
+        } catch (e) {
+          hint("Nem sikerült törölni (" + e.message + ")");
+        }
+      });
+    }
     function favSet(list, id, on) {
       return __async(this, null, function* () {
         list = favKey(list);
@@ -25767,7 +25801,12 @@ body.ed-page{overflow:hidden;background:#07060c}
       vars: {},
       saved: false,
       sugg: false,
-      sq: ""
+      sq: "",
+      ins: store.get("zk_ed_ins", 1) !== 0,
+      lsel: /* @__PURE__ */ new Set(),
+      lastL: null,
+      libOrder: [],
+      isDraft: false
     };
     const UNDO = [], REDO = [];
     const snap = () => ({ SL: ED.SL.slice(), t0: ED.t0, bpm: ED.bpm });
@@ -25835,8 +25874,15 @@ body.ed-page{overflow:hidden;background:#07060c}
     const lockB = el("button", "ed-b", "🔓 Nincs lockolva");
     lockB.onclick = () => toggleLock();
     H.appendChild(lockB);
-    const saveB = el("button", "btn", "Mentés (Ctrl+S)");
+    const saveB = el("button", "btn alt", "Piszkozat mentése (Ctrl+S)");
+    saveB.title = "Csak elmenti – a játékban NEM jelenik meg, amíg nem publikálod";
     H.appendChild(saveB);
+    const pubB = el("button", "btn", "Publikálás");
+    pubB.title = "Élessé teszi: a játék ezt a koreót használja. Az előző publikált a Verziók közé kerül.";
+    H.appendChild(pubB);
+    const verB = el("button", "ed-b", "Verziók ▾");
+    verB.title = "Piszkozat, publikált és korábbi verziók visszatöltése";
+    H.appendChild(verB);
     const dirtyEl = el("span", "ed-dirty");
     H.appendChild(dirtyEl);
     H.appendChild(el("span", "sp"));
@@ -25939,7 +25985,7 @@ body.ed-page{overflow:hidden;background:#07060c}
       for (const x of L) {
         const b = el("button", "ed-si" + (ED.song && ED.song.id === x.id ? " on" : ""));
         const r = CHOREO[x.id] || {}, lk = Object.values(r).some((q2) => q2 && q2.lock), has = Object.keys(r).length || CUSTOM[x.id];
-        b.appendChild(document.createTextNode((lk ? "🔒 " : has ? "● " : "") + (x.title || x.id)));
+        b.appendChild(document.createTextNode((lk ? "🔒 " : has ? "● " : "") + (Object.keys(DRAFTS).some((k) => k.startsWith(x.id + "_")) ? "✎ " : "") + (x.title || x.id)));
         const rs = RT.song[x.id];
         b.appendChild(el("small", null, [x.bpm ? Math.round(x.bpm) + " BPM" : "", x.style ? normStyle(x.style) : "", rs ? (rs.sum / rs.n).toFixed(1) + " ★ (" + rs.n + ")" : "", r[ED.lv] && r[ED.lv].lock ? "lockolva ezen a szinten" : r[ED.lv] ? "van mentett koreó ezen a szinten" : ""].filter(Boolean).join(" · ")));
         b.onclick = () => {
@@ -25969,12 +26015,16 @@ body.ed-page{overflow:hidden;background:#07060c}
     const ifr = el("iframe", "ed-3d");
     ifr.title = "3D előnézet";
     ifr.src = location.pathname + "?edprev";
+    ifr.style.visibility = "hidden";
     P2.appendChild(ifr);
     let ifrOk = false;
     addEventListener("message", (e) => {
       if (e.origin === location.origin && e.data && e.data.zkEd === "ready") {
         ifrOk = true;
         sendCfg(true);
+        setTimeout(() => {
+          ifr.style.visibility = "visible";
+        }, 250);
       }
     });
     const post = (o) => {
@@ -26052,6 +26102,25 @@ body.ed-page{overflow:hidden;background:#07060c}
     follow.append(fcb, document.createTextNode("Lejátszás közben görgessen"));
     fcb.onchange = () => store.set("zk_ed_follow", fcb.checked ? 1 : 0);
     tlh.appendChild(follow);
+    const insB = el("button", "ed-b");
+    const tailB = el("button", "ed-b", "Zene utáni rész törlése");
+    tailB.title = "A zene vége utáni (szaggatott) nyolcasok törlése";
+    tailB.onclick = () => trimTail();
+    function setIns(v) {
+      ED.ins = !!v;
+      store.set("zk_ed_ins", ED.ins ? 1 : 0);
+      insB.textContent = ED.ins ? "Mód: beszúrás (I)" : "Mód: felülírás (I)";
+      insB.className = "ed-b" + (ED.ins ? " on" : "");
+      insB.title = ED.ins ? "Az új / behúzott mozdulat a többi közé kerül, a mögötte lévők hátrébb csúsznak" : "Az új / behúzott mozdulat felülírja a meglévőt";
+      if (ED.ready) {
+        renderSel();
+        renderLib();
+      }
+    }
+    insB.onclick = () => setIns(!ED.ins);
+    tlh.insertBefore(tailB, follow);
+    tlh.insertBefore(insB, tailB);
+    setIns(ED.ins);
     const tl = el("div", "ed-tl-in");
     P4.appendChild(tl);
     const P5 = el("div", "ed-p ed-lib");
@@ -26083,7 +26152,41 @@ body.ed-page{overflow:hidden;background:#07060c}
       renderLib();
     };
     const cnt = el("span", "ed-tm");
-    libH.append(fseg, listSel, q, cnt);
+    const lDel = el("button", "ed-b bad", "Lista törlése");
+    lDel.hidden = true;
+    lDel.onclick = () => __async(this, null, function* () {
+      if (!ED.list) return;
+      yield favDel(ED.list);
+      ED.list = "";
+      renderLib();
+    });
+    const lFav = el("button", "ed-b fv", "♥ Kijelöltek listába");
+    lFav.title = "A kijelölt kártyák (Ctrl/Shift + kattintás) egy általad elnevezett listába";
+    lFav.onclick = (e) => {
+      const ids = libSel();
+      if (!ids.length) {
+        hint("Jelölj ki kártyákat (Ctrl/Shift + kattintás).");
+        return;
+      }
+      favMenu(ids, lFav);
+    };
+    const lIns = el("button", "ed-b pri", "＋ Kijelöltek az idővonalra");
+    lIns.onclick = () => {
+      const ids = libSel();
+      if (!ids.length) {
+        hint("Jelölj ki kártyákat (Ctrl/Shift + kattintás).");
+        return;
+      }
+      put(ids);
+    };
+    libH.append(fseg, listSel, lDel, q, lFav, lIns, cnt);
+    const libSel = () => (ED.libOrder || []).filter((id) => ED.lsel.has(id));
+    function drawLsel() {
+      const n = libSel().length;
+      lFav.textContent = "♥ Kijelöltek listába" + (n ? " (" + n + ")" : "");
+      lIns.textContent = "＋ Kijelöltek az idővonalra" + (n ? " (" + n + ")" : "");
+      lIns.disabled = lFav.disabled = !n;
+    }
     const grid = el("div", "ed-lg");
     P5.appendChild(grid);
     let ytP = null;
@@ -26129,18 +26232,14 @@ body.ed-page{overflow:hidden;background:#07060c}
       } catch (e) {
       }
     };
-    function loadRec() {
-      const id = ED.song.id, r = rec(), leg = CUSTOM[id];
+    const dkey = () => ED.song.id + "_" + ED.lv;
+    function applyObj(src) {
       ED.vars = {};
       ED.vsel = "d";
-      ED.saved = !!r;
-      ED.sugg = false;
-      ED.lock = !!(r && r.lock);
-      const src = r || (leg && leg.v === 2 ? leg : null);
       ED.SLs = { d: src && src.seq ? String(src.seq).split(",") : [] };
-      if (r && r.vars) for (const k of Object.keys(r.vars)) {
-        ED.vars[k] = { off: !!r.vars[k].off, ts: r.vars[k].ts || 0 };
-        ED.SLs[k] = String(r.vars[k].seq || "").split(",");
+      if (src && src.vars) for (const k of Object.keys(src.vars)) {
+        ED.vars[k] = { off: !!src.vars[k].off, ts: src.vars[k].ts || 0 };
+        ED.SLs[k] = String(src.vars[k].seq || "").split(",");
       }
       ED.SL = ED.SLs.d.slice();
       if (src) {
@@ -26150,6 +26249,14 @@ body.ed-page{overflow:hidden;background:#07060c}
           ED.timingKnown = true;
         }
       }
+    }
+    function loadRec() {
+      const id = ED.song.id, r = rec(), leg = CUSTOM[id], dr = DRAFTS[dkey()];
+      ED.saved = !!r;
+      ED.sugg = false;
+      ED.lock = !!(r && r.lock);
+      ED.isDraft = !!(dr && dr.seq && (!r || +dr.ts > +(r.ts || 0)));
+      applyObj(ED.isDraft ? dr : r || (leg && leg.v === 2 ? leg : null));
       UNDO.length = 0;
       REDO.length = 0;
       ED.dirty = false;
@@ -26360,7 +26467,7 @@ body.ed-page{overflow:hidden;background:#07060c}
     })(0);
     function renderAll() {
       sendCfg();
-      dirtyEl.textContent = ED.dirty ? "● Mentetlen változás" : ED.sugg ? "A rendszer javaslata – még nincs mentve" : "";
+      dirtyEl.textContent = ED.dirty ? "● Mentetlen változás" : ED.isDraft ? "✎ Piszkozat – nincs publikálva" : ED.sugg ? "A rendszer javaslata – még nincs mentve" : ED.saved ? "✓ Publikált" : "";
       lockB.textContent = ED.lock ? "🔒 Lockolva (feloldás)" : "🔓 Lockolás";
       lockB.className = "ed-b" + (ED.lock ? " on" : "");
       lockB.disabled = !ED.song;
@@ -26455,20 +26562,104 @@ body.ed-page{overflow:hidden;background:#07060c}
         }
       }
     }
-    function dropOn(i, dt, copy) {
+    const pad = () => {
+      fillSlots();
+    };
+    function insertAt(pos, items) {
+      ED.SL.splice(pos, 0, ...items);
+      pad();
+      ED.a = pos;
+      ED.sel = pos + items.length - 1;
+    }
+    function removeRng(a, b) {
+      ED.SL.splice(a, b - a + 1);
+      pad();
+      ED.sel = ED.a = Math.min(a, ED.SL.length - 1);
+    }
+    function dropOn(i, dt, copy, before) {
       const d = dt.getData("text/plain") || "";
       if (!d) return;
-      if (d.startsWith("cell:")) {
+      let items, src = null;
+      if (d.startsWith("rng:")) {
+        const [a, b] = d.slice(4).split(":").map(Number);
+        if (!(a >= 0 && b >= a)) return;
+        src = [a, b];
+        items = ED.SL.slice(a, b + 1);
+      } else if (d.startsWith("cell:")) {
         const f = +d.slice(5);
-        if (!(f >= 0) || f === i) return;
+        if (!(f >= 0)) return;
+        src = [f, f];
+        items = [ED.SL[f]];
+      } else items = (d.startsWith("lib:") ? d.slice(4) : d).split(",").filter(Boolean);
+      if (!items.length) return;
+      if (ED.ins) {
+        let pos = before ? i : i + 1;
         change(() => {
-          const v = ED.SL[f];
-          ED.SL[i] = v;
-          if (!copy) ED.SL[f] = "";
+          if (src && !copy) {
+            const [a, b] = src;
+            if (pos > a && pos <= b + 1) return;
+            ED.SL.splice(a, b - a + 1);
+            if (pos > b) pos -= b - a + 1;
+          }
+          insertAt(pos, items);
         });
       } else change(() => {
-        ED.SL[i] = d;
-        ED.sel = ED.a = i;
+        if (src && !copy) for (let k = src[0]; k <= src[1]; k++) ED.SL[k] = "";
+        items.forEach((id, k) => {
+          if (i + k >= ED.SL.length) ED.SL.push("");
+          ED.SL[i + k] = id;
+        });
+        ED.a = i;
+        ED.sel = i + items.length - 1;
+      });
+    }
+    function copySel() {
+      const [a, b] = range();
+      ED.clip = ED.SL.slice(a, b + 1);
+      hint(`📋 ${b - a + 1} nyolcas a vágólapon – Ctrl+V: beillesztés a kijelölt elé`);
+    }
+    function cutSel() {
+      const [a, b] = range();
+      ED.clip = ED.SL.slice(a, b + 1);
+      change(() => removeRng(a, b));
+      hint("✂ Kivágva – Ctrl+V: beillesztés a kijelölt elé");
+    }
+    function delSel() {
+      const [a, b] = range();
+      change(() => removeRng(a, b));
+    }
+    function dupSel() {
+      const [a, b] = range(), C = ED.SL.slice(a, b + 1);
+      change(() => insertAt(b + 1, C));
+    }
+    function pasteSel() {
+      if (!ED.clip || !ED.clip.length) {
+        hint("A vágólap üres (Ctrl+C / Ctrl+X).");
+        return;
+      }
+      const [a, b] = range(), C = ED.clip.slice();
+      change(() => {
+        if (ED.ins) insertAt(a, C);
+        else {
+          C.forEach((id, k) => {
+            if (a + k >= ED.SL.length) ED.SL.push("");
+            ED.SL[a + k] = id;
+          });
+          ED.a = a;
+          ED.sel = a + C.length - 1;
+        }
+      });
+    }
+    function trimTail() {
+      const n = nSlots();
+      if (ED.SL.length <= n) {
+        hint("Nincs zene utáni rész.");
+        return;
+      }
+      if (!confirm(`Törlöd a zene vége utáni ${ED.SL.length - n} nyolcast?`)) return;
+      change(() => {
+        ED.SL.length = n;
+        ED.sel = ED.a = Math.min(ED.sel, n - 1);
       });
     }
     function renderTimeline() {
@@ -26479,8 +26670,9 @@ body.ed-page{overflow:hidden;background:#07060c}
         return;
       }
       const [a, b] = range();
+      const nS = nSlots();
       ED.SL.forEach((id, i) => {
-        const au = !id ? ED.auto[i] : null, mv = id && findMove(id), c = el("div", "ed-cell" + (mv ? " has" : "") + (!id ? " au" : "") + (i >= a && i <= b && a !== b ? " rng" : "") + (i === ED.sel ? " sel" : "") + (i === ED.cur ? " play" : ""));
+        const au = !id ? ED.auto[i] : null, mv = id && findMove(id), c = el("div", "ed-cell" + (mv ? " has" : "") + (!id ? " au" : "") + (i >= a && i <= b && a !== b ? " rng" : "") + (i === ED.sel ? " sel" : "") + (i === ED.cur ? " play" : "") + (i >= nS ? " tail" : ""));
         c.dataset.i = i;
         c.appendChild(el("div", "n", `${i + 1}. · ${fmt(slotStart(i))}`));
         const cv = el("canvas");
@@ -26491,20 +26683,31 @@ body.ed-page{overflow:hidden;background:#07060c}
         c.appendChild(cv);
         c.appendChild(el("div", "nm", id ? mv ? mv.name : "? " + id : au ? (au.free ? "auto · " : "") + au.name : "automatikus"));
         if (isMir(id)) c.appendChild(el("span", "mr", "↔"));
-        c.draggable = !!id;
+        if (i >= nS) c.appendChild(el("div", "tl", "zene után"));
+        c.draggable = true;
         c.ondragstart = (e) => {
-          e.dataTransfer.setData("text/plain", "cell:" + i);
+          const inR = i >= a && i <= b;
+          e.dataTransfer.setData("text/plain", inR && a !== b ? "rng:" + a + ":" + b : "rng:" + i + ":" + i);
           e.dataTransfer.effectAllowed = "copyMove";
+        };
+        const side = (e) => {
+          const r = c.getBoundingClientRect();
+          return e.clientX < r.left + r.width / 2;
         };
         c.ondragover = (e) => {
           e.preventDefault();
-          c.classList.add("over");
+          e.dataTransfer.dropEffect = e.ctrlKey || e.altKey ? "copy" : "move";
+          const L = side(e);
+          c.classList.toggle("insL", ED.ins && L);
+          c.classList.toggle("insR", ED.ins && !L);
+          c.classList.toggle("over", !ED.ins);
         };
-        c.ondragleave = () => c.classList.remove("over");
+        c.ondragleave = () => c.classList.remove("over", "insL", "insR");
         c.ondrop = (e) => {
           e.preventDefault();
-          c.classList.remove("over");
-          dropOn(i, e.dataTransfer, e.ctrlKey || e.altKey);
+          const L = side(e);
+          c.classList.remove("over", "insL", "insR");
+          dropOn(i, e.dataTransfer, e.ctrlKey || e.altKey, L);
         };
         c.onclick = (e) => {
           if (e.shiftKey) ED.sel = i;
@@ -26547,10 +26750,20 @@ body.ed-page{overflow:hidden;background:#07060c}
         }
         put(ED.foc);
       }, "A mozdulattárban kijelölt mozdulat a kijelölt nyolcas(ok)ba (Enter)");
-      B("⧉ Előző ide", () => change(() => {
-        for (let i = a; i <= b; i++) ED.SL[i] = ED.SL[a - 1] || "";
-      }));
-      B("✕ Automatikusra", clearSel, "Delete");
+      B("⧉ Duplikálás", dupSel, "A kijelölt rész másolata közvetlenül utána (Ctrl+D)");
+      B("📋 Másolás", copySel, "Ctrl+C");
+      B("✂ Kivágás", cutSel, "Ctrl+X – kiveszi, a mögötte lévők előre csúsznak");
+      B("📥 Beillesztés", pasteSel, "Ctrl+V – a kijelölt elé (" + (ED.ins ? "beszúrás" : "felülírás") + ")");
+      B("🗑 Törlés", delSel, "Delete – kiveszi, a mögötte lévők előre csúsznak");
+      B("✕ Automatikusra", clearSel, "Shift+Delete – a hely megmarad, a rendszer javaslata megy benne");
+      B("♥ Listába", (e) => {
+        const ids = [...new Set(ED.SL.slice(a, b + 1).filter(Boolean).map(bid))];
+        if (!ids.length) {
+          hint("A kijelölt nyolcas(ok)ban nincs saját mozdulat – előbb vedd át a javaslatot (⇩).");
+          return;
+        }
+        favMenu(ids, e.currentTarget);
+      }, "A kijelölt nyolcas(ok) mozdulatai egy általad elnevezett listába");
       B("⇉ Ismétlés ×3", () => change(() => {
         const L = b - a + 1;
         for (let k = 1; k <= 3; k++) for (let i = 0; i < L; i++) {
@@ -26719,13 +26932,17 @@ body.ed-page{overflow:hidden;background:#07060c}
       const isBan = (x) => !!(MOVEBAN[x.id] && MOVEBAN[x.id].all), inFav = (x) => Object.keys(FAV).filter((n) => FAV[n] && FAV[n][x.id]);
       const res = ALL.filter((x) => (ED.src === "BAN" ? isBan(x) : (!ED.src || x.src === ED.src) && !isBan(x)) && (!ED.list || FAV[ED.list] && FAV[ED.list][x.id]) && (!ED.q || String(x.name).toLowerCase().includes(ED.q) || String(x.m.st || "").toLowerCase().includes(ED.q) || inFav(x).some((n) => n.toLowerCase().includes(ED.q)))).map((x) => ({ x, w: fit(x) })).sort((a, b) => b.w - a.w || String(a.x.name).localeCompare(String(b.x.name), "hu"));
       cnt.textContent = `${res.length} mozdulat` + (ED.style ? ` · elöl a „${ED.style}” stílushoz illők` : "");
+      ED.libOrder = res.map((o) => o.x.id);
+      drawLsel();
+      lDel.hidden = !ED.list;
       for (const { x, w } of res.slice(0, 300)) {
-        const c = el("div", "ed-card" + (ED.foc === x.id ? " foc" : ""));
+        const c = el("div", "ed-card" + (ED.lsel.has(x.id) ? " foc" : ""));
         c.tabIndex = 0;
         c.dataset.id = x.id;
         c.draggable = true;
         c.ondragstart = (e) => {
-          e.dataTransfer.setData("text/plain", x.id);
+          const ids = ED.lsel.has(x.id) && ED.lsel.size > 1 ? res.map((o) => o.x.id).filter((id) => ED.lsel.has(id)) : [x.id];
+          e.dataTransfer.setData("text/plain", "lib:" + ids.join(","));
           e.dataTransfer.effectAllowed = "copy";
           ED.foc = x.id;
         };
@@ -26750,16 +26967,16 @@ body.ed-page{overflow:hidden;background:#07060c}
           continue;
         }
         const ad = el("button", "ed-b pri", "＋");
-        ad.title = "A kijelölt nyolcas(ok)ba (Enter)";
+        ad.title = ED.ins ? "Beszúrás a kijelölt nyolcas után (Enter)" : "A kijelölt nyolcas(ok) felülírása (Enter)";
         ad.onclick = (e) => {
           e.stopPropagation();
-          put(x.id);
+          put(ED.lsel.has(x.id) && ED.lsel.size > 1 ? libSel() : [x.id]);
         };
         const fv = el("button", "ed-b fv" + (inFav(x).length ? " on" : ""), "♥");
-        fv.title = "Kedvenc-listákba (te nevezed el őket)";
+        fv.title = "Kedvenc-listákba (te nevezed el őket) – több kijelölt kártyánál mindegyik";
         fv.onclick = (e) => {
           e.stopPropagation();
-          favMenu(x, fv, e);
+          favMenu(ED.lsel.has(x.id) && ED.lsel.size > 1 ? libSel() : [x.id], fv);
         };
         const lk = el("button", "ed-b good", "👍");
         lk.title = "Illik ehhez a zenei stílushoz – a játék automatikus koreográfiája is gyakrabban választja";
@@ -26775,10 +26992,17 @@ body.ed-page{overflow:hidden;background:#07060c}
         };
         bt.append(ad, fv, lk, bn);
         c.appendChild(bt);
-        c.onclick = () => {
+        c.onclick = (e) => {
           ED.foc = x.id;
-          grid.querySelectorAll(".ed-card.foc").forEach((k) => k.classList.remove("foc"));
-          c.classList.add("foc");
+          if (e.ctrlKey || e.metaKey) {
+            ED.lsel.has(x.id) ? ED.lsel.delete(x.id) : ED.lsel.add(x.id);
+          } else if (e.shiftKey && ED.lastL) {
+            const ids = res.map((o) => o.x.id), i1 = ids.indexOf(ED.lastL), i2 = ids.indexOf(x.id);
+            if (i1 >= 0 && i2 >= 0) for (let k = Math.min(i1, i2); k <= Math.max(i1, i2); k++) ED.lsel.add(ids[k]);
+          } else ED.lsel = /* @__PURE__ */ new Set([x.id]);
+          ED.lastL = x.id;
+          grid.querySelectorAll(".ed-card").forEach((k) => k.classList.toggle("foc", ED.lsel.has(k.dataset.id)));
+          drawLsel();
         };
         c.onmouseenter = () => {
           cv._hot = 1;
@@ -26789,14 +27013,17 @@ body.ed-page{overflow:hidden;background:#07060c}
         grid.appendChild(c);
       }
     }
-    function favMenu(x, btn, ev) {
+    function favMenu(ids, btn) {
       document.querySelectorAll(".ed-menu").forEach((m2) => m2.remove());
       const m = el("div", "ed-menu");
+      if (!Array.isArray(ids)) ids = [ids.id];
+      m.appendChild(el("div", "ed-ver", ids.length > 1 ? ids.length + " mozdulat" : "1 mozdulat"));
       for (const n of Object.keys(FAV).sort()) {
-        const on = !!(FAV[n] && FAV[n][x.id]), b = el("button", on ? "on" : "", (on ? "♥ " : "♡ ") + n);
+        const on = ids.every((id) => FAV[n] && FAV[n][id]), b = el("button", on ? "on" : "", (on ? "♥ " : "♡ ") + n + (on ? " (kivétel)" : ""));
         b.onclick = () => __async(this, null, function* () {
           m.remove();
-          yield favSet(n, x.id, !on);
+          for (const id of ids) yield favSet(n, id, !on);
+          hint((on ? "Kivéve: " : "Hozzáadva: ") + n + " (" + ids.length + ")");
           renderLib();
         });
         m.appendChild(b);
@@ -26804,10 +27031,10 @@ body.ed-page{overflow:hidden;background:#07060c}
       const nb = el("button", null, "＋ Új lista…");
       nb.onclick = () => __async(this, null, function* () {
         m.remove();
-        const n = favKey(prompt("Az új lista neve (pl. „Latin kedvencek”, „Pop – refrén”):") || "");
+        const n = favKey(prompt("Az új lista neve (pl. „Kedvencek”, „Horvát”, „Szerb”, „Latin – refrén”):") || "");
         if (!n) return;
-        yield favSet(n, x.id, true);
-        ED.list = n;
+        for (const id of ids) yield favSet(n, id, true);
+        hint("Új lista: " + n + " (" + ids.length + ")");
         renderLib();
       });
       m.appendChild(nb);
@@ -26820,12 +27047,23 @@ body.ed-page{overflow:hidden;background:#07060c}
         document.removeEventListener("click", h);
       }), 0);
     }
-    function put(id) {
+    function put(ids) {
       if (!ED.ready) return;
+      if (!Array.isArray(ids)) ids = [ids];
+      if (!ids.length) return;
       const [a, b] = range();
-      change(() => {
-        for (let i = a; i <= b; i++) ED.SL[i] = id;
-        ED.sel = ED.a = Math.min(ED.SL.length - 1, b + 1);
+      if (ED.ins) change(() => {
+        const pos = b + 1;
+        insertAt(pos, ids);
+        ED.a = ED.sel = pos + ids.length - 1;
+      });
+      else change(() => {
+        if (ids.length === 1) for (let i = a; i <= b; i++) ED.SL[i] = ids[0];
+        else ids.forEach((id, k) => {
+          if (a + k >= ED.SL.length) ED.SL.push("");
+          ED.SL[a + k] = id;
+        });
+        ED.sel = ED.a = Math.min(ED.SL.length - 1, Math.max(b, a + ids.length - 1) + 1);
       });
     }
     function clearSel() {
@@ -26929,28 +27167,157 @@ body.ed-page{overflow:hidden;background:#07060c}
         }
       });
     }
+    function buildObj() {
+      ED.SLs[ED.vsel] = ED.SL.slice();
+      const trim = (a) => {
+        const s = a.slice();
+        while (s.length && !s[s.length - 1]) s.pop();
+        return s.join(",").slice(0, 6e3);
+      };
+      const seq = trim(ED.SLs.d || []);
+      if (!seq) return null;
+      const v = { v: 2, seq, bpm: +ED.bpm.toFixed(2), t0: +ED.t0.toFixed(3), title: String(ED.song.title || "").slice(0, 150), ts: Date.now(), lock: !!ED.lock };
+      const V2 = {};
+      for (const k of Object.keys(ED.vars)) {
+        const s = trim(ED.SLs[k] || []);
+        if (s) V2[k] = { seq: s, off: !!ED.vars[k].off, ts: ED.vars[k].ts || Date.now() };
+      }
+      if (Object.keys(V2).length) v.vars = V2;
+      return v;
+    }
+    function saveDraft() {
+      return __async(this, null, function* () {
+        if (!ED.song) return;
+        const v = buildObj();
+        if (!v) {
+          hint("Még egy nyolcashoz sem tettél mozdulatot.");
+          return;
+        }
+        saveB.disabled = true;
+        try {
+          DRAFTS[dkey()] = v;
+          store.set("zk_ed_drafts", DRAFTS);
+          const u = myUid();
+          if (u) yield putFb(`adminlib/${u}/drafts/${dkey()}`, JSON.stringify(v));
+          ED.dirty = false;
+          ED.isDraft = true;
+          hint("✎ Piszkozat elmentve – a játékban még a publikált koreó megy.");
+          renderSongs();
+          renderAll();
+        } catch (e) {
+          alert("A piszkozat csak ezen a gépen mentődött (" + e.message + "). A Firebase-szabályokat (adminlib/drafts) be kell másolni a konzolba.");
+        }
+        saveB.disabled = false;
+      });
+    }
+    function histPush(old) {
+      return __async(this, null, function* () {
+        try {
+          const u = myUid();
+          if (!u || !old || !old.seq) return;
+          yield putFb(`adminlib/${u}/hist/${dkey()}/${+old.ts || Date.now()}`, JSON.stringify(old));
+          const h = (yield fbGet(`adminlib/${u}/hist/${dkey()}`)) || {};
+          const ks = Object.keys(h).sort();
+          for (const k of ks.slice(0, Math.max(0, ks.length - 20))) yield putFb(`adminlib/${u}/hist/${dkey()}/${k}`, null);
+        } catch (e) {
+          console.warn("verzió", e);
+        }
+      });
+    }
+    function verMenu() {
+      return __async(this, null, function* () {
+        if (!ED.song) return;
+        document.querySelectorAll(".ed-menu").forEach((m2) => m2.remove());
+        const m = el("div", "ed-menu");
+        m.appendChild(el("div", "ed-ver", "Betöltés a szerkesztőbe (nem publikál):"));
+        document.body.appendChild(m);
+        const dt = (t) => t ? (/* @__PURE__ */ new Date(+t)).toLocaleString("hu-HU", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+        const add = (l, o) => {
+          const b = el("button", null, l);
+          b.onclick = () => {
+            m.remove();
+            if (ED.dirty && !confirm("Van mentetlen változás – eldobod?")) return;
+            UNDO.push(snap());
+            applyObj(o);
+            fillSlots();
+            computeAuto();
+            ED.dirty = !!o;
+            ED.sugg = false;
+            if (!o) {
+              ED.SL = ED.auto.map((x) => x && !x.free ? x.id : "");
+              ED.dirty = true;
+            }
+            renderAll();
+          };
+          m.appendChild(b);
+        };
+        const r = rec(), dr = DRAFTS[dkey()];
+        if (dr) add("✎ Piszkozat · " + dt(dr.ts), dr);
+        if (r) add("✓ Publikált · " + dt(r.ts), r);
+        const u = myUid();
+        let h = {};
+        try {
+          if (u) h = (yield fbGet(`adminlib/${u}/hist/${dkey()}`)) || {};
+        } catch (e) {
+        }
+        for (const k of Object.keys(h).sort().reverse()) {
+          try {
+            add("↺ Korábbi publikált · " + dt(k), JSON.parse(h[k]));
+          } catch (e) {
+          }
+        }
+        add("⚙ A rendszer javaslata (újrakezdés)", null);
+        if (dr) {
+          const b = el("button", null, "🗑 Piszkozat eldobása");
+          b.onclick = () => __async(this, null, function* () {
+            m.remove();
+            if (!confirm("Eldobod a piszkozatot? A publikált koreó töltődik vissza.")) return;
+            delete DRAFTS[dkey()];
+            store.set("zk_ed_drafts", DRAFTS);
+            try {
+              if (u) yield putFb(`adminlib/${u}/drafts/${dkey()}`, null);
+            } catch (e) {
+            }
+            loadRec();
+            renderSongs();
+            renderAll();
+          });
+          m.appendChild(b);
+        }
+        const rr = verB.getBoundingClientRect();
+        m.style.left = Math.min(innerWidth - 300, rr.left) + "px";
+        m.style.top = rr.bottom + 6 + "px";
+        setTimeout(() => document.addEventListener("click", function h2() {
+          m.remove();
+          document.removeEventListener("click", h2);
+        }), 0);
+      });
+    }
+    verB.onclick = (e) => {
+      e.stopPropagation();
+      verMenu();
+    };
     function doSave(silent) {
       return __async(this, null, function* () {
         if (!ED.song) return;
-        ED.SLs[ED.vsel] = ED.SL.slice();
-        const trim = (a) => {
-          const s = a.slice();
-          while (s.length && !s[s.length - 1]) s.pop();
-          return s.join(",").slice(0, 6e3);
-        };
-        const seq = trim(ED.SLs.d || []);
-        if (!seq) {
+        const v = buildObj();
+        if (!v) {
           if (!silent) hint("Még egy nyolcashoz sem tettél mozdulatot.");
           return;
         }
-        const v = { v: 2, seq, bpm: +ED.bpm.toFixed(2), t0: +ED.t0.toFixed(3), title: String(ED.song.title || "").slice(0, 150), ts: Date.now(), lock: !!ED.lock };
-        const V2 = {};
-        for (const k of Object.keys(ED.vars)) {
-          const s = trim(ED.SLs[k] || []);
-          if (s) V2[k] = { seq: s, off: !!ED.vars[k].off, ts: ED.vars[k].ts || Date.now() };
-        }
-        if (Object.keys(V2).length) v.vars = V2;
+        const seq = v.seq;
+        yield histPush(rec());
         yield putFb(`choreo/${ED.song.id}/${ED.lv}`, v);
+        if (DRAFTS[dkey()]) {
+          delete DRAFTS[dkey()];
+          store.set("zk_ed_drafts", DRAFTS);
+          try {
+            const u = myUid();
+            if (u) yield putFb(`adminlib/${u}/drafts/${dkey()}`, null);
+          } catch (e) {
+          }
+        }
+        ED.isDraft = false;
         (CHOREO[ED.song.id] || (CHOREO[ED.song.id] = {}))[ED.lv] = v;
         store.set("zk_choreo", CHOREO);
         ED.dirty = false;
@@ -26968,20 +27335,21 @@ body.ed-page{overflow:hidden;background:#07060c}
     function save() {
       return __async(this, null, function* () {
         if (!ED.song) return;
-        saveB.disabled = true;
-        saveB.textContent = "Mentés…";
+        if (!confirm("Publikálod? A játékban mostantól ez a koreó megy ezen a szinten.\nAz előző publikált változat a „Verziók” közé kerül, onnan visszatölthető.")) return;
+        pubB.disabled = true;
+        pubB.textContent = "Publikálás…";
         try {
           yield doSave(false);
-          saveB.textContent = ED.saved ? "✓ Mentve" : "Mentés (Ctrl+S)";
+          pubB.textContent = ED.saved ? "✓ Publikálva" : "Publikálás";
           setTimeout(() => {
-            saveB.textContent = "Mentés (Ctrl+S)";
+            pubB.textContent = "Publikálás";
           }, 2200);
         } catch (e) {
-          saveB.textContent = "Mentés (Ctrl+S)";
+          pubB.textContent = "Publikálás";
           alert("Nem sikerült menteni (" + e.message + "). Lépj be Firebase-adminként (fent), és a Firebase-szabályokban kell a „choreo” ág (firebase-rules.json – be kell másolni a konzolba).");
           drawAdm();
         }
-        saveB.disabled = false;
+        pubB.disabled = false;
       });
     }
     function toggleLock() {
@@ -27009,13 +27377,14 @@ body.ed-page{overflow:hidden;background:#07060c}
         renderAll();
       });
     }
-    saveB.onclick = save;
+    saveB.onclick = saveDraft;
+    pubB.onclick = save;
     document.addEventListener("keydown", (e) => {
       const tg = e.target, typing = tg && (/^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName) || tg.isContentEditable);
       const k = e.key, mod = e.ctrlKey || e.metaKey;
       if (mod && k.toLowerCase() === "s") {
         e.preventDefault();
-        save();
+        saveDraft();
         return;
       }
       if (typing) {
@@ -27046,14 +27415,14 @@ body.ed-page{overflow:hidden;background:#07060c}
         renderTimeline();
         renderSel();
       } else if (k === "Enter") {
-        const id = ED.foc || tg && tg.dataset && tg.dataset.id;
-        if (id) {
+        const ids = libSel().length ? libSel() : ED.foc ? [ED.foc] : [];
+        if (ids.length) {
           e.preventDefault();
-          put(id);
+          put(ids);
         }
       } else if (k === "Delete" || k === "Backspace") {
         e.preventDefault();
-        clearSel();
+        e.shiftKey ? clearSel() : delSel();
       } else if (mod && k.toLowerCase() === "z") {
         e.preventDefault();
         e.shiftKey ? redo() : undo();
@@ -27061,19 +27430,19 @@ body.ed-page{overflow:hidden;background:#07060c}
         e.preventDefault();
         redo();
       } else if (mod && k.toLowerCase() === "c") {
-        const [a, b] = range();
-        ED.clip = ED.SL.slice(a, b + 1);
+        e.preventDefault();
+        copySel();
+      } else if (mod && k.toLowerCase() === "x") {
+        e.preventDefault();
+        cutSel();
+      } else if (mod && k.toLowerCase() === "d") {
+        e.preventDefault();
+        dupSel();
       } else if (mod && k.toLowerCase() === "v") {
-        if (ED.clip && ED.clip.length) {
-          e.preventDefault();
-          const s = range()[0], C = ED.clip;
-          change(() => {
-            C.forEach((id, i) => {
-              if (s + i < ED.SL.length) ED.SL[s + i] = id;
-            });
-            ED.sel = ED.a = Math.min(ED.SL.length - 1, s + C.length);
-          });
-        }
+        e.preventDefault();
+        pasteSel();
+      } else if (k === "i" || k === "I") {
+        setIns(!ED.ins);
       } else if (k === "l" || k === "L") {
         ED.loop = !ED.loop;
         renderTransport();
