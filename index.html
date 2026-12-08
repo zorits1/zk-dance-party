@@ -7672,7 +7672,10 @@ body.ed-page{overflow:hidden;background:#07060c}
   /* kedvencek (saját listák) – adminlib/<uid>/lists/<lista>/<mozdulat> */
   const myUid=()=>(store.get('zk_fba',{})||{}).uid||'';
   let FAV=store.get('zk_ed_fav',{});
-  try{const u=myUid();if(u){const g=await fbGet('adminlib/'+u+'/lists');if(g){FAV=g;store.set('zk_ed_fav',FAV)}}}catch(e){}
+  /* a felhőből jövő lista NEM írja felül a gépen lévőt: egyesítjük (különben az, ami csak helyben mentődött, eltűnik), a helyi-only elemek feltöltődnek */
+  try{const u=myUid();if(u){const g=await fbGet('adminlib/'+u+'/lists')||{},loc=FAV||{},up=[];FAV=g;
+    for(const[n,L]of Object.entries(loc))for(const id of Object.keys(L||{})){if(L[id]&&!(FAV[n]&&FAV[n][id])){(FAV[n]=FAV[n]||{})[id]=true;up.push([n,id])}}
+    store.set('zk_ed_fav',FAV);up.forEach(([n,id],k)=>setTimeout(()=>putFb(`adminlib/${u}/lists/${n}/${id}`,true).catch(()=>0),k*40))}}catch(e){}
   /* PISZKOZAT + VERZIÓK (2026-12-08): a Ctrl+S csak piszkozatot ment (a játékban nem jelenik meg), a Publikálás teszi élessé;
      publikáláskor az előző publikált változat a verziók közé kerül, és bármikor visszatölthető. adminlib/<uid>/drafts/<videó>_<szint>, …/hist/<videó>_<szint>/<idő> */
   let DRAFTS=store.get('zk_ed_drafts',{});
@@ -7993,6 +7996,7 @@ if(ED.song&&!songs.some(x=>x.id===ED.song.id))songs.push({id:ED.song.id,title:ED
     const gOrd=[...STY_ORD].sort((a,b)=>(ED.style?famFit(b,ED.style)-famFit(a,ED.style):0)||STY_ORD.indexOf(a)-STY_ORD.indexOf(b));
     styH.innerHTML='';{const SS=stys(),mk=(k,l)=>{const b=el('button','ed-b'+(k===''?(SS.size?'':' on'):SS.has(k)?' on':''),l);b.title=k===''?'Minden stílus':'Kattintásra bekapcsol / kikapcsol – több stílus is kijelölhető';b.onclick=()=>{if(k==='')SS.clear();else if(SS.has(k))SS.delete(k);else SS.add(k);renderLib();renderSel()};styH.appendChild(b)};styH.appendChild(el('span','ed-tm','Stílus (többet is):'));mk('','Mind ('+base.length+')');for(const k of gOrd)if(cntS[k])mk(k,k+' ('+cntS[k]+')')}
     const res=base.filter(x=>!stys().size||stys().has(primSty(x))).map(x=>({x,w:fit(x)})).sort((a,b)=>gOrd.indexOf(primSty(a.x))-gOrd.indexOf(primSty(b.x))||b.w-a.w||String(a.x.name).localeCompare(String(b.x.name),'hu'));
+    if(!res.length){const m=el('div','ed-tm','Nincs találat – a kijelölt stílus(ok), a lista, a forrás és a kereső együtt üres metszetet adnak. A „Mind” gomb és a lista „Összes mozdulat” pontja feloldja.');m.style.gridColumn='1/-1';m.style.padding='14px';grid.appendChild(m)}
     cnt.textContent=`${res.length} mozdulat`+(ED.style?` · elöl a „${ED.style}” stílushoz illők`:'');ED.libOrder=res.map(o=>o.x.id);drawLsel();
     lDel.hidden=!ED.list;
     let lastG=null;const gN={};for(const o of res){const k=primSty(o.x);gN[k]=(gN[k]||0)+1}
