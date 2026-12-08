@@ -6146,7 +6146,7 @@ function initTV(){
       if(this.qLock)this.q=2;dpr*=[1,.86,.74][this.q|0];
       const cw=Math.round(W*dpr),chh=Math.round(H*dpr);if(this.cw!==cw||this.chh!==chh){this.rd.setPixelRatio(dpr);this.rd.setSize(W,H,false);this.cam.aspect=W/H;this.narrow=W/H<1.2;this.cw=cw;this.chh=chh}
       // kamera: rögzített, nyugodt nagytotál (nincs vágás, nincs ütemre zoomolás – zavaró volt); csak egészen lassú, alig észrevehető lebegés
-      {const n=this.narrow,solo=!this.duo&&this.dancers.length===1,cx0=n||this.duo?0:solo?.2:.3,dz=this.duo?.7:solo?-.3:0,F=this.stage?(this.duo?[[0,1.0,5.0,0,1.12,-.3,31]]:solo?[[0,1.02,4.3,0,.94,-.2,32]]:[[0,1.15,5.5,0,.98,-.3,38]]):n?[[0,1.2,6.4,0,.92,-.3,42]]:[[cx0,1.2,5.6+dz,cx0,.92,-.3,30],[cx0*.7,1.3,4.5+dz*1.4,cx0*.7,1.02,0,30],[cx0-1.0,1.35,5.3+dz,cx0+.15,.95,-.3,30],[cx0+1.1,1.35,5.3+dz,cx0-.05,.95,-.3,30],[cx0,.75,5.0+dz,cx0,1.05,-.3,32]];
+      {const n=this.narrow,solo=!this.duo&&this.dancers.length===1,cx0=n||this.duo?0:solo?.2:.3,dz=this.duo?.7:solo?-.3:0,F=this.edFrame?[[0,.95,4.25,0,.9,-.2,30]]:this.stage?(this.duo?[[0,1.0,5.0,0,1.12,-.3,31]]:solo?[[0,1.02,4.3,0,.94,-.2,32]]:[[0,1.15,5.5,0,.98,-.3,38]]):n?[[0,1.2,6.4,0,.92,-.3,42]]:[[cx0,1.2,5.6+dz,cx0,.92,-.3,30],[cx0*.7,1.3,4.5+dz*1.4,cx0*.7,1.02,0,30],[cx0-1.0,1.35,5.3+dz,cx0+.15,.95,-.3,30],[cx0+1.1,1.35,5.3+dz,cx0-.05,.95,-.3,30],[cx0,.75,5.0+dz,cx0,1.05,-.3,32]];
         const t=now/1000;
         const tgt=F[0];if(!this.camS)this.camS=tgt.slice();const a=1-Math.exp(-dt/1.4);for(let i=0;i<7;i++)this.camS[i]+=(tgt[i]-this.camS[i])*a;
         const c=this.camS,sw=Math.sin(t*.18)*.05;this.cam.position.set(c[0]+sw,c[1],c[2]);this.cam.lookAt(c[3]+sw*.3,c[4],c[5]);this.cam.fov=c[6];if(this.offX)this.cam.setViewOffset(W,H,-this.offX,0,W,H);else if(this.cam.view)this.cam.clearViewOffset();this.cam.updateProjectionMatrix();   /* 2026-12-06: ketten a táncosok a klip és a kártyák közötti sáv közepére tolva */
@@ -6335,13 +6335,15 @@ function initTV(){
   function edpBuild(){const c=EDP.cfg;if(!c)return;try{if(LV[c.level])level=c.level;delete CUSTOM[c.vid];CHOREO[c.vid]=c.seq&&c.seq.some(Boolean)?{[c.level]:{v:2,seq:c.seq.join(','),bpm:c.bpm,t0:c.t0}}:undefined;if(!CHOREO[c.vid])delete CHOREO[c.vid];
       choreo=buildChoreo({vid:c.vid,bpm:c.bpm,t0:c.t0,duration:c.dur,energy:c.energy||2,level,style:c.style||'Pop',chz:c.chz||null});spose=null;for(const R of V3D.dancers){R.base=null}}catch(e){console.warn('edprev',e)}}
   async function edpInit(){try{tv.classList.add('lab');loadLearned();await Promise.all([loadMoveBan(),loadLearnMix(),loadAdminData(),loadPro().catch(()=>0),loadPro2().then(n=>n&&Promise.all([loadProRot(),loadProPhrases()])).catch(()=>0)]);
-      await V3D.init();for(let i=0;i<100&&!(V3D.ok&&V3D.list.length);i++)await sleep(100);V3D.noBack=true;newTeam();   /* a szerkesztő előnézetén csak a fő táncos látszik */for(let i=0;i<150&&!V3D.ready();i++)await sleep(100);try{BGFX.force(0)}catch(e){}
+      await V3D.init();for(let i=0;i<100&&!(V3D.ok&&V3D.list.length);i++)await sleep(100);V3D.noBack=true;V3D.edFrame=true;try{for(const bm of V3D.beams||[])bm.visible=false}catch(e){}{const st=document.createElement('style');st.textContent='#bgfx{display:none!important}html,body,#tv,.tv,#stage3d{background:#0c0b14!important}';document.head.appendChild(st)}newTeam();   /* a szerkesztő előnézetén csak a fő táncos látszik, nagyban, háttér nélkül */for(let i=0;i<150&&!V3D.ready();i++)await sleep(100);try{BGFX.force(0)}catch(e){}
       EDP.ready=true;edpBuild();try{parent.postMessage({zkEd:'ready'},location.origin)}catch(e){}}catch(e){console.error('edprev',e);EDP.err=String(e)}}
   if(EDP.on){addEventListener('message',e=>{if(e.origin!==location.origin||!e.data)return;const d=e.data;
       if(d.zkEd==='cfg'){EDP.cfg=d;if(EDP.ready)edpBuild()}
       else if(d.zkEd==='t'){EDP.t=+d.t||0;EDP.play=!!d.play;EDP.at=performance.now()}
+      else if(d.zkEd==='mv'){EDP.solo=1;EDP.vis=true;EDP.at=performance.now();EDP.cfg={vid:'edpv',bpm:+d.bpm||120,t0:0,dur:80,energy:2,style:d.style||'Pop',level:d.level,seq:Array(6).fill(String(d.id||'').replace(/~m$/,''))};if(EDP.ready)edpBuild()}
+      else if(d.zkEd==='show'){EDP.vis=!!d.on}
       else if(d.zkEd==='team'){try{newTeam()}catch(e){}}});setTimeout(edpInit,200)}
-  function edpTick(){if(!EDP.on)return false;if(!EDP.ready||!choreo||!V3D.ready())return true;const now=performance.now(),t=EDP.t+(EDP.play?(now-EDP.at)/1000:0);
+  function edpTick(){if(!EDP.on)return false;if(!EDP.ready||!choreo||!V3D.ready())return true;const now=performance.now();if(EDP.solo&&!EDP.vis)return true;const t=EDP.solo?(EDP.cfg.t0+8*60/EDP.cfg.bpm*1+((now-EDP.at)/1000)%(8*60/EDP.cfg.bpm)):EDP.t+(EDP.play?(now-EDP.at)/1000:0);
     resize();cx.clearRect(0,0,W,H);const s3=$('#stage3d');s3.style.left='0';s3.style.width='100%';s3.style.top='0';s3.style.height='100%';R3.show(false);V3D.show(true);V3D.stage=true;
     try{const raw=smoothPose(pos3dRaw(choreo,t+SMT),now);kidProp(choreo,t,now);const si=segIndexAt(choreo,t);V3D.trav=!!(si>=0&&choreo.segs[si].m.travel);V3D.rotL=ROT?rot3dRaw(choreo,t+.03):null;V3D.rotB=null;
       const ph=((t-choreo.t0)/(choreo.bd||.5)%1+1)%1;V3D.draw(raw,Math.max(0,1-ph*3),W,H,dpr,now,null,0,null)}catch(e){}finally{V3D.rotL=null}return true}
@@ -7530,10 +7532,10 @@ async function initEditor(){
   const css=el('style');css.textContent=`
 body.ed-page{overflow:hidden;background:#07060c}
 .ed{height:100vh;display:grid;gap:10px;padding:10px 14px 12px;box-sizing:border-box;color:#fff;font:14px/1.35 Inter,system-ui,sans-serif;
- grid-template-columns:clamp(250px,17vw,420px) minmax(0,1fr) clamp(320px,23vw,520px);grid-template-rows:auto minmax(0,1fr) clamp(190px,27vh,330px) clamp(270px,38vh,500px);
+ grid-template-columns:clamp(250px,17vw,420px) minmax(0,1fr) clamp(320px,23vw,520px);grid-template-rows:auto minmax(0,1fr) clamp(160px,22vh,280px) clamp(240px,32vh,430px);
  grid-template-areas:"h h h" "s st i" "t t t" "l l l"}
 @media (min-width:2300px){.ed{grid-template-columns:clamp(300px,15vw,460px) minmax(0,1fr) clamp(400px,21vw,560px);font-size:15px}}
-@media (max-height:860px){.ed{grid-template-rows:auto minmax(0,1fr) 158px 250px}}
+@media (max-height:860px){.ed{grid-template-rows:auto minmax(0,1fr) 150px 230px}}
 .ed *{box-sizing:border-box}
 .ed-h{grid-area:h;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .ed-h .logoimg{height:44px;width:auto}
@@ -7685,7 +7687,14 @@ body.ed-page{overflow:hidden;background:#07060c}
   // ---- közép: 3D előnézet + vezérlés ----
   const P2=el('div','ed-p ed-stage');root.appendChild(P2);P2.appendChild(ytBox0);
   const ifr=el('iframe','ed-3d');ifr.title='3D előnézet';ifr.src=location.pathname+'?edprev';ifr.style.visibility='hidden';P2.appendChild(ifr);let ifrOk=false;   /* a betöltés alatt a TV nyitóképernyője ne villanjon be */
-  addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.zkEd==='ready'){ifrOk=true;sendCfg(true);setTimeout(()=>{ifr.style.visibility='visible'},250)}});
+  addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.zkEd==='ready'&&e.source===ifr.contentWindow){ifrOk=true;sendCfg(true);setTimeout(()=>{ifr.style.visibility='visible'},250);setTimeout(pvInit,2500)}});
+  // ---- élethű előnézet egérrel a tár kártyái fölött: egy második, rejtett 3D-ablak, amely a mozdulatot hurokban táncolja ----
+  const pv=el('iframe','ed-pv');pv.title='Élethű előnézet';pv.style.cssText='position:fixed;left:-9999px;top:0;width:380px;height:460px;border:1px solid var(--line2);border-radius:14px;background:#0c0b14;z-index:70;pointer-events:none;visibility:hidden;box-shadow:0 12px 40px rgba(0,0,0,.7)';let pvOk=false,pvReq=null,pvT=0,pvPos=null;
+  function pvInit(){if(pv.src)return;pv.src=location.pathname+'?edprev&solo';document.body.appendChild(pv)}
+  addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.zkEd==='ready'&&e.source===pv.contentWindow){pvOk=true;pvSend()}});
+  function pvSend(){if(!pvOk||!pvReq)return;try{pv.contentWindow.postMessage(pvReq,location.origin);pv.style.left=pvPos[0]+'px';pv.style.top=pvPos[1]+'px';setTimeout(()=>{if(pvReq)pv.style.visibility='visible'},120)}catch(e){}}
+  function pvOn(card,x){clearTimeout(pvT);pvT=setTimeout(()=>{pvInit();const r=card.getBoundingClientRect(),w=380,h=460;pvPos=[Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2)),Math.max(8,r.top-h-10)];pvReq={zkEd:'mv',id:x.id,bpm:ED.bpm,level:ED.lv,style:ED.style||(fbOf().style?normStyle(fbOf().style):'Pop')};pvSend()},170)}
+  function pvOff(){clearTimeout(pvT);pvReq=null;pv.style.visibility='hidden';try{if(pvOk)pv.contentWindow.postMessage({zkEd:'show',on:false},location.origin)}catch(e){}}
   const post=o=>{try{if(ifrOk)ifr.contentWindow.postMessage(o,location.origin)}catch(e){}};
   const fbOf=()=>{const s0=ED.song&&songs.find(x=>x.id===ED.song.id)||{};return s0.fb||{}};
   const chzOf=fb=>{try{return fb.chz?Object.values(fb.chz).map(v=>Object.values(v)):null}catch(e){return null}};
@@ -7905,7 +7914,7 @@ body.ed-page{overflow:hidden;background:#07060c}
     lDel.hidden=!ED.list;
     let lastG=null;const gN={};for(const o of res){const k=primSty(o.x);gN[k]=(gN[k]||0)+1}
     for(const{x,w}of res){if(!ED.sty&&primSty(x)!==lastG){lastG=primSty(x);const h=el('div','ed-sh',lastG);h.appendChild(el('small',null,gN[lastG]+' mozdulat'));grid.appendChild(h)}const c=el('div','ed-card'+(ED.lsel.has(x.id)?' foc':''));c.tabIndex=0;c.dataset.id=x.id;c.draggable=true;
-      c.ondragstart=e=>{const ids=ED.lsel.has(x.id)&&ED.lsel.size>1?res.map(o=>o.x.id).filter(id=>ED.lsel.has(id)):[x.id];e.dataTransfer.setData('text/plain','lib:'+ids.join(','));e.dataTransfer.effectAllowed='copyMove';ED.foc=x.id};
+      c.ondragstart=e=>{pvOff();const ids=ED.lsel.has(x.id)&&ED.lsel.size>1?res.map(o=>o.x.id).filter(id=>ED.lsel.has(id)):[x.id];e.dataTransfer.setData('text/plain','lib:'+ids.join(','));e.dataTransfer.effectAllowed='copyMove';ED.foc=x.id};
       const cv=el('canvas');cv.width=130;cv.height=170;cv._d=j3of(x.m);io.observe(cv);c.appendChild(cv);
       c.appendChild(el('b',null,x.name));c.appendChild(el('small',null,[x.src,(x.m.len||8)!==8?(x.m.len||8)+' ütem':'',w>=3?'★ illik':''].filter(Boolean).join(' · ')));
       const bt=el('div','ed-btns');if(ED.src==='BAN'){const ub=el('button','ed-b pri','Visszaengedem');ub.onclick=e=>{e.stopPropagation();unbanMove(x.id)};bt.appendChild(ub);c.appendChild(bt);grid.appendChild(c);continue}
@@ -7916,7 +7925,7 @@ body.ed-page{overflow:hidden;background:#07060c}
       bt.append(ad,fv,lk,bn);c.appendChild(bt);
       c.onclick=e=>{ED.foc=x.id;if(e.ctrlKey||e.metaKey){ED.lsel.has(x.id)?ED.lsel.delete(x.id):ED.lsel.add(x.id)}else if(e.shiftKey&&ED.lastL){const ids=res.map(o=>o.x.id),i1=ids.indexOf(ED.lastL),i2=ids.indexOf(x.id);if(i1>=0&&i2>=0)for(let k=Math.min(i1,i2);k<=Math.max(i1,i2);k++)ED.lsel.add(ids[k])}else ED.lsel=new Set([x.id]);ED.lastL=x.id;
         grid.querySelectorAll('.ed-card').forEach(k=>k.classList.toggle('foc',ED.lsel.has(k.dataset.id)));drawLsel()};
-      c.onmouseenter=()=>{cv._hot=1};c.onmouseleave=()=>{cv._hot=0};grid.appendChild(c)}
+      c.onmouseenter=()=>{cv._hot=1;pvOn(c,x)};c.onmouseleave=()=>{cv._hot=0;pvOff()};grid.appendChild(c)}
     grid.scrollTop=keepSc}
   function favMenu(ids,btn){document.querySelectorAll('.ed-menu').forEach(m=>m.remove());const m=el('div','ed-menu');if(!Array.isArray(ids))ids=[ids.id];
     m.appendChild(el('div','ed-ver',ids.length>1?ids.length+' mozdulat':'1 mozdulat'));
