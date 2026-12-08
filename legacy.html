@@ -9126,7 +9126,24 @@ function initTV() {
       localStorage.removeItem("zk_promo_mute");
     } catch (e) {
     }
+    const NOPROMO = /[?&](editor|edprev|admin|studio|stats)\b/.test(location.search);
+    if (NOPROMO) setTimeout(() => {
+      try {
+        const v = pv();
+        if (v) {
+          v.pause();
+          v.muted = true;
+          v.removeAttribute("src");
+          v.removeAttribute("autoplay");
+          v.preload = "none";
+          v.remove();
+        }
+        document.querySelectorAll("link[rel=preload][as=video]").forEach((l) => l.remove());
+      } catch (e) {
+      }
+    }, 0);
     const lobbyOn = () => {
+      if (NOPROMO) return false;
       const l = document.getElementById("p-lobby");
       return !!(l && l.classList.contains("on") && !l.classList.contains("paired") && !run && !document.hidden);
     };
@@ -25432,6 +25449,16 @@ function initEditor() {
       return;
     }
     yield adminGate();
+    try {
+      const v = document.getElementById("promo");
+      if (v) {
+        v.pause();
+        v.removeAttribute("src");
+        v.load();
+        v.remove();
+      }
+    } catch (e) {
+    }
     document.title = "Cut The Rug – koreográfia-stúdió";
     document.body.classList.add("ed-page");
     const el = (t, c, x) => {
