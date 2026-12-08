@@ -6684,14 +6684,14 @@ function buildCustom(args, C) {
   if (C.v === 2) return buildCustomTL(args, C);
   return buildCustom1(args, C);
 }
-function buildCustomTL({ vid, bpm, t0, duration, energy, level, style, chz }, C) {
+function buildCustomTL({ vid, bpm, t0, duration, energy, level, style, chz, map }, C) {
   const slots = String(C.seq || "").split(",");
   if (!slots.some(Boolean)) return null;
   const cb = +C.bpm > 40 ? +C.bpm : bpm, ct0 = C.t0 != null && isFinite(+C.t0) ? +C.t0 : t0, p = 60 / cb, code = STY2[normStyle(style)] || "pop", tag = (LV[level] || LV.halado).tag;
   buildChoreo.noCustom = true;
   let auto;
   try {
-    auto = buildChoreo({ vid, bpm: cb, t0: ct0, duration, energy, level, style, chz });
+    auto = buildChoreo({ vid, bpm: cb, t0: ct0, duration, energy, level, style, chz, map });
   } finally {
     buildChoreo.noCustom = false;
   }
@@ -7636,12 +7636,141 @@ const moveTravel = (m) => {
     return b - a;
   })();
 };
-function buildChoreo({ vid, bpm, t0, duration, energy, level, style, chz }) {
+function moveSp(m) {
+  if (!m) return 1.2;
+  if (m._sp != null) return m._sp;
+  let v = null;
+  const J = m.j3, N = m.j3n | 0;
+  if (J && N >= 4) {
+    let s = 0;
+    const jn = [7, 8, 9, 10, 13, 14, 15, 16];
+    for (let i = 1; i < N; i++) for (const j of jn) {
+      const a = i * 51 + j * 3, c = (i - 1) * 51 + j * 3;
+      s += Math.hypot(J[a] - J[c], J[a + 1] - J[c + 1], J[a + 2] - J[c + 2]);
+    }
+    v = s / (m.len || 8) / jn.length;
+  }
+  if (v == null || !isFinite(v)) {
+    v = ({ 1: 0.85, 2: 1.4, 3: 2.1 }[m.e || 2] || 1.4) * (m.jump > 0.1 ? 1.15 : 1);
+  }
+  return m._sp = v;
+}
+function spQ(p) {
+  if (!spQ.v) {
+    const v2 = [];
+    for (const L of [PRO2, PRO]) for (const m of L) if (m && m.j3 && m.j3n >= 4) v2.push(moveSp(m));
+    v2.sort((a, b) => a - b);
+    spQ.v = v2;
+  }
+  const v = spQ.v;
+  return v.length ? v[Math.min(v.length - 1, Math.floor(v.length * p))] : 1;
+}
+function energyProfile(M) {
+  if (!M || !M.e || M.e.length < 30) return null;
+  const N = M.e.length;
+  const sm = (x, k) => x.map((_, i) => {
+    let s = 0, c = 0;
+    for (let j = Math.max(0, i - k); j <= Math.min(N - 1, i + k); j++) {
+      s += x[j];
+      c++;
+    }
+    return s / c;
+  }), med = (x) => {
+    const q = [...x].sort((a, b) => a - b);
+    return q[q.length >> 1] || 0;
+  };
+  const e = sm(M.e, 1), p = sm(M.p && M.p.length === N ? M.p : M.e, 1), mE = med(e) || 1, mP = med(p) || 1, dn = e.map((v, i) => (v + p[i]) / 2), mD = med(dn) || 1;
+  return (a, b) => {
+    let n = 0, fb = 0, fc = 0, fh = 0;
+    for (let i = Math.max(0, Math.floor(a)); i < Math.min(N, Math.ceil(b)); i++) {
+      n++;
+      if (e[i] < 0.3 * mE) fb++;
+      if (p[i] < 0.5 * mP || dn[i] < 0.72 * mD) fc++;
+      if (dn[i] > 1.25 * mD) fh++;
+    }
+    if (!n) return "mid";
+    if (fb / n >= 0.4) return "break";
+    if (fc / n >= 0.6) return "calm";
+    if (fh / n >= 0.6) return "hot";
+    return "mid";
+  };
+}
+function energyOK(m, lev) {
+  if (!lev || lev === "mid") return true;
+  const sp = moveSp(m), j = m.jump || 0;
+  if (lev === "break") return sp <= spQ(0.2) && j < 0.08 && !m.travel;
+  if (lev === "calm") return sp <= spQ(0.45) && j < 0.12;
+  if (lev === "hot") return sp >= spQ(0.12);
+  return true;
+}
+function energyFit(ch, a) {
+  const EP = energyProfile(a.map);
+  if (!EP || !ch || !ch.segs) return;
+  const tag = (LV[a.level] || LV.halado).tag, code = STY2[normStyle(a.style)] || "pop", P2 = ch.pal || {};
+  const pal = [].concat(P2.N || [], P2.FR || [], P2.C || []).filter((m) => m && m.k && m.k.length);
+  let GP = null;
+  const glob = () => GP || (GP = PRO2.filter((m) => m.k && m.k.length && String(m.lv || "").includes(tag) && j3Stand(m) === 1 && !adminBanned(m.id, code)));
+  const stats = { break: 0, calm: 0, hot: 0 };
+  let changed = false;
+  ch.segs.forEach((s, i) => {
+    if (s.own || s.free || !s.m || !s.m.len) return;
+    const lev = EP(s.start, s.start + s.m.len * s.bd);
+    if (lev === "mid" || energyOK(s.m, lev)) return;
+    const L = s.m.len;
+    let c = pal.filter((m2) => m2.len === L && energyOK(m2, lev));
+    if (lev !== "hot") {
+      const add = (f) => {
+        for (const m2 of f) if (!c.includes(m2) && m2.len === L && energyOK(m2, lev)) c.push(m2);
+      };
+      if (c.length < 6) add(glob().filter((m2) => styleWeight(m2, a.style) >= 2));
+      if (c.length < 6) add(glob());
+      if (c.length < 6) add(PRO2.filter((m2) => m2.k && m2.k.length && j3Stand(m2) === 1 && !adminBanned(m2.id, code)));
+      if (!c.length) c = glob().filter((m2) => m2.len === L).sort((x, y) => moveSp(x) - moveSp(y)).slice(0, 4);
+    }
+    if (!c.length) return;
+    if (lev === "hot") {
+      c = c.filter((m2) => moveSp(m2) <= spQ(0.8));
+      if (!c.length) return;
+    }
+    const q3 = spQ(0.3);
+    c.sort((x, y) => lev === "hot" ? moveSp(y) - moveSp(x) : lev === "calm" ? Math.abs(moveSp(x) - q3) - Math.abs(moveSp(y) - q3) : moveSp(x) - moveSp(y));
+    const m = c[i * 7 % (lev === "break" ? Math.min(6, c.length) : Math.min(12, c.length))];
+    s.m = m;
+    s.nm = m.name;
+    s.off = 0;
+    if (lev !== "hot") s.calm = 1;
+    stats[lev]++;
+    changed = true;
+    if (ch.back) {
+      const b = ch.back.segs.find((x) => Math.abs(x.start - s.start) < 0.02);
+      if (b) {
+        b.m = m;
+        b.off = 0;
+      }
+    }
+  });
+  if (changed) {
+    finalizeChoreo(ch);
+    ch._groups = ch._pictos = null;
+    if (ch.back) finalizeChoreo(ch.back);
+  }
+  ch.energyFit = stats;
+}
+function buildChoreo(a) {
+  const ch = buildChoreo0(a);
+  try {
+    if (ch && a && a.map && !ch.torna && !(ch.segs || []).some((q) => q.own)) energyFit(ch, a);
+  } catch (e) {
+    console.warn("energia-illesztés", e);
+  }
+  return ch;
+}
+function buildChoreo0({ vid, bpm, t0, duration, energy, level, style, chz, map }) {
   if (!buildChoreo.noCustom) {
     const cf = customFor(vid, level);
     if (cf) {
       try {
-        const c = buildCustom({ vid, bpm, t0, duration, energy, level, style, chz }, cf.rec);
+        const c = buildCustom({ vid, bpm, t0, duration, energy, level, style, chz, map }, cf.rec);
         if (c) {
           c.cvar = cf.cvar;
           return c;
@@ -8858,7 +8987,7 @@ function initTV() {
     } catch (e) {
       console.warn("hangtérkép", e);
     }
-    choreo = buildChoreo({ vid: curVid2, bpm: analysis2.bpm || 120, t0: (_a2 = analysis2.t0) != null ? _a2 : 0, duration: vidDur, energy: analysis2.energy || 2, level, style: st || curStyle(), chz: analysis2.chz || (lib.get(curVid2) || {}).chz });
+    choreo = buildChoreo({ vid: curVid2, bpm: analysis2.bpm || 120, t0: (_a2 = analysis2.t0) != null ? _a2 : 0, duration: vidDur, energy: analysis2.energy || 2, level, style: st || curStyle(), map: (lib.get(curVid2) || {}).map || null, chz: analysis2.chz || (lib.get(curVid2) || {}).chz });
     try {
       lockPlan(choreo, st || curStyle());
     } catch (e) {
@@ -25758,7 +25887,7 @@ body.ed-page{overflow:hidden;background:#07060c}
 .ed-lg .ed-card{height:clamp(168px,22vh,230px)}.ed-lg .ed-sh{grid-column:1/-1;grid-row:auto;height:auto;align-self:start;position:sticky;top:0;z-index:2;background:#0b0a12;border-bottom:1px solid var(--line2);padding:4px 2px;font-weight:800;font-size:13px;color:var(--cyan);display:flex;gap:10px;align-items:baseline}.ed-lg .ed-sh small{color:var(--mut);font-weight:400}
 .ed-sty{display:flex;gap:5px;flex-wrap:wrap;padding:0 10px 8px}.ed-sty .ed-b{min-height:26px;padding:2px 8px;font-size:12px}.ed-sty .ed-b.on{background:var(--pink);border-color:var(--pink);color:#fff}
 .ed-card{border:1px solid var(--line2);border-radius:10px;padding:6px;background:rgba(255,255,255,.03);display:flex;flex-direction:column;gap:4px;cursor:grab;outline:none;min-height:0}
-.ed-card:hover,.ed-card:focus{border-color:var(--cyan)}.ed-card.fl{border-color:#ff5aa5;box-shadow:inset 0 0 0 1px #ff5aa5}.ed-sty .ed-b.ed-fl{border-color:#ff5aa5;color:#ffb3d4}.ed-sty .ed-b.ed-fl.on{background:#ff5aa5;border-color:#ff5aa5;color:#fff}.ed-card.foc{border-color:var(--pink);box-shadow:0 0 0 1px var(--pink)}
+.ed-card:hover,.ed-card:focus{border-color:var(--cyan)}.ed-cell{position:relative}.ed-cell .en{position:absolute;top:2px;right:4px;font-size:11px;opacity:.85}.ed-cell .en.bad{background:#7a1f1f;border-radius:6px;padding:0 4px;opacity:1}.ed-card.fl{border-color:#ff5aa5;box-shadow:inset 0 0 0 1px #ff5aa5}.ed-sty .ed-b.ed-fl{border-color:#ff5aa5;color:#ffb3d4}.ed-sty .ed-b.ed-fl.on{background:#ff5aa5;border-color:#ff5aa5;color:#fff}.ed-card.foc{border-color:var(--pink);box-shadow:0 0 0 1px var(--pink)}
 .ed-card canvas{flex:1;min-height:0;width:100%;background:#050505;border-radius:7px;object-fit:contain}
 .ed-card b{font-size:12px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ed-card small{color:var(--mut);font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ed-card .ed-btns{gap:4px;flex-wrap:nowrap}.ed-card .ed-b{flex:1;min-height:26px;padding:2px 4px;font-size:12px}
@@ -26841,13 +26970,15 @@ body.ed-page{overflow:hidden;background:#07060c}
         pool = ALL.filter(okM);
         scope.empty = 1;
       }
+      const EP = energyProfile(fb.map);
       const fitw = (x) => 0.25 + swx(x, sty);
       const nmMap = new Map(ALL.map((y) => [y.id, y.name])), nmOf = (id) => nmMap.get(id);
       const nSl = nSlots(), out = [];
       for (let i = 0; i < nSl; i++) {
         const prev = out[i - 1] || "";
         let tot = 0;
-        const ws = pool.map((x) => {
+        const lev = EP ? EP(slotStart(i), slotStart(i) + 8 * 60 / ED.bpm) : "mid", okA = pool.map((x) => energyOK(x.m, lev)), anyOK = okA.some(Boolean);
+        const ws = pool.map((x, ix) => {
           let w = fitw(x);
           const u = (M.st[sty] && M.st[sty][x.id] || 0) * 2 + (M.uni[x.id] || 0);
           if (u > 0) w = Math.max(w, 2.2);
@@ -26861,6 +26992,7 @@ body.ed-page{overflow:hidden;background:#07060c}
             const d = i - ri;
             w *= d <= 4 ? 0.02 : d <= 10 ? 0.25 : 0.7;
           }
+          if (anyOK && !okA[ix]) w = 0;
           if (x.id === prev) w = 0;
           tot += w;
           return w;
@@ -27033,12 +27165,17 @@ body.ed-page{overflow:hidden;background:#07060c}
     }
     function computeAuto() {
       ED.auto = [];
+      ED.lev = [];
       if (!ED.song || !ED.dur) return;
       const fb = fbOf();
       let ch = null;
+      {
+        const EP = energyProfile(fb.map);
+        if (EP) for (let i = 0; i < nSlots(); i++) ED.lev[i] = EP(slotStart(i), slotStart(i) + 8 * 60 / ED.bpm);
+      }
       buildChoreo.noCustom = true;
       try {
-        ch = buildChoreo({ vid: ED.song.id, bpm: ED.bpm, t0: ED.t0, duration: ED.dur, energy: fb.energy || 2, level: ED.lv, style: ED.style || (fb.style ? normStyle(fb.style) : "Pop"), chz: chzOf(fb) });
+        ch = buildChoreo({ vid: ED.song.id, bpm: ED.bpm, t0: ED.t0, duration: ED.dur, energy: fb.energy || 2, level: ED.lv, style: ED.style || (fb.style ? normStyle(fb.style) : "Pop"), map: fb.map || null, chz: chzOf(fb) });
       } catch (e) {
         console.warn("auto", e);
       } finally {
@@ -27321,6 +27458,13 @@ body.ed-page{overflow:hidden;background:#07060c}
         drawFig(cv, mm && mm.m ? j3of(mm.m) : null, 2, isMir(id));
         c.appendChild(cv);
         c.appendChild(el("div", "nm", id ? mv ? mv.name : "? " + id : au ? (au.free ? "auto · " : "") + au.name : "automatikus"));
+        {
+          const lv = ED.lev && ED.lev[i];
+          if (lv && lv !== "mid") {
+            const m0 = mv && mv.m || au && au.m, bad = m0 && !energyOK(m0, lv), t = { break: "⏸ kiállás – csak nagyon lassú mozdulat", calm: "🌙 halk, dob nélküli rész – lassú mozdulat", hot: "🔥 heves rész" }[lv];
+            c.appendChild(Object.assign(el("span", "en" + (bad ? " bad" : ""), (bad ? "⚠ " : "") + { break: "⏸", calm: "🌙", hot: "🔥" }[lv]), { title: t + (bad ? " – ez a mozdulat ehhez túl gyors/heves" : "") }));
+          }
+        }
         if (isMir(id)) c.appendChild(el("span", "mr", "↔"));
         if (i >= nS) c.appendChild(el("div", "tl", "zene után"));
         c.draggable = true;

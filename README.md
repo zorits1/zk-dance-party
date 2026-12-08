@@ -827,3 +827,10 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - **Törlés visszavonható:** a törölt lista a „↺ Törölt listák” gombbal visszahozható (helyben és a felhőben: `adminlib/<uid>/listTrash`). **A `firebase-rules.json` új `listTrash` szabályát be kell másolni a Firebase konzolba** (Rules → Publish), különben a visszaállítás csak az adott gépen működik.
 - **Biztonsági másolat:** helyben a legutóbbi 10 állapot (`zk_bak_fav_<uid>`), és „⬇ Listák mentése” / „⬆ Listák betöltése” (JSON; betöltéskor egyesül, semmit nem ír felül).
 - A stílus-chipek és a szakaszok ABC-sorrendben vannak.
+
+### 2026-12-08 (este) – Energia-illesztés: halk részre és kiállásra lassú mozdulat
+- A dal hangtérképe (másodpercenként hangerő és ütősség) alapján minden nyolcas besorolódik: **⏸ kiállás** (szinte csend) → csak NAGYON lassú, ugrás nélküli mozdulat; **🌙 halk, dob nélküli rész** (csak zene) → lassú, de élő mozdulat; **🔥 heves rész** → nem lehet túl lassú; egyébként bármi.
+- A mozdulat sebességét a tényleges mozgásadatból mérjük (a végtagok átlagos sebessége ütemenként), a küszöbök a tár percentiliseihez igazodnak – a mozdulatok `e` címkéje szinte mind 1, arra nem lehet építeni.
+- Mindenre vonatkozik, ami a rendszertől jön: a játék saját koreográfiája (`buildChoreo` utólagos „energia-illesztés”), a stúdió automatikus javaslata, és az **Automata koreó** (nyolcasonként szűri a jelölteket). A te kézzel választott mozdulataidat és az admin-koreográfiát nem írja át.
+- A stúdió idővonalán a nyolcasokon ⏸ / 🌙 / 🔥 jelzés van; ha a te választásod túl gyors/heves az adott részhez, a jelzés piros és ⚠ látszik.
+- Csak olyan dalnál működik, aminek van hangtérképe (lejátszásonként/„Zenetérkép” fülön épül); nélküle minden marad a régi.
