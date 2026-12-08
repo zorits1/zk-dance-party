@@ -2380,8 +2380,8 @@ const CODE_EXPAND = { edm: ["edm", "house", "techno"], hiphop: ["hiphop", "rap"]
 const GENRE_W = {
   "House": { gHO: 5, gWA: 1.5, gLO: 1.2 },
   "Deep House": { gHO: 5, gJS: 2, gWA: 1.5 },
-  "Techno": { gHO: 4, gPO: 3.5 },
-  "EDM": { gHO: 4, gPO: 3, gJS: 1.5 },
+  "Techno": { gHO: 5, gPO: 1.2 },
+  "EDM": { gHO: 4.5, gPO: 2, gJS: 1.5 },
   "Drum & Bass": { gHO: 3.5, gPO: 3, gMH: 2 },
   "Hip-hop / Rap": { gMH: 5, gLH: 4.5, gBR: 2.2, gKR: 2, gPO: 2, gLO: 1.5 },
   "Trap": { gKR: 4, gMH: 4, gLH: 3.5, gPO: 3 },
@@ -25821,18 +25821,33 @@ body.ed-page{overflow:hidden;background:#07060c}
         return 0;
       }
     };
-    const STY_ORD = ["House", "Deep House", "Techno", "EDM", "Hip-hop / Rap", "Trap", "R&B", "Rock", "Metal", "Latin / Reggaeton", "Disco / Funk", "Retro", "Gyerekdal", "Pop"];
+    const FAM_G = { gBR: "Breaking", gPW: "Breaking", gPO: "Popping", gLO: "Locking", gWA: "Waacking", gKR: "Krump", gMH: "Hip-hop", gLH: "LA hip-hop / R&B", gHO: "House", gJS: "Street jazz", gJB: "Balett-jazz", gFN: "Slágertáncok", gRT: "Retro táncok", gLT: "Latin táncok" };
+    const ALAP = { "Alap · Gyerek": ["kids"], "Alap · Hip-hop / R&B": ["hiphop", "rap", "trap", "rnb"], "Alap · EDM / House": ["edm", "house", "techno", "deephouse"], "Alap · Pop / Disco / Latin": ["disco", "funk", "retro", "latin", "pop", "rock", "metal"] };
+    const ALAP_S = { "Alap · Gyerek": ["Gyerekdal"], "Alap · Hip-hop / R&B": ["Hip-hop / Rap", "Trap", "R&B"], "Alap · EDM / House": ["EDM", "House", "Deep House", "Techno", "Drum & Bass"], "Alap · Pop / Disco / Latin": ["Pop", "Rock", "Metal", "Magyar", "Country", "Disco / Funk", "Retro", "Latin / Reggaeton"] };
+    const STY_ORD = ["House", "Hip-hop", "LA hip-hop / R&B", "Popping", "Locking", "Waacking", "Krump", "Breaking", "Street jazz", "Balett-jazz", "Latin táncok", "Slágertáncok", "Retro táncok", ...Object.keys(ALAP)];
     const primSty = (x) => {
       if (x._ps) return x._ps;
-      let b = "Pop", bw = 0.36;
-      for (const st of STY_ORD) {
-        const w = swx(x, st);
-        if (w > bw + 1e-9) {
-          bw = w;
-          b = st;
-        }
+      const m = x.m || {};
+      if (m.g && FAM_G[m.g]) return x._ps = FAM_G[m.g];
+      const W2 = {};
+      for (const t of String(m.st || "").split(",")) {
+        const [c, w] = t.split(":");
+        if (c) W2[c.trim()] = Math.max(W2[c.trim()] || 0, +w || 1);
       }
-      return x._ps = b;
+      let best = "Alap · Pop / Disco / Latin", bw = 0;
+      for (const [k, cs] of Object.entries(ALAP)) for (const c of cs) if ((W2[c] || 0) > bw + 1e-9) {
+        bw = W2[c];
+        best = k;
+      }
+      return x._ps = best;
+    };
+    const famFit = (k, st) => {
+      st = normStyle(st);
+      if (ALAP_S[k]) return ALAP_S[k].includes(st) ? 2 : 0;
+      const G = GENRE_W[st] || {};
+      let b = 0;
+      for (const [g, n] of Object.entries(FAM_G)) if (n === k) b = Math.max(b, G[g] || 0);
+      return b;
     };
     const bid = (id) => String(id || "").replace(/~m$/, ""), isMir = (id) => /~m$/.test(String(id || "")), findMove = (id) => ALL.find((x) => x.id === bid(id));
     const j3of = (m) => {
@@ -27273,7 +27288,7 @@ body.ed-page{overflow:hidden;background:#07060c}
         const k = primSty(x);
         cntS[k] = (cntS[k] || 0) + 1;
       }
-      const gOrd = [...ED.style && cntS[normStyle(ED.style)] ? [normStyle(ED.style)] : [], ...STY_ORD.filter((k) => k !== normStyle(ED.style))];
+      const gOrd = [...STY_ORD].sort((a, b) => (ED.style ? famFit(b, ED.style) - famFit(a, ED.style) : 0) || STY_ORD.indexOf(a) - STY_ORD.indexOf(b));
       styH.innerHTML = "";
       {
         const mk = (k, l) => {
