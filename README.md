@@ -40,6 +40,7 @@ Böngészős táncjáték TV-re (Android TV-n is), telefonkamerás pontozással 
 - Az **✨ Automata koreó** csak abból a mozdulatkészletből dolgozik, amit a mozdulattárban éppen kiválasztottál: stílus-chip (pl. Hip-hop / Rap), forrás-szűrő (Tanult / Profi / Okt. 23 / Tervezett) és/vagy saját lista. Ha semmi nincs kiválasztva (Mind), az egész tárból.
 - A gomb felirata kiírja a hatókört („– csak: Hip-hop / Rap”); a kész-üzenet a mozdulatok számát. Ha kevés mozdulat van (pl. EDM: 4), jelzi, hogy ismétlődni fog; ha a szűrő üres, az egész tárból dolgozik és szól.
 - Dal megnyitásakor a kezdő javaslat továbbra is az egész tárból készül, a szűrőtől függetlenül.
+- **Több stílus egyszerre**: a stílus-chipek kapcsolók – kattintásra be/ki, tetszőleges számú jelölhető ki (a „Mind” mindet törli). A tár a kijelölt stílusok szakaszait mutatja, az Automata koreó a kijelölt stílusok egyesített készletéből dolgozik („– csak: Hip-hop / Rap + R&B”).
 
 ## Finomabb kar, fej-utánmozgás, popping-csuklóütés (2026. december 8. este)
 
