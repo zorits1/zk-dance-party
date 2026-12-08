@@ -815,3 +815,8 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 ### 2026-12-08 (este) – Kedvenc listák: egyesítés a felhővel, üres találat üzenet
 - Betöltéskor a felhőből jövő kedvencek már nem írják felül a gépen mentetteket: egyesítjük őket, a csak helyben lévő elemek felkerülnek a felhőbe (korábban ami csak helyben mentődött – pl. be nem másolt Firebase-szabályok mellett –, az eltűnt).
 - Ha a stílus + lista + forrás + kereső együtt üres metszetet ad, magyarázó üzenet jelenik meg az üres mozdulattár helyett.
+
+### 2026-12-08 (este) – Saját listák a stílus-chipek között, egyesített kijelölés
+- A mozdulattár chip-sávjában a stílusok mellett megjelennek a **♥ saját listák** (rózsaszín chipek). Stílusok és listák tetszőleges számban kapcsolhatók, a mozdulattár és az **Automata koreó** az **egyesítésükből** dolgozik (stílus VAGY lista); a lista kártyái rózsaszín keretet kapnak.
+- Duplikátum nélkül: ugyanaz a lépés (azonos azonosító, vagy azonos név + azonos mozgásadat) csak egyszer szerepel. Az Automata az azonos nevű lépést sem ismétli 4 cellán belül.
+- A régi lista-legördülő megszűnt (a chipek váltják); a „Lista törlése” gomb akkor jelenik meg, ha pontosan egy lista van kijelölve.

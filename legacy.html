@@ -25758,7 +25758,7 @@ body.ed-page{overflow:hidden;background:#07060c}
 .ed-lg .ed-card{height:clamp(168px,22vh,230px)}.ed-lg .ed-sh{grid-column:1/-1;grid-row:auto;height:auto;align-self:start;position:sticky;top:0;z-index:2;background:#0b0a12;border-bottom:1px solid var(--line2);padding:4px 2px;font-weight:800;font-size:13px;color:var(--cyan);display:flex;gap:10px;align-items:baseline}.ed-lg .ed-sh small{color:var(--mut);font-weight:400}
 .ed-sty{display:flex;gap:5px;flex-wrap:wrap;padding:0 10px 8px}.ed-sty .ed-b{min-height:26px;padding:2px 8px;font-size:12px}.ed-sty .ed-b.on{background:var(--pink);border-color:var(--pink);color:#fff}
 .ed-card{border:1px solid var(--line2);border-radius:10px;padding:6px;background:rgba(255,255,255,.03);display:flex;flex-direction:column;gap:4px;cursor:grab;outline:none;min-height:0}
-.ed-card:hover,.ed-card:focus{border-color:var(--cyan)}.ed-card.foc{border-color:var(--pink);box-shadow:0 0 0 1px var(--pink)}
+.ed-card:hover,.ed-card:focus{border-color:var(--cyan)}.ed-card.fl{border-color:#ff5aa5;box-shadow:inset 0 0 0 1px #ff5aa5}.ed-sty .ed-b.ed-fl{border-color:#ff5aa5;color:#ffb3d4}.ed-sty .ed-b.ed-fl.on{background:#ff5aa5;border-color:#ff5aa5;color:#fff}.ed-card.foc{border-color:var(--pink);box-shadow:0 0 0 1px var(--pink)}
 .ed-card canvas{flex:1;min-height:0;width:100%;background:#050505;border-radius:7px;object-fit:contain}
 .ed-card b{font-size:12px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ed-card small{color:var(--mut);font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ed-card .ed-btns{gap:4px;flex-wrap:nowrap}.ed-card .ed-b{flex:1;min-height:26px;padding:2px 4px;font-size:12px}
@@ -25850,6 +25850,26 @@ body.ed-page{overflow:hidden;background:#07060c}
       return b;
     };
     const stys = () => ED.stys || (ED.stys = /* @__PURE__ */ new Set());
+    const lists = () => ED.lists || (ED.lists = /* @__PURE__ */ new Set());
+    const mhash = (m) => {
+      if (m._mh != null) return m._mh;
+      const s = JSON.stringify([m.j3 || m.k || "", m.len]);
+      let h = 0;
+      for (let i = 0; i < s.length; i++) h = h * 31 + s.charCodeAt(i) | 0;
+      return m._mh = h;
+    };
+    const dupKey = (x) => x._dk || (x._dk = String(x.name) + "|" + mhash(x.m || {}));
+    const inList = (x) => [...lists()].some((n) => FAV[n] && FAV[n][x.id]);
+    const inSel = (x) => !stys().size && !lists().size || stys().has(primSty(x)) || inList(x);
+    const uniq = (a) => {
+      const seen = /* @__PURE__ */ new Set();
+      return a.filter((x) => {
+        const k = dupKey(x);
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      });
+    };
     const bid = (id) => String(id || "").replace(/~m$/, ""), isMir = (id) => /~m$/.test(String(id || "")), findMove = (id) => ALL.find((x) => x.id === bid(id));
     const j3of = (m) => {
       if (!m) return null;
@@ -26537,12 +26557,6 @@ body.ed-page{overflow:hidden;background:#07060c}
       };
       fseg.appendChild(b);
     }
-    const listSel = el("select");
-    listSel.title = "Kedvenc-listáid (te nevezed el őket)";
-    listSel.onchange = () => {
-      ED.list = listSel.value;
-      renderLib();
-    };
     const q = el("input");
     q.type = "search";
     q.placeholder = "Keresés (név, stílus) – /";
@@ -26554,10 +26568,12 @@ body.ed-page{overflow:hidden;background:#07060c}
     const lDel = el("button", "ed-b bad", "Lista törlése");
     lDel.hidden = true;
     lDel.onclick = () => __async(this, null, function* () {
-      if (!ED.list) return;
-      yield favDel(ED.list);
-      ED.list = "";
+      if (lists().size !== 1) return;
+      const n = [...lists()][0];
+      yield favDel(n);
+      lists().delete(n);
       renderLib();
+      renderSel();
     });
     const lFav = el("button", "ed-b fv", "♥ Kijelöltek listába");
     lFav.title = "A kijelölt kártyák (Ctrl/Shift + kattintás) egy általad elnevezett listába";
@@ -26578,7 +26594,7 @@ body.ed-page{overflow:hidden;background:#07060c}
       }
       put(ids);
     };
-    libH.append(fseg, listSel, lDel, q, lFav, lIns, cnt);
+    libH.append(fseg, lDel, q, lFav, lIns, cnt);
     const libSel = () => (ED.libOrder || []).filter((id) => ED.lsel.has(id));
     function drawLsel() {
       const n = libSel().length;
@@ -26700,13 +26716,13 @@ body.ed-page{overflow:hidden;background:#07060c}
       return M;
     }
     function scopeTxt() {
-      return [[...stys()].join(" + "), ED.src && ED.src !== "BAN" ? ED.src : "", ED.list ? "♥ " + ED.list : ""].filter(Boolean).join(" · ");
+      return [[...stys(), ...[...lists()].map((n) => "♥ " + n)].join(" + "), ED.src && ED.src !== "BAN" ? ED.src : ""].filter(Boolean).join(" · ");
     }
     function genChoreo(noScope) {
       const scope = {}, M = learnModel(), tag = LV[ED.lv].tag, fb = fbOf(), sty = normStyle(ED.style || fb.style || "Pop");
       const okM = (x) => !(MOVEBAN[x.id] && MOVEBAN[x.id].all) && (x.m.len || 8) === 8;
-      const inScope = (x) => noScope || (!stys().size || stys().has(primSty(x))) && (!ED.src || ED.src === "BAN" || x.src === ED.src) && (!ED.list || !!(FAV[ED.list] && FAV[ED.list][x.id]));
-      const scoped = ALL.filter((x) => okM(x) && inScope(x));
+      const inScope = (x) => noScope || inSel(x) && (!ED.src || ED.src === "BAN" || x.src === ED.src);
+      const scoped = uniq(ALL.filter((x) => okM(x) && inScope(x)));
       let pool = scoped.filter((x) => !x.m.lv || String(x.m.lv).includes(tag) || M.uni[x.id]);
       if (pool.length < 8) pool = scoped;
       if (!pool.length) {
@@ -26714,6 +26730,7 @@ body.ed-page{overflow:hidden;background:#07060c}
         scope.empty = 1;
       }
       const fitw = (x) => 0.25 + swx(x, sty);
+      const nmMap = new Map(ALL.map((y) => [y.id, y.name])), nmOf = (id) => nmMap.get(id);
       const nSl = nSlots(), out = [];
       for (let i = 0; i < nSl; i++) {
         const prev = out[i - 1] || "";
@@ -26724,7 +26741,10 @@ body.ed-page{overflow:hidden;background:#07060c}
           if (u > 0) w = Math.max(w, 2.2);
           w *= 1 + Math.min(16, u * 2);
           if (prev && M.bsum[prev]) w *= 1 + 12 * ((M.bi[prev + ">" + x.id] || 0) / M.bsum[prev]);
-          const ri = out.lastIndexOf(x.id);
+          const ri = (() => {
+            for (let q2 = out.length - 1; q2 >= 0; q2--) if (out[q2] === x.id || nmOf(out[q2]) === x.name) return q2;
+            return -1;
+          })();
           if (ri >= 0) {
             const d = i - ri;
             w *= d <= 4 ? 0.02 : d <= 10 ? 0.25 : 0.7;
@@ -27422,17 +27442,13 @@ body.ed-page{overflow:hidden;background:#07060c}
     }
     function renderLib() {
       fseg.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === ED.src));
-      const cur = listSel.value;
-      listSel.innerHTML = "";
-      listSel.appendChild(new Option("Összes mozdulat", ""));
-      for (const n of Object.keys(FAV).sort()) listSel.appendChild(new Option("♥ " + n + " (" + Object.keys(FAV[n]).length + ")", n));
-      listSel.value = ED.list && FAV[ED.list] ? ED.list : "";
+      for (const n of [...lists()]) if (!FAV[n]) lists().delete(n);
       const keepSc = grid.scrollTop;
       grid.innerHTML = "";
       vis.clear();
       const fit = (x) => ED.style ? swx(x, ED.style) : 0;
       const isBan = (x) => !!(MOVEBAN[x.id] && MOVEBAN[x.id].all), inFav = (x) => Object.keys(FAV).filter((n) => FAV[n] && FAV[n][x.id]);
-      const base = ALL.filter((x) => (ED.src === "BAN" ? isBan(x) : (!ED.src || x.src === ED.src) && !isBan(x)) && (!ED.list || FAV[ED.list] && FAV[ED.list][x.id]) && (!ED.q || String(x.name).toLowerCase().includes(ED.q) || String(x.m.st || "").toLowerCase().includes(ED.q) || inFav(x).some((n) => n.toLowerCase().includes(ED.q))));
+      const base = ALL.filter((x) => (ED.src === "BAN" ? isBan(x) : (!ED.src || x.src === ED.src) && !isBan(x)) && (!ED.q || String(x.name).toLowerCase().includes(ED.q) || String(x.m.st || "").toLowerCase().includes(ED.q) || inFav(x).some((n) => n.toLowerCase().includes(ED.q))));
       const cntS = {};
       for (const x of base) {
         const k = primSty(x);
@@ -27442,11 +27458,13 @@ body.ed-page{overflow:hidden;background:#07060c}
       styH.innerHTML = "";
       {
         const SS = stys(), mk = (k, l) => {
-          const b = el("button", "ed-b" + (k === "" ? SS.size ? "" : " on" : SS.has(k) ? " on" : ""), l);
-          b.title = k === "" ? "Minden stílus" : "Kattintásra bekapcsol / kikapcsol – több stílus is kijelölhető";
+          const b = el("button", "ed-b" + (k === "" ? SS.size || lists().size ? "" : " on" : SS.has(k) ? " on" : ""), l);
+          b.title = k === "" ? "Minden mozdulat" : "Kattintásra bekapcsol / kikapcsol – több stílus és saját lista együtt is kijelölhető (egyesítve, duplikátum nélkül)";
           b.onclick = () => {
-            if (k === "") SS.clear();
-            else if (SS.has(k)) SS.delete(k);
+            if (k === "") {
+              SS.clear();
+              lists().clear();
+            } else if (SS.has(k)) SS.delete(k);
             else SS.add(k);
             renderLib();
             renderSel();
@@ -27456,8 +27474,23 @@ body.ed-page{overflow:hidden;background:#07060c}
         styH.appendChild(el("span", "ed-tm", "Stílus (többet is):"));
         mk("", "Mind (" + base.length + ")");
         for (const k of gOrd) if (cntS[k]) mk(k, k + " (" + cntS[k] + ")");
+        const fl = Object.keys(FAV).sort();
+        if (fl.length) {
+          styH.appendChild(el("span", "ed-tm", "♥ Saját listák:"));
+          for (const n of fl) {
+            const b = el("button", "ed-b ed-fl" + (lists().has(n) ? " on" : ""), "♥ " + n + " (" + Object.keys(FAV[n] || {}).length + ")");
+            b.title = "Saját lista – bekapcsolva a stílusokkal EGYESÍTVE jelenik meg (a lista kártyái rózsaszín kerettel), és az Automata is ezekből dolgozik";
+            b.onclick = () => {
+              if (lists().has(n)) lists().delete(n);
+              else lists().add(n);
+              renderLib();
+              renderSel();
+            };
+            styH.appendChild(b);
+          }
+        }
       }
-      const res = base.filter((x) => !stys().size || stys().has(primSty(x))).map((x) => ({ x, w: fit(x) })).sort((a, b) => gOrd.indexOf(primSty(a.x)) - gOrd.indexOf(primSty(b.x)) || b.w - a.w || String(a.x.name).localeCompare(String(b.x.name), "hu"));
+      const res = uniq(base.filter(inSel)).map((x) => ({ x, w: fit(x) })).sort((a, b) => gOrd.indexOf(primSty(a.x)) - gOrd.indexOf(primSty(b.x)) || b.w - a.w || String(a.x.name).localeCompare(String(b.x.name), "hu"));
       if (!res.length) {
         const m = el("div", "ed-tm", "Nincs találat – a kijelölt stílus(ok), a lista, a forrás és a kereső együtt üres metszetet adnak. A „Mind” gomb és a lista „Összes mozdulat” pontja feloldja.");
         m.style.gridColumn = "1/-1";
@@ -27467,7 +27500,7 @@ body.ed-page{overflow:hidden;background:#07060c}
       cnt.textContent = `${res.length} mozdulat` + (ED.style ? ` · elöl a „${ED.style}” stílushoz illők` : "");
       ED.libOrder = res.map((o) => o.x.id);
       drawLsel();
-      lDel.hidden = !ED.list;
+      lDel.hidden = lists().size !== 1;
       let lastG = null;
       const gN = {};
       for (const o of res) {
@@ -27475,13 +27508,13 @@ body.ed-page{overflow:hidden;background:#07060c}
         gN[k] = (gN[k] || 0) + 1;
       }
       for (const { x, w } of res) {
-        if (stys().size !== 1 && primSty(x) !== lastG) {
+        if (!(stys().size === 1 && !lists().size) && primSty(x) !== lastG) {
           lastG = primSty(x);
           const h = el("div", "ed-sh", lastG);
           h.appendChild(el("small", null, gN[lastG] + " mozdulat"));
           grid.appendChild(h);
         }
-        const c = el("div", "ed-card" + (ED.lsel.has(x.id) ? " foc" : ""));
+        const c = el("div", "ed-card" + (ED.lsel.has(x.id) ? " foc" : "") + (lists().size && inList(x) ? " fl" : ""));
         c.tabIndex = 0;
         c.dataset.id = x.id;
         c.draggable = true;
