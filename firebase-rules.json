@@ -233,6 +233,9 @@
         "cc": {
           ".validate": "newData.isString() && newData.val().length <= 2"
         },
+        "cvar": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
         "$other": {
           ".validate": false
         }
@@ -480,6 +483,73 @@
               ".validate": "newData.isString() && newData.val().length <= 3"
             }
           }
+        }
+      }
+    },
+    "choreo": {
+      ".read": true,
+      "$vid": {
+        "$lv": {
+          ".write": "auth != null && (auth.uid === 'diZBXcJ5H7htVsQCuQY6b3xty572' || root.child('admins').child(auth.uid).val() === true) && $vid.length === 11 && $lv.length <= 10",
+          ".validate": "newData.hasChildren(['seq'])",
+          "seq": {
+            ".validate": "newData.isString() && newData.val().length <= 6000"
+          },
+          "title": {
+            ".validate": "newData.isString() && newData.val().length <= 150"
+          },
+          "ts": {
+            ".validate": "newData.isNumber()"
+          },
+          "v": {
+            ".validate": "newData.isNumber()"
+          },
+          "lock": {
+            ".validate": "newData.isBoolean()"
+          },
+          "bpm": {
+            ".validate": "newData.isNumber() && newData.val() > 40 && newData.val() < 250"
+          },
+          "t0": {
+            ".validate": "newData.isNumber() && newData.val() >= -5 && newData.val() < 60"
+          },
+          "vars": {
+            "$id": {
+              "seq": {
+                ".validate": "newData.isString() && newData.val().length <= 6000"
+              },
+              "off": {
+                ".validate": "newData.isBoolean()"
+              },
+              "ts": {
+                ".validate": "newData.isNumber()"
+              },
+              "$other": {
+                ".validate": false
+              },
+              ".validate": "$id.length <= 12 && newData.hasChildren(['seq'])"
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "adminlib": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid && ((auth.uid === 'diZBXcJ5H7htVsQCuQY6b3xty572' || root.child('admins').child(auth.uid).val() === true))",
+        ".write": "auth != null && auth.uid === $uid && ((auth.uid === 'diZBXcJ5H7htVsQCuQY6b3xty572' || root.child('admins').child(auth.uid).val() === true))",
+        "lists": {
+          "$name": {
+            ".validate": "$name.length <= 40",
+            "$id": {
+              ".validate": "$id.length <= 40 && newData.isBoolean()"
+            }
+          }
+        },
+        "$other": {
+          ".validate": false
         }
       }
     }

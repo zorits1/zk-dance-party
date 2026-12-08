@@ -740,3 +740,14 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - **Angol nézet:** ~80 hiányzó, játékosnak látható fordítás pótolva (rangok, pályarangok, „nem látlak”, tanuló mód, regisztráció, hirdetés-üzenetek stb.) – a forrás a `data/i18n/en.json`. A „Beillesztés” gomb nem tördel (PASTE).
 - **Regisztráció:** a játék stílusában – logó, nagy címkék a mezők fölött, 56 px magas mezők, nagy jelölőnégyzetek.
 - Angol (a felhasználó képei alapján): „Fut ✓” → „Running ✓”, „Profilod elmentve ✓” → „Profile saved ✓”, a kamera-sáv CSS-felirata („fut ✓ – álljatok be…”) angolul is, „Kisgyerek” → „Kids” (nem „Toddler”); a „Most szól” dalcímben nagyobb szóköz (az Outfit betű szűk szóközei miatt összefolytak a szavak).
+
+### 2026-12-08 (este) – Koreográfia-stúdió (`?editor`), szintenkénti koreó, változatok
+- **Új elrendezés (videóvágó):** balra a feldolgozott dalok, középen az élethű 3D előnézet (csak a fő táncos), jobbra blokk / ütem / értékelések / változatok, alul az idővonal (egy kocka = egy nyolcas, pálcikaemberrel), legalul a mozdulattár. Egy oldal, a rács a képernyőhöz igazodik (1366×768-tól ultraszéles monitorig). A videó nem látszik, csak a zene megy (kis lejátszó a sarokban).
+- **Csak számítógépről:** a `?editor` telefonon, tableten, TV-n és az alkalmazásban nem nyílik meg (kényelmi korlát; a valódi védelem az admin PIN + a Firebase-admin belépés – írni csak az admin uid tud).
+- **Szintenkénti koreó + lock:** `choreo/<videó>/<szint>` = `{v:2, seq, bpm, t0, lock, vars}`. A régi `custom/<videó>` minden szinten tartalék marad. A lockolt koreót a tanuló mód nem írja át (csak az értékelések gyűlnek mellé).
+- **Javaslat:** ha a szinthez nincs mentett koreó, a szerkesztés a rendszer automatikus javaslatával indul.
+- **Változatok:** egy szinthez több változat; a játék tánconként véletlenül egyet oszt ki, az értékelésbe a változat azonosítója kerül (`ratings/<id>/cvar`). Ha minden aktív változat összegyűjtötte a küszöbnyi (alap: 50) értékelést, a legjobb átlagú lesz az alapértelmezett (a régi alap archívumba kerül, a többi kikapcsol) – ezt a stúdió megnyitásakor végzi el, admin belépéssel.
+- **Mozdulattár:** húzd az idővonalra, vagy kijelölés + Enter / ＋. Saját, általad elnevezett kedvenc-listák (`adminlib/<uid>/lists/…`), keresés a teljes tárban és a listákban. A 👍 (illik a stílushoz) a régi „illik ide” funkció.
+- **Mozgáshiba javítása (1. fázis):** mozdulat cseréje a tárból, tükrözés (`azonosító~m`, M billentyű), kizárás a játékból. A csontszintű pózjavítás a 2. fázis.
+- **Javítás:** a rendszer javaslatából átvett mozdulatok azonosítójáról lekerül a szintalkalmazkodási `_a59g` végződés (különben a játék nem találta meg, és csendben az automatikusat használta).
+- **Firebase-szabályok:** új ágak `choreo`, `adminlib`, és a `ratings` megkapta a `cvar` mezőt – a `firebase-rules.json`-t be kell másolni a konzolba (Rules → Publish). Tesztek: `tests/rules.test.mjs`.
