@@ -842,3 +842,9 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - **Mentett tervek:** a terv kulcsa `t2` jelet kapott, így a már mentett dalok koreográfiája egyszer újraépül (az új illesztéssel és az energia-illesztéssel), utána megint állandó marad.
 - Kipróbálva és elvetve: inerciális váltás (az új mozdulat saját sebességével, lecsengő eltéréssel) – a mért szöggyorsulás rosszabb volt a keresztúszásnál (nagy pózkülönbségnél túl gyorsan kell „behúzni”), ezért nem került be.
 - Mérőfogantyú: `window.__zkP3 / __zkR3` (a 3D pózok / forgások az idő függvényében) – a tesztekhez.
+
+### 2026-12-09 – Az elején és a végén nem táncolunk (beszéd / dob nélküli szakasz)
+- A hangtérképből (`quietEnds`): a dal elején és végén az a szakasz, ahol nincs dob (ütősség a dal mediánjának <40%-a, vagy szinte csend), legalább 4 mp-ig – ott a táncos nem táncol, csak áll és finoman ringatózik; a tánc a következő nyolcas elejétől indul, és az utolsó teljes nyolcasnál ér véget. Pontozás sem lesz ott.
+- A dal közepén a dobmentes részre továbbra is lassú mozdulat kerül (energia-illesztés), a kiállásra nagyon lassú.
+- Megjegyzés: a térkép csak energiát/ütősséget/ismétlődést ismer, beszédet közvetlenül nem; a „nincs dob az elején/végén” a jele. Hangtérkép nélküli dalnál nem változik semmi.
+- A mentett tervek kulcsa `t3`: egyszer újraépülnek.
