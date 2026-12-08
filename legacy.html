@@ -6573,12 +6573,35 @@ function loadMoveBan() {
   });
 }
 let CUSTOM = store.get("zk_custom", {}), MOVEMETA = store.get("zk_movemeta", {});
+let CHOREO = store.get("zk_choreo", {});
+const CVSEL = {};
+function customFor(vid, level) {
+  const r = CHOREO[vid] && CHOREO[vid][level];
+  if (r && r.seq) {
+    const L = [{ rec: r, id: "d" }];
+    const V2 = r.vars || {};
+    for (const k of Object.keys(V2)) if (V2[k] && V2[k].seq && !V2[k].off) L.push({ rec: Object.assign({}, r, { seq: V2[k].seq }), id: k });
+    const key = vid + "|" + level;
+    let c = CVSEL[key];
+    if (!c || !L.some((x2) => x2.id === c)) c = CVSEL[key] = L[Math.floor(Math.random() * L.length)].id;
+    const x = L.find((q) => q.id === c) || L[0];
+    return { rec: x.rec, cvar: level + ":" + x.id };
+  }
+  if (CUSTOM[vid]) return { rec: CUSTOM[vid], cvar: "" };
+  return null;
+}
 function loadAdminData() {
   return __async(this, null, function* () {
     try {
       const c = yield fbGet("custom");
       CUSTOM = c || {};
       store.set("zk_custom", CUSTOM);
+    } catch (e) {
+    }
+    try {
+      const c = yield fbGet("choreo");
+      CHOREO = c || {};
+      store.set("zk_choreo", CHOREO);
     } catch (e) {
     }
     try {
@@ -6673,14 +6696,15 @@ function buildCustomTL({ vid, bpm, t0, duration, energy, level, style, chz }, C)
     buildChoreo.noCustom = false;
   }
   const span = 8 * p, own = [];
-  slots.forEach((id, i) => {
-    if (!id) return;
+  slots.forEach((id0, i) => {
+    if (!id0) return;
+    const mr = /~m$/.test(id0), id = id0.replace(/~m$/, "");
     const m = moveById(id, code, tag);
     if (!m || !m.k || !m.k.length) return;
     const st = ct0 + i * span;
     if (st + span > duration - 0.2) return;
     const L = m.len || 8;
-    for (let b = 0; b < 8; b += Math.min(8, L)) own.push({ start: st + b * p, m, mir: false, bd: p, sec: "verse", own: 1 });
+    for (let b = 0; b < 8; b += Math.min(8, L)) own.push({ start: st + b * p, m, mir: mr, bd: p, sec: "verse", own: 1 });
   });
   if (!own.length) return null;
   const inOwn = (t) => slots[Math.floor((t - ct0 + 1e-6) / span)] && t >= ct0 - 1e-6;
@@ -7613,12 +7637,18 @@ const moveTravel = (m) => {
   })();
 };
 function buildChoreo({ vid, bpm, t0, duration, energy, level, style, chz }) {
-  if (CUSTOM[vid] && !buildChoreo.noCustom) {
-    try {
-      const c = buildCustom({ vid, bpm, t0, duration, energy, level, style, chz }, CUSTOM[vid]);
-      if (c) return c;
-    } catch (e) {
-      console.warn("admin-koreográfia", e);
+  if (!buildChoreo.noCustom) {
+    const cf = customFor(vid, level);
+    if (cf) {
+      try {
+        const c = buildCustom({ vid, bpm, t0, duration, energy, level, style, chz }, cf.rec);
+        if (c) {
+          c.cvar = cf.cvar;
+          return c;
+        }
+      } catch (e) {
+        console.warn("admin-koreográfia", e);
+      }
     }
   }
   const L = LV[level] || LV.halado, p = 60 / bpm, f = bpm >= L.ht ? 2 : 1, bd = p * f;
@@ -10221,12 +10251,14 @@ function initTV() {
     return __async(this, null, function* () {
       {
         const vid = curVid2;
-        fbGet("custom/" + vid).then((c) => {
+        Promise.all([fbGet("custom/" + vid), fbGet("choreo/" + vid)]).then(([c, ch]) => {
           if (vid !== curVid2) return;
-          const had = JSON.stringify(CUSTOM[vid] || null);
+          const had = JSON.stringify([CUSTOM[vid] || null, CHOREO[vid] || null]);
           if (c) CUSTOM[vid] = c;
           else delete CUSTOM[vid];
-          if (JSON.stringify(c || null) !== had && analysis2 && !run) {
+          if (ch) CHOREO[vid] = ch;
+          else delete CHOREO[vid];
+          if (JSON.stringify([c || null, ch || null]) !== had && analysis2 && !run) {
             rebuild();
             if (state === "ready") showReady();
           }
@@ -12622,7 +12654,8 @@ Ez nem vonható vissza.`)) return;
     const ch = was && was.ch;
     if (!ch || !curVid2) return;
     const moves = [...new Set(ch.segs.filter((q) => !q.free && q.m && (q.m.pro2 || q.m.designed || q.m.pro || q.m.learned)).map((q) => String(q.m.id).replace(/p$/, "")))], gen = [...new Set(ch.segs.filter((q) => q.m && q.m.g).map((q) => q.m.g))];
-    rateReq = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), vid: curVid2, title: prettyTitle(vidTitle || ""), style: curStyle(), code: ch.code || STY2[normStyle(curStyle())] || "pop", level, early: !!early, moves, gen, stars: 0, why: [] };
+    rateReq = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), vid: curVid2, title: prettyTitle(vidTitle || ""), style: curStyle(), code: ch.code || STY2[normStyle(curStyle())] || "pop", level, early: !!early, moves, gen, cvar: ch.cvar || "", stars: 0, why: [] };
+    delete CVSEL[curVid2 + "|" + level];
     renderRate();
     clearTimeout(rateT);
     rateT = setTimeout(() => {
@@ -12707,7 +12740,7 @@ Ez nem vonható vissza.`)) return;
       const sv = lib.get(q.vid) || {};
       lib.put({ id: q.vid, rating: Math.round(((sv.rating || 0) * (sv.rated || 0) + q.stars) / ((sv.rated || 0) + 1) * 10) / 10, rated: (sv.rated || 0) + 1 });
     }
-    if (fbUrl()) fbPost("ratings", { id: q.id, vid: q.vid, code: q.code, level: q.level, stars: q.stars, why: q.why.join(","), moves: q.moves.slice(0, 40).join(","), gen: q.gen.join(","), early: q.early, ts: Date.now(), cc: store.get("zk_cc", null) || window.ZK_IPCC || "" }).catch((e) => console.warn("értékelés", e));
+    if (fbUrl()) fbPost("ratings", { id: q.id, vid: q.vid, code: q.code, level: q.level, stars: q.stars, why: q.why.join(","), moves: q.moves.slice(0, 40).join(","), gen: q.gen.join(","), cvar: q.cvar || "", early: q.early, ts: Date.now(), cc: store.get("zk_cc", null) || window.ZK_IPCC || "" }).catch((e) => console.warn("értékelés", e));
     toast(q.stars >= 4 ? "Köszönjük! Az ilyen koreográfiák gyakrabban jönnek." : q.why.includes("style") ? "Köszönjük – ezek a mozdulatok ehhez a zenéhez kevesebbszer (többszöri jelzés után soha) jönnek." : "Köszönjük a visszajelzést – a koreográfia ebből tanul.");
     closeRate();
   }
@@ -20459,8 +20492,9 @@ Ez nem vonható vissza.`)) return;
     if (!c) return;
     try {
       if (LV[c.level]) level = c.level;
-      CUSTOM[c.vid] = c.seq && c.seq.some(Boolean) ? { v: 2, seq: c.seq.join(","), bpm: c.bpm, t0: c.t0 } : void 0;
-      if (!CUSTOM[c.vid]) delete CUSTOM[c.vid];
+      delete CUSTOM[c.vid];
+      CHOREO[c.vid] = c.seq && c.seq.some(Boolean) ? { [c.level]: { v: 2, seq: c.seq.join(","), bpm: c.bpm, t0: c.t0 } } : void 0;
+      if (!CHOREO[c.vid]) delete CHOREO[c.vid];
       choreo = buildChoreo({ vid: c.vid, bpm: c.bpm, t0: c.t0, duration: c.dur, energy: c.energy || 2, level, style: c.style || "Pop", chz: c.chz || null });
       spose = null;
       for (const R of V3D.dancers) {
@@ -20478,6 +20512,7 @@ Ez nem vonható vissza.`)) return;
         yield Promise.all([loadMoveBan(), loadLearnMix(), loadAdminData(), loadPro().catch(() => 0), loadPro2().then((n) => n && Promise.all([loadProRot(), loadProPhrases()])).catch(() => 0)]);
         yield V3D.init();
         for (let i = 0; i < 100 && !(V3D.ok && V3D.list.length); i++) yield sleep(100);
+        V3D.noBack = true;
         newTeam();
         for (let i = 0; i < 150 && !V3D.ready(); i++) yield sleep(100);
         try {
@@ -25380,10 +25415,24 @@ body.ed-page{overflow:auto;background:#07060c}
     load();
   });
 }
+function edDesktopOk() {
+  try {
+    const ua = navigator.userAgent || "";
+    return matchMedia("(pointer:fine)").matches && matchMedia("(hover:hover)").matches && innerWidth >= 1e3 && innerHeight >= 600 && !/Android|iPhone|iPad|iPod|; wv\)|SmartTV|SMART-TV|Tizen|Web0S|WebOS|AFT[A-Z]|CrKey|HbbTV|\bTV\b/i.test(ua) && !window.Android && !window.ZKApp;
+  } catch (e) {
+    return false;
+  }
+}
 function initEditor() {
   return __async(this, null, function* () {
+    if (!edDesktopOk()) {
+      document.title = "Cut The Rug – koreográfia-stúdió";
+      document.body.style.cssText = "background:#07060c;color:#fff;font:16px/1.5 Inter,system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:24px;text-align:center";
+      document.body.innerHTML = '<div style="max-width:520px"><h2 style="margin:0 0 10px">Koreográfia-stúdió</h2><p>Ez a felület csak számítógépen, nagy képernyőn, egérrel érhető el – telefonról, tabletről, TV-ről és az alkalmazásból nem nyílik meg.</p><p style="color:#9aa">Nyisd meg asztali böngészőben (legalább 1000 px széles ablak).</p></div>';
+      return;
+    }
     yield adminGate();
-    document.title = "Cut The Rug – koreográfia-szerkesztő";
+    document.title = "Cut The Rug – koreográfia-stúdió";
     document.body.classList.add("ed-page");
     const el = (t, c, x) => {
       const e = document.createElement(t);
@@ -25393,70 +25442,78 @@ function initEditor() {
     };
     const css = el("style");
     css.textContent = `
-body.ed-page{overflow:auto;background:#07060c}
-.ed{max-width:1680px;margin:0 auto;padding:14px 20px 40px;color:#fff;font:15px/1.4 Inter,system-ui,sans-serif}
-.ed-h{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
-.ed-h .btn{min-height:40px;padding:6px 14px;white-space:nowrap}
-.ed-h .logoimg{width:120px;height:auto}
-.ed-h h1{font:800 20px/1 Inter,sans-serif;margin:0;letter-spacing:-.01em}
+body.ed-page{overflow:hidden;background:#07060c}
+.ed{height:100vh;display:grid;gap:10px;padding:10px 14px 12px;box-sizing:border-box;color:#fff;font:14px/1.35 Inter,system-ui,sans-serif;
+ grid-template-columns:clamp(250px,17vw,420px) minmax(0,1fr) clamp(320px,23vw,520px);grid-template-rows:auto minmax(0,1fr) clamp(190px,27vh,330px) clamp(180px,25vh,320px);
+ grid-template-areas:"h h h" "s st i" "t t t" "l l l"}
+@media (min-width:2300px){.ed{grid-template-columns:clamp(300px,15vw,460px) minmax(0,1fr) clamp(400px,21vw,560px);font-size:15px}}
+@media (max-height:860px){.ed{grid-template-rows:auto minmax(0,1fr) 158px 188px}}
+.ed *{box-sizing:border-box}
+.ed-h{grid-area:h;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ed-h .logoimg{height:44px;width:auto}
+.ed-h h1{font:800 18px/1 Inter,sans-serif;margin:0 6px 0 0;white-space:nowrap}
 .ed-h .sp{flex:1}
-.ed-chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;border:1px solid var(--line2);font-size:13px;color:var(--mut)}
+.ed-chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;border:1px solid var(--line2);font-size:12.5px;color:var(--mut);white-space:nowrap;text-decoration:none}
 .ed-chip.ok{color:#3dff9a;border-color:rgba(61,255,154,.4)}.ed-chip.warn{color:#ffd23f;border-color:rgba(255,210,63,.45)}
-.ed-song{display:flex;gap:8px;flex:1 1 420px;min-width:300px}
-.ed-song select,.ed-song input{flex:1;min-width:0}
-.ed-top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
-.ed-3d{width:100%;aspect-ratio:16/9;border:0;border-radius:12px;background:#000;display:block}
-.ed-cell .au{display:block;color:var(--mut);font-weight:500;font-style:italic}
-.ed-card .ed-btns button.ban{flex:0 0 auto;color:#ff6b6b}
-.ed-card .ed-btns button.lik{flex:0 0 auto;color:#3dff9a}
-.ed-lv{min-height:40px}
-.ed-vid{aspect-ratio:16/9;width:100%;background:#000;border-radius:12px;overflow:hidden;border:1px solid var(--line)}
-.ed input,.ed select{background:#0e0d14;color:#fff;border:1px solid var(--line2);border-radius:9px;padding:8px 10px;font:500 14px Inter,sans-serif;min-height:40px}
+.ed input,.ed select{background:#0e0d14;color:#fff;border:1px solid var(--line2);border-radius:9px;padding:6px 9px;font:500 13.5px Inter,sans-serif;min-height:36px;min-width:0}
 .ed input:focus,.ed select:focus{outline:none;border-color:var(--cyan)}
-.ed-vid>*{width:100%;height:100%}
-.ed-side{display:flex;flex-direction:column;gap:10px}
-.ed-pv{display:flex;gap:12px;align-items:stretch}
-.ed-pv canvas{background:#050505;border-radius:12px;border:1.5px solid var(--line);flex:none}
-.ed-now{font:800 22px/1.15 Inter,sans-serif;color:var(--cyan)}
-.ed-now small{display:block;font:600 13px/1.4 Inter,sans-serif;color:var(--mut);margin-top:4px}
+.ed .btn{min-height:36px;padding:5px 14px;white-space:nowrap;font-size:13.5px}
+.ed-p{border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.025);min-height:0;min-width:0;overflow:hidden;display:flex;flex-direction:column}
+.ed-p>h3{margin:0;padding:8px 12px 6px;font:700 12px/1 Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);display:flex;gap:8px;align-items:center}
+.ed-p>h3 .sp{flex:1}
+.ed-songs{grid-area:s}.ed-stage{grid-area:st;background:#000;position:relative}.ed-info{grid-area:i;overflow-y:auto}.ed-tlw{grid-area:t}.ed-lib{grid-area:l}
+.ed-sq{display:flex;gap:6px;padding:0 10px 8px}.ed-sq input{flex:1}
+.ed-sl{flex:1;overflow-y:auto;padding:0 6px 6px}
+.ed-si{display:block;width:100%;text-align:left;padding:7px 9px;border-radius:9px;border:1px solid transparent;background:transparent;color:#fff;cursor:pointer;font:600 13px/1.25 Inter,sans-serif}
+.ed-si:hover{background:rgba(255,255,255,.06)}.ed-si.on{background:rgba(236,72,153,.16);border-color:var(--pink)}
+.ed-si small{display:block;color:var(--mut);font-weight:500;font-size:11.5px;margin-top:2px}
+.ed-yt{position:absolute;right:10px;top:10px;z-index:3;aspect-ratio:16/9;width:clamp(150px,11vw,240px);background:#000;border-radius:8px;overflow:hidden;border:1px solid var(--line2);box-shadow:0 4px 18px rgba(0,0,0,.6)}
+.ed-yt>*{width:100%;height:100%}
+.ed-3d{flex:1;min-height:0;width:100%;border:0;display:block;background:#000}
+.ed-bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 10px;background:rgba(0,0,0,.55);border-top:1px solid var(--line)}
+.ed-bar .tm{margin-left:auto;font:700 14px Inter,sans-serif;color:var(--cyan);white-space:nowrap}
+.ed-b{min-height:32px;padding:4px 10px;border-radius:8px;border:1px solid var(--line2);background:rgba(255,255,255,.05);color:#fff;font:600 12.5px Inter,sans-serif;cursor:pointer;white-space:nowrap}
+.ed-b:hover{background:rgba(255,255,255,.11)}.ed-b.on{border-color:var(--pink);color:var(--pink)}.ed-b.pri{background:var(--pink);border-color:var(--pink)}.ed-b.bad{color:#ff6b6b}.ed-b.good{color:#3dff9a}
+.ed-b:disabled{opacity:.4;cursor:default}
 .ed-btns{display:flex;flex-wrap:wrap;gap:6px}
-.ed-btns button{min-height:36px;padding:6px 11px;border-radius:9px;border:1px solid var(--line2);background:rgba(255,255,255,.05);color:#fff;font:600 13px Inter,sans-serif;cursor:pointer}
-.ed-btns button:hover{background:rgba(255,255,255,.1)}.ed-btns button.on{border-color:var(--pink);color:var(--pink)}
-.ed-btns button.pri{background:var(--pink);border-color:var(--pink)}
-.ed-tm{font-size:13px;color:var(--mut)}
-.ed-tl-wrap{margin:16px 0 6px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.02);padding:10px 10px 4px}
-.ed-tl-h{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-weight:700}
-.ed-tl-h .sp{flex:1}
-.ed-tl{display:flex;gap:6px;overflow-x:auto;padding:4px 2px 12px;scroll-behavior:smooth;position:relative}
-.ed-cell{flex:none;width:118px;min-height:78px;border-radius:10px;padding:7px 8px;text-align:left;font:600 12px/1.25 Inter,sans-serif;color:#fff;cursor:pointer;border:2px solid var(--line2);background:rgba(255,255,255,.04);position:relative;user-select:none}
-.ed-cell .n{font-weight:800;color:var(--mut);font-size:11px}
-.ed-cell.has{background:rgba(34,228,255,.14)}.ed-cell.has .n{color:var(--cyan)}
-.ed-cell.cont{background:rgba(34,228,255,.07);border-style:dashed}
-.ed-cell.rng{background:rgba(236,72,153,.16)}
-.ed-cell.sel{border-color:var(--pink)}
+.ed-sec{padding:0 12px 12px;display:flex;flex-direction:column;gap:8px}
+.ed-sec+h3{border-top:1px solid var(--line);margin-top:2px;padding-top:12px}
+.ed-now{font:800 17px/1.2 Inter,sans-serif;color:var(--cyan)}.ed-now small{display:block;font:600 12.5px/1.4 Inter,sans-serif;color:var(--mut);margin-top:3px}
+.ed-fig{display:flex;gap:12px;align-items:center}.ed-fig canvas{background:#050505;border-radius:10px;border:1px solid var(--line);flex:none}
+.ed-tm{font-size:12.5px;color:var(--mut)}
+.ed-rt{width:100%;border-collapse:collapse;font-size:12.5px}.ed-rt td{padding:3px 4px;border-bottom:1px solid var(--line)}.ed-rt td:last-child{text-align:right;color:var(--yel);white-space:nowrap}
+.ed-rt tr.win td:first-child{color:#3dff9a;font-weight:700}
+.ed-tl-in{flex:1;display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;padding:2px 10px 10px;scroll-behavior:smooth;align-items:stretch}
+.ed-cell{flex:none;width:clamp(112px,7.4vw,180px);border-radius:10px;padding:6px 7px;text-align:left;font:600 11.5px/1.2 Inter,sans-serif;color:#fff;cursor:pointer;border:2px solid var(--line2);background:rgba(255,255,255,.04);position:relative;user-select:none;display:flex;flex-direction:column;gap:3px;min-height:0}
+.ed-cell .n{font-weight:800;color:var(--mut);font-size:10.5px}.ed-cell canvas{flex:1;min-height:0;width:100%;object-fit:contain;display:block}.ed-cell .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ed-cell.has{background:rgba(34,228,255,.14)}.ed-cell.has .n{color:var(--cyan)}.ed-cell.au canvas{opacity:.45}.ed-cell.au .nm{color:var(--mut);font-weight:500;font-style:italic}
+.ed-cell.rng{background:rgba(236,72,153,.16)}.ed-cell.sel{border-color:var(--pink)}.ed-cell.over{border-color:var(--yel);background:rgba(255,210,63,.14)}
 .ed-cell.play::after{content:'';position:absolute;left:0;right:0;bottom:-2px;height:4px;border-radius:2px;background:var(--yel)}
-.ed-cell .src{display:block;color:var(--mut);font-weight:500;margin-top:3px}
-.ed-sel{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 2px 8px;font-size:14px}
-.ed-lib{margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:12px}
-.ed-lib-h{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
-.ed-lib-h input{flex:1 1 260px}
-.ed-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
-.ed-card{border:1px solid var(--line2);border-radius:12px;padding:8px;background:rgba(255,255,255,.03);display:flex;flex-direction:column;gap:6px;cursor:pointer;outline:none}
+.ed-cell .mr{position:absolute;right:6px;top:4px;color:var(--yel);font-weight:800}
+.ed-lh{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:0 10px 8px}.ed-lh input{flex:1 1 200px;max-width:380px}
+.ed-lg{flex:1;min-height:0;display:grid;grid-auto-flow:column;grid-template-rows:1fr;grid-auto-columns:clamp(124px,8.2vw,190px);gap:8px;overflow-x:auto;overflow-y:hidden;padding:0 10px 10px}
+.ed-card{border:1px solid var(--line2);border-radius:10px;padding:6px;background:rgba(255,255,255,.03);display:flex;flex-direction:column;gap:4px;cursor:grab;outline:none;min-height:0}
 .ed-card:hover,.ed-card:focus{border-color:var(--cyan)}.ed-card.foc{border-color:var(--pink);box-shadow:0 0 0 1px var(--pink)}
-.ed-card canvas{width:100%;height:auto;aspect-ratio:3/4;background:#050505;border-radius:8px}
-.ed-card b{font-size:13px;line-height:1.2}.ed-card small{color:var(--mut);font-size:11.5px}
-.ed-card .ed-btns button{flex:1;min-height:32px;padding:4px 6px}
-.ed-keys{margin-top:12px;font-size:12px;color:var(--mut)}
-.ed-keys kbd{display:inline-block;padding:1px 6px;border:1px solid var(--line2);border-radius:5px;font:600 11px Inter,sans-serif;color:#ddd;margin:0 2px}
-.ed-dirty{color:var(--yel);font-weight:700;font-size:13px}
-.ed-modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;z-index:50}
-.ed-modal .card{max-width:420px;width:92%}
-@media (max-width:1000px){.ed-top{grid-template-columns:1fr}}
+.ed-card canvas{flex:1;min-height:0;width:100%;background:#050505;border-radius:7px;object-fit:contain}
+.ed-card b{font-size:12px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ed-card small{color:var(--mut);font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ed-card .ed-btns{gap:4px;flex-wrap:nowrap}.ed-card .ed-b{flex:1;min-height:26px;padding:2px 4px;font-size:12px}
+.ed-card .fv.on{color:#ff5fa8}
+.ed-dirty{color:var(--yel);font-weight:700;font-size:12.5px}
+.ed-modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;z-index:50}.ed-modal .card{max-width:420px;width:92%}
+.ed-menu{position:fixed;z-index:60;background:#12111a;border:1px solid var(--line2);border-radius:10px;padding:6px;min-width:200px;box-shadow:0 8px 30px rgba(0,0,0,.6)}
+.ed-menu button{display:block;width:100%;text-align:left;padding:7px 10px;border:0;border-radius:7px;background:transparent;color:#fff;font:600 13px Inter,sans-serif;cursor:pointer}.ed-menu button:hover{background:rgba(255,255,255,.1)}
+.ed-menu .on{color:#ff5fa8}
+.ed-hint{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#1b1a25;border:1px solid var(--line2);border-radius:10px;padding:8px 14px;z-index:70;font-size:13px}
 `;
     document.head.appendChild(css);
     const root = el("div", "ed");
     root.id = "editor";
     document.body.appendChild(root);
+    const hint = (m) => {
+      const h = el("div", "ed-hint", m);
+      document.body.appendChild(h);
+      setTimeout(() => h.remove(), 2600);
+    };
     yield Promise.all([loadPro2().catch(() => 0), loadPro().catch(() => 0), loadMoveBan().catch(() => 0)]);
     let LM = [];
     {
@@ -25488,7 +25545,7 @@ body.ed-page{overflow:auto;background:#07060c}
       ...PRO2.map((m) => ({ id: String(m.id).replace(/p$/, ""), name: m.name, src: "Profi", m })),
       ...MOVES2.filter((m) => !m.fin).map((m) => ({ id: m.id, name: m.name, src: "Tervezett", m }))
     ].filter((x, i, a) => a.findIndex((y) => y.id === x.id) === i);
-    const findMove = (id) => ALL.find((x) => x.id === id);
+    const bid = (id) => String(id || "").replace(/~m$/, ""), isMir = (id) => /~m$/.test(String(id || "")), findMove = (id) => ALL.find((x) => x.id === bid(id));
     const j3of = (m) => {
       if (!m) return null;
       if (m._j3e) return m._j3e;
@@ -25505,7 +25562,7 @@ body.ed-page{overflow:auto;background:#07060c}
     };
     let songs = Object.values(store.get("zk_lib", {})).map((x) => ({ id: x.id, title: x.title, bpm: x.bpm, t0: x.t0, style: x.style }));
     try {
-      const g = (yield fbGet("songs", "orderBy=%22dancers%22&limitToLast=300")) || {};
+      const g = (yield fbGet("songs", "orderBy=%22dancers%22&limitToLast=400")) || {};
       for (const [id, v] of Object.entries(g)) {
         const o = songs.find((x) => x.id === id);
         if (o) {
@@ -25526,22 +25583,107 @@ body.ed-page{overflow:auto;background:#07060c}
       }
     } catch (e) {
     }
+    try {
+      const c = yield fbGet("choreo");
+      CHOREO = c || {};
+      store.set("zk_choreo", CHOREO);
+    } catch (e) {
+    }
+    const RT = { song: {}, var: {} };
+    try {
+      const g = (yield fbGet("ratings", "orderBy=%22ts%22&limitToLast=3000")) || {};
+      for (const r of Object.values(g)) {
+        if (!r || !r.vid || !r.stars) continue;
+        const s = RT.song[r.vid] || (RT.song[r.vid] = { n: 0, sum: 0 });
+        s.n++;
+        s.sum += r.stars;
+        const id = r.cvar ? String(r.cvar).split(":")[1] || "d" : "auto", lv = r.level || "", k = r.vid + "|" + lv + "|" + id, o = RT.var[k] || (RT.var[k] = { n: 0, sum: 0 });
+        o.n++;
+        o.sum += r.stars;
+      }
+    } catch (e) {
+    }
     const putFb = (path, val) => __async(this, null, function* () {
       const u = fbUrl();
       if (!u) throw new Error("nincs Firebase beállítva");
       const r = yield fetch(`${u}/${path}.json`, { method: val == null ? "DELETE" : "PUT", headers: { "Content-Type": "application/json" }, body: val == null ? void 0 : JSON.stringify(val) });
       if (!r.ok) throw new Error(fbDenied(r.status));
     });
-    const ED = { lv: LV[store.get("zk_ed_lv", "halado")] ? store.get("zk_ed_lv", "halado") : "halado", auto: [], song: null, bpm: 120, t0: 0, dur: 0, sel: 0, a: 0, loop: false, dirty: false, taps: [], q: "", src: "", ready: false, SL: [], timingKnown: false, style: "", foc: null, clip: null };
+    const myUid = () => (store.get("zk_fba", {}) || {}).uid || "";
+    let FAV = store.get("zk_ed_fav", {});
+    try {
+      const u = myUid();
+      if (u) {
+        const g = yield fbGet("adminlib/" + u + "/lists");
+        if (g) {
+          FAV = g;
+          store.set("zk_ed_fav", FAV);
+        }
+      }
+    } catch (e) {
+    }
+    const favKey = (n) => String(n).replace(/[.$#\[\]\/]/g, "_").trim().slice(0, 40);
+    function favSet(list, id, on) {
+      return __async(this, null, function* () {
+        list = favKey(list);
+        if (!list) return;
+        const L = FAV[list] || (FAV[list] = {});
+        if (on) L[id] = true;
+        else delete L[id];
+        if (!Object.keys(L).length && !on && 0) delete FAV[list];
+        store.set("zk_ed_fav", FAV);
+        try {
+          const u = myUid();
+          if (u) yield putFb(`adminlib/${u}/lists/${list}/${id}`, on ? true : null);
+        } catch (e) {
+          hint("A kedvenc csak ezen a gépen mentődött (" + e.message + ")");
+        }
+      });
+    }
+    const THR = () => +store.get("zk_ed_thr", 50) || 50;
+    const ED = {
+      lv: LV[store.get("zk_ed_lv", "halado")] ? store.get("zk_ed_lv", "halado") : "halado",
+      auto: [],
+      song: null,
+      bpm: 120,
+      t0: 0,
+      dur: 0,
+      sel: 0,
+      a: 0,
+      loop: false,
+      dirty: false,
+      taps: [],
+      q: "",
+      src: "",
+      list: "",
+      ready: false,
+      SL: [],
+      timingKnown: false,
+      style: "",
+      foc: null,
+      clip: null,
+      lock: false,
+      vsel: "d",
+      SLs: { d: [] },
+      vars: {},
+      saved: false,
+      sugg: false,
+      sq: ""
+    };
     const UNDO = [], REDO = [];
     const snap = () => ({ SL: ED.SL.slice(), t0: ED.t0, bpm: ED.bpm });
     const change = (fn) => {
+      if (ED.lock) {
+        hint("🔒 Lockolt koreográfia – oldd fel a szerkesztéshez (felül).");
+        return;
+      }
       UNDO.push(snap());
       if (UNDO.length > 200) UNDO.shift();
       REDO.length = 0;
       const b0 = ED.bpm, t00 = ED.t0;
       fn();
       ED.dirty = true;
+      ED.sugg = false;
       if (ED.bpm !== b0 || ED.t0 !== t00) computeAuto();
       renderAll();
     };
@@ -25564,39 +25706,47 @@ body.ed-page{overflow:auto;background:#07060c}
       return Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
     };
     const range = () => [Math.min(ED.a, ED.sel), Math.max(ED.a, ED.sel)];
+    const rec = () => {
+      const r = CHOREO[ED.song && ED.song.id];
+      return r && r[ED.lv] || null;
+    };
+    const stat = (vid, lv, id) => {
+      const o = RT.var[vid + "|" + lv + "|" + id];
+      return o ? { n: o.n, avg: o.sum / o.n } : { n: 0, avg: 0 };
+    };
     const H = el("div", "ed-h");
     root.appendChild(H);
-    H.innerHTML = '<img class="logoimg" src="logo-t.png" alt="Cut The Rug"><h1>Koreográfia-szerkesztő</h1>';
-    const songBox = el("div", "ed-song");
-    const ssel = el("select");
-    const surl = el("input");
-    surl.type = "url";
-    surl.placeholder = "…vagy YouTube-link";
-    const sgo = el("button", "btn alt", "Kiválaszt");
-    songBox.append(ssel, surl, sgo);
-    H.appendChild(songBox);
-    const lvSel = el("select", "ed-lv");
+    H.innerHTML = '<img class="logoimg" src="logo-t.png" alt="Cut The Rug"><h1>Koreográfia-stúdió</h1>';
+    const lvSel = el("select");
     for (const k of LV_KEYS) lvSel.appendChild(new Option("Szint: " + LV[k].name, k));
     lvSel.value = ED.lv;
-    lvSel.title = "Melyik szint koreográfiáját mutassa (az automatikus rész és az előnézet ehhez igazodik)";
+    lvSel.title = "Melyik szint koreográfiáját szerkeszted – minden szintnek külön koreográfiája van";
     lvSel.onchange = () => {
+      if (ED.dirty && !confirm("Van mentetlen változás – eldobod?")) {
+        lvSel.value = ED.lv;
+        return;
+      }
       ED.lv = lvSel.value;
       store.set("zk_ed_lv", ED.lv);
-      computeAuto();
+      if (ED.song) loadRec();
       renderAll();
+      renderSongs();
     };
     H.appendChild(lvSel);
-    const adm = el("span", "ed-chip");
-    H.appendChild(adm);
-    const dirtyEl = el("span", "ed-dirty");
-    H.appendChild(dirtyEl);
+    const lockB = el("button", "ed-b", "🔓 Nincs lockolva");
+    lockB.onclick = () => toggleLock();
+    H.appendChild(lockB);
     const saveB = el("button", "btn", "Mentés (Ctrl+S)");
     H.appendChild(saveB);
-    const back = el("a", "ed-chip", "Admin ↗︎");
+    const dirtyEl = el("span", "ed-dirty");
+    H.appendChild(dirtyEl);
+    H.appendChild(el("span", "sp"));
+    const adm = el("span", "ed-chip");
+    H.appendChild(adm);
+    const back = el("a", "ed-chip", "Admin ↗︎");
     back.href = location.pathname + "?admin";
     back.target = "_blank";
     back.rel = "noopener";
-    back.style.textDecoration = "none";
     H.appendChild(back);
     function drawAdm() {
       const s = store.get("zk_fba", {});
@@ -25644,22 +25794,52 @@ body.ed-page{overflow:auto;background:#07060c}
       });
     }
     drawAdm();
-    function fillSongs() {
-      ssel.innerHTML = "";
-      ssel.appendChild(new Option("– válassz dalt –", ""));
-      if (ED.song && !songs.some((x) => x.id === ED.song.id)) songs.push({ id: ED.song.id, title: ED.song.title && ED.song.title !== ED.song.id ? ED.song.title : "YouTube: " + ED.song.id });
-      for (const x of songs.slice().sort((a, b) => String(a.title || a.id).localeCompare(String(b.title || b.id), "hu"))) ssel.appendChild(new Option((CUSTOM[x.id] ? "● " : "") + (x.title || x.id) + (x.bpm ? " · " + Math.round(x.bpm) + " BPM" : ""), x.id));
-      if (ED.song) ssel.value = ED.song.id;
-    }
-    fillSongs();
-    ssel.onchange = () => {
-      if (!ssel.value) return;
-      if (ED.dirty && !confirm("Van mentetlen változás – eldobod?")) {
-        ssel.value = ED.song ? ED.song.id : "";
-        return;
-      }
-      pickSong(ssel.value);
+    const P1 = el("div", "ed-p ed-songs");
+    root.appendChild(P1);
+    P1.appendChild(el("h3", null, "Feldolgozott dalok"));
+    const sq = el("div", "ed-sq");
+    const sIn = el("input");
+    sIn.type = "search";
+    sIn.placeholder = "Keresés a dalok között";
+    sIn.oninput = () => {
+      ED.sq = sIn.value.toLowerCase();
+      renderSongs();
     };
+    sq.appendChild(sIn);
+    P1.appendChild(sq);
+    const sq2 = el("div", "ed-sq");
+    const surl = el("input");
+    surl.type = "url";
+    surl.placeholder = "YouTube-link (új dal)";
+    const sgo = el("button", "ed-b", "Megnyit");
+    sq2.append(surl, sgo);
+    P1.appendChild(sq2);
+    const sl = el("div", "ed-sl");
+    P1.appendChild(sl);
+    const ytBox0 = el("div", "ed-yt");
+    const ytBox = el("div");
+    ytBox.id = "ed-yt";
+    ytBox0.appendChild(ytBox);
+    const processed = (x) => x.fb && x.fb.bpm && x.fb.t0 != null || x.bpm && x.t0 != null;
+    function renderSongs() {
+      sl.innerHTML = "";
+      if (ED.song && !songs.some((x) => x.id === ED.song.id)) songs.push({ id: ED.song.id, title: ED.song.title && ED.song.title !== ED.song.id ? ED.song.title : "YouTube: " + ED.song.id });
+      const L = songs.filter((x) => (processed(x) || ED.song && ED.song.id === x.id) && (!ED.sq || String(x.title || x.id).toLowerCase().includes(ED.sq))).sort((a, b) => String(a.title || a.id).localeCompare(String(b.title || b.id), "hu"));
+      for (const x of L) {
+        const b = el("button", "ed-si" + (ED.song && ED.song.id === x.id ? " on" : ""));
+        const r = CHOREO[x.id] || {}, lk = Object.values(r).some((q2) => q2 && q2.lock), has = Object.keys(r).length || CUSTOM[x.id];
+        b.appendChild(document.createTextNode((lk ? "🔒 " : has ? "● " : "") + (x.title || x.id)));
+        const rs = RT.song[x.id];
+        b.appendChild(el("small", null, [x.bpm ? Math.round(x.bpm) + " BPM" : "", x.style ? normStyle(x.style) : "", rs ? (rs.sum / rs.n).toFixed(1) + " ★ (" + rs.n + ")" : "", r[ED.lv] && r[ED.lv].lock ? "lockolva ezen a szinten" : r[ED.lv] ? "van mentett koreó ezen a szinten" : ""].filter(Boolean).join(" · ")));
+        b.onclick = () => {
+          if (ED.song && ED.song.id === x.id) return;
+          if (ED.dirty && !confirm("Van mentetlen változás – eldobod?")) return;
+          pickSong(x.id);
+        };
+        sl.appendChild(b);
+      }
+      if (!L.length) sl.appendChild(el("div", "ed-tm", "Nincs találat. Új dalt a YouTube-linkkel nyithatsz (a játékban egyszer le kell játszani, hogy feldolgozódjon)."));
+    }
     sgo.onclick = () => {
       const id = parseYT(surl.value.trim());
       if (!id) {
@@ -25672,19 +25852,13 @@ body.ed-page{overflow:auto;background:#07060c}
     surl.addEventListener("keydown", (e) => {
       if (e.key === "Enter") sgo.onclick();
     });
-    const top = el("div", "ed-top");
-    root.appendChild(top);
-    const vid = el("div", "ed-vid");
-    const ytBox = el("div");
-    ytBox.id = "ed-yt";
-    vid.appendChild(ytBox);
-    top.appendChild(vid);
-    const side = el("div", "ed-side");
-    top.appendChild(side);
+    const P2 = el("div", "ed-p ed-stage");
+    root.appendChild(P2);
+    P2.appendChild(ytBox0);
     const ifr = el("iframe", "ed-3d");
     ifr.title = "3D előnézet";
     ifr.src = location.pathname + "?edprev";
-    side.appendChild(ifr);
+    P2.appendChild(ifr);
     let ifrOk = false;
     addEventListener("message", (e) => {
       if (e.origin === location.origin && e.data && e.data.zkEd === "ready") {
@@ -25720,48 +25894,63 @@ body.ed-page{overflow:auto;background:#07060c}
       if (now2) go();
       else cfgT = setTimeout(go, 150);
     }
-    const pvRow = el("div", "ed-pv");
+    const bar = el("div", "ed-bar");
+    P2.appendChild(bar);
+    const tr = el("span", "ed-btns");
+    const tmEl = el("span", "tm", "");
+    bar.append(tr, tmEl);
+    const P3 = el("div", "ed-p ed-info");
+    root.appendChild(P3);
+    P3.appendChild(el("h3", null, "Aktuális blokk"));
+    const sA = el("div", "ed-sec");
+    P3.appendChild(sA);
+    const figRow = el("div", "ed-fig");
     const big = el("canvas");
-    big.width = 120;
-    big.height = 158;
+    big.width = 110;
+    big.height = 150;
     big.title = "Pálcikás vázlat";
-    pvRow.appendChild(big);
-    const nowBox = el("div");
-    nowBox.style.cssText = "display:flex;flex-direction:column;gap:8px;min-width:0";
+    figRow.appendChild(big);
     const now = el("div", "ed-now", "Válassz dalt");
-    nowBox.appendChild(now);
-    pvRow.appendChild(nowBox);
-    side.appendChild(pvRow);
-    const tr = el("div", "ed-btns");
-    side.appendChild(tr);
+    figRow.appendChild(now);
+    sA.appendChild(figRow);
+    const selBar = el("div", "ed-btns");
+    sA.appendChild(selBar);
+    P3.appendChild(el("h3", null, "Ütem"));
+    const sB = el("div", "ed-sec");
+    P3.appendChild(sB);
     const tm = el("div", "ed-tm");
-    side.appendChild(tm);
     const tc = el("div", "ed-btns");
-    side.appendChild(tc);
-    const tlw = el("div", "ed-tl-wrap");
-    root.appendChild(tlw);
-    const tlh = el("div", "ed-tl-h");
-    tlh.innerHTML = '<span>Idővonal – egy kocka = egy nyolcas (8 ütem)</span><span class="sp"></span>';
-    tlw.appendChild(tlh);
+    sB.append(tm, tc);
+    P3.appendChild(el("h3", null, "Értékelések (ehhez a dalhoz és szinthez)"));
+    const sC = el("div", "ed-sec");
+    P3.appendChild(sC);
+    P3.appendChild(el("h3", null, "Változatok"));
+    const sD = el("div", "ed-sec");
+    P3.appendChild(sD);
+    const P4 = el("div", "ed-p ed-tlw");
+    root.appendChild(P4);
+    const tlh = el("h3");
+    tlh.innerHTML = '<span>Idővonal – egy kocka = egy nyolcas (8 ütem) · húzd ide a mozdulatokat</span><span class="sp"></span>';
+    P4.appendChild(tlh);
     const follow = el("label");
-    follow.style.cssText = "font-size:13px;font-weight:500;color:var(--mut);display:flex;gap:6px;align-items:center";
+    follow.style.cssText = "font:500 12px Inter;text-transform:none;letter-spacing:0;display:flex;gap:6px;align-items:center";
     const fcb = el("input");
     fcb.type = "checkbox";
+    fcb.style.minHeight = "auto";
     fcb.checked = store.get("zk_ed_follow", 1) !== 0;
     follow.append(fcb, document.createTextNode("Lejátszás közben görgessen"));
     fcb.onchange = () => store.set("zk_ed_follow", fcb.checked ? 1 : 0);
     tlh.appendChild(follow);
-    const tl = el("div", "ed-tl");
-    tlw.appendChild(tl);
-    const selBar = el("div", "ed-sel");
-    tlw.appendChild(selBar);
-    const lib2 = el("div", "ed-lib");
-    root.appendChild(lib2);
-    const libH = el("div", "ed-lib-h");
-    lib2.appendChild(libH);
+    const tl = el("div", "ed-tl-in");
+    P4.appendChild(tl);
+    const P5 = el("div", "ed-p ed-lib");
+    root.appendChild(P5);
+    P5.appendChild(el("h3", null, "Mozdulattár – húzd az idővonalra, vagy: kijelölés + Enter / ＋"));
+    const libH = el("div", "ed-lh");
+    P5.appendChild(libH);
     const fseg = el("div", "ed-btns");
     for (const [k, l] of [["", "Mind"], ["Tanult", "Tanult"], ["Profi", "Profi 8-as"], ["Okt. 23", "Okt. 23-i"], ["Tervezett", "Tervezett"], ["BAN", "🚫 Kizártak"]]) {
-      const b = el("button", null, l);
+      const b = el("button", "ed-b", l);
       b.dataset.v = k;
       b.onclick = () => {
         ED.src = k;
@@ -25769,20 +25958,23 @@ body.ed-page{overflow:auto;background:#07060c}
       };
       fseg.appendChild(b);
     }
+    const listSel = el("select");
+    listSel.title = "Kedvenc-listáid (te nevezed el őket)";
+    listSel.onchange = () => {
+      ED.list = listSel.value;
+      renderLib();
+    };
     const q = el("input");
     q.type = "search";
-    q.placeholder = "Keresés a mozdulatok között (pl. taps, forgás, shuffle) – /";
+    q.placeholder = "Keresés (név, stílus) – /";
     q.oninput = () => {
       ED.q = q.value.toLowerCase();
       renderLib();
     };
     const cnt = el("span", "ed-tm");
-    libH.append(fseg, q, cnt);
-    const grid = el("div", "ed-grid");
-    lib2.appendChild(grid);
-    const keys = el("div", "ed-keys");
-    keys.innerHTML = "<kbd>Szóköz</kbd> lejátszás · <kbd>←</kbd><kbd>→</kbd> nyolcas (<kbd>Shift</kbd>: tartomány) · <kbd>Enter</kbd> a kiválasztott mozdulat a kijelöltbe · <kbd>Delete</kbd> automatikusra · <kbd>Ctrl+C</kbd>/<kbd>Ctrl+V</kbd> másolás · <kbd>Ctrl+Z</kbd>/<kbd>Ctrl+Y</kbd> visszavonás · <kbd>L</kbd> ismétlés · <kbd>T</kbd> tappolás · <kbd>Ctrl+S</kbd> mentés · <kbd>/</kbd> keresés";
-    root.appendChild(keys);
+    libH.append(fseg, listSel, q, cnt);
+    const grid = el("div", "ed-lg");
+    P5.appendChild(grid);
     let ytP = null;
     const ytReady = () => new Promise((res) => {
       if (window.YT && YT.Player) return res();
@@ -25826,29 +26018,99 @@ body.ed-page{overflow:auto;background:#07060c}
       } catch (e) {
       }
     };
+    function loadRec() {
+      const id = ED.song.id, r = rec(), leg = CUSTOM[id];
+      ED.vars = {};
+      ED.vsel = "d";
+      ED.saved = !!r;
+      ED.sugg = false;
+      ED.lock = !!(r && r.lock);
+      const src = r || (leg && leg.v === 2 ? leg : null);
+      ED.SLs = { d: src && src.seq ? String(src.seq).split(",") : [] };
+      if (r && r.vars) for (const k of Object.keys(r.vars)) {
+        ED.vars[k] = { off: !!r.vars[k].off, ts: r.vars[k].ts || 0 };
+        ED.SLs[k] = String(r.vars[k].seq || "").split(",");
+      }
+      ED.SL = ED.SLs.d.slice();
+      if (src) {
+        if (src.bpm) ED.bpm = +src.bpm;
+        if (src.t0 != null) {
+          ED.t0 = +src.t0;
+          ED.timingKnown = true;
+        }
+      }
+      UNDO.length = 0;
+      REDO.length = 0;
+      ED.dirty = false;
+      if (ED.ready) {
+        fillSlots();
+        computeAuto();
+        suggest();
+        autoPromote();
+      }
+    }
+    function suggest() {
+      if (ED.saved || ED.SL.some(Boolean) || !ED.auto.length) return;
+      ED.SL = ED.auto.map((a) => a && !a.free ? a.id : "");
+      ED.SLs.d = ED.SL.slice();
+      ED.sugg = true;
+      ED.dirty = false;
+    }
+    function autoPromote() {
+      return __async(this, null, function* () {
+        const r = rec();
+        if (!r || r.lock || !Object.keys(ED.vars).length) return;
+        const vid = ED.song.id, C = [__spreadValues({ id: "d" }, stat(vid, ED.lv, "d"))];
+        for (const k of Object.keys(ED.vars)) if (!ED.vars[k].off) C.push(__spreadValues({ id: k }, stat(vid, ED.lv, k)));
+        if (C.length < 2 || C.some((c) => c.n < THR())) return;
+        const best = C.slice().sort((a, b) => b.avg - a.avg)[0];
+        if (FIREBASE_API_KEY && !store.get("zk_fba", {}).admin) return;
+        if (best.id !== "d") {
+          const ak = "arch" + Date.now().toString(36).slice(-4);
+          ED.vars[ak] = { off: true, ts: Date.now() };
+          ED.SLs[ak] = ED.SLs.d.slice();
+          ED.SLs.d = ED.SLs[best.id].slice();
+          delete ED.vars[best.id];
+          delete ED.SLs[best.id];
+        }
+        for (const k of Object.keys(ED.vars)) if (!/^arch/.test(k)) ED.vars[k].off = true;
+        ED.vsel = "d";
+        ED.SL = ED.SLs.d.slice();
+        try {
+          yield doSave(true);
+          hint(`🏆 ${THR()}+ értékelés után a legjobb változat lett az alap (${best.avg.toFixed(2)} ★).`);
+        } catch (e) {
+        }
+      });
+    }
     function pickSong(id, title) {
       return __async(this, null, function* () {
-        const s0 = songs.find((x) => x.id === id) || {}, c = CUSTOM[id];
+        const s0 = songs.find((x) => x.id === id) || {};
         Object.assign(ED, {
-          song: { id, title: title || s0.title || c && c.title || id },
+          song: { id, title: title || s0.title || id },
           style: s0.style ? normStyle(s0.style) : "",
-          bpm: +(c && c.v === 2 && c.bpm) || +s0.bpm || 120,
-          t0: c && c.v === 2 && c.t0 != null ? +c.t0 : s0.t0 != null ? +s0.t0 : 0,
+          bpm: +s0.bpm || s0.fb && +s0.fb.bpm || 120,
+          t0: s0.t0 != null ? +s0.t0 : 0,
           dur: 0,
           sel: 0,
           a: 0,
           dirty: false,
           ready: false,
-          timingKnown: !!(c && c.v === 2 && c.t0 != null) || s0.t0 != null,
-          SL: c && c.seq ? String(c.seq).split(",") : []
+          timingKnown: s0.t0 != null,
+          SL: [],
+          SLs: { d: [] },
+          vars: {},
+          vsel: "d",
+          saved: false,
+          sugg: false,
+          lock: false
         });
-        UNDO.length = 0;
-        REDO.length = 0;
+        loadRec();
         try {
           history.replaceState(null, "", location.pathname + "?editor&v=" + id);
         } catch (e) {
         }
-        fillSongs();
+        renderSongs();
         renderAll();
         yield ytReady();
         if (!ytP) ytP = new YT.Player(ytBox, { width: "100%", height: "100%", videoId: id, playerVars: { playsinline: 1, rel: 0, modestbranding: 1, controls: 1, origin: location.origin }, events: { onReady: afterLoad } });
@@ -25864,33 +26126,40 @@ body.ed-page{overflow:auto;background:#07060c}
         const d = ytP.getDuration && ytP.getDuration();
         if (d > 0) {
           ED.dur = d;
-          fillSlots();
           ED.ready = true;
+          fillSlots();
           computeAuto();
+          suggest();
           renderAll();
           sendCfg(true);
+          autoPromote();
         } else if (n++ < 60) setTimeout(w, 250);
       };
       w();
     }
     const E2 = [[5, 7], [7, 9], [6, 8], [8, 10], [5, 6], [11, 12], [5, 11], [6, 12], [11, 13], [13, 15], [12, 14], [14, 16]];
-    function drawFig(c, d, lb) {
+    function drawFig(c, d, lb, mir) {
       const g = c.getContext("2d"), W2 = c.width, Hh = c.height;
       g.clearRect(0, 0, W2, Hh);
       if (!d) {
         g.fillStyle = "rgba(255,255,255,.4)";
-        g.font = "600 14px Inter,sans-serif";
+        g.font = "600 13px Inter,sans-serif";
         g.textAlign = "center";
         g.fillText("automatikus", W2 / 2, Hh / 2);
         return;
       }
       const { J, N, L } = d, f = (lb % L + L) % L / L * N, i = Math.floor(f) % N, k = f - Math.floor(f), i2 = (i + 1) % N;
-      const P2 = (j) => [J[i * 51 + j * 3] * (1 - k) + J[i2 * 51 + j * 3] * k, J[i * 51 + j * 3 + 1] * (1 - k) + J[i2 * 51 + j * 3 + 1] * k];
-      const s = Hh / 5.6, cx = W2 / 2 - (P2(11)[0] + P2(12)[0]) / 2 * s * 0.5, by = Hh * 0.94;
+      const P6 = (j) => [J[i * 51 + j * 3] * (1 - k) + J[i2 * 51 + j * 3] * k, J[i * 51 + j * 3 + 1] * (1 - k) + J[i2 * 51 + j * 3 + 1] * k];
+      const s = Hh / 5.6, cx = W2 / 2 - (P6(11)[0] + P6(12)[0]) / 2 * s * 0.5, by = Hh * 0.94;
+      g.save();
+      if (mir) {
+        g.translate(W2, 0);
+        g.scale(-1, 1);
+      }
       g.lineCap = "round";
       g.lineWidth = Math.max(3, W2 / 40);
       for (const [a, b] of E2) {
-        const A = P2(a), B = P2(b);
+        const A = P6(a), B = P6(b);
         g.strokeStyle = a % 2 ? "#22e4ff" : "#ff3ea5";
         if (a === 5 && b === 6 || a === 11 && b === 12) g.strokeStyle = "#ddd";
         g.beginPath();
@@ -25898,11 +26167,12 @@ body.ed-page{overflow:auto;background:#07060c}
         g.lineTo(cx + B[0] * s, by - B[1] * s);
         g.stroke();
       }
-      const hd = P2(0);
+      const hd = P6(0);
       g.fillStyle = "#ffd23f";
       g.beginPath();
       g.arc(cx + hd[0] * s, by - hd[1] * s + s * 0.1, s * 0.28, 0, 7);
       g.fill();
+      g.restore();
     }
     function computeAuto() {
       ED.auto = [];
@@ -25920,12 +26190,12 @@ body.ed-page{overflow:auto;background:#07060c}
       if (!ch || !ch.segs) return;
       for (let i = 0; i < nSlots(); i++) {
         const t = slotStart(i) + 0.05, sg = ch.segs.find((q2) => t >= q2.start - 1e-3 && t < q2.start + (q2.m.len || 8) * q2.bd);
-        ED.auto[i] = sg ? { id: String(sg.m.id).replace(/p$/, ""), name: sg.nm || sg.m.name, m: sg.m, free: !!sg.free } : null;
+        ED.auto[i] = sg ? { id: String(sg.m.id).replace(/_a\d+g?$/, "").replace(/p$/, ""), name: sg.nm || sg.m.name, m: sg.m, free: !!sg.free } : null;
       }
     }
     function slotMove(i) {
       const id = ED.SL[i];
-      if (id) return { a: findMove(id) || null, k: i, id };
+      if (id) return { a: findMove(id) || null, k: i, id: bid(id), mir: isMir(id) };
       const au = ED.auto[i];
       return au ? { a: findMove(au.id) || { name: au.name, m: au.m, src: "auto" }, k: i, id: au.id, auto: 1 } : null;
     }
@@ -25943,7 +26213,7 @@ body.ed-page{overflow:auto;background:#07060c}
         const t = vt(), i = Math.floor((t - ED.t0) / p8()), use = playing() ? i : ED.sel, sm = use >= 0 && use < ED.SL.length ? slotMove(use) : null;
         post({ zkEd: "t", t: playing() ? t : slotStart(ED.sel) + ts / 1e3 % p8(), play: playing() });
         const d = sm && sm.a ? j3of(sm.a.m) : null;
-        drawFig(big, d, d ? playing() ? (t - slotStart(sm.k)) * ED.bpm / 60 : ts / 1e3 * ED.bpm / 60 : 0);
+        drawFig(big, d, d ? playing() ? (t - slotStart(sm.k)) * ED.bpm / 60 : ts / 1e3 * ED.bpm / 60 : 0, sm && sm.mir);
         if (ED.loop && playing()) {
           const [a, b] = range();
           if (t >= slotStart(b + 1) - 0.03) seek(slotStart(a), true);
@@ -25963,10 +26233,11 @@ body.ed-page{overflow:auto;background:#07060c}
         if (ts - lastT > 120) {
           lastT = ts;
           const beat = Math.floor((t - ED.t0) * ED.bpm / 60);
-          now.innerHTML = "";
-          now.appendChild(document.createTextNode(fmt(t) + " · " + (i >= 0 ? i + 1 + ". nyolcas · " + ((beat % 8 + 8) % 8 + 1) + ". ütem" : "bevezető")));
+          tmEl.textContent = fmt(t) + " / " + fmt(ED.dur) + " · " + (i >= 0 ? i + 1 + ". nyolcas · " + ((beat % 8 + 8) % 8 + 1) + ". ütem" : "bevezető");
           const sm2 = i >= 0 ? slotMove(i) : null;
-          now.appendChild(el("small", null, sm2 && sm2.a ? "Most: " + sm2.a.name + (sm2.auto ? " (automatikus)" : "") : "Most: automatikus koreográfia"));
+          now.innerHTML = "";
+          now.appendChild(document.createTextNode(sm2 && sm2.a ? sm2.a.name + (sm2.mir ? " ↔" : "") : "automatikus"));
+          now.appendChild(el("small", null, (i >= 0 ? i + 1 + ". nyolcas · " : "") + (sm2 && sm2.auto ? "a rendszer javaslata" : sm2 ? "a te választásod" : "")));
         }
       } else drawFig(big, null, 0);
       if (!frame.k || ts - frame.k > 33) {
@@ -25978,27 +26249,32 @@ body.ed-page{overflow:auto;background:#07060c}
     })(0);
     function renderAll() {
       sendCfg();
-      dirtyEl.textContent = ED.dirty ? "● Mentetlen változás" : "";
+      dirtyEl.textContent = ED.dirty ? "● Mentetlen változás" : ED.sugg ? "A rendszer javaslata – még nincs mentve" : "";
+      lockB.textContent = ED.lock ? "🔒 Lockolva (feloldás)" : "🔓 Lockolás";
+      lockB.className = "ed-b" + (ED.lock ? " on" : "");
+      lockB.disabled = !ED.song;
       renderTransport();
       renderTiming();
       renderTimeline();
       renderSel();
+      renderRatings();
+      renderVars();
       renderLib();
     }
     function renderTransport() {
       tr.innerHTML = "";
       if (!ED.song) return;
       const B = (l, fn, t, cl) => {
-        const b = el("button", cl, l);
+        const b = el("button", "ed-b" + (cl ? " " + cl : ""), l);
         if (t) b.title = t;
         b.onclick = fn;
         tr.appendChild(b);
         return b;
       };
-      B("⏮ Elejére", () => seek(0, false));
-      B("⟲ 8 ütem", () => seek(vt() - p8(), playing()));
-      B("▶ / ❚❚", toggle, "Szóköz", null);
-      B("⟳ 8 ütem", () => seek(vt() + p8(), playing()));
+      B("⏮", () => seek(0, false), "Elejére");
+      B("⟲ 8", () => seek(vt() - p8(), playing()), "8 ütem vissza");
+      B("▶ / ❚❚", toggle, "Szóköz");
+      B("8 ⟳", () => seek(vt() + p8(), playing()), "8 ütem előre");
       B("▶ Kijelölttől", () => seek(slotStart(range()[0]) - 60 / ED.bpm * 2, true), "Két ütemmel előtte indul");
       B(ED.loop ? "Ismétlés: BE" : "Ismétlés: KI", () => {
         ED.loop = !ED.loop;
@@ -26006,11 +26282,11 @@ body.ed-page{overflow:auto;background:#07060c}
       }, "A kijelölt nyolcas(oka)t ismétli (L)", ED.loop ? "on" : null);
     }
     function renderTiming() {
-      tm.textContent = ED.song ? `Ütem: ${ED.bpm.toFixed(1)} BPM · első ütem: ${ED.t0.toFixed(2)} mp` + (ED.timingKnown ? " – ha a pálcikaember nem az ütemre mozdul: ± gombok vagy tappolás" : " – az ütem még nincs bemérve: indítsd a zenét és tappolj (T)!") : "";
+      tm.textContent = ED.song ? `${ED.bpm.toFixed(1)} BPM · első ütem: ${ED.t0.toFixed(2)} mp` + (ED.timingKnown ? "" : " – az ütem még nincs bemérve: indítsd a zenét és tappolj (T)!") : "";
       tc.innerHTML = "";
       if (!ED.song) return;
       const T2 = (l, fn, t) => {
-        const b = el("button", null, l);
+        const b = el("button", "ed-b", l);
         if (t) b.title = t;
         b.onclick = fn;
         tc.appendChild(b);
@@ -26020,8 +26296,8 @@ body.ed-page{overflow:auto;background:#07060c}
         ED.t0 = +(ED.t0 + d).toFixed(3);
         fillSlots();
       });
-      T2("◀ 0,05 mp", () => sh(-0.05), "A nyolcasok korábban kezdődnek");
-      T2("0,05 mp ▶", () => sh(0.05));
+      T2("◀ 0,05", () => sh(-0.05), "A nyolcasok korábban kezdődnek");
+      T2("0,05 ▶", () => sh(0.05));
       T2("◀ 1 ütem", () => sh(-60 / ED.bpm), "Ha a nyolcas rossz ütemen kezdődik");
       T2("1 ütem ▶", () => sh(60 / ED.bpm));
       const bp = el("input");
@@ -26031,7 +26307,7 @@ body.ed-page{overflow:auto;background:#07060c}
       bp.max = "220";
       bp.value = ED.bpm.toFixed(1);
       bp.title = "BPM (tempó)";
-      bp.style.cssText = "width:96px;min-height:36px;padding:4px 8px";
+      bp.style.cssText = "width:84px;min-height:32px;padding:3px 6px";
       bp.onchange = () => {
         const v = +bp.value;
         if (v >= 50 && v <= 220) change(() => {
@@ -26046,7 +26322,7 @@ body.ed-page{overflow:auto;background:#07060c}
     function tap() {
       if (!ED.ready) return;
       if (!playing()) {
-        alert("Indítsd el a zenét, és nyomd a T-t (vagy ezt a gombot) minden ütemre, legalább 8-szor, egy nyolcas elején kezdve.");
+        hint("Indítsd el a zenét, és nyomd a T-t minden ütemre, legalább 8-szor, egy nyolcas elején kezdve.");
         return;
       }
       const t = vt();
@@ -26068,24 +26344,57 @@ body.ed-page{overflow:auto;background:#07060c}
         }
       }
     }
+    function dropOn(i, dt, copy) {
+      const d = dt.getData("text/plain") || "";
+      if (!d) return;
+      if (d.startsWith("cell:")) {
+        const f = +d.slice(5);
+        if (!(f >= 0) || f === i) return;
+        change(() => {
+          const v = ED.SL[f];
+          ED.SL[i] = v;
+          if (!copy) ED.SL[f] = "";
+        });
+      } else change(() => {
+        ED.SL[i] = d;
+        ED.sel = ED.a = i;
+      });
+    }
     function renderTimeline() {
       tl.innerHTML = "";
       if (!ED.song) return;
       if (!ED.ready) {
-        tl.appendChild(el("div", "phint", "A klip betöltése…"));
+        tl.appendChild(el("div", "ed-tm", "A zene betöltése…"));
         return;
       }
       const [a, b] = range();
       ED.SL.forEach((id, i) => {
-        const mv = id && findMove(id), c = el("div", "ed-cell" + (mv ? " has" : "") + (i >= a && i <= b && a !== b ? " rng" : "") + (i === ED.sel ? " sel" : "") + (i === ED.cur ? " play" : ""));
+        const au = !id ? ED.auto[i] : null, mv = id && findMove(id), c = el("div", "ed-cell" + (mv ? " has" : "") + (!id ? " au" : "") + (i >= a && i <= b && a !== b ? " rng" : "") + (i === ED.sel ? " sel" : "") + (i === ED.cur ? " play" : ""));
         c.dataset.i = i;
         c.appendChild(el("div", "n", `${i + 1}. · ${fmt(slotStart(i))}`));
-        {
-          const au = ED.auto[i];
-          c.appendChild(el("div", null, id ? mv ? mv.name : "? " + id : ""));
-          if (!id) c.appendChild(el("span", "au", au ? (au.free ? "auto · " : "auto: ") + au.name : "automatikus"));
-        }
-        if (mv) c.appendChild(el("span", "src", mv.src + ((mv.m.len || 8) !== 8 ? " · " + (mv.m.len || 8) + " ütem" : "")));
+        const cv = el("canvas");
+        cv.width = 96;
+        cv.height = 120;
+        const am = au && findMove(au.id), mm = mv || am || (au ? { m: au.m } : null);
+        drawFig(cv, mm && mm.m ? j3of(mm.m) : null, 2, isMir(id));
+        c.appendChild(cv);
+        c.appendChild(el("div", "nm", id ? mv ? mv.name : "? " + id : au ? (au.free ? "auto · " : "") + au.name : "automatikus"));
+        if (isMir(id)) c.appendChild(el("span", "mr", "↔"));
+        c.draggable = !!id;
+        c.ondragstart = (e) => {
+          e.dataTransfer.setData("text/plain", "cell:" + i);
+          e.dataTransfer.effectAllowed = "copyMove";
+        };
+        c.ondragover = (e) => {
+          e.preventDefault();
+          c.classList.add("over");
+        };
+        c.ondragleave = () => c.classList.remove("over");
+        c.ondrop = (e) => {
+          e.preventDefault();
+          c.classList.remove("over");
+          dropOn(i, e.dataTransfer, e.ctrlKey || e.altKey);
+        };
         c.onclick = (e) => {
           if (e.shiftKey) ED.sel = i;
           else {
@@ -26107,42 +26416,185 @@ body.ed-page{overflow:auto;background:#07060c}
     function renderSel() {
       selBar.innerHTML = "";
       if (!ED.ready) return;
-      const [a, b] = range(), id = ED.SL[ED.sel], m = id && findMove(id);
-      selBar.appendChild(el("b", null, a === b ? `Kijelölve: ${a + 1}. nyolcas (${fmt(slotStart(a))}–${fmt(slotStart(a + 1))}) – ${m ? m.name : id ? "? " + id : "automatikus"}` : `Kijelölve: ${a + 1}–${b + 1}. nyolcas (${b - a + 1} db, ${fmt(slotStart(a))}–${fmt(slotStart(b + 1))})`));
-      const r = el("div", "ed-btns");
-      const B = (l, fn, t) => {
-        const x = el("button", null, l);
+      const [a, b] = range(), id = ED.SL[ED.sel];
+      const B = (l, fn, t, cl) => {
+        const x = el("button", "ed-b" + (cl ? " " + cl : ""), l);
         if (t) x.title = t;
         x.onclick = fn;
-        r.appendChild(x);
+        selBar.appendChild(x);
       };
+      selBar.appendChild(el("div", "ed-tm", a === b ? `Kijelölve: ${a + 1}. nyolcas (${fmt(slotStart(a))})` : `Kijelölve: ${a + 1}–${b + 1}. nyolcas (${b - a + 1} db)`));
+      selBar.lastChild.style.flexBasis = "100%";
       B("▶ Meghallgatom", () => seek(slotStart(a) - 60 / ED.bpm * 2, true));
-      B("◀ Előző", () => move(-1, false));
-      B("Következő ▶", () => move(1, false));
-      B("⧉ Az előző ide", () => change(() => {
+      B("◀", () => move(-1, false), "Előző");
+      B("▶", () => move(1, false), "Következő");
+      B("↔ Tükrözés", toggleMir, "A kijelölt mozdulat(ok) tükrözése (M) – ha a kéz/láb rossz oldalra mutat", isMir(id) ? "on" : "");
+      B("Csere a tárból", () => {
+        if (!ED.foc) {
+          hint("A mozdulattárban előbb kattints egy mozdulatra.");
+          return;
+        }
+        put(ED.foc);
+      }, "A mozdulattárban kijelölt mozdulat a kijelölt nyolcas(ok)ba (Enter)");
+      B("⧉ Előző ide", () => change(() => {
         for (let i = a; i <= b; i++) ED.SL[i] = ED.SL[a - 1] || "";
       }));
       B("✕ Automatikusra", clearSel, "Delete");
-      B("⇉ Ismétlés a következő 3-ba", () => change(() => {
+      B("⇉ Ismétlés ×3", () => change(() => {
         const L = b - a + 1;
         for (let k = 1; k <= 3; k++) for (let i = 0; i < L; i++) {
           const j = b + 1 + (k - 1) * L + i;
           if (j < ED.SL.length) ED.SL[j] = ED.SL[a + i];
         }
-      }), "A kijelölt nyolcas(ok) ismétlése");
-      B("⇩ Automatikus átvétele", () => change(() => {
+      }), "A kijelölt nyolcas(ok) ismétlése a következő háromban");
+      B("⇩ Javaslat átvétele", () => change(() => {
         for (let i = a; i <= b; i++) if (!ED.SL[i] && ED.auto[i] && !ED.auto[i].free) ED.SL[i] = ED.auto[i].id;
-      }), "A játék által adott mozdulat(ok) beírása a kijelöltbe – utána átírhatod");
+      }), "A rendszer javaslata a kijelöltbe – utána átírhatod");
       {
         const sm = slotMove(ED.sel);
-        if (sm && sm.id) B("🚫 Kizárom a játékból", () => banMove(sm.id, sm.a && sm.a.name), "Ez a mozdulat többé egyetlen dalban, egyik szinten sem jelenik meg");
+        if (sm && sm.id) B("🚫 Kizárom", () => banMove(sm.id, sm.a && sm.a.name), "Ez a mozdulat többé egyetlen dalban, egyik szinten sem jelenik meg", "bad");
       }
-      B("↶ Vissza", undo, "Ctrl+Z");
-      B("↷ Újra", redo, "Ctrl+Y");
-      selBar.appendChild(r);
+      B("↶", undo, "Visszavonás (Ctrl+Z)");
+      B("↷", redo, "Újra (Ctrl+Y)");
+    }
+    function toggleMir() {
+      const [a, b] = range();
+      if (!ED.SL.slice(a, b + 1).some(Boolean)) {
+        hint("Üres (automatikus) nyolcas nem tükrözhető – előbb tedd be a javaslatot vagy egy mozdulatot.");
+        return;
+      }
+      const on = !isMir(ED.SL[ED.sel]);
+      change(() => {
+        for (let i = a; i <= b; i++) if (ED.SL[i]) ED.SL[i] = bid(ED.SL[i]) + (on ? "~m" : "");
+      });
+    }
+    function renderRatings() {
+      sC.innerHTML = "";
+      if (!ED.song) return;
+      const vid = ED.song.id, rows = [["d", "Alap"]].concat(Object.keys(ED.vars).map((k, i) => [k, /^arch/.test(k) ? "Archív (régi alap)" : "Változat " + (i + 1) + (ED.vars[k].off ? " (ki)" : "")])).concat([["auto", "Automatikus / nincs változat"]]);
+      const t = el("table", "ed-rt");
+      let any = false;
+      for (const [k, l] of rows) {
+        const s = stat(vid, ED.lv, k);
+        if (s.n) any = true;
+        const tr2 = el("tr", s.n >= THR() ? "win" : "");
+        tr2.append(el("td", null, l), el("td", null, s.n ? s.avg.toFixed(2) + " ★ · " + s.n + " db" : "–"));
+        t.appendChild(tr2);
+      }
+      sC.appendChild(t);
+      if (!any) sC.appendChild(el("div", "ed-tm", "Még nincs értékelés erre a szintre."));
+      const rs = RT.song[vid];
+      if (rs) sC.appendChild(el("div", "ed-tm", "A dal összesen: " + (rs.sum / rs.n).toFixed(2) + " ★ (" + rs.n + " értékelés, minden szinten)"));
+      const th = el("div", "ed-tm");
+      th.append("Automatikus döntés ennyi értékelés után: ");
+      const ti = el("input");
+      ti.type = "number";
+      ti.min = "10";
+      ti.max = "500";
+      ti.value = THR();
+      ti.style.cssText = "width:70px;min-height:28px;padding:2px 6px";
+      ti.onchange = () => store.set("zk_ed_thr", Math.max(10, Math.min(500, +ti.value || 50)));
+      th.appendChild(ti);
+      sC.appendChild(th);
+    }
+    function renderVars() {
+      sD.innerHTML = "";
+      if (!ED.song) return;
+      const vid = ED.song.id;
+      const T2 = (k, l) => {
+        const b = el("button", "ed-b" + (ED.vsel === k ? " on" : ""), l);
+        b.onclick = () => switchVar(k);
+        return b;
+      };
+      const row = el("div", "ed-btns");
+      row.appendChild(T2("d", "Alap"));
+      Object.keys(ED.vars).forEach((k, i) => row.appendChild(T2(k, /^arch/.test(k) ? "Archív" : "Változat " + (i + 1) + (ED.vars[k].off ? " ✕" : ""))));
+      sD.appendChild(row);
+      const r2 = el("div", "ed-btns");
+      const B = (l, fn, t, cl) => {
+        const b = el("button", "ed-b" + (cl ? " " + cl : ""), l);
+        if (t) b.title = t;
+        b.onclick = fn;
+        r2.appendChild(b);
+      };
+      B("＋ Új változat", newVar, "A mostani koreográfia másolata, amit szabadon átírhatsz – a játék véletlenszerűen osztja ki a változatokat");
+      if (ED.vsel !== "d") {
+        B("★ Legyen az alap", () => promote(ED.vsel), "Ez lesz az alapértelmezett, a régi alap archívumba kerül");
+        B(ED.vars[ED.vsel].off ? "Bekapcsolom" : "Kikapcsolom", () => {
+          if (ED.lock) {
+            hint("🔒 Lockolt.");
+            return;
+          }
+          ED.vars[ED.vsel].off = !ED.vars[ED.vsel].off;
+          ED.dirty = true;
+          renderAll();
+        }, "A kikapcsolt változatot a játék nem osztja ki");
+        B("Törlöm", () => {
+          if (ED.lock) {
+            hint("🔒 Lockolt.");
+            return;
+          }
+          if (!confirm("Törlöd ezt a változatot?")) return;
+          delete ED.vars[ED.vsel];
+          delete ED.SLs[ED.vsel];
+          ED.vsel = "d";
+          ED.SL = ED.SLs.d.slice();
+          ED.dirty = true;
+          computeAuto();
+          renderAll();
+        }, "", "bad");
+      }
+      sD.appendChild(r2);
+      sD.appendChild(el("div", "ed-tm", "Több változat esetén a játék minden tánchoz véletlenül egyet választ; " + THR() + " értékelés után a legjobb átlagú marad alapnak."));
+    }
+    function switchVar(k) {
+      if (k === ED.vsel || !(k in ED.SLs)) return;
+      ED.SLs[ED.vsel] = ED.SL.slice();
+      ED.vsel = k;
+      ED.SL = ED.SLs[k].slice();
+      UNDO.length = 0;
+      REDO.length = 0;
+      fillSlots();
+      renderAll();
+    }
+    function newVar() {
+      if (ED.lock) {
+        hint("🔒 Lockolt – oldd fel.");
+        return;
+      }
+      if (!ED.SL.some(Boolean)) {
+        hint("Előbb legyen koreó (a javaslat is jó) – abból készül a másolat.");
+        return;
+      }
+      const k = "v" + Date.now().toString(36).slice(-5);
+      ED.SLs[ED.vsel] = ED.SL.slice();
+      ED.vars[k] = { off: false, ts: Date.now() };
+      ED.SLs[k] = ED.SL.slice();
+      ED.vsel = k;
+      ED.dirty = true;
+      renderAll();
+      hint("Új változat – írd át, majd mentsd.");
+    }
+    function promote(k) {
+      ED.SLs[ED.vsel] = ED.SL.slice();
+      const ak = "arch" + Date.now().toString(36).slice(-4);
+      ED.vars[ak] = { off: true, ts: Date.now() };
+      ED.SLs[ak] = ED.SLs.d.slice();
+      ED.SLs.d = ED.SLs[k].slice();
+      delete ED.vars[k];
+      delete ED.SLs[k];
+      ED.vsel = "d";
+      ED.SL = ED.SLs.d.slice();
+      ED.dirty = true;
+      renderAll();
     }
     function renderLib() {
       fseg.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === ED.src));
+      const cur = listSel.value;
+      listSel.innerHTML = "";
+      listSel.appendChild(new Option("Összes mozdulat", ""));
+      for (const n of Object.keys(FAV).sort()) listSel.appendChild(new Option("♥ " + n + " (" + Object.keys(FAV[n]).length + ")", n));
+      listSel.value = ED.list && FAV[ED.list] ? ED.list : "";
       grid.innerHTML = "";
       vis.clear();
       const fit = (x) => {
@@ -26153,15 +26605,22 @@ body.ed-page{overflow:auto;background:#07060c}
           return 0;
         }
       };
-      const isBan = (x) => !!(MOVEBAN[x.id] && MOVEBAN[x.id].all), res = ALL.filter((x) => (ED.src === "BAN" ? isBan(x) : (!ED.src || x.src === ED.src) && !isBan(x)) && (!ED.q || String(x.name).toLowerCase().includes(ED.q) || String(x.m.st || "").toLowerCase().includes(ED.q))).map((x) => ({ x, w: fit(x) })).sort((a, b) => b.w - a.w || String(a.x.name).localeCompare(String(b.x.name), "hu"));
+      const isBan = (x) => !!(MOVEBAN[x.id] && MOVEBAN[x.id].all), inFav = (x) => Object.keys(FAV).filter((n) => FAV[n] && FAV[n][x.id]);
+      const res = ALL.filter((x) => (ED.src === "BAN" ? isBan(x) : (!ED.src || x.src === ED.src) && !isBan(x)) && (!ED.list || FAV[ED.list] && FAV[ED.list][x.id]) && (!ED.q || String(x.name).toLowerCase().includes(ED.q) || String(x.m.st || "").toLowerCase().includes(ED.q) || inFav(x).some((n) => n.toLowerCase().includes(ED.q)))).map((x) => ({ x, w: fit(x) })).sort((a, b) => b.w - a.w || String(a.x.name).localeCompare(String(b.x.name), "hu"));
       cnt.textContent = `${res.length} mozdulat` + (ED.style ? ` · elöl a „${ED.style}” stílushoz illők` : "");
-      for (const { x, w } of res.slice(0, 240)) {
+      for (const { x, w } of res.slice(0, 300)) {
         const c = el("div", "ed-card" + (ED.foc === x.id ? " foc" : ""));
         c.tabIndex = 0;
         c.dataset.id = x.id;
+        c.draggable = true;
+        c.ondragstart = (e) => {
+          e.dataTransfer.setData("text/plain", x.id);
+          e.dataTransfer.effectAllowed = "copy";
+          ED.foc = x.id;
+        };
         const cv = el("canvas");
-        cv.width = 150;
-        cv.height = 200;
+        cv.width = 130;
+        cv.height = 170;
         cv._d = j3of(x.m);
         io.observe(cv);
         c.appendChild(cv);
@@ -26169,7 +26628,7 @@ body.ed-page{overflow:auto;background:#07060c}
         c.appendChild(el("small", null, [x.src, (x.m.len || 8) !== 8 ? (x.m.len || 8) + " ütem" : "", w >= 3 ? "★ illik" : ""].filter(Boolean).join(" · ")));
         const bt = el("div", "ed-btns");
         if (ED.src === "BAN") {
-          const ub = el("button", "pri", "Visszaengedem");
+          const ub = el("button", "ed-b pri", "Visszaengedem");
           ub.onclick = (e) => {
             e.stopPropagation();
             unbanMove(x.id);
@@ -26179,34 +26638,31 @@ body.ed-page{overflow:auto;background:#07060c}
           grid.appendChild(c);
           continue;
         }
-        const ad = el("button", "pri", "＋ Ide"), a4 = el("button", null, "×4");
+        const ad = el("button", "ed-b pri", "＋");
         ad.title = "A kijelölt nyolcas(ok)ba (Enter)";
-        a4.title = "A kijelölttől 4 nyolcasba";
         ad.onclick = (e) => {
           e.stopPropagation();
           put(x.id);
         };
-        a4.onclick = (e) => {
+        const fv = el("button", "ed-b fv" + (inFav(x).length ? " on" : ""), "♥");
+        fv.title = "Kedvenc-listákba (te nevezed el őket)";
+        fv.onclick = (e) => {
           e.stopPropagation();
-          change(() => {
-            const s = range()[0];
-            for (let k = 0; k < 4; k++) if (s + k < ED.SL.length) ED.SL[s + k] = x.id;
-            ED.sel = ED.a = Math.min(ED.SL.length - 1, s + 4);
-          });
+          favMenu(x, fv, e);
         };
-        const bn = el("button", "ban", "🚫");
-        bn.title = "Kizárom az egész játékból";
-        bn.onclick = (e) => {
-          e.stopPropagation();
-          banMove(x.id, x.name);
-        };
-        const lk = el("button", "lik", "♥");
+        const lk = el("button", "ed-b good", "👍");
         lk.title = "Illik ehhez a zenei stílushoz – a játék automatikus koreográfiája is gyakrabban választja";
         lk.onclick = (e) => {
           e.stopPropagation();
           likeMove(x, lk);
         };
-        bt.append(ad, a4, lk, bn);
+        const bn = el("button", "ed-b bad", "🚫");
+        bn.title = "Kizárom az egész játékból";
+        bn.onclick = (e) => {
+          e.stopPropagation();
+          banMove(x.id, x.name);
+        };
+        bt.append(ad, fv, lk, bn);
         c.appendChild(bt);
         c.onclick = () => {
           ED.foc = x.id;
@@ -26221,6 +26677,37 @@ body.ed-page{overflow:auto;background:#07060c}
         };
         grid.appendChild(c);
       }
+    }
+    function favMenu(x, btn, ev) {
+      document.querySelectorAll(".ed-menu").forEach((m2) => m2.remove());
+      const m = el("div", "ed-menu");
+      for (const n of Object.keys(FAV).sort()) {
+        const on = !!(FAV[n] && FAV[n][x.id]), b = el("button", on ? "on" : "", (on ? "♥ " : "♡ ") + n);
+        b.onclick = () => __async(this, null, function* () {
+          m.remove();
+          yield favSet(n, x.id, !on);
+          renderLib();
+        });
+        m.appendChild(b);
+      }
+      const nb = el("button", null, "＋ Új lista…");
+      nb.onclick = () => __async(this, null, function* () {
+        m.remove();
+        const n = favKey(prompt("Az új lista neve (pl. „Latin kedvencek”, „Pop – refrén”):") || "");
+        if (!n) return;
+        yield favSet(n, x.id, true);
+        ED.list = n;
+        renderLib();
+      });
+      m.appendChild(nb);
+      document.body.appendChild(m);
+      const r = btn.getBoundingClientRect();
+      m.style.left = Math.min(innerWidth - 230, r.left) + "px";
+      m.style.top = Math.max(8, r.top - m.offsetHeight - 6) + "px";
+      setTimeout(() => document.addEventListener("click", function h() {
+        m.remove();
+        document.removeEventListener("click", h);
+      }), 0);
     }
     function put(id) {
       if (!ED.ready) return;
@@ -26263,7 +26750,7 @@ body.ed-page{overflow:auto;background:#07060c}
           MOVEBAN[id] = { all: true };
           store.set("zk_moveban", MOVEBAN);
           UNDO.push(snap());
-          ED.SL = ED.SL.map((x) => x === id ? "" : x);
+          ED.SL = ED.SL.map((x) => bid(x) === id ? "" : x);
           computeAuto();
           renderAll();
         } catch (e) {
@@ -26331,69 +26818,87 @@ body.ed-page{overflow:auto;background:#07060c}
         }
       });
     }
+    function doSave(silent) {
+      return __async(this, null, function* () {
+        if (!ED.song) return;
+        ED.SLs[ED.vsel] = ED.SL.slice();
+        const trim = (a) => {
+          const s = a.slice();
+          while (s.length && !s[s.length - 1]) s.pop();
+          return s.join(",").slice(0, 6e3);
+        };
+        const seq = trim(ED.SLs.d || []);
+        if (!seq) {
+          if (!silent) hint("Még egy nyolcashoz sem tettél mozdulatot.");
+          return;
+        }
+        const v = { v: 2, seq, bpm: +ED.bpm.toFixed(2), t0: +ED.t0.toFixed(3), title: String(ED.song.title || "").slice(0, 150), ts: Date.now(), lock: !!ED.lock };
+        const V2 = {};
+        for (const k of Object.keys(ED.vars)) {
+          const s = trim(ED.SLs[k] || []);
+          if (s) V2[k] = { seq: s, off: !!ED.vars[k].off, ts: ED.vars[k].ts || Date.now() };
+        }
+        if (Object.keys(V2).length) v.vars = V2;
+        yield putFb(`choreo/${ED.song.id}/${ED.lv}`, v);
+        (CHOREO[ED.song.id] || (CHOREO[ED.song.id] = {}))[ED.lv] = v;
+        store.set("zk_choreo", CHOREO);
+        ED.dirty = false;
+        ED.saved = true;
+        ED.sugg = false;
+        if (ED.style && !silent) for (const id of [...new Set(seq.split(",").filter(Boolean).map(bid))]) {
+          const x = findMove(id);
+          if (x) styleBoost(x, 4).catch(() => {
+          });
+        }
+        renderSongs();
+        renderAll();
+      });
+    }
     function save() {
       return __async(this, null, function* () {
         if (!ED.song) return;
-        if (!ED.SL.some(Boolean)) {
-          alert("Még egy nyolcashoz sem tettél mozdulatot.");
-          return;
-        }
-        const seq = ED.SL.slice();
-        while (seq.length && !seq[seq.length - 1]) seq.pop();
         saveB.disabled = true;
         saveB.textContent = "Mentés…";
         try {
-          const v = { v: 2, seq: seq.join(",").slice(0, 6e3), bpm: +ED.bpm.toFixed(2), t0: +ED.t0.toFixed(3), title: String(ED.song.title || "").slice(0, 150), ts: Date.now() };
-          yield putFb("custom/" + ED.song.id, v);
-          CUSTOM[ED.song.id] = v;
-          store.set("zk_custom", CUSTOM);
-          ED.dirty = false;
-          if (ED.style) for (const id of [...new Set(String(v.seq || "").split(",").filter(Boolean))]) {
-            const x = findMove(id);
-            if (x) styleBoost(x, 4).catch(() => {
-            });
-          }
-          saveB.textContent = "✓ Mentve – a TV a dal betöltésekor átveszi";
-          fillSongs();
-          renderAll();
+          yield doSave(false);
+          saveB.textContent = ED.saved ? "✓ Mentve" : "Mentés (Ctrl+S)";
           setTimeout(() => {
             saveB.textContent = "Mentés (Ctrl+S)";
-          }, 2600);
+          }, 2200);
         } catch (e) {
           saveB.textContent = "Mentés (Ctrl+S)";
-          alert("Nem sikerült menteni (" + e.message + "). Lépj be Firebase-adminként (fent), és a Firebase-szabályokban kell a „custom” ág (firebase-rules.json).");
+          alert("Nem sikerült menteni (" + e.message + "). Lépj be Firebase-adminként (fent), és a Firebase-szabályokban kell a „choreo” ág (firebase-rules.json – be kell másolni a konzolba).");
           drawAdm();
         }
         saveB.disabled = false;
       });
     }
-    saveB.onclick = save;
-    const del = el("button", null, "Saját koreográfia törlése");
-    del.title = "A dal mentett saját koreográfiájának törlése";
-    {
-      const w = el("span", "ed-btns");
-      w.appendChild(del);
-      tlh.insertBefore(w, follow);
-    }
-    del.onclick = () => __async(this, null, function* () {
-      if (!ED.song || !CUSTOM[ED.song.id]) {
-        alert("Ennek a dalnak nincs mentett saját koreográfiája.");
-        return;
-      }
-      if (!confirm("Törlöd ennek a dalnak a saját koreográfiáját? (A játék beépített koreográfiája megy helyette.) Ez nem vonható vissza.")) return;
-      try {
-        yield putFb("custom/" + ED.song.id, null);
-        delete CUSTOM[ED.song.id];
-        store.set("zk_custom", CUSTOM);
-        UNDO.push(snap());
-        ED.SL = ED.SL.map(() => "");
-        ED.dirty = false;
-        fillSongs();
+    function toggleLock() {
+      return __async(this, null, function* () {
+        if (!ED.song) return;
+        if (!ED.lock) {
+          if (!ED.SL.some(Boolean)) {
+            hint("Előbb legyen koreó, amit lockolhatsz.");
+            return;
+          }
+          ED.lock = true;
+          try {
+            yield doSave(false);
+            hint("🔒 Lockolva és mentve – a tanuló mód nem írja át, csak az értékeléseket látod.");
+          } catch (e) {
+            ED.lock = false;
+            alert("Nem sikerült (" + e.message + ").");
+          }
+        } else {
+          ED.lock = false;
+          ED.dirty = true;
+          renderAll();
+          hint("Feloldva – szerkesztheted; a mentés újra rögzíti.");
+        }
         renderAll();
-      } catch (e) {
-        alert("Nem sikerült törölni (" + e.message + ").");
-      }
-    });
+      });
+    }
+    saveB.onclick = save;
     document.addEventListener("keydown", (e) => {
       const tg = e.target, typing = tg && (/^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName) || tg.isContentEditable);
       const k = e.key, mod = e.ctrlKey || e.metaKey;
@@ -26461,6 +26966,8 @@ body.ed-page{overflow:auto;background:#07060c}
       } else if (k === "l" || k === "L") {
         ED.loop = !ED.loop;
         renderTransport();
+      } else if (k === "m" || k === "M") {
+        toggleMir();
       } else if (k === "t" || k === "T") {
         tap();
       }
@@ -26471,6 +26978,7 @@ body.ed-page{overflow:auto;background:#07060c}
         e.returnValue = "";
       }
     });
+    renderSongs();
     renderAll();
     {
       const v = parseYT(qs.get("v") || "");

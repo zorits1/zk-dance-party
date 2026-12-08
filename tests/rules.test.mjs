@@ -107,4 +107,19 @@ await t('stats: a beépített admin-azonosító is olvas', assertSucceeds(adm.re
 await t('stats: admin olvas', assertSucceeds(adm2.ref(`stats/s/${D}`).get()));
 await t('stats: admin törli a régi napot', assertSucceeds(adm2.ref(`stats/s/${D}`).remove()));}
 
+// --- koreográfia-stúdió (2026-12-08): szintenkénti koreó, változatok, kedvenc-listák
+{const V = 'c'.repeat(11), C = { v: 2, seq: 'a,b,,c~m', bpm: 120, t0: 1.5, lock: true, ts: 1, vars: { v1abc: { seq: 'a,b', off: false, ts: 1 } } };
+await t('choreo: bárki olvas', assertSucceeds(anon.ref('choreo/' + V).get()));
+await t('choreo: belépett nem-admin nem ír', assertFails(u1.ref(`choreo/${V}/halado`).set(C)));
+await t('choreo: admin ír szintet változattal', assertSucceeds(adm.ref(`choreo/${V}/halado`).set(C)));
+await t('choreo: szerepkörös admin ír', assertSucceeds(adm2.ref(`choreo/${V}/kids`).set({ v: 2, seq: 'a' })));
+await t('choreo: seq nélkül tiltva', assertFails(adm.ref(`choreo/${V}/pro`).set({ v: 2 })));
+await t('choreo: idegen mező tiltva', assertFails(adm.ref(`choreo/${V}/pro`).set({ seq: 'a', x: 1 })));
+await t('choreo: rossz videóazonosító tiltva', assertFails(adm.ref('choreo/rovid/halado').set(C)));
+await t('ratings: cvar mező engedett', assertSucceeds(u1.ref('ratings/k9').set({ id: 'r9', vid: V, code: 'ABCD', stars: 4, ts: 1, cvar: 'halado:v1abc' })));
+await t('adminlib: admin a saját listáját írja', assertSucceeds(adm.ref(`adminlib/${ADMIN}/lists/Latin/m1`).set(true)));
+await t('adminlib: admin a saját listáját olvassa', assertSucceeds(adm.ref(`adminlib/${ADMIN}/lists`).get()));
+await t('adminlib: nem-admin nem ír', assertFails(u1.ref('adminlib/u1/lists/Latin/m1').set(true)));
+await t('adminlib: másik admin fiókjába nem ír', assertFails(adm2.ref(`adminlib/${ADMIN}/lists/Latin/m2`).set(true)));}
+
 await env.cleanup(); process.exit(fail ? 1 : 0);
