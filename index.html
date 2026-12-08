@@ -7646,6 +7646,8 @@ body.ed-page{overflow:hidden;background:#07060c}
     ...PRO2.map(m=>({id:String(m.id).replace(/p$/,''),name:m.name,src:'Profi',m})),...MOVES2.filter(m=>!m.fin).map(m=>({id:m.id,name:m.name,src:'Tervezett',m}))]
     .filter((x,i,a)=>a.findIndex(y=>y.id===x.id)===i);
   const swx=(x,st)=>{try{if(x.m.g){const G=GENRE_W[normStyle(st)]||GENRE_W.Pop;return G[x.m.g]||.2}return x.src==='Tervezett'?r2StyleW(x.m,STY2[st]||'pop')*5:styleWeight(x.m,st)}catch(e){return 0}};
+  const STY_ORD=['House','Deep House','Techno','EDM','Hip-hop / Rap','Trap','R&B','Rock','Metal','Latin / Reggaeton','Disco / Funk','Retro','Gyerekdal','Pop'];
+  const primSty=x=>{if(x._ps)return x._ps;let b='Pop',bw=.36;for(const st of STY_ORD){const w=swx(x,st);if(w>bw+1e-9){bw=w;b=st}}return x._ps=b};
   const bid=id=>String(id||'').replace(/~m$/,''),isMir=id=>/~m$/.test(String(id||'')),findMove=id=>ALL.find(x=>x.id===bid(id));
   const j3of=m=>{if(!m)return null;if(m._j3e)return m._j3e;let r=null;if(m.j3)r={J:m.j3,N:m.j3n,L:m.len||8};else{try{const B=r2Bake(m,'pop','h');r={J:B.j3,N:B.j3n,L:m.len||8}}catch(e){}}return m._j3e=r};
   let songs=Object.values(store.get('zk_lib',{})).map(x=>({id:x.id,title:x.title,bpm:x.bpm,t0:x.t0,style:x.style}));
@@ -7791,9 +7793,14 @@ body.ed-page{overflow:hidden;background:#07060c}
         for(const raw of sq){const id=bid(String(raw).trim());if(!id){prev='';continue}any=1;M.uni[id]=(M.uni[id]||0)+w;const S=M.st[sty]=M.st[sty]||{};S[id]=(S[id]||0)+w;if(prev){const k=prev+'>'+id;M.bi[k]=(M.bi[k]||0)+w;M.bsum[prev]=(M.bsum[prev]||0)+w}prev=id}
         if(any)M.n++}}
     return M}
-  function genChoreo(){const M=learnModel(),tag=LV[ED.lv].tag,fb=fbOf(),sty=normStyle(ED.style||fb.style||'Pop');
+  function scopeTxt(){return[ED.sty,ED.src&&ED.src!=='BAN'?ED.src:'',ED.list?'♥ '+ED.list:''].filter(Boolean).join(' · ')}
+  function genChoreo(noScope){const scope={},M=learnModel(),tag=LV[ED.lv].tag,fb=fbOf(),sty=normStyle(ED.style||fb.style||'Pop');
     const okM=x=>!(MOVEBAN[x.id]&&MOVEBAN[x.id].all)&&(x.m.len||8)===8;
-    let pool=ALL.filter(x=>okM(x)&&(!x.m.lv||String(x.m.lv).includes(tag)||M.uni[x.id]));if(pool.length<12)pool=ALL.filter(okM);
+    // csak abból dolgozik, amit a mozdulattárban kiválasztottál: stílus-chip, forrás-szűrő, kedvenc-lista
+    const inScope=x=>noScope||((!ED.sty||primSty(x)===ED.sty)&&(!ED.src||ED.src==='BAN'||x.src===ED.src)&&(!ED.list||!!(FAV[ED.list]&&FAV[ED.list][x.id])));
+    const scoped=ALL.filter(x=>okM(x)&&inScope(x));
+    let pool=scoped.filter(x=>!x.m.lv||String(x.m.lv).includes(tag)||M.uni[x.id]);if(pool.length<8)pool=scoped;
+    if(!pool.length){pool=ALL.filter(okM);scope.empty=1}
     const fitw=x=>.25+swx(x,sty);
     const nSl=nSlots(),out=[];
     for(let i=0;i<nSl;i++){const prev=out[i-1]||'';let tot=0;
@@ -7803,13 +7810,14 @@ body.ed-page{overflow:hidden;background:#07060c}
         if(x.id===prev)w=0;tot+=w;return w});
       let r=Math.random()*tot,k=0;for(;k<ws.length-1;k++){r-=ws[k];if(r<=0)break}
       out.push(pool[k].id)}
-    return{out,learned:M.n}}
+    return{out,learned:M.n,pool:pool.length,scope:scope.empty?'':scopeTxt(),empty:!!scope.empty}}
   function autoChoreo(){if(!ED.ready)return;if(ED.lock){hint('🔒 Lockolt koreográfia – oldd fel a szerkesztéshez (felül).');return}
     if(ED.SL.some(Boolean)&&!confirm('Az Automata koreó az egész dal koreográfiáját újraírja (a zene utáni rész marad). Visszavonható: Ctrl+Z. Mehet?'))return;
     let g;try{g=genChoreo()}catch(e){console.error(e);hint('Az automata koreó most nem sikerült: '+(e&&e.message||e));return}
     change(()=>{ED.SL=g.out.concat(ED.SL.slice(g.out.length));ED.sel=ED.a=0});
-    hint(g.learned?'✨ Kész – '+g.learned+' saját koreográfiádból tanulva. Nem tetszik? Nyomd meg újra, vagy Ctrl+Z.':'✨ Kész – még nincs saját koreográfiád, amiből tanulhatna, ezért a stílus alapján állítottam össze. Minél több koreót építesz, annál jobb lesz.')}
-  function suggest(){if(ED.saved||ED.SL.some(Boolean)||!ED.auto.length)return;let sl=null;try{const g=genChoreo();if(g.learned>0)sl=g.out}catch(e){console.warn('learn',e)}
+    if(g.empty){hint('A kiválasztott szűrőben ('+scopeTxt()+') nincs mozdulat – az egész tárból dolgoztam. Válassz másik stílust vagy listát.');return}
+    hint('✨ Kész'+(g.scope?' – csak ebből: '+g.scope+' ('+g.pool+' mozdulat)':'')+(g.learned?' · '+g.learned+' saját koreográfiádból tanulva':' · még nincs saját koreográfiád, amiből tanulhatna')+(g.pool<8?' · kevés mozdulat van itt, ezért ismétlődik':'')+'. Nem tetszik? Nyomd meg újra, vagy Ctrl+Z.')}
+  function suggest(){if(ED.saved||ED.SL.some(Boolean)||!ED.auto.length)return;let sl=null;try{const g=genChoreo(true);if(g.learned>0)sl=g.out}catch(e){console.warn('learn',e)}
     ED.SL=sl?sl.concat(ED.SL.slice(sl.length)):ED.auto.map(a=>a&&!a.free?a.id:'');ED.SLs.d=ED.SL.slice();ED.sugg=true;ED.dirty=false}
   /* ha minden aktív változat összegyűjtötte a küszöbnyi értékelést, a legjobb átlagú lesz az alapértelmezett, a többi kikapcsol */
   async function autoPromote(){const r=rec();if(!r||r.lock||!Object.keys(ED.vars).length)return;const vid=ED.song.id,C=[{id:'d',...stat(vid,ED.lv,'d')}];for(const k of Object.keys(ED.vars))if(!ED.vars[k].off)C.push({id:k,...stat(vid,ED.lv,k)});
@@ -7904,7 +7912,7 @@ body.ed-page{overflow:hidden;background:#07060c}
   function renderSel(){selBar.innerHTML='';if(!ED.ready)return;const[a,b]=range(),id=ED.SL[ED.sel];
     const B=(l,fn,t,cl)=>{const x=el('button','ed-b'+(cl?' '+cl:''),l);if(t)x.title=t;x.onclick=fn;selBar.appendChild(x)};
     selBar.appendChild(el('div','ed-tm',a===b?`Kijelölve: ${a+1}. nyolcas (${fmt(slotStart(a))})`:`Kijelölve: ${a+1}–${b+1}. nyolcas (${b-a+1} db)`));selBar.lastChild.style.flexBasis='100%';
-    B('✨ Automata koreó',autoChoreo,'A rendszer a TE koreográfiáidból tanulva új koreót ajánl ehhez a dalhoz (visszavonható: Ctrl+Z; újra megnyomva új változat)','pri');
+    B('✨ Automata koreó'+(scopeTxt()?' – csak: '+scopeTxt():''),autoChoreo,'A rendszer a TE koreográfiáidból tanulva új koreót ajánl ehhez a dalhoz – csak abból, amit a mozdulattárban kiválasztottál (stílus-chip, forrás, lista). Visszavonható: Ctrl+Z; újra megnyomva új változat','pri');
     B('▶ Meghallgatom',()=>seek(slotStart(a)-60/ED.bpm*2,true));B('◀',()=>move(-1,false),'Előző');B('▶',()=>move(1,false),'Következő');
     B('↔ Tükrözés',toggleMir,'A kijelölt mozdulat(ok) tükrözése (M) – ha a kéz/láb rossz oldalra mutat',isMir(id)?'on':'');
     B('Csere a tárból',()=>{if(!ED.foc){hint('A mozdulattárban előbb kattints egy mozdulatra.');return}put(ED.foc)},'A mozdulattárban kijelölt mozdulat a kijelölt nyolcas(ok)ba (Enter)');
@@ -7939,12 +7947,10 @@ body.ed-page{overflow:hidden;background:#07060c}
     const keepSc=grid.scrollTop;grid.innerHTML='';vis.clear();
     const fit=x=>ED.style?swx(x,ED.style):0;
     const isBan=x=>!!(MOVEBAN[x.id]&&MOVEBAN[x.id].all),inFav=x=>Object.keys(FAV).filter(n=>FAV[n]&&FAV[n][x.id]);
-    const STY_ORD=['House','Deep House','Techno','EDM','Hip-hop / Rap','Trap','R&B','Rock','Metal','Latin / Reggaeton','Disco / Funk','Retro','Gyerekdal','Pop'];
-    const primSty=x=>{if(x._ps)return x._ps;let b='Pop',bw=.36;for(const st of STY_ORD){const w=swx(x,st);if(w>bw+1e-9){bw=w;b=st}}return x._ps=b};
     const base=ALL.filter(x=>(ED.src==='BAN'?isBan(x):(!ED.src||x.src===ED.src)&&!isBan(x))&&(!ED.list||(FAV[ED.list]&&FAV[ED.list][x.id]))&&(!ED.q||String(x.name).toLowerCase().includes(ED.q)||String(x.m.st||'').toLowerCase().includes(ED.q)||inFav(x).some(n=>n.toLowerCase().includes(ED.q))));
     const cntS={};for(const x of base){const k=primSty(x);cntS[k]=(cntS[k]||0)+1}
     const gOrd=[...(ED.style&&cntS[normStyle(ED.style)]?[normStyle(ED.style)]:[]),...STY_ORD.filter(k=>k!==normStyle(ED.style))];
-    styH.innerHTML='';{const mk=(k,l)=>{const b=el('button','ed-b'+((ED.sty||'')===k?' on':''),l);b.onclick=()=>{ED.sty=k;renderLib()};styH.appendChild(b)};styH.appendChild(el('span','ed-tm','Stílus:'));mk('','Mind ('+base.length+')');for(const k of gOrd)if(cntS[k])mk(k,k+' ('+cntS[k]+')')}
+    styH.innerHTML='';{const mk=(k,l)=>{const b=el('button','ed-b'+((ED.sty||'')===k?' on':''),l);b.onclick=()=>{ED.sty=k;renderLib();renderSel()};styH.appendChild(b)};styH.appendChild(el('span','ed-tm','Stílus:'));mk('','Mind ('+base.length+')');for(const k of gOrd)if(cntS[k])mk(k,k+' ('+cntS[k]+')')}
     const res=base.filter(x=>!ED.sty||primSty(x)===ED.sty).map(x=>({x,w:fit(x)})).sort((a,b)=>gOrd.indexOf(primSty(a.x))-gOrd.indexOf(primSty(b.x))||b.w-a.w||String(a.x.name).localeCompare(String(b.x.name),'hu'));
     cnt.textContent=`${res.length} mozdulat`+(ED.style?` · elöl a „${ED.style}” stílushoz illők`:'');ED.libOrder=res.map(o=>o.x.id);drawLsel();
     lDel.hidden=!ED.list;
