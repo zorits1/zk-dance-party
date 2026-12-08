@@ -35,6 +35,11 @@ Böngészős táncjáték TV-re (Android TV-n is), telefonkamerás pontozással 
 7. Indulhat a tánc, vagy előbb a **Lépések begyakorlása** fél tempóban.
 8. A telefon kamerája figyeli a mozgást (max. 2 játékos), a TV pontoz: Perfect / Szuper / Jó / Hoppá.
 
+## Stúdió: nagyobb, háttér nélküli 3D figura + élethű előnézet a tár fölött (2026. december 8. este)
+
+- A stúdió 3D-színpada nagyobb (a sorok újraosztva), a figura közelebbi kamerával, háttér nélkül (sötét lap, nincs szintetizátor-rács, nincs fénycsóva).
+- **Élethű előnézet**: ha az egeret egy mozdulattár-kártya fölé viszed, felette egy nagy ablakban az élethű 3D táncos hurokban eltáncolja azt a mozdulatot (a szerkesztett dal tempójában, a kiválasztott szinten). A pálcikaember a kicsinyített kártyákon marad. A második 3D-ablak a főelőnézet betöltése után 2,5 mp-cel indul.
+
 ## Stúdió: stílusokra osztott tár, tanuló Automata koreó, listába-tétel és behúzás javítva (2026. december 8. este)
 
 - **Tár**: függőlegesen görgethető rács, stílusonként szakaszokra bontva (a dal stílusa van elöl), stílus-chipekkel szűrhető; nincs 300-as limit, mind a ~600 mozdulat elérhető. A tár magasabb. Minden mozdulat a legjobban illő stílusába kerül (profi mozdulatoknál a műfaj-kód alapján).
