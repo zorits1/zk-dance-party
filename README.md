@@ -806,3 +806,7 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - A kézzel írt alaplépések 4 „Alap ·” gyűjtőbe kerülnek (Gyerek, Hip-hop / R&B, EDM / House, Pop / Disco / Latin). Minden csoportban legalább 5 lépés van.
 - A dal zenei stílusához illő táncstílusok kerülnek előre (Techno → House, EDM alap, majd Popping).
 - Techno/EDM műfajsúlyok: Popping 3,5→1,2 (Techno), 3→2 (EDM) – ez a játék automatikus koreójában is érvényes.
+
+### 2026-12-08 (este) – Stúdió: új dalok toplistából és keresésből
+- A „Feldolgozott dalok” panelen új: **toplista-választó** (Világ + az ország-listák, alapból a saját országod) és **YouTube-keresés**. Az eredménylistából bármelyik dal megnyitható és koreó építhető rá, akkor is, ha még nincs feldolgozva (az ütemet a stúdióban kell bemérni: zene + tappolás, T). A már feldolgozottak ✓ jelzést kapnak.
+- Keresés: kulcs nélkül a nyilvános Piped/Invidious tükrökön (változóan elérhetők); YouTube Data API v3 kulccsal (a lista alatt megadható) megbízható (~100 keresés/nap az ingyenes kerettel).

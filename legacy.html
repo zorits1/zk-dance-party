@@ -25835,7 +25835,7 @@ body.ed-page{overflow:hidden;background:#07060c}
         if (c) W2[c.trim()] = Math.max(W2[c.trim()] || 0, +w || 1);
       }
       let best = "Alap · Pop / Disco / Latin", bw = 0;
-      for (const [k, cs] of Object.entries(ALAP)) for (const c of cs) if ((W2[c] || 0) > bw + 1e-9) {
+      for (const [k, cs2] of Object.entries(ALAP)) for (const c of cs2) if ((W2[c] || 0) > bw + 1e-9) {
         bw = W2[c];
         best = k;
       }
@@ -26175,6 +26175,115 @@ body.ed-page{overflow:hidden;background:#07060c}
     P1.appendChild(sq2);
     const sl = el("div", "ed-sl");
     P1.appendChild(sl);
+    const sq3 = el("div", "ed-sq");
+    const cs = el("select");
+    cs.title = "Toplista (ország / világ)";
+    const cgo = el("button", "ed-b", "Toplista");
+    sq3.append(cs, cgo);
+    const sq4 = el("div", "ed-sq");
+    const yq = el("input");
+    yq.type = "search";
+    yq.placeholder = "Dal keresése a YouTube-on";
+    const ygo = el("button", "ed-b", "Keres");
+    sq4.append(yq, ygo);
+    P1.insertBefore(sq3, sl);
+    P1.insertBefore(sq4, sl);
+    (() => __async(this, null, function* () {
+      let ix = { countries: [] };
+      try {
+        const r = yield fetch("data/charts/index.json", { cache: "no-cache" });
+        if (r.ok) ix = yield r.json();
+      } catch (e) {
+      }
+      cs.appendChild(new Option("Világ (Global)", "GLOBAL"));
+      for (const cc of [].concat(ix.countries || []).filter((c) => c !== "GLOBAL").sort((a, b) => countryName(a).localeCompare(countryName(b), "hu"))) cs.appendChild(new Option(countryName(cc), cc));
+      try {
+        const own = detectCountry();
+        if ((ix.countries || []).includes(own)) cs.value = own;
+      } catch (e) {
+      }
+    }))();
+    const showList = (label, items, note) => {
+      ED.sm = { label, items, note: note || "" };
+      renderSongs();
+      sl.scrollTop = 0;
+    };
+    cgo.onclick = () => __async(this, null, function* () {
+      const cc = cs.value || "GLOBAL";
+      try {
+        const r = yield fetch("data/charts/" + cc + ".json", { cache: "no-cache" });
+        if (!r.ok) throw 0;
+        const j = yield r.json();
+        showList("Toplista: " + (cc === "GLOBAL" ? "Világ" : countryName(cc)) + (j.updated ? " (" + j.updated + ")" : ""), (j.items || []).map((x) => ({ id: x.id, title: x.t, sub: x.a || "" })));
+      } catch (e) {
+        showList("Toplista", [], "Ehhez az országhoz nincs elérhető lista.");
+      }
+    });
+    function ytFind(q2) {
+      return __async(this, null, function* () {
+        const out = [], seen = /* @__PURE__ */ new Set();
+        const add = (id, t, sub) => {
+          if (id && /^[\w-]{11}$/.test(id) && !seen.has(id)) {
+            seen.add(id);
+            out.push({ id, title: t, sub: sub || "" });
+          }
+        };
+        const tryJ = (u) => __async(this, null, function* () {
+          const c = new AbortController(), tm2 = setTimeout(() => c.abort(), 3500);
+          try {
+            const r = yield fetch(u, { signal: c.signal });
+            clearTimeout(tm2);
+            return r.ok ? yield r.json() : null;
+          } catch (e) {
+            clearTimeout(tm2);
+            return null;
+          }
+        });
+        const key = store.get("zk_ytkey", "");
+        if (key) {
+          try {
+            const r = yield fetch("https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=15&q=" + encodeURIComponent(q2) + "&key=" + encodeURIComponent(key));
+            const j = yield r.json();
+            if (j.error) return { items: [], err: "YouTube API: " + String(j.error.message || "").slice(0, 140) };
+            const tmp = document.createElement("textarea"), dec = (t) => {
+              tmp.innerHTML = t;
+              return tmp.value;
+            };
+            for (const it of j.items || []) add(it.id && it.id.videoId, dec(it.snippet.title), dec(it.snippet.channelTitle || ""));
+            return { items: out };
+          } catch (e) {
+            return { items: [], err: "A YouTube-keresés nem sikerült: " + e.message };
+          }
+        }
+        for (const base of ["https://pipedapi.kavin.rocks", "https://pipedapi.adminforge.de", "https://api.piped.private.coffee"]) {
+          const j = yield tryJ(base + "/search?filter=videos&q=" + encodeURIComponent(q2));
+          for (const it of j && j.items || []) add((String(it.url || "").match(/v=([\w-]{11})/) || [])[1], it.title, it.uploaderName);
+          if (out.length) break;
+        }
+        if (!out.length) for (const base of ["https://inv.nadeko.net", "https://invidious.nerdvpn.de"]) {
+          const L = (yield tryJ(base + "/api/v1/search?type=video&q=" + encodeURIComponent(q2))) || [];
+          for (const it of L) add(it.videoId, it.title, it.author);
+          if (out.length) break;
+        }
+        return { items: out.slice(0, 15), noKey: !out.length };
+      });
+    }
+    ygo.onclick = () => __async(this, null, function* () {
+      const q2 = yq.value.trim();
+      if (!q2) return;
+      ygo.disabled = true;
+      sl.innerHTML = "";
+      sl.appendChild(el("div", "ed-tm", "Keresés…"));
+      try {
+        const r = yield ytFind(q2);
+        showList("Keresés: " + q2, r.items, r.err || (r.noKey ? "A kulcs nélküli keresés most nem érhető el (a nyilvános tükrök változóan működnek). YouTube API-kulccsal biztos – lásd lent." : ""));
+      } finally {
+        ygo.disabled = false;
+      }
+    });
+    yq.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") ygo.onclick();
+    });
     const ytBox0 = el("div", "ed-yt");
     const ytBox = el("div");
     ytBox.id = "ed-yt";
@@ -26182,6 +26291,41 @@ body.ed-page{overflow:hidden;background:#07060c}
     const processed = (x) => x.fb && x.fb.bpm && x.fb.t0 != null || x.bpm && x.t0 != null;
     function renderSongs() {
       sl.innerHTML = "";
+      if (ED.sm) {
+        const back2 = el("button", "ed-b", "← Feldolgozott dalok");
+        back2.onclick = () => {
+          ED.sm = null;
+          renderSongs();
+        };
+        sl.appendChild(back2);
+        sl.appendChild(el("div", "ed-tm", ED.sm.label + " · " + ED.sm.items.length + " dal"));
+        if (ED.sm.note) {
+          sl.appendChild(el("div", "ed-tm", ED.sm.note));
+          if (!store.get("zk_ytkey", "")) {
+            const kb = el("button", "ed-b", "YouTube API-kulcs megadása");
+            kb.onclick = () => {
+              const k = prompt("YouTube Data API v3 kulcs (Google Cloud → APIs → YouTube Data API v3 → Credentials). Üresen hagyva törlődik:", "");
+              if (k != null) {
+                store.set("zk_ytkey", k.trim());
+                alert(k.trim() ? "Elmentve – keress újra." : "Törölve.");
+              }
+            };
+            sl.appendChild(kb);
+          }
+        }
+        for (const x of ED.sm.items) {
+          const done = songs.some((y) => y.id === x.id && processed(y)), b = el("button", "ed-si" + (ED.song && ED.song.id === x.id ? " on" : ""));
+          b.appendChild(document.createTextNode((done ? "✓ " : "") + (x.title || x.id)));
+          b.appendChild(el("small", null, [x.sub, done ? "feldolgozott" : "új – az ütemet a stúdióban kell bemérni (T)"].filter(Boolean).join(" · ")));
+          b.onclick = () => {
+            if (ED.song && ED.song.id === x.id) return;
+            if (ED.dirty && !confirm("Van mentetlen változás – eldobod?")) return;
+            pickSong(x.id, x.title);
+          };
+          sl.appendChild(b);
+        }
+        return;
+      }
       if (ED.song && !songs.some((x) => x.id === ED.song.id)) songs.push({ id: ED.song.id, title: ED.song.title && ED.song.title !== ED.song.id ? ED.song.title : "YouTube: " + ED.song.id });
       const L = songs.filter((x) => (processed(x) || ED.song && ED.song.id === x.id) && (!ED.sq || String(x.title || x.id).toLowerCase().includes(ED.sq))).sort((a, b) => String(a.title || a.id).localeCompare(String(b.title || b.id), "hu"));
       for (const x of L) {
@@ -26525,9 +26669,9 @@ body.ed-page{overflow:hidden;background:#07060c}
         for (const lv of Object.keys(CHOREO[vid] || {})) {
           const r = CHOREO[vid][lv];
           if (!r || !r.seq || vid === vid0 && lv === ED.lv) continue;
-          const w = r.lock ? 2 : 1, sq3 = Array.isArray(r.seq) ? r.seq : String(r.seq).split(",");
+          const w = r.lock ? 2 : 1, sq5 = Array.isArray(r.seq) ? r.seq : String(r.seq).split(",");
           let prev = "", any = 0;
-          for (const raw of sq3) {
+          for (const raw of sq5) {
             const id = bid(String(raw).trim());
             if (!id) {
               prev = "";
@@ -26663,7 +26807,7 @@ body.ed-page{overflow:hidden;background:#07060c}
         const s0 = songs.find((x) => x.id === id) || {};
         Object.assign(ED, {
           song: { id, title: title || s0.title || id },
-          style: s0.style ? normStyle(s0.style) : "",
+          style: s0.style ? normStyle(s0.style) : title && typeof guessStyle === "function" ? normStyle(guessStyle(title) || "") : "",
           bpm: +s0.bpm || s0.fb && +s0.fb.bpm || 120,
           t0: s0.t0 != null ? +s0.t0 : 0,
           dur: 0,
