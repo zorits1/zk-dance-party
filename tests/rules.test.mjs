@@ -122,4 +122,16 @@ await t('adminlib: admin a saját listáját olvassa', assertSucceeds(adm.ref(`a
 await t('adminlib: nem-admin nem ír', assertFails(u1.ref('adminlib/u1/lists/Latin/m1').set(true)));
 await t('adminlib: másik admin fiókjába nem ír', assertFails(adm2.ref(`adminlib/${ADMIN}/lists/Latin/m2`).set(true)));}
 
+// --- Google-belépés a stúdióba: csak a zorits1@gmail.com igazolt e-mailje
+{const V = 'd'.repeat(11), gm = env.authenticatedContext('goog1', { email: 'zorits1@gmail.com', email_verified: true }).database(),
+  gx = env.authenticatedContext('goog2', { email: 'masvalaki@gmail.com', email_verified: true }).database(),
+  gu = env.authenticatedContext('goog3', { email: 'zorits1@gmail.com', email_verified: false }).database();
+await t('google-admin: a zorits1 fiók ír choreo-t', assertSucceeds(gm.ref(`choreo/${V}/halado`).set({ v: 2, seq: 'a' })));
+await t('google-admin: a zorits1 fiók ír moveban-t', assertSucceeds(gm.ref('moveban/' + MID).set({ all: true })));
+await t('google-admin: a zorits1 fiók a saját adminlib-jét írja', assertSucceeds(gm.ref('adminlib/goog1/lists/X/m1').set(true)));
+await t('google-admin: más Google-fiók nem ír choreo-t', assertFails(gx.ref(`choreo/${V}/halado`).set({ v: 2, seq: 'a' })));
+await t('google-admin: más Google-fiók nem ír moveban-t', assertFails(gx.ref('moveban/' + MID).set({ all: true })));
+await t('google-admin: igazolatlan e-mail nem ír choreo-t', assertFails(gu.ref(`choreo/${V}/halado`).set({ v: 2, seq: 'a' })));
+await t('google-admin: igazolatlan e-mail nem ír adminlib-et', assertFails(gu.ref('adminlib/goog3/lists/X/m1').set(true)));}
+
 await env.cleanup(); process.exit(fail ? 1 : 0);

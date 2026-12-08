@@ -7304,6 +7304,23 @@ function gEncodeJ3(a){let b='';for(let i=0;i<a.length;i++){let v=Math.round(a[i]
 /* Admin PIN: csak a kód lenyomata (SHA-256) van a forrásban – maga a PIN nem. A belépés ezen az eszközön megmarad (Kilépés gombbal törölhető). */
 const ADMIN_PIN_H='454a3cbbcab76e84a9d7b62a5e5ee7e8d28ca8f0bdf0a8cdd4d742cb6834e50f';
 async function pinHash(p){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('cutrug-admin:'+p));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+/* ---------- STÚDIÓ-BELÉPÉS (2026-12-08): a koreográfia-stúdióba csak a zorits1 Google-fiókjával lehet belépni ----------
+   A böngészőben ez a kapu (a token e-mail-igazolását is ellenőrzi); a valódi védelem a Firebase-szabályokban van:
+   írni (choreo, moveban, movemeta, learnmix, custom, adminlib) csak az auth.token.email === ADMIN_EMAIL és igazolt e-mail tud – egy átírt kliens sem. */
+const ADMIN_EMAIL='zorits1@gmail.com';
+function jwtInfo(t){try{const p=JSON.parse(atob(String(t).split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));return{email:String(p.email||'').toLowerCase(),ver:p.email_verified===true}}catch(e){return{email:'',ver:false}}}
+async function edAdminOk(){const s=store.get('zk_fba',{});if(!s.admin||!s.rt)return false;let t='';try{t=await fbToken(true)}catch(e){}if(!t)return false;const c=jwtInfo(t);return c.email===ADMIN_EMAIL&&c.ver}
+async function edGoogleLogin(){const V='10.12.2',B='https://www.gstatic.com/firebasejs/'+V+'/';
+  const[{initializeApp},{getAuth,GoogleAuthProvider,signInWithPopup,signOut}]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js')]);
+  const app=initializeApp({apiKey:FIREBASE_API_KEY,authDomain:FB_PROJ+'.firebaseapp.com',projectId:FB_PROJ},'edadm'),auth=getAuth(app),pr=new GoogleAuthProvider();pr.setCustomParameters({login_hint:ADMIN_EMAIL,prompt:'select_account'});
+  const r=await signInWithPopup(auth,pr),u=r.user;
+  if(String(u.email||'').toLowerCase()!==ADMIN_EMAIL||!u.emailVerified){try{await signOut(auth)}catch(e){}throw new Error('Ez a Google-fiók ('+(u.email||'?')+') nem engedélyezett.')}
+  FBA.fail=0;fbaKeep({idToken:await u.getIdToken(),refreshToken:u.refreshToken,localId:u.uid,email:u.email,expiresIn:3600},true);return true}
+async function edGoogleGate(){if(!FIREBASE_API_KEY)throw new Error('A játékban nincs beállítva a Firebase API-kulcs.');if(await edAdminOk())return;
+  document.body.style.cssText='background:#07060c;color:#fff;overflow:auto';const w=document.createElement('div');w.className='phone';w.style.cssText='max-width:440px;margin:0 auto;position:relative;padding-top:12vh';
+  w.innerHTML='<div class="card" style="text-align:center"><img class="logoimg" src="logo-sm.jpg" alt="Cut The Rug" style="width:160px;height:auto"><h3 style="margin-top:12px">Koreográfia-stúdió</h3><p style="color:#9aa;margin:6px 0 14px">Belépés csak a zorits1 Google-fiókkal.</p><button class="btn" id="eg-go" style="width:100%">Belépés Google-fiókkal</button><div class="phint" id="eg-msg" style="margin-top:10px;min-height:20px"></div></div>';
+  document.body.appendChild(w);const b=w.querySelector('#eg-go'),m=w.querySelector('#eg-msg');
+  await new Promise(res=>{b.onclick=async()=>{b.disabled=true;m.textContent='Megnyílik a Google-belépés…';try{await edGoogleLogin();w.remove();res()}catch(e){m.textContent=/popup-closed|cancelled/.test(e.message)?'A belépés megszakadt.':/operation-not-allowed/.test(e.message)?'A Google-belépés nincs bekapcsolva a Firebase-ben.':'Nem sikerült: '+e.message}b.disabled=false}})}
 async function adminGate(){let ok=false;try{ok=localStorage.getItem('zk_admin_ok')===ADMIN_PIN_H}catch(e){}if(ok)return;
   document.body.style.overflow='auto';const w=document.createElement('div');w.className='phone';w.style.cssText='max-width:420px;margin:0 auto;position:relative;padding-top:12vh';
   w.innerHTML='<div class="card" style="text-align:center"><img class="logoimg" src="logo-sm.jpg" alt="Cut The Rug" style="width:160px;height:auto"><h3 style="margin-top:12px">Admin – PIN-kód</h3><input id="adm-pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="PIN-kód" style="text-align:center;font-size:22px;letter-spacing:.3em;margin:8px 0"><button class="btn" id="adm-go" style="width:100%">Belépés</button><div class="phint" id="adm-msg" style="margin-top:8px"></div></div>';
@@ -7506,7 +7523,7 @@ function edDesktopOk(){try{const ua=navigator.userAgent||'';
 async function initEditor(){
   if(!edDesktopOk()){document.title='Cut The Rug – koreográfia-stúdió';document.body.style.cssText='background:#07060c;color:#fff;font:16px/1.5 Inter,system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:24px;text-align:center';
     document.body.innerHTML='<div style="max-width:520px"><h2 style="margin:0 0 10px">Koreográfia-stúdió</h2><p>Ez a felület csak számítógépen, nagy képernyőn, egérrel érhető el – telefonról, tabletről, TV-ről és az alkalmazásból nem nyílik meg.</p><p style="color:#9aa">Nyisd meg asztali böngészőben (legalább 1000 px széles ablak).</p></div>';return}
-  await adminGate();
+  await edGoogleGate();
   try{const v=document.getElementById('promo');if(v){v.pause();v.removeAttribute('src');v.load();v.remove()}}catch(e){}   /* nincs nyitóoldali videó / intro-zene a stúdióban */
   document.title='Cut The Rug – koreográfia-stúdió';document.body.classList.add('ed-page');
   const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
@@ -7627,6 +7644,7 @@ body.ed-page{overflow:hidden;background:#07060c}
   H.appendChild(el('span','sp'));
   const adm=el('span','ed-chip');H.appendChild(adm);
   const back=el('a','ed-chip','Admin ↗︎');back.href=location.pathname+'?admin';back.target='_blank';back.rel='noopener';H.appendChild(back);
+  const outB=el('button','ed-chip','Kilépés');outB.style.cssText='background:transparent;cursor:pointer';outB.onclick=()=>{if(ED.dirty&&!confirm('Van mentetlen változás – kilépsz?'))return;fbAdminLogout();try{localStorage.removeItem('zk_admin_ok')}catch(e){}location.href=location.pathname+'?editor'};H.appendChild(outB);
   function drawAdm(){const s=store.get('zk_fba',{});const ok=!FIREBASE_API_KEY||(s.admin&&s.uid);adm.className='ed-chip '+(ok?'ok':'warn');adm.textContent=ok?'✓ Mentés engedélyezve':'Firebase admin-belépés kell a mentéshez';adm.style.cursor=ok?'default':'pointer';adm.onclick=ok?null:loginModal}
   function loginModal(){const m=el('div','ed-modal'),c=el('div','card');m.appendChild(c);c.appendChild(el('h3',null,'Firebase admin-belépés'));
     const em=el('input');em.type='email';em.placeholder='E-mail';em.autocomplete='username';const pw=el('input');pw.type='password';pw.placeholder='Jelszó';pw.autocomplete='current-password';
