@@ -811,3 +811,7 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 ### 2026-12-08 (este) – Stúdió: új dalok toplistából és keresésből
 - A „Feldolgozott dalok” panelen új: **toplista-választó** (Világ + az ország-listák, alapból a saját országod) és **YouTube-keresés**. Az eredménylistából bármelyik dal megnyitható és koreó építhető rá, akkor is, ha még nincs feldolgozva (az ütemet a stúdióban kell bemérni: zene + tappolás, T). A már feldolgozottak ✓ jelzést kapnak.
 - Keresés: kulcs nélkül a nyilvános Piped/Invidious tükrökön (változóan elérhetők); YouTube Data API v3 kulccsal (a lista alatt megadható) megbízható (~100 keresés/nap az ingyenes kerettel).
+
+### 2026-12-08 (este) – Kedvenc listák: egyesítés a felhővel, üres találat üzenet
+- Betöltéskor a felhőből jövő kedvencek már nem írják felül a gépen mentetteket: egyesítjük őket, a csak helyben lévő elemek felkerülnek a felhőbe (korábban ami csak helyben mentődött – pl. be nem másolt Firebase-szabályok mellett –, az eltűnt).
+- Ha a stílus + lista + forrás + kereső együtt üres metszetet ad, magyarázó üzenet jelenik meg az üres mozdulattár helyett.

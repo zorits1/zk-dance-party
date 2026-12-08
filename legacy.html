@@ -25919,11 +25919,16 @@ body.ed-page{overflow:hidden;background:#07060c}
     try {
       const u = myUid();
       if (u) {
-        const g = yield fbGet("adminlib/" + u + "/lists");
-        if (g) {
-          FAV = g;
-          store.set("zk_ed_fav", FAV);
+        const g = (yield fbGet("adminlib/" + u + "/lists")) || {}, loc = FAV || {}, up = [];
+        FAV = g;
+        for (const [n, L] of Object.entries(loc)) for (const id of Object.keys(L || {})) {
+          if (L[id] && !(FAV[n] && FAV[n][id])) {
+            (FAV[n] = FAV[n] || {})[id] = true;
+            up.push([n, id]);
+          }
         }
+        store.set("zk_ed_fav", FAV);
+        up.forEach(([n, id], k) => setTimeout(() => putFb(`adminlib/${u}/lists/${n}/${id}`, true).catch(() => 0), k * 40));
       }
     } catch (e) {
     }
@@ -27453,6 +27458,12 @@ body.ed-page{overflow:hidden;background:#07060c}
         for (const k of gOrd) if (cntS[k]) mk(k, k + " (" + cntS[k] + ")");
       }
       const res = base.filter((x) => !stys().size || stys().has(primSty(x))).map((x) => ({ x, w: fit(x) })).sort((a, b) => gOrd.indexOf(primSty(a.x)) - gOrd.indexOf(primSty(b.x)) || b.w - a.w || String(a.x.name).localeCompare(String(b.x.name), "hu"));
+      if (!res.length) {
+        const m = el("div", "ed-tm", "Nincs találat – a kijelölt stílus(ok), a lista, a forrás és a kereső együtt üres metszetet adnak. A „Mind” gomb és a lista „Összes mozdulat” pontja feloldja.");
+        m.style.gridColumn = "1/-1";
+        m.style.padding = "14px";
+        grid.appendChild(m);
+      }
       cnt.textContent = `${res.length} mozdulat` + (ED.style ? ` · elöl a „${ED.style}” stílushoz illők` : "");
       ED.libOrder = res.map((o) => o.x.id);
       drawLsel();
