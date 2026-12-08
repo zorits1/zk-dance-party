@@ -35,6 +35,13 @@ Böngészős táncjáték TV-re (Android TV-n is), telefonkamerás pontozással 
 7. Indulhat a tánc, vagy előbb a **Lépések begyakorlása** fél tempóban.
 8. A telefon kamerája figyeli a mozgást (max. 2 játékos), a TV pontoz: Perfect / Szuper / Jó / Hoppá.
 
+## Stúdió: stílusokra osztott tár, tanuló Automata koreó, listába-tétel és behúzás javítva (2026. december 8. este)
+
+- **Tár**: függőlegesen görgethető rács, stílusonként szakaszokra bontva (a dal stílusa van elöl), stílus-chipekkel szűrhető; nincs 300-as limit, mind a ~600 mozdulat elérhető. A tár magasabb. Minden mozdulat a legjobban illő stílusába kerül (profi mozdulatoknál a műfaj-kód alapján).
+- **Behúzás hiba**: a tárból húzott kártyát a böngésző „tiltott” műveletként kezelte (copy vs move), ezért nem esett be – javítva.
+- **♥ Listába szürke (auto) lépésnél**: a javasolt mozdulat kerül a listába.
+- **✨ Automata koreó**: a SAJÁT publikált koreóidból tanul (mozdulat-gyakoriság dalstílusonként + melyik mozdulat után mi jön), a stílus-illeszkedéssel és ismétlés-büntetéssel együtt; újra megnyomva új változat, Ctrl+Z visszavon. Új dal megnyitásakor is ez ad kezdő javaslatot, ha van már saját koreód.
+
 ## Stúdió: nincs több magától újratöltés (2026. december 8.)
 
 - Az „új verzió esetén az oldal újratölt” figyelő a `?editor`, `?studio`, `?admin`, `?edprev` és `?stats` oldalakon már ki van kapcsolva, így szerkesztés közben soha nem töltődik újra az oldal (korábban egy friss kiadás után a kijelölés közben is megtörtént, a mentetlen munka rovására).
