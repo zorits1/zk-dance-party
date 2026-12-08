@@ -7823,6 +7823,43 @@ function alignPhases(ch) {
   ch.align = { n, d0: n ? +(sum0 / n).toFixed(2) : 0, d1: n ? +(sum1 / n).toFixed(2) : 0 };
   return ch;
 }
+function quietEnds(M, t0, bpm) {
+  if (!M || !M.e || M.e.length < 40 || !(bpm > 0)) return null;
+  const e = M.e, p = M.p && M.p.length === e.length ? M.p : e, N = e.length;
+  const sm = (x, k) => x.map((_, i) => {
+    let s = 0, c = 0;
+    for (let j = Math.max(0, i - k); j <= Math.min(N - 1, i + k); j++) {
+      s += x[j];
+      c++;
+    }
+    return s / c;
+  });
+  const pS = sm(p, 1), eS = sm(e, 1), mid = [...pS.slice(Math.floor(N * 0.2), Math.ceil(N * 0.8))].sort((x, y) => x - y), mP = mid[mid.length >> 1] || 1, mE = [...eS].sort((x, y) => x - y)[N >> 1] || 1;
+  if (mP <= 0) return null;
+  const dead = (i) => pS[i] < 0.4 * mP || eS[i] < 0.2 * mE;
+  let a = 0;
+  while (a < N * 0.3 && dead(a)) a++;
+  let b = N;
+  while (b > N * 0.7 && dead(b - 1)) b--;
+  const q = 8 * 60 / bpm;
+  let A = a >= 4 ? t0 + Math.ceil((a - t0) / q) * q : 0, B = N - b >= 4 ? t0 + Math.floor((b - t0) / q) * q : 1e9;
+  if (A < t0) A = a >= 4 ? t0 : 0;
+  if (!(A > 0 || B < 1e9)) return null;
+  return { a: A, b: B, rawA: a, rawB: b };
+}
+function trimQuiet(ch, a) {
+  const Z = ch && a && a.map ? quietEnds(a.map, a.t0 || 0, a.bpm) : null;
+  if (!Z || !ch.segs) return ch;
+  const keep = (q) => q.start >= Z.a - 0.02 && q.start + q.m.len * q.bd <= Z.b + 0.02, n0 = ch.segs.length;
+  ch.segs = ch.segs.filter(keep);
+  if (ch.back) ch.back.segs = ch.back.segs.filter(keep);
+  if (ch.segs.length === n0 || !ch.segs.length) return ch;
+  finalizeChoreo(ch);
+  ch._groups = ch._pictos = null;
+  if (ch.back) finalizeChoreo(ch.back);
+  ch.quiet = { a: +Z.a.toFixed(1), b: Z.b < 1e9 ? +Z.b.toFixed(1) : null, cut: n0 - ch.segs.length };
+  return ch;
+}
 function buildChoreo(a) {
   const ch = buildChoreo0(a);
   try {
@@ -7834,6 +7871,11 @@ function buildChoreo(a) {
     alignPhases(ch);
   } catch (e) {
     console.warn("váltás-illesztés", e);
+  }
+  try {
+    if (ch && !ch.torna && !(ch.segs || []).some((q) => q.own)) trimQuiet(ch, a);
+  } catch (e) {
+    console.warn("csendes szakasz", e);
   }
   return ch;
 }
@@ -9070,7 +9112,7 @@ function initTV() {
     return choreo;
   }
   function planKey(st) {
-    return [level, st || "", Math.round(analysis2 && analysis2.bpm || 0), Math.round((analysis2 && analysis2.t0 || 0) * 50), Math.round(vidDur), "m" + Math.min(3, ((lib.get(curVid2) || {}).map || {}).n || 0), "t2"].join("_").replace(/[^\w]/g, "_") + (planPv(curVid2) ? "_p" + planPv(curVid2) : "");
+    return [level, st || "", Math.round(analysis2 && analysis2.bpm || 0), Math.round((analysis2 && analysis2.t0 || 0) * 50), Math.round(vidDur), "m" + Math.min(3, ((lib.get(curVid2) || {}).map || {}).n || 0), "t3"].join("_").replace(/[^\w]/g, "_") + (planPv(curVid2) ? "_p" + planPv(curVid2) : "");
   }
   function lockPlan(ch, st) {
     if (!ch || ch.custom || ch.torna || !curVid2 || !analysis2 || !ch.segs || !ch.segs.length || !(vidDur > 0) || analysis2.t0 == null) return;
