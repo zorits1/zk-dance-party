@@ -7703,6 +7703,23 @@ function energyOK(m, lev) {
   if (lev === "hot") return sp >= spQ(0.12);
   return true;
 }
+function mapFp(M, t0, bpm, dur) {
+  try {
+    const EP = energyProfile(M);
+    if (!EP || !(bpm > 0) || !(dur > 0)) return "";
+    const q = 8 * 60 / bpm;
+    let h = 0, s = "";
+    for (let t = t0 || 0; t + q <= dur; t += q) {
+      s += { break: "b", calm: "c", hot: "h", mid: "m" }[EP(t, t + q)];
+    }
+    const Z = quietEnds(M, t0 || 0, bpm);
+    if (Z) s += "|" + Math.round(Z.a) + "-" + (Z.b < 1e9 ? Math.round(Z.b) : "");
+    for (let i = 0; i < s.length; i++) h = h * 31 + s.charCodeAt(i) >>> 0;
+    return h.toString(36);
+  } catch (e) {
+    return "";
+  }
+}
 function energyFit(ch, a) {
   const EP = energyProfile(a.map);
   if (!EP || !ch || !ch.segs) return;
@@ -7755,6 +7772,53 @@ function energyFit(ch, a) {
     if (ch.back) finalizeChoreo(ch.back);
   }
   ch.energyFit = stats;
+}
+function rampFit(ch, a) {
+  if (!ch || !ch.segs || ch.torna) return ch;
+  const EP = a && a.map ? energyProfile(a.map) : null, tag = (LV[a.level] || LV.halado).tag, code = STY2[normStyle(a.style)] || "pop", P2 = ch.pal || {};
+  const pal = [].concat(P2.N || [], P2.FR || [], P2.C || []).filter((m) => m && m.k && m.k.length);
+  let GP = null;
+  const glob = () => GP || (GP = PRO2.filter((m) => m.k && m.k.length && String(m.lv || "").includes(tag) && j3Stand(m) === 1 && !adminBanned(m.id, code)));
+  const fam = (x, y) => x.id === y.id || String(x.id).startsWith(String(y.id)) || String(y.id).startsWith(String(x.id));
+  let n = 0, prev = null;
+  ch.segs.forEach((s, i) => {
+    if (s.free || !s.m || !s.m.len) return;
+    if (!prev || s.own || Math.abs(s.start - (prev.start + prev.m.len * prev.bd)) > 0.02) {
+      prev = s;
+      return;
+    }
+    const pv = moveSp(prev.m), cs = moveSp(s.m), lev = EP ? EP(s.start, s.start + s.m.len * s.bd) : "mid", lim = Math.max(spQ(0.5), pv * (lev === "hot" ? 3 : 1.7));
+    if (cs > lim && !fam(prev.m, s.m)) {
+      const L = s.m.len, ok = (m) => m.len === L && moveSp(m) <= lim && !fam(m, prev.m) || m.len === L && m.id === prev.m.id;
+      let c = pal.filter(ok);
+      if (c.length < 3) {
+        for (const m of glob()) if (!c.includes(m) && ok(m) && styleWeight(m, a.style) >= 2) c.push(m);
+      }
+      if (c.length) {
+        c.sort((x, y) => moveSp(y) - moveSp(x));
+        const m = c[i * 5 % Math.min(5, c.length)];
+        s.m = m;
+        s.nm = m.name;
+        s.off = 0;
+        n++;
+        if (ch.back) {
+          const b = ch.back.segs.find((x) => Math.abs(x.start - s.start) < 0.02);
+          if (b) {
+            b.m = m;
+            b.off = 0;
+          }
+        }
+      }
+    }
+    prev = s;
+  });
+  if (n) {
+    finalizeChoreo(ch);
+    ch._groups = ch._pictos = null;
+    if (ch.back) finalizeChoreo(ch.back);
+  }
+  ch.ramp = n;
+  return ch;
 }
 const fr3 = (m, o) => {
   if (!m || !m.j3 || !m.j3n) return null;
@@ -7866,6 +7930,11 @@ function buildChoreo(a) {
     if (ch && a && a.map && !ch.torna && !(ch.segs || []).some((q) => q.own)) energyFit(ch, a);
   } catch (e) {
     console.warn("energia-illesztés", e);
+  }
+  try {
+    if (ch && !(ch.segs || []).some((q) => q.own)) rampFit(ch, a);
+  } catch (e) {
+    console.warn("fokozatos energia", e);
   }
   try {
     alignPhases(ch);
@@ -9112,7 +9181,7 @@ function initTV() {
     return choreo;
   }
   function planKey(st) {
-    return [level, st || "", Math.round(analysis2 && analysis2.bpm || 0), Math.round((analysis2 && analysis2.t0 || 0) * 50), Math.round(vidDur), "m" + Math.min(3, ((lib.get(curVid2) || {}).map || {}).n || 0), "t3"].join("_").replace(/[^\w]/g, "_") + (planPv(curVid2) ? "_p" + planPv(curVid2) : "");
+    return [level, st || "", Math.round(analysis2 && analysis2.bpm || 0), Math.round((analysis2 && analysis2.t0 || 0) * 50), Math.round(vidDur), "m" + Math.min(3, ((lib.get(curVid2) || {}).map || {}).n || 0), "t4", mapFp((lib.get(curVid2) || {}).map, analysis2 && analysis2.t0, analysis2 && analysis2.bpm, vidDur)].join("_").replace(/[^\w]/g, "_") + (planPv(curVid2) ? "_p" + planPv(curVid2) : "");
   }
   function lockPlan(ch, st) {
     if (!ch || ch.custom || ch.torna || !curVid2 || !analysis2 || !ch.segs || !ch.segs.length || !(vidDur > 0) || analysis2.t0 == null) return;
