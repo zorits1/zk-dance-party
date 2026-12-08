@@ -7318,7 +7318,7 @@ async function edGoogleLogin(){const V='10.12.2',B='https://www.gstatic.com/fire
   FBA.fail=0;fbaKeep({idToken:await u.getIdToken(),refreshToken:u.refreshToken,localId:u.uid,email:u.email,expiresIn:3600},true);return true}
 async function edGoogleGate(){if(!FIREBASE_API_KEY)throw new Error('A játékban nincs beállítva a Firebase API-kulcs.');if(await edAdminOk())return;
   document.body.style.cssText='background:#07060c;color:#fff;overflow:auto';const w=document.createElement('div');w.className='phone';w.style.cssText='max-width:440px;margin:0 auto;position:relative;padding-top:12vh';
-  w.innerHTML='<div class="card" style="text-align:center"><img class="logoimg" src="logo-sm.jpg" alt="Cut The Rug" style="width:160px;height:auto"><h3 style="margin-top:12px">Koreográfia-stúdió</h3><p style="color:#9aa;margin:6px 0 14px">Belépés csak a zorits1 Google-fiókkal.</p><button class="btn" id="eg-go" style="width:100%">Belépés Google-fiókkal</button><div class="phint" id="eg-msg" style="margin-top:10px;min-height:20px"></div></div>';
+  w.innerHTML='<div class="card" style="text-align:center"><img class="logoimg" src="logo-sm.jpg" alt="Cut The Rug" style="width:160px;height:auto;display:block;margin:0 auto"><h3 style="margin-top:12px">Koreográfia-stúdió</h3><p style="color:#9aa;margin:6px 0 14px">Belépés csak a zorits1 Google-fiókkal.</p><button class="btn" id="eg-go" style="width:100%">Belépés Google-fiókkal</button><div class="phint" id="eg-msg" style="margin-top:10px;min-height:20px"></div></div>';
   document.body.appendChild(w);const b=w.querySelector('#eg-go'),m=w.querySelector('#eg-msg');
   await new Promise(res=>{b.onclick=async()=>{b.disabled=true;m.textContent='Megnyílik a Google-belépés…';try{await edGoogleLogin();w.remove();res()}catch(e){m.textContent=/popup-closed|cancelled/.test(e.message)?'A belépés megszakadt.':/operation-not-allowed/.test(e.message)?'A Google-belépés nincs bekapcsolva a Firebase-ben.':'Nem sikerült: '+e.message}b.disabled=false}})}
 async function adminGate(){let ok=false;try{ok=localStorage.getItem('zk_admin_ok')===ADMIN_PIN_H}catch(e){}if(ok)return;
@@ -7523,8 +7523,8 @@ function edDesktopOk(){try{const ua=navigator.userAgent||'';
 async function initEditor(){
   if(!edDesktopOk()){document.title='Cut The Rug – koreográfia-stúdió';document.body.style.cssText='background:#07060c;color:#fff;font:16px/1.5 Inter,system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:24px;text-align:center';
     document.body.innerHTML='<div style="max-width:520px"><h2 style="margin:0 0 10px">Koreográfia-stúdió</h2><p>Ez a felület csak számítógépen, nagy képernyőn, egérrel érhető el – telefonról, tabletről, TV-ről és az alkalmazásból nem nyílik meg.</p><p style="color:#9aa">Nyisd meg asztali böngészőben (legalább 1000 px széles ablak).</p></div>';return}
-  await edGoogleGate();
-  try{const v=document.getElementById('promo');if(v){v.pause();v.removeAttribute('src');v.load();v.remove()}}catch(e){}   /* nincs nyitóoldali videó / intro-zene a stúdióban */
+  try{const v=document.getElementById('promo');if(v){v.pause();v.removeAttribute('src');v.removeAttribute('autoplay');v.preload='none';v.load();v.remove()}document.querySelectorAll('link[rel=preload][as=video]').forEach(l=>l.remove())}catch(e){}   /* nincs nyitóoldali videó / intro-zene a stúdióban – a belépő kapu előtt sem */
+  await edGoogleGate();   /* nincs nyitóoldali videó / intro-zene a stúdióban */
   document.title='Cut The Rug – koreográfia-stúdió';document.body.classList.add('ed-page');
   const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
   const css=el('style');css.textContent=`
@@ -8349,6 +8349,7 @@ async function initAdmin(){
 }
 
 try{document.querySelectorAll('.siteo').forEach(e=>{e.textContent=location.origin+(e.dataset.p?location.pathname+e.dataset.p:'')})}catch(e){}   /* a megjelenített cím mindig az aktuális (az éles cutrug.com-on is helyes) */
+try{if(/[?&](admin|editor|edprev|stats|studio)\b/.test(location.search)){const v=document.getElementById('promo');if(v){v.pause();v.removeAttribute('src');v.removeAttribute('autoplay');v.preload='none';v.load();v.remove()}document.querySelectorAll('link[rel=preload][as=video]').forEach(l=>l.remove())}}catch(e){}   /* 2026-12-08: admin-felületeken nincs nyitóoldali videó / intro-zene */
 try{if(!/[?&](admin|editor|edprev|stats|studio)\b/.test(location.search))ZS.start(ROLE==='phone'?'ph':'tv')}catch(e){}
 if(qs.has('stats'))initStats().catch(e=>{console.error('STATS',e);const d=document.createElement('div');d.className='card';d.style.cssText='color:#ff5a5a;margin:16px';d.textContent='Statisztika hiba: '+(e&&e.message||e);document.body.appendChild(d)});
 else if(qs.has('editor'))initEditor().catch(e=>{console.error('EDITOR',e);const d=document.createElement('div');d.className='card';d.style.cssText='color:#ff5a5a;margin:16px';d.textContent='Szerkesztő hiba: '+(e&&e.message||e);(document.querySelector('#editor')||document.body).appendChild(d)});
