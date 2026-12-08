@@ -35,6 +35,12 @@ Böngészős táncjáték TV-re (Android TV-n is), telefonkamerás pontozással 
 7. Indulhat a tánc, vagy előbb a **Lépések begyakorlása** fél tempóban.
 8. A telefon kamerája figyeli a mozgást (max. 2 játékos), a TV pontoz: Perfect / Szuper / Jó / Hoppá.
 
+## Automata koreó csak a kiválasztott stílusból (2026. december 8. este)
+
+- Az **✨ Automata koreó** csak abból a mozdulatkészletből dolgozik, amit a mozdulattárban éppen kiválasztottál: stílus-chip (pl. Hip-hop / Rap), forrás-szűrő (Tanult / Profi / Okt. 23 / Tervezett) és/vagy saját lista. Ha semmi nincs kiválasztva (Mind), az egész tárból.
+- A gomb felirata kiírja a hatókört („– csak: Hip-hop / Rap”); a kész-üzenet a mozdulatok számát. Ha kevés mozdulat van (pl. EDM: 4), jelzi, hogy ismétlődni fog; ha a szűrő üres, az egész tárból dolgozik és szól.
+- Dal megnyitásakor a kezdő javaslat továbbra is az egész tárból készül, a szűrőtől függetlenül.
+
 ## Finomabb kar, fej-utánmozgás, popping-csuklóütés (2026. december 8. este)
 
 - **Mérés** (AIST++ SMPL, 60 Hz forrás → a játék 12 minta/ütem adata → a 30 ms-os rángásvédő szűrő): a mintavétel popping alkarnál csak ~1°-ot veszt, a szűrő viszont a csúcs-szögsebességet ~10–25%-kal csökkentette (gPO 12,8 → 11,5 rad/s; gHO 20,2 → 16,9; gLO 26,9 → 21,9).

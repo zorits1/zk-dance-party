@@ -25821,6 +25821,19 @@ body.ed-page{overflow:hidden;background:#07060c}
         return 0;
       }
     };
+    const STY_ORD = ["House", "Deep House", "Techno", "EDM", "Hip-hop / Rap", "Trap", "R&B", "Rock", "Metal", "Latin / Reggaeton", "Disco / Funk", "Retro", "Gyerekdal", "Pop"];
+    const primSty = (x) => {
+      if (x._ps) return x._ps;
+      let b = "Pop", bw = 0.36;
+      for (const st of STY_ORD) {
+        const w = swx(x, st);
+        if (w > bw + 1e-9) {
+          bw = w;
+          b = st;
+        }
+      }
+      return x._ps = b;
+    };
     const bid = (id) => String(id || "").replace(/~m$/, ""), isMir = (id) => /~m$/.test(String(id || "")), findMove = (id) => ALL.find((x) => x.id === bid(id));
     const j3of = (m) => {
       if (!m) return null;
@@ -26521,11 +26534,20 @@ body.ed-page{overflow:hidden;background:#07060c}
       }
       return M;
     }
-    function genChoreo() {
-      const M = learnModel(), tag = LV[ED.lv].tag, fb = fbOf(), sty = normStyle(ED.style || fb.style || "Pop");
+    function scopeTxt() {
+      return [ED.sty, ED.src && ED.src !== "BAN" ? ED.src : "", ED.list ? "♥ " + ED.list : ""].filter(Boolean).join(" · ");
+    }
+    function genChoreo(noScope) {
+      const scope = {}, M = learnModel(), tag = LV[ED.lv].tag, fb = fbOf(), sty = normStyle(ED.style || fb.style || "Pop");
       const okM = (x) => !(MOVEBAN[x.id] && MOVEBAN[x.id].all) && (x.m.len || 8) === 8;
-      let pool = ALL.filter((x) => okM(x) && (!x.m.lv || String(x.m.lv).includes(tag) || M.uni[x.id]));
-      if (pool.length < 12) pool = ALL.filter(okM);
+      const inScope = (x) => noScope || (!ED.sty || primSty(x) === ED.sty) && (!ED.src || ED.src === "BAN" || x.src === ED.src) && (!ED.list || !!(FAV[ED.list] && FAV[ED.list][x.id]));
+      const scoped = ALL.filter((x) => okM(x) && inScope(x));
+      let pool = scoped.filter((x) => !x.m.lv || String(x.m.lv).includes(tag) || M.uni[x.id]);
+      if (pool.length < 8) pool = scoped;
+      if (!pool.length) {
+        pool = ALL.filter(okM);
+        scope.empty = 1;
+      }
       const fitw = (x) => 0.25 + swx(x, sty);
       const nSl = nSlots(), out = [];
       for (let i = 0; i < nSl; i++) {
@@ -26553,7 +26575,7 @@ body.ed-page{overflow:hidden;background:#07060c}
         }
         out.push(pool[k].id);
       }
-      return { out, learned: M.n };
+      return { out, learned: M.n, pool: pool.length, scope: scope.empty ? "" : scopeTxt(), empty: !!scope.empty };
     }
     function autoChoreo() {
       if (!ED.ready) return;
@@ -26574,13 +26596,17 @@ body.ed-page{overflow:hidden;background:#07060c}
         ED.SL = g.out.concat(ED.SL.slice(g.out.length));
         ED.sel = ED.a = 0;
       });
-      hint(g.learned ? "✨ Kész – " + g.learned + " saját koreográfiádból tanulva. Nem tetszik? Nyomd meg újra, vagy Ctrl+Z." : "✨ Kész – még nincs saját koreográfiád, amiből tanulhatna, ezért a stílus alapján állítottam össze. Minél több koreót építesz, annál jobb lesz.");
+      if (g.empty) {
+        hint("A kiválasztott szűrőben (" + scopeTxt() + ") nincs mozdulat – az egész tárból dolgoztam. Válassz másik stílust vagy listát.");
+        return;
+      }
+      hint("✨ Kész" + (g.scope ? " – csak ebből: " + g.scope + " (" + g.pool + " mozdulat)" : "") + (g.learned ? " · " + g.learned + " saját koreográfiádból tanulva" : " · még nincs saját koreográfiád, amiből tanulhatna") + (g.pool < 8 ? " · kevés mozdulat van itt, ezért ismétlődik" : "") + ". Nem tetszik? Nyomd meg újra, vagy Ctrl+Z.");
     }
     function suggest() {
       if (ED.saved || ED.SL.some(Boolean) || !ED.auto.length) return;
       let sl2 = null;
       try {
-        const g = genChoreo();
+        const g = genChoreo(true);
         if (g.learned > 0) sl2 = g.out;
       } catch (e) {
         console.warn("learn", e);
@@ -27055,7 +27081,7 @@ body.ed-page{overflow:hidden;background:#07060c}
       };
       selBar.appendChild(el("div", "ed-tm", a === b ? `Kijelölve: ${a + 1}. nyolcas (${fmt(slotStart(a))})` : `Kijelölve: ${a + 1}–${b + 1}. nyolcas (${b - a + 1} db)`));
       selBar.lastChild.style.flexBasis = "100%";
-      B("✨ Automata koreó", autoChoreo, "A rendszer a TE koreográfiáidból tanulva új koreót ajánl ehhez a dalhoz (visszavonható: Ctrl+Z; újra megnyomva új változat)", "pri");
+      B("✨ Automata koreó" + (scopeTxt() ? " – csak: " + scopeTxt() : ""), autoChoreo, "A rendszer a TE koreográfiáidból tanulva új koreót ajánl ehhez a dalhoz – csak abból, amit a mozdulattárban kiválasztottál (stílus-chip, forrás, lista). Visszavonható: Ctrl+Z; újra megnyomva új változat", "pri");
       B("▶ Meghallgatom", () => seek(slotStart(a) - 60 / ED.bpm * 2, true));
       B("◀", () => move(-1, false), "Előző");
       B("▶", () => move(1, false), "Következő");
@@ -27241,19 +27267,6 @@ body.ed-page{overflow:hidden;background:#07060c}
       vis.clear();
       const fit = (x) => ED.style ? swx(x, ED.style) : 0;
       const isBan = (x) => !!(MOVEBAN[x.id] && MOVEBAN[x.id].all), inFav = (x) => Object.keys(FAV).filter((n) => FAV[n] && FAV[n][x.id]);
-      const STY_ORD = ["House", "Deep House", "Techno", "EDM", "Hip-hop / Rap", "Trap", "R&B", "Rock", "Metal", "Latin / Reggaeton", "Disco / Funk", "Retro", "Gyerekdal", "Pop"];
-      const primSty = (x) => {
-        if (x._ps) return x._ps;
-        let b = "Pop", bw = 0.36;
-        for (const st of STY_ORD) {
-          const w = swx(x, st);
-          if (w > bw + 1e-9) {
-            bw = w;
-            b = st;
-          }
-        }
-        return x._ps = b;
-      };
       const base = ALL.filter((x) => (ED.src === "BAN" ? isBan(x) : (!ED.src || x.src === ED.src) && !isBan(x)) && (!ED.list || FAV[ED.list] && FAV[ED.list][x.id]) && (!ED.q || String(x.name).toLowerCase().includes(ED.q) || String(x.m.st || "").toLowerCase().includes(ED.q) || inFav(x).some((n) => n.toLowerCase().includes(ED.q))));
       const cntS = {};
       for (const x of base) {
@@ -27268,6 +27281,7 @@ body.ed-page{overflow:hidden;background:#07060c}
           b.onclick = () => {
             ED.sty = k;
             renderLib();
+            renderSel();
           };
           styH.appendChild(b);
         };
