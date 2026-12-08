@@ -35,6 +35,15 @@ Böngészős táncjáték TV-re (Android TV-n is), telefonkamerás pontozással 
 7. Indulhat a tánc, vagy előbb a **Lépések begyakorlása** fél tempóban.
 8. A telefon kamerája figyeli a mozgást (max. 2 játékos), a TV pontoz: Perfect / Szuper / Jó / Hoppá.
 
+## Finomabb kar, fej-utánmozgás, popping-csuklóütés (2026. december 8. este)
+
+- **Mérés** (AIST++ SMPL, 60 Hz forrás → a játék 12 minta/ütem adata → a 30 ms-os rángásvédő szűrő): a mintavétel popping alkarnál csak ~1°-ot veszt, a szűrő viszont a csúcs-szögsebességet ~10–25%-kal csökkentette (gPO 12,8 → 11,5 rad/s; gHO 20,2 → 16,9; gLO 26,9 → 21,9).
+- **Élesebb kar**: a váll, felkar, alkar és kéz forgásainak szűrője 30 → 12 ms (gPO 11,5 → 12,6; gHO 16,9 → 19,4; gLO 21,8 → 25,6 rad/s). A törzs és a láb marad a régi (`V3D.crisp=false` visszaállítja).
+- **Fej-utánmozgás** (`V3D.follow`): a mellkas / nyak / fej a törzs mozgását kis késéssel követi; a lemaradás legfeljebb ~3° (mellkas) – 8° (fej); a karok és a vállak világbeli állása változatlan (mérve: < 0,2°).
+- **Popping-csuklóütés** (`V3D.popHit`): csak popping (gPO) mozdulatnál, a negyedekre a csukló rövid ±9°-os ütése (váltakozó irány) – az AIST++ nem rögzít csuklót. Más mozdulatnál nincs hatása.
+- Az utánmozgás és az ütés a 3. teljesítményfokozattól kikapcsol (`V3D.fineOff`).
+- Nyitott: valódi kéz-/csuklóadat (pl. MediaPipe Hands a tanító videókból) – ez adná a „hiteles” finom mozgást.
+
 ## Élő ujjak és lábujjak (2026. december 8. este)
 
 - Az ujjak élő mozgása (nyílt ↔ laza a kéz sebessége szerint, enyhe hullámzás) a 12-08-i visszavonás óta ki volt kapcsolva; most újra be van kötve, **csak az ujjcsontokat mozgatja** – a csukló, a kar és a törzs nem változik (az ugráló kezet a törzs-korlátozó okozta, az továbbra is ki van kapcsolva).

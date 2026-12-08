@@ -17918,6 +17918,14 @@ Ez nem vonható vissza.`)) return;
       R.toe = [];
       const H2 = vrm.humanoid;
       vrm.scene.updateMatrixWorld(true);
+      R.hitAx = {};
+      for (const sd of ["left", "right"]) {
+        const h = R.B[sd + "Hand"], lw = R.B[sd + "LowerArm"];
+        if (!h || !lw || !h.parent) continue;
+        const fd = h.getWorldPosition(new T2.Vector3()).sub(lw.getWorldPosition(new T2.Vector3())).normalize(), ax = new T2.Vector3().crossVectors(fd, new T2.Vector3(0, -1, 0));
+        if (ax.lengthSq() < 1e-6) continue;
+        R.hitAx[sd] = ax.normalize().applyQuaternion(h.parent.getWorldQuaternion(new T2.Quaternion()).invert());
+      }
       for (const sd of ["left", "right"]) {
         let o = null;
         if (!vrm.plain) o = H2.getNormalizedBoneNode(sd + "Toes");
@@ -17945,8 +17953,64 @@ Ez nem vonható vissza.`)) return;
         R.toe.push({ o, ft, q0: o.quaternion.clone(), axL: ax.applyQuaternion(pqi), dL: d.clone().applyQuaternion(fqi), s: 0 });
       }
     },
+    // utánmozgás: a mellkas/nyak/fej a törzs mozgását kis késéssel követi (a fej „utánlendül”); a karok és a vállak VILÁGBELI állása változatlan marad
+    follow(R, dt) {
+      const T2 = this.T, B = R.B;
+      if (!B.head || !B.neck || !(B.chest || B.upperChest)) return;
+      dt = Math.min(0.1, Math.max(1e-3, dt));
+      const keep = ["leftShoulder", "rightShoulder", "leftUpperArm", "rightUpperArm", "leftLowerArm", "rightLowerArm", "leftHand", "rightHand"].filter((n) => B[n]), sv = {}, Wd = {};
+      const chain = [["chest", 0.03, 0.35, 0.05], ["upperChest", 0.045, 0.4, 0.06], ["neck", 0.06, 0.5, 0.09], ["head", 0.08, 0.55, 0.14]].filter(([n]) => B[n]);
+      for (const n of keep) sv[n] = B[n].getWorldQuaternion(new T2.Quaternion());
+      for (const [n] of chain) Wd[n] = B[n].getWorldQuaternion(new T2.Quaternion());
+      const fw = R.fw || (R.fw = {}), fresh = !R.fwT || performance.now() - R.fwT > 250;
+      R.fwT = performance.now();
+      for (const [n, tau, k, mx] of chain) {
+        const S = fw[n];
+        if (!S || fresh) fw[n] = Wd[n].clone();
+        else S.slerp(Wd[n], 1 - Math.exp(-dt / tau));
+        const Wf = Wd[n].clone().slerp(fw[n], k), an = Wd[n].angleTo(Wf);
+        if (an > mx) Wf.copy(Wd[n]).slerp(Wf, mx / an);
+        const o = B[n], pq = o.parent.getWorldQuaternion(new T2.Quaternion());
+        o.quaternion.copy(pq.invert().multiply(Wf));
+        o.updateWorldMatrix(false, false);
+      }
+      for (const n of keep) {
+        const o = B[n], pq = o.parent.getWorldQuaternion(new T2.Quaternion());
+        o.quaternion.copy(pq.invert().multiply(sv[n]));
+        o.updateWorldMatrix(false, false);
+      }
+    },
+    // popping: a csukló rövid, éles „ütése” a negyedekre (az AIST++ nem rögzít csuklót, a kéz a karral merev) – csak popping mozdulatnál, kis szöggel
+    popHit(R) {
+      const T2 = this.T, B = R.B, pl = this._pl || 0;
+      if (!(this.popK > 0) || !B.leftHand) return;
+      if (pl > 0.9 && !R.phUp) {
+        R.phUp = 1;
+        R.phSg = -(R.phSg || 1);
+      }
+      if (pl < 0.5) R.phUp = 0;
+      const a = Math.pow(pl, 2) * 0.16 * (R.phSg || 1), q = this._pq || (this._pq = new T2.Quaternion());
+      for (const [n, sd, sg] of [["leftHand", "left", 1], ["rightHand", "right", -1]]) {
+        const o = B[n], ax = R.hitAx && R.hitAx[sd];
+        if (!o || !ax) continue;
+        q.setFromAxisAngle(ax, a * sg);
+        o.quaternion.premultiply(q);
+      }
+    },
     fineAnim(R, dt, t) {
       if (this.fineOff) return;
+      try {
+        this.follow(R, dt);
+      } catch (e) {
+        if (!this._fe) {
+          this._fe = 1;
+          console.warn("follow", e);
+        }
+      }
+      try {
+        this.popHit(R);
+      } catch (e) {
+      }
       this.fingerAnim(R, t, dt);
       if (!R.toe) return;
       const T2 = this.T, q = this._tq || (this._tq = new T2.Quaternion()), v = this._tv || (this._tv = new T2.Vector3()), gy = R.grp.position.y, sc = R.grp.scale.y || 1;
@@ -19628,8 +19692,9 @@ Ez nem vonható vissza.`)) return;
         if (!R.qS || !(tSec - R.qT < 0.25)) {
           R.qS = new Float32Array(q);
         } else {
-          const a = 1 - Math.exp(-dt / 0.03), S = R.qS;
+          const a0 = 1 - Math.exp(-dt / 0.03), a1 = 1 - Math.exp(-dt / 0.012), S = R.qS;
           for (let i = 0; i < 80; i += 4) {
+            const a = i >= 44 && i <= 79 && this.crisp !== false ? a1 : a0;
             const sg = S[i] * q[i] + S[i + 1] * q[i + 1] + S[i + 2] * q[i + 2] + S[i + 3] * q[i + 3] < 0 ? -1 : 1;
             let n = 0;
             for (let k = 0; k < 4; k++) {
@@ -19731,6 +19796,7 @@ Ez nem vonható vissza.`)) return;
     },
     draw(J, pulse, W3, H2, dpr2, now, Jb, hype, X) {
       hype = hype || 0;
+      this._pl = pulse || 0;
       if (!this.ready()) return false;
       const T2 = this.T, dt = Math.min(0.1, (now - (this.last || now)) / 1e3);
       this.last = now;
@@ -20678,6 +20744,7 @@ Ez nem vonható vissza.`)) return;
       kidProp(choreo, t, now);
       const si = segIndexAt(choreo, t);
       V3D.trav = !!(si >= 0 && choreo.segs[si].m.travel);
+      V3D.popK = si >= 0 && choreo.segs[si].m.g === "gPO" ? 1 : 0;
       V3D.rotL = ROT ? rot3dRaw(choreo, t + 0.03) : null;
       V3D.rotB = null;
       const ph = ((t - choreo.t0) / (choreo.bd || 0.5) % 1 + 1) % 1;
@@ -20748,6 +20815,7 @@ Ez nem vonható vissza.`)) return;
         {
           const si2 = segIndexAt(ch, t);
           V3D.trav = !!(si2 >= 0 && ch.segs[si2].m.travel);
+          V3D.popK = si2 >= 0 && ch.segs[si2].m.g === "gPO" ? 1 : 0;
         }
         V3D.rotL = ROT ? rot3dRaw(ch, t + 0.03) : null;
         V3D.rotB = null;
@@ -21071,6 +21139,7 @@ Ez nem vonható vissza.`)) return;
     {
       const si = idle ? -1 : segIndexAt(ch, tc);
       V3D.trav = !!(si >= 0 && ch.segs[si].m.travel);
+      V3D.popK = si >= 0 && ch.segs[si].m.g === "gPO" ? 1 : 0;
       kidProp(ch, idle ? null : tP, now);
     }
     if (USEVRM && V3D.ready()) {
