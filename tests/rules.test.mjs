@@ -119,6 +119,7 @@ await t('choreo: rossz videóazonosító tiltva', assertFails(adm.ref('choreo/ro
 await t('ratings: cvar mező engedett', assertSucceeds(u1.ref('ratings/k9').set({ id: 'r9', vid: V, code: 'ABCD', stars: 4, ts: 1, cvar: 'halado:v1abc' })));
 await t('adminlib: admin a saját listáját írja', assertSucceeds(adm.ref(`adminlib/${ADMIN}/lists/Latin/m1`).set(true)));
 await t('adminlib: admin a saját listáját olvassa', assertSucceeds(adm.ref(`adminlib/${ADMIN}/lists`).get()));
+await t('adminlib: admin a törölt listát (listTrash) írja', assertSucceeds(adm.ref(`adminlib/${ADMIN}/listTrash/Latin/m1`).set(true)));
 await t('adminlib: nem-admin nem ír', assertFails(u1.ref('adminlib/u1/lists/Latin/m1').set(true)));
 await t('adminlib: másik admin fiókjába nem ír', assertFails(adm2.ref(`adminlib/${ADMIN}/lists/Latin/m2`).set(true)));}
 
