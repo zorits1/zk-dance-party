@@ -35,6 +35,10 @@ Böngészős táncjáték TV-re (Android TV-n is), telefonkamerás pontozással 
 7. Indulhat a tánc, vagy előbb a **Lépések begyakorlása** fél tempóban.
 8. A telefon kamerája figyeli a mozgást (max. 2 játékos), a TV pontoz: Perfect / Szuper / Jó / Hoppá.
 
+## Stúdió: nincs több magától újratöltés (2026. december 8.)
+
+- Az „új verzió esetén az oldal újratölt” figyelő a `?editor`, `?studio`, `?admin`, `?edprev` és `?stats` oldalakon már ki van kapcsolva, így szerkesztés közben soha nem töltődik újra az oldal (korábban egy friss kiadás után a kijelölés közben is megtörtént, a mentetlen munka rovására).
+
 ## Stílushoz illő tánc, tanult lépések kikapcsolva (2026. december 5.)
 - **Mérés előbb:** a koreográfia-építőt fejléc nélkül (Playwright) lefuttattuk a saját dalokkal. Eredmény: hip-hop felismerés esetén 100% „Middle Hip-hop” lépés (jazz nem), de
   Pop / Magyar / R&B felismerésnél (110 BPM alatt) a Pop = 100% street jazz, a „Dance Central” módban pedig slágermozdulatok (Thriller-zombi, menetelés) is bekeveredtek hip-hop dalokba.
