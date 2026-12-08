@@ -35,6 +35,14 @@ Böngészős táncjáték TV-re (Android TV-n is), telefonkamerás pontozással 
 7. Indulhat a tánc, vagy előbb a **Lépések begyakorlása** fél tempóban.
 8. A telefon kamerája figyeli a mozgást (max. 2 játékos), a TV pontoz: Perfect / Szuper / Jó / Hoppá.
 
+## Élő ujjak és lábujjak (2026. december 8. este)
+
+- Az ujjak élő mozgása (nyílt ↔ laza a kéz sebessége szerint, enyhe hullámzás) a 12-08-i visszavonás óta ki volt kapcsolva; most újra be van kötve, **csak az ujjcsontokat mozgatja** – a csukló, a kar és a törzs nem változik (az ugráló kezet a törzs-korlátozó okozta, az továbbra is ki van kapcsolva).
+- Az ujjak a VRM-karaktereken is élnek (humanoid csontnevekből: 4 ujj × 2–3 perc; a hüvelykujj ott kimarad).
+- **Lábujjak**: talajon a lábujjak a talajon maradnak (sarokemelésnél a lábfejhez képest felhajlanak), levegőben lazán lehajlanak.
+- Teljesítmény: a 3. teljesítményfokozattól (kisebb felbontás) az ujj- és lábujj-animáció kikapcsol (`V3D.fineOff`).
+- Szándékosan nincs gerinc/fej „utánmozgás”: a mellkas elforgatása a karokat is vinné (ugyanaz, mint az ugráló kéz).
+
 ## Stúdió: nagyobb, háttér nélküli 3D figura + élethű előnézet a tár fölött (2026. december 8. este)
 
 - A stúdió 3D-színpada nagyobb (a sorok újraosztva), a figura közelebbi kamerával, háttér nélkül (sötét lap, nincs szintetizátor-rács, nincs fénycsóva).
