@@ -8432,7 +8432,7 @@ else if(qs.has('admin'))initAdmin().catch(e=>{console.error('ADMIN',e);const d=d
   document.addEventListener('DOMContentLoaded',go);setInterval(all,700)})();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 /* 2026-12-06: új verzió esetén az oldal magától újratölt, de csak szünetben (lobby / eredmény / telefon üresjáratban), hogy ne fussunk régi kóddal */
-if(location.protocol==='https:')(function(){let base=null;const idle=()=>{try{if(document.activeElement&&/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName))return false;return window.zkCanReload?!!window.zkCanReload():!!document.querySelector('#p-lobby.on,#p-results.on,#p-splash.on')}catch(e){return false}};
+if(location.protocol==='https:'&&!/[?&](editor|studio|admin|edprev|stats)\b/.test(location.search))(function(){let base=null;const idle=()=>{try{if(document.activeElement&&/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName))return false;return window.zkCanReload?!!window.zkCanReload():!!document.querySelector('#p-lobby.on,#p-results.on,#p-splash.on')}catch(e){return false}};
   const sig=async()=>{const r=await fetch(location.pathname,{method:'HEAD',cache:'no-store'});return (r.headers.get('etag')||'')+'|'+(r.headers.get('last-modified')||'')};
   const tick=async()=>{try{const v=await sig();if(base===null)base=v;else if(v!==base&&v!=='|'&&idle())location.reload()}catch(e){}};
   tick();setInterval(tick,90000)})();
