@@ -213,6 +213,17 @@ await t('invites: visszavonás után a koreográfus nem küldhet', assertSucceed
   await t('grp: nem tag nem küld a csoportnak', assertFails(k3.ref('chal/abcdefgh21').set({ ...CH, by: 'k3', nk: 'kCili', g: 'grpabcd12' })));
   await t('grp: nem tag nem tesz kihívást a csoportba', assertFails(k3.ref('grp/grpabcd12/ch/abcdefgh21').set(now)));
   await t('grp: a tulajdonos tagot töröl', assertSucceeds(k1.ref('grp/grpabcd12/m/k2').remove()));
+  /* csoport a csoport ellen (párbaj): a kihívást egy csoport indítja (d: true), a másik csoport VEZETŐJE fogadja el (g2) */
+  await t('grp: a másik csoport létrehozása', assertSucceeds(k3.ref('grp/grpbcde34').set({ nm: 'Salsa klub', by: 'k3', ts: now, m: { k3: 'kCili' } })));
+  await t('párbaj: a csoport tagja indítja', assertSucceeds(k1.ref('chal/duelabcd12').set({ ...CH, g: 'grpabcd12', d: true })));
+  await t('párbaj: csoport nélkül nincs párbaj-jelző', assertFails(k1.ref('chal/duelabcd13').set({ ...CH, d: true })));
+  await t('párbaj: nem vezető nem fogadhatja el a csoportjával', assertFails(k2.ref('chal/duelabcd12/g2').set('grpbcde34')));
+  await t('párbaj: a vezető elfogadja a csoportjával', assertSucceeds(k3.ref('chal/duelabcd12/g2').set('grpbcde34')));
+  await t('párbaj: az ellenfél csoportja nem írható át', assertFails(k3.ref('chal/duelabcd12/g2').set('grpabcd12')));
+  await t('párbaj: a saját csoport nem lehet saját ellenfele', assertFails(k1.ref('chal/duelabcd14').set({ ...CH, g: 'grpabcd12', d: true, g2: 'grpabcd12' })));
+  await t('párbaj: nem párbaj-kihívásra nem tehető g2', assertFails(k3.ref('chal/abcdefgh12/g2').set('grpbcde34')));
+  await t('párbaj: az ellenfél tagja beírja az eredményét', assertSucceeds(k3.ref('chal/duelabcd12/r/k3').set({ nk: 'kCili', sc: 7000, ts: now })));
+  await t('párbaj: az ellenfél csoportjának listájába felkerül', assertSucceeds(k3.ref('grp/grpbcde34/ch/duelabcd12').set(now)));
   await t('mygrp: saját', assertSucceeds(k2.ref('mygrp/k2/grpabcd12').set(now)));
   const LB = { nk: 'kAnna', cc: 'HU', pts: 9100, n: 1, ts: now, wk: '2026-50', wp: 9100 };
   await t('lb: saját sor létrehozása', assertSucceeds(k1.ref('lb/k1').set(LB)));

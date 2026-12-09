@@ -734,6 +734,13 @@
         "g": {
           ".validate": "newData.isString() && newData.val().length <= 16 && root.child('grp').child(newData.val()).child('m').child(auth.uid).exists()"
         },
+        "d": {
+          ".validate": "newData.isBoolean() && newData.val() === true && newData.parent().child('g').exists()"
+        },
+        "g2": {
+          ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && !data.exists() && data.parent().child('d').val() === true && newData.val() !== data.parent().child('g').val() && root.child('grp').child(newData.val()).child('by').val() === auth.uid",
+          ".validate": "newData.isString() && newData.val().length <= 16 && newData.val() !== newData.parent().child('g').val() && newData.parent().child('d').val() === true && root.child('grp').child(newData.val()).child('by').val() === auth.uid"
+        },
         "r": {
           "$uid": {
             ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && auth.uid === $uid",
