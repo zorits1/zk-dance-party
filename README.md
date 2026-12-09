@@ -35,6 +35,14 @@ Böngészős táncjáték TV-re (Android TV-n is), telefonkamerás pontozással 
 7. Indulhat a tánc, vagy előbb a **Lépések begyakorlása** fél tempóban.
 8. A telefon kamerája figyeli a mozgást (max. 2 játékos), a TV pontoz: Perfect / Szuper / Jó / Hoppá.
 
+## Kihívás, csoportok, ranglista (2026. december 9.)
+
+- **Kihívás (alapfunkció, ingyenes):** tánc után a telefonon (vagy a TV eredménykártyáján) **Kihívás küldése** → **Barátnak – link küldése**: a telefon saját megosztás-menüje nyílik (WhatsApp, Messenger, Viber, SMS…). A link (`?c=<azonosító>`) telefonon a kihívás-lapot nyitja: ki hívott ki, melyik dalra, milyen szinten, hány ponttal. A meghívott regisztrál / belép, **Elfogadom**, majd a TV-hez csatlakozva a **Kihívások** kártyáról indítja (a TV a dalt a kihívás szintjén tölti be, és az eredménynél a kihívó pontjához méri). Az eredmény mindkét félnél megjelenik (a kihívónál „új eredmény” jelzéssel).
+- **Csoportok:** **＋ Új csoport** → meghívó link (`?g=<azonosító>`) bármilyen üzenetben; a tagok a csoportnak is küldhetnek kihívást. **Csoport-ranglista:** győzelmek és pontok a csoport kihívásaiból.
+- **Ranglista:** heti és összesített, világ vagy saját ország. Csak regisztrált fiókkal; minden eltáncolt dal pontja hozzáadódik (Firebase-szabály: dalonként legfeljebb 200 000 pont, a dalszám pontosan eggyel nő, a becenév a fiókból jön).
+- **Előfizetés (előkészítve, alapból KI):** a `cfg/pay/on = true` kapcsolóval a csoportok, a ranglistára kerülés és a profi koreográfusok (jóváhagyott, `pro` jelölésű) koreói csak csomaggal érhetők el (`plans/<uid>/until`, csak admin írja). Az egy-egy elleni kihívás mindig ingyenes.
+- Angol fordítás az új szövegekhez. Böngészős próba: `tests/browser/phone_chal.py`.
+
 ## Koreográfusok a stúdióban: meghívás, beküldés, jóváhagyás, riport (2026. december 9.)
 
 - **Meghívás (fő admin):** stúdió → **Koreográfusok** → e-mail + név → **Meghívás**. A meghívó szövege másolható, WhatsAppon vagy e-mailben küldhető. A koreográfus számítógépen a `?editor&inv=1` linket nyitja meg, és azzal a Google-fiókkal lép be, amelyre a meghívó szól. A hozzáférés bármikor visszavonható (a munkái és a riport megmaradnak).
