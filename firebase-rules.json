@@ -538,8 +538,8 @@
     },
     "adminlib": {
       "$uid": {
-        ".read": "auth != null && auth.uid === $uid && ((auth.uid === 'diZBXcJ5H7htVsQCuQY6b3xty572' || root.child('admins').child(auth.uid).val() === true || (auth.token.email === 'zorits1@gmail.com' && auth.token.email_verified === true)))",
-        ".write": "auth != null && auth.uid === $uid && ((auth.uid === 'diZBXcJ5H7htVsQCuQY6b3xty572' || root.child('admins').child(auth.uid).val() === true || (auth.token.email === 'zorits1@gmail.com' && auth.token.email_verified === true)))",
+        ".read": "auth != null && ((auth.uid === $uid && ((auth.uid === 'diZBXcJ5H7htVsQCuQY6b3xty572' || root.child('admins').child(auth.uid).val() === true || (auth.token.email === 'zorits1@gmail.com' && auth.token.email_verified === true)) || (auth.token.email != null && auth.token.email_verified === true && root.child('invites').child(auth.token.email.toLowerCase().replace('.', ',')).exists()))) || (auth.uid === 'diZBXcJ5H7htVsQCuQY6b3xty572' || root.child('admins').child(auth.uid).val() === true || (auth.token.email === 'zorits1@gmail.com' && auth.token.email_verified === true)))",
+        ".write": "auth != null && auth.uid === $uid && ((auth.uid === 'diZBXcJ5H7htVsQCuQY6b3xty572' || root.child('admins').child(auth.uid).val() === true || (auth.token.email === 'zorits1@gmail.com' && auth.token.email_verified === true)) || (auth.token.email != null && auth.token.email_verified === true && root.child('invites').child(auth.token.email.toLowerCase().replace('.', ',')).exists()))",
         "lists": {
           "$name": {
             ".validate": "$name.length <= 40",
@@ -571,6 +571,134 @@
         },
         "$other": {
           ".validate": false
+        }
+      }
+    },
+    "invites": {
+      ".read": "auth != null && (auth.uid === 'diZBXcJ5H7htVsQCuQY6b3xty572' || root.child('admins').child(auth.uid).val() === true || (auth.token.email === 'zorits1@gmail.com' && auth.token.email_verified === true))",
+      "$ek": {
+        ".read": "auth != null && auth.token.email != null && auth.token.email_verified === true && auth.token.email.toLowerCase().replace('.', ',') === $ek",
+        ".write": "auth != null && (auth.uid === 'diZBXcJ5H7htVsQCuQY6b3xty572' || root.child('admins').child(auth.uid).val() === true || (auth.token.email === 'zorits1@gmail.com' && auth.token.email_verified === true)) && $ek.length <= 120",
+        ".validate": "newData.hasChildren(['em','ts'])",
+        "em": {
+          ".validate": "newData.isString() && newData.val().length <= 120 && newData.val().toLowerCase().replace('.', ',') === $ek"
+        },
+        "nm": {
+          ".validate": "newData.isString() && newData.val().length <= 60"
+        },
+        "ts": {
+          ".validate": "newData.isNumber()"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "editors": {
+      ".read": "auth != null && (auth.uid === 'diZBXcJ5H7htVsQCuQY6b3xty572' || root.child('admins').child(auth.uid).val() === true || (auth.token.email === 'zorits1@gmail.com' && auth.token.email_verified === true))",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && ((auth.uid === $uid && (auth.token.email != null && auth.token.email_verified === true && root.child('invites').child(auth.token.email.toLowerCase().replace('.', ',')).exists())) || (auth.uid === 'diZBXcJ5H7htVsQCuQY6b3xty572' || root.child('admins').child(auth.uid).val() === true || (auth.token.email === 'zorits1@gmail.com' && auth.token.email_verified === true)))",
+        ".validate": "newData.hasChildren(['em','ts'])",
+        "em": {
+          ".validate": "newData.isString() && newData.val().length <= 120 && (newData.val().toLowerCase() === auth.token.email.toLowerCase() || (auth.uid === 'diZBXcJ5H7htVsQCuQY6b3xty572' || root.child('admins').child(auth.uid).val() === true || (auth.token.email === 'zorits1@gmail.com' && auth.token.email_verified === true)))"
+        },
+        "nm": {
+          ".validate": "newData.isString() && newData.val().length <= 60"
+        },
+        "ts": {
+          ".validate": "newData.isNumber()"
+        },
+        "last": {
+          ".validate": "newData.isNumber()"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "subs": {
+      ".read": "auth != null && (auth.uid === 'diZBXcJ5H7htVsQCuQY6b3xty572' || root.child('admins').child(auth.uid).val() === true || (auth.token.email === 'zorits1@gmail.com' && auth.token.email_verified === true))",
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || (auth.uid === 'diZBXcJ5H7htVsQCuQY6b3xty572' || root.child('admins').child(auth.uid).val() === true || (auth.token.email === 'zorits1@gmail.com' && auth.token.email_verified === true)))",
+        "$sid": {
+          ".write": "auth != null && ((auth.uid === 'diZBXcJ5H7htVsQCuQY6b3xty572' || root.child('admins').child(auth.uid).val() === true || (auth.token.email === 'zorits1@gmail.com' && auth.token.email_verified === true)) || (auth.uid === $uid && (auth.token.email != null && auth.token.email_verified === true && root.child('invites').child(auth.token.email.toLowerCase().replace('.', ',')).exists()) && (!data.exists() || data.child('st').val() !== 'ok') && (!newData.exists() || newData.child('st').val() === 'wait')))",
+          ".validate": "$sid.length <= 40 && newData.hasChildren(['vid','lv','d','ts','st'])",
+          "vid": {
+            ".validate": "newData.isString() && newData.val().length === 11"
+          },
+          "lv": {
+            ".validate": "newData.isString() && newData.val().length <= 10"
+          },
+          "title": {
+            ".validate": "newData.isString() && newData.val().length <= 150"
+          },
+          "d": {
+            ".validate": "newData.isString() && newData.val().length < 60000"
+          },
+          "ts": {
+            ".validate": "newData.isNumber()"
+          },
+          "st": {
+            ".validate": "newData.isString() && (newData.val() === 'wait' || newData.val() === 'ok' || newData.val() === 'no')"
+          },
+          "nm": {
+            ".validate": "newData.isString() && newData.val().length <= 60"
+          },
+          "em": {
+            ".validate": "newData.isString() && newData.val().length <= 120"
+          },
+          "msg": {
+            ".validate": "newData.isString() && newData.val().length <= 500"
+          },
+          "note": {
+            ".validate": "newData.isString() && newData.val().length <= 500 && ((auth.uid === 'diZBXcJ5H7htVsQCuQY6b3xty572' || root.child('admins').child(auth.uid).val() === true || (auth.token.email === 'zorits1@gmail.com' && auth.token.email_verified === true)) || newData.val() === data.val())"
+          },
+          "rts": {
+            ".validate": "newData.isNumber() && ((auth.uid === 'diZBXcJ5H7htVsQCuQY6b3xty572' || root.child('admins').child(auth.uid).val() === true || (auth.token.email === 'zorits1@gmail.com' && auth.token.email_verified === true)) || newData.val() === data.val())"
+          },
+          "ed": {
+            ".validate": "newData.isBoolean() && ((auth.uid === 'diZBXcJ5H7htVsQCuQY6b3xty572' || root.child('admins').child(auth.uid).val() === true || (auth.token.email === 'zorits1@gmail.com' && auth.token.email_verified === true)) || newData.val() === data.val())"
+          },
+          "n": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "credits": {
+      ".read": "auth != null && (auth.uid === 'diZBXcJ5H7htVsQCuQY6b3xty572' || root.child('admins').child(auth.uid).val() === true || (auth.token.email === 'zorits1@gmail.com' && auth.token.email_verified === true))",
+      ".write": "auth != null && (auth.uid === 'diZBXcJ5H7htVsQCuQY6b3xty572' || root.child('admins').child(auth.uid).val() === true || (auth.token.email === 'zorits1@gmail.com' && auth.token.email_verified === true))",
+      "$vid": {
+        "$lv": {
+          ".validate": "newData.hasChildren(['by','ts'])",
+          "by": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "nm": {
+            ".validate": "newData.isString() && newData.val().length <= 60"
+          },
+          "em": {
+            ".validate": "newData.isString() && newData.val().length <= 120"
+          },
+          "sid": {
+            ".validate": "newData.isString() && newData.val().length <= 24"
+          },
+          "ts": {
+            ".validate": "newData.isNumber()"
+          },
+          "sts": {
+            ".validate": "newData.isNumber()"
+          },
+          "ed": {
+            ".validate": "newData.isBoolean()"
+          },
+          "$other": {
+            ".validate": false
+          }
         }
       }
     }

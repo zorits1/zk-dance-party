@@ -1561,7 +1561,7 @@ async function fbaPost(url,body){const r=await _fbFetch(url,{method:'POST',heade
   const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error((j.error&&j.error.message)||('belépés: HTTP '+r.status));return j}
 function fbaKeep(j,admin){const t=j.idToken||j.id_token,rt=j.refreshToken||j.refresh_token,uid=j.localId||j.user_id,s=store.get('zk_fba',{});
   FBA.tok=t;FBA.exp=Date.now()+(+(j.expiresIn||j.expires_in)||3600)*1000;
-  store.set('zk_fba',{rt,uid,admin:admin==null?!!s.admin:admin,email:admin===false?'':(j.email||s.email||'')});return t}
+  store.set('zk_fba',{rt,uid,admin:admin==null?!!s.admin:admin,email:admin===false?'':(j.email||s.email||''),role:admin===false?'':(s.role||'')});return t}
 function fbToken(force){if(!FIREBASE_API_KEY)return Promise.resolve('');
   if(!force&&FBA.tok&&Date.now()<FBA.exp-120000)return Promise.resolve(FBA.tok);
   if(!force&&Date.now()<FBA.fail)return Promise.resolve('');
@@ -4028,7 +4028,7 @@ function initTV(){
      Könyvtár: minden lépés forrás szerint (videóból tanult · AIST++ · Mixamo · egyéb mentett) és stílus szerint. A videóból tanult lépések videónként csoportosítva:
      a videó törlése az összes belőle tanult lépést is törli (moves + movemeta + moveban + tanítási sor). A beépítettek (AIST++, Mixamo) nem törölhetők, de kizárhatók
      (egészben vagy egy-egy stílusból) és átsorolhatók másik stílusba (movemeta/<id>.st). */
-  const isAdminFb=()=>{const z=store.get('zk_fba',{})||{};return!!z.admin};
+  const isAdminFb=()=>{const z=store.get('zk_fba',{})||{};return!!z.admin&&z.role!=='ed'};   /* a meghívott koreográfus (role 'ed') nem admin */
   const mkE=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
   const STY_LBL={pop:'Pop',hiphop:'Hip-hop',rap:'Rap',house:'House',deephouse:'Deep House',edm:'EDM',techno:'Techno',trap:'Trap',rnb:'R&B',rock:'Rock',metal:'Metal',latin:'Latin',disco:'Disco',funk:'Funk',retro:'Retro',kids:'Gyerekdal'};
   const styLbl=c=>STY_LBL[c]||c;
@@ -7439,18 +7439,30 @@ async function pinHash(p){const b=await crypto.subtle.digest('SHA-256',new TextE
    írni (choreo, moveban, movemeta, learnmix, custom, adminlib) csak az auth.token.email === ADMIN_EMAIL és igazolt e-mail tud – egy átírt kliens sem. */
 const ADMIN_EMAIL='zorits1@gmail.com';
 function jwtInfo(t){try{const p=JSON.parse(atob(String(t).split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));return{email:String(p.email||'').toLowerCase(),ver:p.email_verified===true}}catch(e){return{email:'',ver:false}}}
-async function edAdminOk(){const s=store.get('zk_fba',{});if(!s.admin||!s.rt)return false;let t='';try{t=await fbToken(true)}catch(e){}if(!t)return false;const c=jwtInfo(t);return c.email===ADMIN_EMAIL&&c.ver}
+/* KOREOGRÁFUSOK (2026-12-09): a stúdióba a fő admin mellett a meghívott koreográfusok is beléphetnek a saját Google-fiókjukkal.
+   Meghívó: invites/<kisbetűs e-mail, a pontok vesszőre cserélve> (csak az admin írja). A koreográfus saját listákat és piszkozatokat kezel (adminlib/<uid>),
+   élesíteni NEM tud: „Beküldés jóváhagyásra” → subs/<uid>/<id>; a fő admin átnézi, javíthat, jóváhagyja → élesítés (choreo) + a szerző rögzítése (credits – nem publikus). */
+const ekey=e=>String(e||'').trim().toLowerCase().replace(/\./g,',');
+let ED_ROLE='';const ED_ME={nm:'',em:''};
+async function edRoleCheck(){const s=store.get('zk_fba',{});if(!s.admin||!s.rt)return'';let t='';try{t=await fbToken(true)}catch(e){}if(!t)return'';const c=jwtInfo(t);if(!c.ver||!c.email)return'';
+  ED_ME.em=c.email;if(c.email===ADMIN_EMAIL)return'admin';
+  try{const r=await _fbFetch(`${fbUrl()}/invites/${encodeURIComponent(ekey(c.email))}.json?auth=${encodeURIComponent(t)}`);if(r.ok){const j=await r.json();if(j&&j.em){ED_ME.nm=j.nm||'';return'ed'}}}catch(e){}return''}
+function edSetRole(r){const s=store.get('zk_fba',{});s.role=r==='admin'?'admin':r==='ed'?'ed':'';store.set('zk_fba',s);ED_ROLE=r}
 async function edGoogleLogin(){const V='10.12.2',B='https://www.gstatic.com/firebasejs/'+V+'/';
   const[{initializeApp},{getAuth,GoogleAuthProvider,signInWithPopup,signOut}]=await Promise.all([import(B+'firebase-app.js'),import(B+'firebase-auth.js')]);
-  const app=initializeApp({apiKey:FIREBASE_API_KEY,authDomain:FB_PROJ+'.firebaseapp.com',projectId:FB_PROJ},'edadm'),auth=getAuth(app),pr=new GoogleAuthProvider();pr.setCustomParameters({login_hint:ADMIN_EMAIL,prompt:'select_account'});
+  const app=initializeApp({apiKey:FIREBASE_API_KEY,authDomain:FB_PROJ+'.firebaseapp.com',projectId:FB_PROJ},'edadm'),auth=getAuth(app),pr=new GoogleAuthProvider();pr.setCustomParameters({prompt:'select_account'});
   const r=await signInWithPopup(auth,pr),u=r.user;
-  if(String(u.email||'').toLowerCase()!==ADMIN_EMAIL||!u.emailVerified){try{await signOut(auth)}catch(e){}throw new Error('Ez a Google-fiók ('+(u.email||'?')+') nem engedélyezett.')}
-  FBA.fail=0;fbaKeep({idToken:await u.getIdToken(),refreshToken:u.refreshToken,localId:u.uid,email:u.email,expiresIn:3600},true);return true}
-async function edGoogleGate(){if(!FIREBASE_API_KEY)throw new Error('A játékban nincs beállítva a Firebase API-kulcs.');if(await edAdminOk())return;
+  if(!u.emailVerified){try{await signOut(auth)}catch(e){}throw new Error('Ennek a Google-fióknak ('+(u.email||'?')+') nincs igazolt e-mail-címe.')}
+  FBA.fail=0;fbaKeep({idToken:await u.getIdToken(),refreshToken:u.refreshToken,localId:u.uid,email:u.email,expiresIn:3600},true);
+  const role=await edRoleCheck();
+  if(!role){try{await signOut(auth)}catch(e){}fbAdminLogout();throw new Error('Ez a Google-fiók ('+(u.email||'?')+') nincs meghívva a stúdióba. Azzal az e-mail-címmel lépj be, amelyre a meghívót kaptad, vagy kérj meghívót a Cut The Rug csapattól.')}
+  if(!ED_ME.nm)ED_ME.nm=u.displayName||'';edSetRole(role);return true}
+async function edGoogleGate(){if(!FIREBASE_API_KEY)throw new Error('A játékban nincs beállítva a Firebase API-kulcs.');{const r=await edRoleCheck();if(r){edSetRole(r);return}}
   document.body.style.cssText='background:#07060c;color:#fff;overflow:auto';const w=document.createElement('div');w.className='phone';w.style.cssText='max-width:440px;margin:0 auto;position:relative;padding-top:12vh';
-  w.innerHTML='<div class="card" style="text-align:center"><img class="logoimg" src="logo-sm.jpg" alt="Cut The Rug" style="width:160px;height:auto;display:block;margin:0 auto"><h3 style="margin-top:12px">Koreográfia-stúdió</h3><p style="color:#9aa;margin:6px 0 14px">Belépés csak a zorits1 Google-fiókkal.</p><button class="btn" id="eg-go" style="width:100%">Belépés Google-fiókkal</button><div class="phint" id="eg-msg" style="margin-top:10px;min-height:20px"></div></div>';
+  const inv=qs.has('inv');
+  w.innerHTML='<div class="card" style="text-align:center"><img class="logoimg" src="logo-sm.jpg" alt="Cut The Rug" style="width:160px;height:auto;display:block;margin:0 auto"><h3 style="margin-top:12px">Koreográfia-stúdió</h3><p style="color:#9aa;margin:6px 0 14px">'+(inv?'Meghívást kaptál a Cut The Rug koreográfia-stúdiójába. Lépj be azzal a Google-fiókkal, amelynek az e-mail-címére a meghívó szól.':'A stúdió meghívásos: a Cut The Rug csapat és a meghívott koreográfusok léphetnek be a saját Google-fiókjukkal.')+'</p><button class="btn" id="eg-go" style="width:100%">Belépés Google-fiókkal</button><div class="phint" id="eg-msg" style="margin-top:10px;min-height:20px"></div></div>';
   document.body.appendChild(w);const b=w.querySelector('#eg-go'),m=w.querySelector('#eg-msg');
-  await new Promise(res=>{b.onclick=async()=>{b.disabled=true;m.textContent='Megnyílik a Google-belépés…';try{await edGoogleLogin();w.remove();res()}catch(e){m.textContent=/popup-closed|cancelled/.test(e.message)?'A belépés megszakadt.':/operation-not-allowed/.test(e.message)?'A Google-belépés nincs bekapcsolva a Firebase-ben.':'Nem sikerült: '+e.message}b.disabled=false}})}
+  await new Promise(res=>{b.onclick=async()=>{b.disabled=true;m.textContent='Megnyílik a Google-belépés…';try{await edGoogleLogin();w.remove();res()}catch(e){m.textContent=/popup-closed|cancelled/.test(e.message)?'A belépés megszakadt.':/operation-not-allowed/.test(e.message)?'A Google-belépés nincs bekapcsolva a Firebase-ben.':e.message}b.disabled=false}})}
 async function adminGate(){let ok=false;try{ok=localStorage.getItem('zk_admin_ok')===ADMIN_PIN_H}catch(e){}if(ok)return;
   document.body.style.overflow='auto';const w=document.createElement('div');w.className='phone';w.style.cssText='max-width:420px;margin:0 auto;position:relative;padding-top:12vh';
   w.innerHTML='<div class="card" style="text-align:center"><img class="logoimg" src="logo-sm.jpg" alt="Cut The Rug" style="width:160px;height:auto"><h3 style="margin-top:12px">Admin – PIN-kód</h3><input id="adm-pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="PIN-kód" style="text-align:center;font-size:22px;letter-spacing:.3em;margin:8px 0"><button class="btn" id="adm-go" style="width:100%">Belépés</button><div class="phint" id="adm-msg" style="margin-top:8px"></div></div>';
@@ -7655,6 +7667,7 @@ async function initEditor(){
     document.body.innerHTML='<div style="max-width:520px"><h2 style="margin:0 0 10px">Koreográfia-stúdió</h2><p>Ez a felület csak számítógépen, nagy képernyőn, egérrel érhető el – telefonról, tabletről, TV-ről és az alkalmazásból nem nyílik meg.</p><p style="color:#9aa">Nyisd meg asztali böngészőben (legalább 1000 px széles ablak).</p></div>';return}
   try{const v=document.getElementById('promo');if(v){v.pause();v.removeAttribute('src');v.removeAttribute('autoplay');v.preload='none';v.load();v.remove()}document.querySelectorAll('link[rel=preload][as=video]').forEach(l=>l.remove())}catch(e){}   /* nincs nyitóoldali videó / intro-zene a stúdióban – a belépő kapu előtt sem */
   await edGoogleGate();   /* nincs nyitóoldali videó / intro-zene a stúdióban */
+  const ADM=ED_ROLE==='admin';   /* fő admin – a meghívott koreográfus (ED_ROLE 'ed') nem élesít, nem tilt ki, nem lockol */
   document.title='Cut The Rug – koreográfia-stúdió';document.body.classList.add('ed-page');
   const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
   const css=el('style');css.textContent=`
@@ -7721,6 +7734,13 @@ body.ed-page{overflow:hidden;background:#07060c}
 .ed-card .fv.on{color:#ff5fa8}
 .ed-dirty{color:var(--yel);font-weight:700;font-size:12.5px}
 .ed-modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;z-index:50}.ed-modal .card{max-width:420px;width:92%}
+.ed-modal .card.ed-wide{max-width:1180px;width:94vw;max-height:86vh;overflow:auto}
+.ed-mh{display:flex;align-items:center;gap:8px;margin-bottom:10px}.ed-mh h3{margin:0}.ed-mh .sp,.ed-btns .sp{flex:1}
+.ed-modal input,.ed-modal select{background:#0e0d14;color:#fff;border:1px solid var(--line2);border-radius:9px;padding:6px 9px;font:500 13.5px Inter,sans-serif;min-height:36px;min-width:0}
+.ed-modal a.ed-b{text-decoration:none;display:inline-flex;align-items:center}
+.ed-tab{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}.ed-tab th{text-align:left;color:var(--mut);font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.04em;padding:6px;border-bottom:1px solid var(--line2);white-space:nowrap}.ed-tab td{padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.ed-chip.bad{color:#ff6b6b;border-color:rgba(255,107,107,.45)}
+.ed [hidden],.ed-modal [hidden]{display:none!important}
 .ed-menu{position:fixed;z-index:60;background:#12111a;border:1px solid var(--line2);border-radius:10px;padding:6px;min-width:200px;box-shadow:0 8px 30px rgba(0,0,0,.6)}
 .ed-menu button{display:block;width:100%;text-align:left;padding:7px 10px;border:0;border-radius:7px;background:transparent;color:#fff;font:600 13px Inter,sans-serif;cursor:pointer}.ed-menu button:hover{background:rgba(255,255,255,.1)}
 .ed-menu .on{color:#ff5fa8}
@@ -7804,7 +7824,7 @@ body.ed-page{overflow:hidden;background:#07060c}
   // ---- állapot ----
   const THR=()=>+store.get('zk_ed_thr',50)||50;
   const ED={lv:LV[store.get('zk_ed_lv','halado')]?store.get('zk_ed_lv','halado'):'halado',auto:[],song:null,bpm:120,t0:0,dur:0,sel:0,a:0,loop:false,dirty:false,taps:[],q:'',src:'',list:'',ready:false,SL:[],timingKnown:false,style:'',foc:null,clip:null,
-    lock:false,vsel:'d',SLs:{d:[]},vars:{},saved:false,sugg:false,sq:'',ins:store.get('zk_ed_ins',1)!==0,lsel:new Set(),lastL:null,libOrder:[],isDraft:false};
+    lock:false,vsel:'d',SLs:{d:[]},vars:{},saved:false,sugg:false,sq:'',ins:store.get('zk_ed_ins',1)!==0,lsel:new Set(),lastL:null,libOrder:[],isDraft:false,rev:null,pend:null};
   const UNDO=[],REDO=[];const snap=()=>({SL:ED.SL.slice(),t0:ED.t0,bpm:ED.bpm});
   const change=fn=>{if(ED.lock){hint('🔒 Lockolt koreográfia – oldd fel a szerkesztéshez (felül).');return}UNDO.push(snap());if(UNDO.length>200)UNDO.shift();REDO.length=0;const b0=ED.bpm,t00=ED.t0;fn();ED.dirty=true;ED.sugg=false;if(ED.bpm!==b0||ED.t0!==t00)computeAuto();renderAll()};
   const restore=s=>{ED.SL=s.SL.slice();ED.t0=s.t0;ED.bpm=s.bpm;ED.dirty=true;fillSlots();computeAuto();renderAll()};
@@ -7828,7 +7848,7 @@ body.ed-page{overflow:hidden;background:#07060c}
   const adm=el('span','ed-chip');H.appendChild(adm);
   const back=el('a','ed-chip','Admin ↗︎');back.href=location.pathname+'?admin';back.target='_blank';back.rel='noopener';H.appendChild(back);
   const outB=el('button','ed-chip','Kilépés');outB.style.cssText='background:transparent;cursor:pointer';outB.onclick=()=>{if(ED.dirty&&!confirm('Van mentetlen változás – kilépsz?'))return;fbAdminLogout();try{localStorage.removeItem('zk_admin_ok')}catch(e){}location.href=location.pathname+'?editor'};H.appendChild(outB);
-  function drawAdm(){const s=store.get('zk_fba',{});const ok=!FIREBASE_API_KEY||(s.admin&&s.uid);adm.className='ed-chip '+(ok?'ok':'warn');adm.textContent=ok?'✓ Mentés engedélyezve':'Firebase admin-belépés kell a mentéshez';adm.style.cursor=ok?'default':'pointer';adm.onclick=ok?null:loginModal}
+  function drawAdm(){if(!ADM){adm.className='ed-chip ok';adm.textContent='Koreográfus: '+(ED_ME.nm||ED_ME.em);adm.style.cursor='default';adm.onclick=null;return}const s=store.get('zk_fba',{});const ok=!FIREBASE_API_KEY||(s.admin&&s.uid);adm.className='ed-chip '+(ok?'ok':'warn');adm.textContent=ok?'✓ Mentés engedélyezve':'Firebase admin-belépés kell a mentéshez';adm.style.cursor=ok?'default':'pointer';adm.onclick=ok?null:loginModal}
   function loginModal(){const m=el('div','ed-modal'),c=el('div','card');m.appendChild(c);c.appendChild(el('h3',null,'Firebase admin-belépés'));
     const em=el('input');em.type='email';em.placeholder='E-mail';em.autocomplete='username';const pw=el('input');pw.type='password';pw.placeholder='Jelszó';pw.autocomplete='current-password';
     for(const x of[em,pw])x.style.cssText='width:100%;margin:4px 0';const msg=el('div','phint');const g=el('div','grid2');const go=el('button','btn','Belépés'),no=el('button','btn alt','Mégsem');g.append(go,no);
@@ -7920,7 +7940,7 @@ if(ED.song&&!songs.some(x=>x.id===ED.song.id))songs.push({id:ED.song.id,title:ED
   // ---- mozdulattár ----
   const P5=el('div','ed-p ed-lib');root.appendChild(P5);P5.appendChild(el('h3',null,'Mozdulattár – húzd az idővonalra, vagy: kijelölés + Enter / ＋'));
   const libH=el('div','ed-lh');P5.appendChild(libH);
-  const fseg=el('div','ed-btns');for(const[k,l]of[['','Mind'],['Tanult','Tanult'],['Profi','Profi 8-as'],['Okt. 23','Okt. 23-i'],['Tervezett','Tervezett'],['BAN','🚫 Kizártak']]){const b=el('button','ed-b',l);b.dataset.v=k;b.onclick=()=>{ED.src=k;renderLib()};fseg.appendChild(b)}
+  const fseg=el('div','ed-btns');for(const[k,l]of[['','Mind'],['Tanult','Tanult'],['Profi','Profi 8-as'],['Okt. 23','Okt. 23-i'],['Tervezett','Tervezett'],...(ADM?[['BAN','🚫 Kizártak']]:[])]){const b=el('button','ed-b',l);b.dataset.v=k;b.onclick=()=>{ED.src=k;renderLib()};fseg.appendChild(b)}
   const q=el('input');q.type='search';q.placeholder='Keresés (név, stílus) – /';q.oninput=()=>{ED.q=q.value.toLowerCase();renderLib()};
   const cnt=el('span','ed-tm');const lDel=el('button','ed-b bad','Lista törlése');lDel.hidden=true;lDel.onclick=async()=>{if(lists().size!==1)return;const n=[...lists()][0];await favDel(n);lists().delete(n);renderLib();renderSel()};
   const lFav=el('button','ed-b fv','♥ Kijelöltek listába');lFav.title='A kijelölt kártyák (Ctrl/Shift + kattintás) egy általad elnevezett listába';lFav.onclick=e=>{const ids=libSel();if(!ids.length){hint('Jelölj ki kártyákat (Ctrl/Shift + kattintás).');return}favMenu(ids,lFav)};
@@ -7940,7 +7960,8 @@ if(ED.song&&!songs.some(x=>x.id===ED.song.id))songs.push({id:ED.song.id,title:ED
   function applyObj(src){ED.vars={};ED.vsel='d';ED.SLs={d:src&&src.seq?String(src.seq).split(','):[]};
     if(src&&src.vars)for(const k of Object.keys(src.vars)){ED.vars[k]={off:!!src.vars[k].off,ts:src.vars[k].ts||0};ED.SLs[k]=String(src.vars[k].seq||'').split(',')}
     ED.SL=ED.SLs.d.slice();if(src){if(src.bpm)ED.bpm=+src.bpm;if(src.t0!=null){ED.t0=+src.t0;ED.timingKnown=true}}}
-  function loadRec(){const id=ED.song.id,r=rec(),leg=CUSTOM[id],dr=DRAFTS[dkey()];ED.saved=!!r;ED.sugg=false;ED.lock=!!(r&&r.lock);
+  function loadRec(){const id=ED.song.id,r=rec(),leg=CUSTOM[id],dr=DRAFTS[dkey()];ED.saved=!!r;ED.sugg=false;ED.lock=!!(r&&r.lock);ED.rev=null;
+    if(ED.pend&&ED.pend.vid===id){const P=ED.pend;ED.pend=null;ED.rev=P.rev;ED.lock=false;ED.isDraft=!P.rev;applyObj(P.o);UNDO.length=0;REDO.length=0;ED.dirty=false;if(ED.ready){fillSlots();computeAuto()}return}   /* beküldött koreó betöltése (átnézés / saját beküldés) */
     ED.isDraft=!!(dr&&dr.seq&&(!r||+dr.ts>+(r.ts||0)));
     applyObj(ED.isDraft?dr:(r||(leg&&leg.v===2?leg:null)));
     UNDO.length=0;REDO.length=0;ED.dirty=false;if(ED.ready){fillSlots();computeAuto();suggest();autoPromote()}}
@@ -7981,7 +8002,7 @@ if(ED.song&&!songs.some(x=>x.id===ED.song.id))songs.push({id:ED.song.id,title:ED
   function suggest(){if(ED.saved||ED.SL.some(Boolean)||!ED.auto.length)return;let sl=null;try{const g=genChoreo(true);if(g.learned>0)sl=g.out}catch(e){console.warn('learn',e)}
     ED.SL=sl?sl.concat(ED.SL.slice(sl.length)):ED.auto.map(a=>a&&!a.free?a.id:'');ED.SLs.d=ED.SL.slice();ED.sugg=true;ED.dirty=false}
   /* ha minden aktív változat összegyűjtötte a küszöbnyi értékelést, a legjobb átlagú lesz az alapértelmezett, a többi kikapcsol */
-  async function autoPromote(){const r=rec();if(!r||r.lock||!Object.keys(ED.vars).length)return;const vid=ED.song.id,C=[{id:'d',...stat(vid,ED.lv,'d')}];for(const k of Object.keys(ED.vars))if(!ED.vars[k].off)C.push({id:k,...stat(vid,ED.lv,k)});
+  async function autoPromote(){if(!ADM)return;const r=rec();if(!r||r.lock||!Object.keys(ED.vars).length)return;const vid=ED.song.id,C=[{id:'d',...stat(vid,ED.lv,'d')}];for(const k of Object.keys(ED.vars))if(!ED.vars[k].off)C.push({id:k,...stat(vid,ED.lv,k)});
     if(C.length<2||C.some(c=>c.n<THR()))return;const best=C.slice().sort((a,b)=>b.avg-a.avg)[0];
     if(FIREBASE_API_KEY&&!(store.get('zk_fba',{}).admin))return;
     if(best.id!=='d'){const ak='arch'+Date.now().toString(36).slice(-4);ED.vars[ak]={off:true,ts:Date.now()};ED.SLs[ak]=ED.SLs.d.slice();ED.SLs.d=ED.SLs[best.id].slice();delete ED.vars[best.id];delete ED.SLs[best.id]}
@@ -8024,7 +8045,7 @@ if(ED.song&&!songs.some(x=>x.id===ED.song.id))songs.push({id:ED.song.id,title:ED
     else drawFig(big,null,0);
     if(!frame.k||ts-frame.k>33){frame.k=ts;for(const c of vis){if(c._d!==undefined)drawFig(c,c._d,ts/1000*2*(c._hot?1.4:1))}}})(0);
   // ---- megjelenítés ----
-  function renderAll(){sendCfg();dirtyEl.textContent=ED.dirty?'● Mentetlen változás':ED.isDraft?'✎ Piszkozat – nincs publikálva':ED.sugg?'A rendszer javaslata – még nincs mentve':ED.saved?'✓ Publikált':'';
+  function renderAll(){sendCfg();try{drawRev()}catch(e){}dirtyEl.textContent=ED.dirty?'● Mentetlen változás':ED.isDraft?'✎ Piszkozat – nincs publikálva':ED.sugg?'A rendszer javaslata – még nincs mentve':ED.saved?'✓ Publikált':'';
     lockB.textContent=ED.lock?'🔒 Lockolva (feloldás)':'🔓 Lockolás';lockB.className='ed-b'+(ED.lock?' on':'');lockB.disabled=!ED.song;
     renderTransport();renderTiming();renderTimeline();renderSel();renderRatings();renderVars();renderLib()}
   function renderTransport(){tr.innerHTML='';if(!ED.song)return;const B=(l,fn,t,cl)=>{const b=el('button','ed-b'+(cl?' '+cl:''),l);if(t)b.title=t;b.onclick=fn;tr.appendChild(b);return b};
@@ -8083,7 +8104,7 @@ if(ED.song&&!songs.some(x=>x.id===ED.song.id))songs.push({id:ED.song.id,title:ED
     B('♥ Listába',e=>{const ids=[...new Set(ED.SL.slice(a,b+1).map((x,k)=>x||(ED.auto[a+k]&&ED.auto[a+k].id)||'').filter(Boolean).map(bid))].filter(id=>findMove(id));if(!ids.length){hint('A kijelölt nyolcasban nincs listába tehető mozdulat.');return}favMenu(ids,e.currentTarget)},'A kijelölt nyolcas(ok) mozdulatai egy általad elnevezett listába');
     B('⇉ Ismétlés ×3',()=>change(()=>{const L=b-a+1;for(let k=1;k<=3;k++)for(let i=0;i<L;i++){const j=b+1+(k-1)*L+i;if(j<ED.SL.length)ED.SL[j]=ED.SL[a+i]}}),'A kijelölt nyolcas(ok) ismétlése a következő háromban');
     B('⇩ Javaslat átvétele',()=>change(()=>{for(let i=a;i<=b;i++)if(!ED.SL[i]&&ED.auto[i]&&!ED.auto[i].free)ED.SL[i]=ED.auto[i].id}),'A rendszer javaslata a kijelöltbe – utána átírhatod');
-    {const sm=slotMove(ED.sel);if(sm&&sm.id)B('🚫 Kizárom',()=>banMove(sm.id,sm.a&&sm.a.name),'Ez a mozdulat többé egyetlen dalban, egyik szinten sem jelenik meg','bad')}
+    {const sm=slotMove(ED.sel);if(ADM&&sm&&sm.id)B('🚫 Kizárom',()=>banMove(sm.id,sm.a&&sm.a.name),'Ez a mozdulat többé egyetlen dalban, egyik szinten sem jelenik meg','bad')}
     B('↶',undo,'Visszavonás (Ctrl+Z)');B('↷',redo,'Újra (Ctrl+Y)')}
   function toggleMir(){const[a,b]=range();if(!ED.SL.slice(a,b+1).some(Boolean)){hint('Üres (automatikus) nyolcas nem tükrözhető – előbb tedd be a javaslatot vagy egy mozdulatot.');return}
     const on=!isMir(ED.SL[ED.sel]);change(()=>{for(let i=a;i<=b;i++)if(ED.SL[i])ED.SL[i]=bid(ED.SL[i])+(on?'~m':'')})}
@@ -8132,7 +8153,7 @@ if(ED.song&&!songs.some(x=>x.id===ED.song.id))songs.push({id:ED.song.id,title:ED
       const fv=el('button','ed-b fv'+(inFav(x).length?' on':''),'♥');fv.title='Kedvenc-listákba (te nevezed el őket) – több kijelölt kártyánál mindegyik';fv.onclick=e=>{e.stopPropagation();favMenu(ED.lsel.has(x.id)&&ED.lsel.size>1?libSel():[x.id],fv)};
       const lk=el('button','ed-b good','👍');lk.title='Illik ehhez a zenei stílushoz – a játék automatikus koreográfiája is gyakrabban választja';lk.onclick=e=>{e.stopPropagation();likeMove(x,lk)};
       const bn=el('button','ed-b bad','🚫');bn.title='Kizárom az egész játékból';bn.onclick=e=>{e.stopPropagation();banMove(x.id,x.name)};
-      bt.append(ad,fv,lk,bn);c.appendChild(bt);
+      bt.append(ad,fv);if(ADM)bt.append(lk,bn);c.appendChild(bt);
       c.onclick=e=>{ED.foc=x.id;if(e.ctrlKey||e.metaKey){ED.lsel.has(x.id)?ED.lsel.delete(x.id):ED.lsel.add(x.id)}else if(e.shiftKey&&ED.lastL){const ids=res.map(o=>o.x.id),i1=ids.indexOf(ED.lastL),i2=ids.indexOf(x.id);if(i1>=0&&i2>=0)for(let k=Math.min(i1,i2);k<=Math.max(i1,i2);k++)ED.lsel.add(ids[k])}else ED.lsel=new Set([x.id]);ED.lastL=x.id;
         grid.querySelectorAll('.ed-card').forEach(k=>k.classList.toggle('foc',ED.lsel.has(k.dataset.id)));drawLsel()};
       c.onmouseenter=()=>{cv._hot=1;pvOn(c,x)};c.onmouseleave=()=>{cv._hot=0;pvOff()};grid.appendChild(c)}
@@ -8151,16 +8172,16 @@ if(ED.song&&!songs.some(x=>x.id===ED.song.id))songs.push({id:ED.song.id,title:ED
   function move(d,ext){if(!ED.ready)return;ED.sel=Math.max(0,Math.min(ED.SL.length-1,ED.sel+d));if(!ext)ED.a=ED.sel;if(!playing()&&!ext)seek(slotStart(ED.sel),false);renderTimeline();renderSel()}
   function undo(){if(!UNDO.length)return;REDO.push(snap());restore(UNDO.pop())}
   function redo(){if(!REDO.length)return;UNDO.push(snap());restore(REDO.pop())}
-  async function banMove(id,name){id=String(id).replace(/p$/,'');if(!confirm('Kizárod a(z) „'+(name||id)+'” mozdulatot az EGÉSZ játékból (minden dal, minden szint)?\n\nKésőbb a „🚫 Kizártak” szűrőben visszaengedheted.'))return;
+  async function banMove(id,name){if(!ADM)return;id=String(id).replace(/p$/,'');if(!confirm('Kizárod a(z) „'+(name||id)+'” mozdulatot az EGÉSZ játékból (minden dal, minden szint)?\n\nKésőbb a „🚫 Kizártak” szűrőben visszaengedheted.'))return;
     try{await putFb('moveban/'+id,{all:true});MOVEBAN[id]={all:true};store.set('zk_moveban',MOVEBAN);UNDO.push(snap());ED.SL=ED.SL.map(x=>bid(x)===id?'':x);computeAuto();renderAll()}
     catch(e){alert('Nem sikerült ('+e.message+'). Lépj be Firebase-adminként (fent).')}}
-  async function unbanMove(id){try{await putFb('moveban/'+id,null);delete MOVEBAN[id];store.set('zk_moveban',MOVEBAN);computeAuto();renderAll()}catch(e){alert('Nem sikerült ('+e.message+').')}}
+  async function unbanMove(id){if(!ADM)return;try{await putFb('moveban/'+id,null);delete MOVEBAN[id];store.set('zk_moveban',MOVEBAN);computeAuto();renderAll()}catch(e){alert('Nem sikerült ('+e.message+').')}}
   const stUp=(st,code,w)=>{const M={};for(const t of String(st||'').split(',')){const[c,v]=t.split(':');if(c&&c.trim())M[c.trim()]=+v||1}if((M[code]||0)>=w)return null;M[code]=w;
     const out=Object.entries(M).sort((a,b)=>b[1]-a[1]).map(([c,v])=>c+':'+v);while(out.join(',').length>60)out.pop();return out.join(',')};
   async function styleBoost(x,w){const code=STY2[ED.style];if(!code)return false;const id=String(x.id).replace(/p$/,''),mm=MOVEMETA[id]||{},base=mm.st||x.m._st0||x.m.st||'',st=stUp(typeof base==='string'?base:'',code,w);if(!st)return true;
     const n=String(mm.n||x.m._n0||x.name).slice(0,80);const r=await fetch(`${fbUrl()}/movemeta/${encodeURIComponent(id)}.json`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({n,st})});if(!r.ok)throw new Error(fbDenied(r.status));
     MOVEMETA[id]=Object.assign({},mm,{n,st});store.set('zk_movemeta',MOVEMETA);try{applyMeta()}catch(e){}return true}
-  async function likeMove(x,b){if(!ED.style){alert('Ennél a dalnál még nincs zenei stílus – előbb játszd le egyszer a játékban.');return}
+  async function likeMove(x,b){if(!ADM)return;if(!ED.style){alert('Ennél a dalnál még nincs zenei stílus – előbb játszd le egyszer a játékban.');return}
     try{await styleBoost(x,5);b.textContent='✓';b.title='Bejelölve: illik a(z) '+ED.style+' stílushoz';computeAuto();renderTimeline()}catch(e){alert('Nem sikerült ('+e.message+'). Lépj be Firebase-adminként.')}}
   /* mentés: choreo/<videó>/<szint> – a tanuló mód ezt soha nem írja felül (csak az értékelések gyűlnek mellé) */
   function buildObj(){ED.SLs[ED.vsel]=ED.SL.slice();
@@ -8195,9 +8216,140 @@ if(ED.song&&!songs.some(x=>x.id===ED.song.id))songs.push({id:ED.song.id,title:ED
     try{await doSave(false);pubB.textContent=ED.saved?'✓ Publikálva':'Publikálás';setTimeout(()=>{pubB.textContent='Publikálás'},2200)}
     catch(e){pubB.textContent='Publikálás';alert('Nem sikerült menteni ('+e.message+'). Lépj be Firebase-adminként (fent), és a Firebase-szabályokban kell a „choreo” ág (firebase-rules.json – be kell másolni a konzolba).');drawAdm()}
     pubB.disabled=false}
-  async function toggleLock(){if(!ED.song)return;if(!ED.lock){if(!ED.SL.some(Boolean)){hint('Előbb legyen koreó, amit lockolhatsz.');return}ED.lock=true;try{await doSave(false);hint('🔒 Lockolva és mentve – a tanuló mód nem írja át, csak az értékeléseket látod.')}catch(e){ED.lock=false;alert('Nem sikerült ('+e.message+').')}}
+  async function toggleLock(){if(!ED.song||!ADM)return;if(!ED.lock){if(!ED.SL.some(Boolean)){hint('Előbb legyen koreó, amit lockolhatsz.');return}ED.lock=true;try{await doSave(false);hint('🔒 Lockolva és mentve – a tanuló mód nem írja át, csak az értékeléseket látod.')}catch(e){ED.lock=false;alert('Nem sikerült ('+e.message+').')}}
     else{ED.lock=false;ED.dirty=true;renderAll();hint('Feloldva – szerkesztheted; a mentés újra rögzíti.')}renderAll()}
-  saveB.onclick=saveDraft;pubB.onclick=save;
+  saveB.onclick=saveDraft;pubB.onclick=()=>ADM?(ED.rev?approve():save()):submitSub();
+  /* ===== KOREOGRÁFUSOK ÉS JÓVÁHAGYÁS (2026-12-09) =====
+     Koreográfus: saját listák + piszkozatok; „Beküldés jóváhagyásra” → subs/<uid>/<id> (st: wait). Élesíteni nem tud (Firebase-szabály).
+     Fő admin: „Jóváhagyásra vár” → átnézés a szerkesztőben (javíthat) → „Jóváhagyás és élesítés”: choreo + credits/<dal>/<szint> (ki állította össze – NEM publikus) + subs st: ok;
+     vagy „Visszaküldés” megjegyzéssel (st: no). „Koreográfusok”: meghívás, hozzáférés visszavonása, a készítők listái, riport (ki mennyit készített) + CSV a javadalmazáshoz. */
+  const ST_TXT={wait:'Jóváhagyásra vár',ok:'Élesítve',no:'Visszaküldve'},ST_CL={wait:'warn',ok:'ok',no:'bad'};
+  const dtx=t=>t?new Date(+t).toLocaleString('hu-HU',{year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+  const lvName=k=>LV[k]?LV[k].name:k;
+  const patchFb=async(path,val)=>{const u=fbUrl();if(!u)throw new Error('nincs Firebase beállítva');const r=await fetch(`${u}/${path}.json`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(val)});if(!r.ok)throw new Error(fbDenied(r.status))};
+  if(!ADM){lockB.hidden=true;back.hidden=true;pubB.textContent='Beküldés jóváhagyásra';pubB.title='Elküldöd a Cut The Rug csapatnak: átnézik, ha kell javítanak rajta, és ők élesítik. A játékban csak a jóváhagyás után jelenik meg.';
+    saveB.title='Csak elmenti a saját fiókodba – a játékban NEM jelenik meg. Ha kész, küldd be jóváhagyásra.'}
+  const rejB=el('button','ed-b bad','Visszaküldés');rejB.hidden=true;rejB.title='Visszaküldöd a koreográfusnak javításra, megjegyzéssel – nem kerül élesbe';pubB.after(rejB);
+  const subsB=el('button','ed-b',ADM?'Jóváhagyásra vár':'Beküldéseim');H.insertBefore(subsB,dirtyEl);
+  const crewB=el('button','ed-b','Koreográfusok');crewB.title='Meghívás, hozzáférések, a készítők listái és a riport';if(ADM)H.insertBefore(crewB,dirtyEl);
+  const revChip=el('span','ed-chip warn');revChip.hidden=true;H.insertBefore(revChip,dirtyEl);
+  function drawRev(){const R=ED.rev;revChip.hidden=!R;rejB.hidden=!R||!ADM;
+    if(R)revChip.textContent='Átnézés: '+(R.nm||R.em)+' koreográfiája'+(R.msg?' – „'+R.msg.slice(0,60)+'”':'');
+    if(ADM&&!pubB.disabled)pubB.textContent=R?'Jóváhagyás és élesítés':'Publikálás'}
+  /* a koreográfus profilja (editors/<uid>): név, e-mail, első és utolsó belépés – a riporthoz */
+  (async()=>{if(ADM)return;const u=myUid();if(!u)return;let o=null;try{o=await fbGet('editors/'+u)}catch(e){}if(o&&o.nm)ED_ME.nm=o.nm;
+    try{await putFb('editors/'+u,{em:ED_ME.em,nm:String(ED_ME.nm||'').slice(0,60),ts:(o&&+o.ts)||Date.now(),last:Date.now()})}catch(e){console.warn('koreográfus-profil',e)}drawAdm()})();
+  let SUBS={};
+  const subList=()=>ADM?Object.entries(SUBS).flatMap(([u,o])=>Object.entries(o||{}).map(([k,r])=>Object.assign({u,k},r))):Object.entries(SUBS).map(([k,r])=>Object.assign({u:myUid(),k},r));
+  async function loadSubs(){try{SUBS=(await fbGet(ADM?'subs':'subs/'+myUid()))||{}}catch(e){}drawSubsB()}
+  function drawSubsB(){const L=subList();if(ADM){const n=L.filter(x=>x.st==='wait').length;subsB.textContent='Jóváhagyásra vár'+(n?' ('+n+')':'');subsB.className='ed-b'+(n?' pri':'')}
+    else{const n=L.filter(x=>x.st==='no').length;subsB.textContent='Beküldéseim'+(n?' ('+n+' visszaküldve)':'');subsB.className='ed-b'+(n?' on':'')}}
+  loadSubs();setInterval(()=>{if(!document.hidden)loadSubs()},90000);
+  const modal=(title,wide)=>{document.querySelectorAll('.ed-modal').forEach(m=>m.remove());const m=el('div','ed-modal'),c=el('div','card'+(wide?' ed-wide':''));m.appendChild(c);document.body.appendChild(m);
+    m.onclick=e=>{if(e.target===m)m.remove()};const hd=el('div','ed-mh');hd.append(el('h3',null,title),el('span','sp'));const x=el('button','ed-b','Bezár');x.onclick=()=>m.remove();hd.appendChild(x);c.appendChild(hd);const body=el('div');c.appendChild(body);return{m,c,body}};
+  async function openSub(x,review){let o=null;try{o=JSON.parse(x.d)}catch(e){}if(!o||!o.seq){alert('Ez a beküldés sérült, nem tölthető be.');return false}
+    if(ED.dirty&&!confirm('Van mentetlen változás – eldobod?'))return false;
+    if(LV[x.lv]){ED.lv=x.lv;lvSel.value=x.lv}
+    ED.pend={vid:x.vid,o,rev:review?{u:x.u,k:x.k,nm:x.nm||'',em:x.em||'',seq0:String(o.seq),ts:+x.ts||0,msg:x.msg||''}:null};
+    await pickSong(x.vid,x.title||'');return true}
+  function subsModal(){const{m,body}=modal(ADM?'Beküldött koreográfiák':'Beküldéseim',true);
+    const draw=()=>{body.innerHTML='';const L=subList().sort((a,b)=>((b.st==='wait')-(a.st==='wait'))||((+b.ts||0)-(+a.ts||0)));
+      if(!L.length){body.appendChild(el('div','ed-tm',ADM?'Még nem küldtek be koreográfiát.':'Még nem küldtél be koreográfiát. Ha kész egy koreó, a fenti „Beküldés jóváhagyásra” gombbal küldd el.'));return}
+      const t=el('table','ed-tab'),hr=el('tr');for(const h of[ADM?'Koreográfus':null,'Dal','Szint','Beküldve','Állapot','Megjegyzés',''])if(h!=null)hr.appendChild(el('th',null,h));t.appendChild(hr);
+      for(const x of L){const r=el('tr');if(ADM)r.appendChild(el('td',null,x.nm||x.em||'?'));const td=el('td',null,x.title||x.vid);r.appendChild(td);r.appendChild(el('td',null,lvName(x.lv)));
+        r.appendChild(el('td',null,dtx(x.ts)));const st=el('td');st.appendChild(el('span','ed-chip '+(ST_CL[x.st]||''),ST_TXT[x.st]||x.st));if(x.st==='ok'&&x.ed)st.appendChild(el('div','ed-tm','javítással'));r.appendChild(st);
+        const nt=el('td');if(x.msg)nt.appendChild(el('div',null,(ADM?'Üzenet: ':'Te: ')+x.msg));if(x.note)nt.appendChild(el('div',null,(ADM?'Válasz: ':'Jóváhagyó: ')+x.note));r.appendChild(nt);
+        const ac=el('td'),bt=el('div','ed-btns');ac.appendChild(bt);r.appendChild(ac);
+        const ob=el('button','ed-b'+(ADM&&x.st==='wait'?' pri':''),ADM?(x.st==='wait'?'Átnézés':'Megnyitás'):'Megnyitás');ob.title=ADM?'Betölti a szerkesztőbe: végignézheted, javíthatsz rajta, majd jóváhagyod vagy visszaküldöd':'Betölti a szerkesztőbe – javíthatsz rajta és újra beküldheted';
+        ob.onclick=async()=>{if(await openSub(x,ADM&&x.st!=='ok'))m.remove()};bt.appendChild(ob);
+        if(!ADM&&x.st!=='ok'){const wb=el('button','ed-b bad','Visszavonás');wb.onclick=async()=>{if(!confirm('Visszavonod ezt a beküldést? A piszkozatod megmarad.'))return;try{await putFb(`subs/${x.u}/${x.k}`,null);delete SUBS[x.k];drawSubsB();draw()}catch(e){alert('Nem sikerült ('+e.message+').')}};bt.appendChild(wb)}
+        t.appendChild(r)}
+      body.appendChild(t)};
+    draw();loadSubs().then(draw)}
+  subsB.onclick=subsModal;
+  async function submitSub(){if(!ED.song)return;const v=buildObj();if(!v){hint('Még egy nyolcashoz sem tettél mozdulatot.');return}
+    const msg=prompt('Beküldöd jóváhagyásra?\n'+ED.song.title+' · '+lvName(ED.lv)+'\n\nÜzenet a jóváhagyónak (nem kötelező):','');if(msg===null)return;
+    const u=myUid();if(!u){alert('Nem vagy belépve – lépj ki és be újra.');return}
+    let k=dkey();if(SUBS[k]&&SUBS[k].st==='ok')k=dkey()+'_'+Date.now().toString(36);
+    const rec={vid:ED.song.id,lv:ED.lv,title:String(ED.song.title||'').slice(0,150),d:JSON.stringify(v),ts:Date.now(),st:'wait',nm:String(ED_ME.nm||'').slice(0,60),em:String(ED_ME.em||'').slice(0,120),n:v.seq.split(',').filter(Boolean).length};
+    if(msg.trim())rec.msg=msg.trim().slice(0,500);
+    pubB.disabled=true;try{await putFb(`subs/${u}/${k}`,rec);SUBS[k]=rec;
+      DRAFTS[dkey()]=v;store.set(uk('zk_ed_drafts'),DRAFTS);try{await putFb(`adminlib/${u}/drafts/${dkey()}`,JSON.stringify(v))}catch(e){}
+      ED.dirty=false;ED.isDraft=true;drawSubsB();renderSongs();renderAll();hint('✓ Beküldve – a jóváhagyás után kerül a játékba. Az állapotát a „Beküldéseim” alatt látod.')}
+    catch(e){alert('Nem sikerült beküldeni ('+e.message+').')}pubB.disabled=false}
+  async function approve(){const R=ED.rev;if(!R||!ED.song)return;const v=buildObj();if(!v){hint('Üres koreográfia – nincs mit élesíteni.');return}
+    const ed=v.seq!==R.seq0;
+    if(!confirm(`Jóváhagyod és élesíted ${R.nm||R.em} koreográfiáját?\n${ED.song.title} · ${lvName(ED.lv)}${ed?'\n(A javításaiddal együtt – a szerző akkor is ő marad.)':''}\n\nA játékban mostantól ez megy ezen a szinten; az előző publikált a Verziók közé kerül.`))return;
+    pubB.disabled=true;pubB.textContent='Élesítés…';
+    try{await doSave(false);const now=Date.now();
+      try{await putFb(`credits/${ED.song.id}/${ED.lv}`,{by:R.u,nm:String(R.nm||'').slice(0,60),em:String(R.em||'').slice(0,120),sid:R.k,ts:now,sts:R.ts||now,ed})}catch(e){alert('Élesítve, de a szerzőt nem sikerült rögzíteni ('+e.message+'). A Firebase-szabályokat (credits) közzé kell tenni.')}
+      try{await patchFb(`subs/${R.u}/${R.k}`,{st:'ok',rts:now,ed});const o=SUBS[R.u]&&SUBS[R.u][R.k];if(o)Object.assign(o,{st:'ok',rts:now,ed})}catch(e){alert('Élesítve, de a beküldés állapotát nem sikerült frissíteni ('+e.message+').')}
+      CREDITS[ED.song.id]=Object.assign(CREDITS[ED.song.id]||{},{[ED.lv]:{by:R.u,nm:R.nm,sid:R.k,ts:now,ed}});
+      ED.rev=null;drawSubsB();hint('✓ Jóváhagyva és élesítve – összeállította: '+(R.nm||R.em))}
+    catch(e){alert('Nem sikerült élesíteni ('+e.message+').')}
+    pubB.disabled=false;renderAll()}
+  async function reject(){const R=ED.rev;if(!R)return;const note=prompt('Visszaküldés '+(R.nm||R.em)+' részére.\nMit javítson? (a „Beküldéseim” alatt látja):','');if(note===null)return;
+    try{await patchFb(`subs/${R.u}/${R.k}`,{st:'no',note:note.trim().slice(0,500),rts:Date.now()});const o=SUBS[R.u]&&SUBS[R.u][R.k];if(o)Object.assign(o,{st:'no',note:note.trim()});
+      ED.rev=null;loadRec();drawSubsB();renderAll();hint('Visszaküldve javításra – nem került élesbe.')}catch(e){alert('Nem sikerült ('+e.message+').')}}
+  rejB.onclick=reject;
+  /* ---- fő admin: koreográfusok, meghívás, listáik, riport ---- */
+  let CREDITS={};if(ADM)fbGet('credits').then(c=>{CREDITS=c||{}}).catch(()=>{});
+  const inviteText=(nm,em)=>`Szia${nm?' '+nm:''}! Meghívtalak a Cut The Rug koreográfia-stúdiójába. Számítógépen (asztali Chrome vagy Edge) nyisd meg ezt a linket: ${location.origin+location.pathname}?editor&inv=1 – és lépj be ezzel a Google-fiókkal: ${em}`;
+  function shareRow(nm,em){const w=el('div','ed-btns'),txt=inviteText(nm,em);
+    const cp=el('button','ed-b','Meghívó szövegének másolása');cp.onclick=async()=>{try{await navigator.clipboard.writeText(txt);cp.textContent='✓ Másolva'}catch(e){prompt('Másold ki:',txt)}};
+    const wa=el('a','ed-b','WhatsApp');wa.href='https://wa.me/?text='+encodeURIComponent(txt);wa.target='_blank';wa.rel='noopener';
+    const ml=el('a','ed-b','E-mail');ml.href='mailto:'+encodeURIComponent(em)+'?subject='+encodeURIComponent('Meghívó – Cut The Rug koreográfia-stúdió')+'&body='+encodeURIComponent(txt);
+    w.append(cp,wa,ml);return w}
+  async function crewModal(){const{body}=modal('Koreográfusok',true);body.appendChild(el('div','ed-tm','Betöltés…'));
+    let INV={},EDS={};try{[INV,EDS]=await Promise.all([fbGet('invites').then(x=>x||{}),fbGet('editors').then(x=>x||{})]);await loadSubs();CREDITS=await fbGet('credits')||{}}catch(e){body.innerHTML='';body.appendChild(el('div','ed-tm','Nem sikerült betölteni ('+e.message+'). A Firebase-szabályokat (invites, editors, subs, credits) közzé kell tenni.'));return}
+    body.innerHTML='';
+    /* meghívás */
+    const f=el('div','ed-sec');f.appendChild(el('b',null,'Új koreográfus meghívása'));
+    const row=el('div','ed-btns'),em=el('input'),nm=el('input'),go=el('button','btn','Meghívás');em.type='email';em.placeholder='Google-fiók e-mail-címe';nm.placeholder='Név (a riportban így látszik)';nm.maxLength=60;em.style.minWidth='260px';row.append(em,nm,go);
+    const out=el('div');f.append(row,el('div','ed-tm','Csak Google-fiókkal tud belépni, azzal az e-mail-címmel, amelyre a meghívó szól. Élesíteni nem tud: minden koreográfiája hozzád jön jóváhagyásra.'),out);body.appendChild(f);
+    go.onclick=async()=>{const e=em.value.trim().toLowerCase(),n=nm.value.trim().slice(0,60);if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)){alert('Érvénytelen e-mail-cím.');return}if(/[#$\[\]\/]/.test(e)){alert('Ez az e-mail-cím nem használható.');return}
+      go.disabled=true;try{const rec={em:e,ts:Date.now()};if(n)rec.nm=n;await putFb('invites/'+ekey(e),rec);INV[ekey(e)]=rec;out.innerHTML='';out.append(el('div',null,'✓ Meghívva: '+(n?n+' – ':'')+e+'. Küldd el neki a meghívót:'),shareRow(n,e));em.value=nm.value='';drawList()}catch(x){alert('Nem sikerült ('+x.message+').')}go.disabled=false};
+    /* koreográfusok + riport */
+    const per=el('select');for(const[k,l]of[['all','Összes idő'],['m0','E hónap'],['m1','Előző hónap'],['y0','Idei év']])per.appendChild(new Option(l,k));
+    const csvB=el('button','ed-b','⬇ Riport letöltése (CSV)');
+    const lh=el('div','ed-sec');const lt=el('div','ed-btns');lt.append(el('b',null,'Koreográfusok és riport'),el('span','sp'),el('span','ed-tm','Időszak (jóváhagyás ideje):'),per,csvB);lh.appendChild(lt);const lb=el('div');lh.appendChild(lb);body.appendChild(lh);
+    const inPer=t=>{if(per.value==='all')return true;if(!t)return false;const d=new Date(+t),n=new Date();if(per.value==='y0')return d.getFullYear()===n.getFullYear();const m=new Date(n.getFullYear(),n.getMonth()-(per.value==='m1'?1:0),1);return d.getFullYear()===m.getFullYear()&&d.getMonth()===m.getMonth()};
+    const people=()=>{const P={};for(const[k,v]of Object.entries(INV))P[k]={ek:k,em:v.em,nm:v.nm||'',inv:v.ts,on:true,uids:[]};
+      for(const[u,v]of Object.entries(EDS)){const k=ekey(v.em);const p=P[k]||(P[k]={ek:k,em:v.em,nm:v.nm||'',inv:0,on:false,uids:[]});p.uids.push(u);if(!p.nm)p.nm=v.nm||'';p.first=v.ts;p.last=Math.max(p.last||0,+v.last||0)}
+      for(const x of subList()){const k=ekey(x.em||'');if(P[k]&&!P[k].uids.includes(x.u))P[k].uids.push(x.u);else if(!P[k]&&x.u){const q=Object.values(P).find(p=>p.uids.includes(x.u));if(!q)P['uid:'+x.u]={ek:'uid:'+x.u,em:x.em||'',nm:x.nm||'',inv:0,on:false,uids:[x.u]}}}
+      return Object.values(P).sort((a,b)=>(b.on-a.on)||String(a.nm||a.em).localeCompare(String(b.nm||b.em),'hu'))};
+    const liveOf=x=>{const c=CREDITS[x.vid]&&CREDITS[x.vid][x.lv];return!!(c&&c.sid===x.k&&c.by===x.u)};
+    function drawList(){lb.innerHTML='';const P=people();if(!P.length){lb.appendChild(el('div','ed-tm','Még nincs meghívott koreográfus.'));return}
+      const t=el('table','ed-tab'),hr=el('tr');for(const h of['Név','E-mail','Állapot','Utoljára','Beküldött','Jóváhagyott','Most élesben','Vár','Visszaküldött',''])hr.appendChild(el('th',null,h));t.appendChild(hr);
+      for(const p of P){const S=subList().filter(x=>p.uids.includes(x.u)),ok=S.filter(x=>x.st==='ok'&&inPer(x.rts));
+        const r=el('tr');r.append(el('td',null,p.nm||'–'),el('td',null,p.em||'–'));
+        const st=el('td');st.appendChild(el('span','ed-chip '+(p.on?(p.uids.length?'ok':'warn'):'bad'),p.on?(p.uids.length?'Aktív':'Meghívva – még nem lépett be'):'Hozzáférés visszavonva'));r.appendChild(st);
+        r.append(el('td',null,p.last?dtx(p.last):'–'),el('td',null,String(S.filter(x=>inPer(x.ts)).length)),el('td',null,String(ok.length)),el('td',null,String(ok.filter(liveOf).length)),el('td',null,String(S.filter(x=>x.st==='wait').length)),el('td',null,String(S.filter(x=>x.st==='no'&&inPer(x.rts)).length)));
+        const ac=el('td'),bt=el('div','ed-btns');ac.appendChild(bt);r.appendChild(ac);
+        if(p.uids.length){const lb2=el('button','ed-b','Listái');lb2.onclick=()=>listsOf(p);bt.appendChild(lb2)}
+        if(p.on){const sh=el('button','ed-b','Meghívó');sh.onclick=()=>{const{body:b2}=modal('Meghívó – '+(p.nm||p.em));b2.appendChild(shareRow(p.nm,p.em))};bt.appendChild(sh);
+          const rv=el('button','ed-b bad','Visszavonás');rv.title='Többé nem léphet be és nem küldhet be; a korábbi munkái és a riport megmaradnak';rv.onclick=async()=>{if(!confirm('Visszavonod '+(p.nm||p.em)+' hozzáférését? A korábbi beküldései és a riport megmaradnak.'))return;try{await putFb('invites/'+p.ek,null);delete INV[p.ek];drawList()}catch(e){alert('Nem sikerült ('+e.message+').')}};bt.appendChild(rv)}
+        else if(p.em&&!p.ek.startsWith('uid:')){const rb=el('button','ed-b','Újra meghívom');rb.onclick=async()=>{try{const rec={em:p.em,ts:Date.now()};if(p.nm)rec.nm=p.nm.slice(0,60);await putFb('invites/'+p.ek,rec);INV[p.ek]=rec;drawList()}catch(e){alert('Nem sikerült ('+e.message+').')}};bt.appendChild(rb)}
+        t.appendChild(r)}
+      lb.appendChild(t)}
+    per.onchange=drawList;drawList();
+    csvB.onclick=()=>{const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"',P=people(),who=u=>P.find(p=>p.uids.includes(u))||{};
+      const rows=[['Koreográfus','E-mail','Dal','YouTube-azonosító','Szint','Beküldve','Állapot','Döntés ideje','Admin javított','Most élesben','Nyolcasok száma']];
+      for(const x of subList().filter(x=>inPer(x.st==='ok'||x.st==='no'?x.rts:x.ts)).sort((a,b)=>(+a.ts||0)-(+b.ts||0))){const p=who(x.u);
+        rows.push([p.nm||x.nm||'',p.em||x.em||'',x.title||'',x.vid,lvName(x.lv),dtx(x.ts),ST_TXT[x.st]||x.st,dtx(x.rts),x.st==='ok'?(x.ed?'igen':'nem'):'',x.st==='ok'?(liveOf(x)?'igen':'nem (lecserélve)'):'',x.n||'']);}
+      rows.push([]);rows.push(['Összesítés ('+per.options[per.selectedIndex].text+')','','Beküldött','Jóváhagyott','Most élesben']);
+      for(const p of P){const S=subList().filter(x=>p.uids.includes(x.u)),ok=S.filter(x=>x.st==='ok'&&inPer(x.rts));rows.push([p.nm,p.em,S.filter(x=>inPer(x.ts)).length,ok.length,ok.filter(liveOf).length])}
+      const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+rows.map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download='cutrug-koreografus-riport-'+new Date().toISOString().slice(0,10)+'.csv';a.click()}}
+  async function listsOf(p){const{body}=modal('Listái – '+(p.nm||p.em));body.appendChild(el('div','ed-tm','Betöltés…'));let L={};
+    for(const u of p.uids){try{const g=await fbGet('adminlib/'+u+'/lists')||{};for(const[n,o]of Object.entries(g))L[n]=Object.assign(L[n]||{},o)}catch(e){}}
+    body.innerHTML='';const ks=Object.keys(L).sort((a,b)=>a.localeCompare(b,'hu'));if(!ks.length){body.appendChild(el('div','ed-tm','Még nincs saját listája.'));return}
+    body.appendChild(el('div','ed-tm','Az „Átveszem” a listát a te saját listáid közé másolja (a koreográfus listája változatlan marad).'));
+    for(const n of ks){const ids=Object.keys(L[n]||{}).filter(k=>L[n][k]),r=el('div','ed-btns');r.style.cssText='align-items:center;margin-top:6px';
+      const nmz=ids.slice(0,6).map(id=>{const x=findMove(id);return x?x.name:id}).join(', ')+(ids.length>6?' …':'');
+      r.append(el('b',null,'♥ '+n+' ('+ids.length+')'),el('span','ed-tm',nmz));const cp=el('button','ed-b','Átveszem');
+      cp.onclick=async()=>{const k=favKey((p.nm||p.em.split('@')[0])+' · '+n);const D=FAV[k]||(FAV[k]={});for(const id of ids)D[id]=true;favSave();try{const u=myUid();if(u)await putFb(`adminlib/${u}/lists/${k}`,D)}catch(e){hint('A lista csak ezen a gépen mentődött ('+e.message+')')}cp.textContent='✓ Átvéve: '+k;cp.disabled=true;renderLib()};
+      r.appendChild(cp);body.appendChild(r)}}
+  crewB.onclick=crewModal;
   // ---- billentyűk ----
   document.addEventListener('keydown',e=>{const tg=e.target,typing=tg&&(/^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName)||tg.isContentEditable);const k=e.key,mod=e.ctrlKey||e.metaKey;
     if(mod&&k.toLowerCase()==='s'){e.preventDefault();saveDraft();return}
