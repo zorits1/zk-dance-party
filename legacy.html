@@ -12516,7 +12516,7 @@ function initTV() {
             toast("✓ Átnevezve: " + v);
           }
         }));
-        if (!m._drop) mk("Törlöm", "alt", () => __async(this, null, function* () {
+        if (!m._drop) mk("Kizárom a játékból", "alt", () => __async(this, null, function* () {
           if (yield banSet(m.id, { all: true })) {
             m._drop = 1;
             LPEND = SPEND.filter((x) => !x._drop);
@@ -12910,68 +12910,6 @@ function initTV() {
   }).filter((a) => a[0]).sort((a, b) => b[1] - a[1]);
   const SRC_LBL = { vid: "Videóból tanult", aist: "AIST++ (profi felvételek)", mx: "Mixamo", other: "Egyéb mentett / importált" };
   let libSrc = "all", libSty = "", libOpen = {};
-  function studioDelVideo(key, jobId, title) {
-    return __async(this, null, function* () {
-      if (!needAdmin()) return;
-      let ids = [];
-      try {
-        const g = yield fbGet("moves", "shallow=true");
-        ids = Object.keys(g || {}).filter((i) => i.startsWith("v" + key));
-      } catch (e) {
-        toast("Nem érem el az adatbázist: " + (e.message || e));
-        return;
-      }
-      ids = [...new Set(ids.concat(LEARNED.filter((m) => String(m.id).startsWith("v" + key)).map((m) => m.id)))];
-      if (!confirm(`Törlöd a videót és a belőle tanult ${ids.length} lépést?
-„${String(title || key).slice(0, 60)}”
-Ez nem vonható vissza.`)) return;
-      const nul = {};
-      ids.forEach((i) => nul[i] = null);
-      const u = fbUrl(), H2 = { "Content-Type": "application/json" };
-      let ok = true;
-      try {
-        if (ids.length) {
-          const r = yield fetch(`${u}/moves.json`, { method: "PATCH", headers: H2, body: JSON.stringify(nul) });
-          if (!r.ok) throw new Error(fbDenied(r.status));
-        }
-        for (const ep of ["movemeta", "moveban"]) if (ids.length) try {
-          yield fetch(`${u}/${ep}.json`, { method: "PATCH", headers: H2, body: JSON.stringify(nul) });
-        } catch (e) {
-        }
-        if (jobId) try {
-          yield fetch(`${u}/mocap_idx/q_${jobId}.json`, { method: "DELETE" });
-          yield fetch(`${u}/mocap_idx/${jobId}.json`, { method: "DELETE" });
-          yield fetch(`${u}/mocap/${jobId}.json`, { method: "DELETE" });
-        } catch (e) {
-        }
-      } catch (e) {
-        ok = false;
-        toast("Nem sikerült törölni: " + (e.message || e));
-      }
-      if (!ok) return;
-      const gone = new Set(ids);
-      ids.forEach((i) => {
-        delete MOVEBAN[i];
-        delete MOVEMETA[i];
-      });
-      store.set("zk_moveban", MOVEBAN);
-      store.set("zk_movemeta", MOVEMETA);
-      try {
-        const loc = store.get("zk_moves", {});
-        for (const i of ids) delete loc[i];
-        store.set("zk_moves", loc);
-      } catch (e) {
-      }
-      setLearned(LEARNED.filter((m) => !gone.has(m.id)));
-      if (analysis2 && !run) try {
-        rebuild();
-      } catch (e) {
-      }
-      toast(`Törölve: a videó és ${ids.length} lépése`);
-      studioLib();
-      studioCloud();
-    });
-  }
   function studioLib() {
     return __async(this, null, function* () {
       const box = $("#st-libbox");
@@ -13046,7 +12984,6 @@ Ez nem vonható vissza.`)) return;
           bb.append(b);
         };
         mk("▶ Átnézés", "alt", () => reviewCloud(ti ? ti.id : k.replace(/_/g, "-"), ti && ti.t || ""));
-        mk("Videó törlése a lépéseivel", "alt", () => studioDelVideo(k, ti && ti.id, ti && ti.t));
         mk(L.every(banned) ? "↺ Mind visszaenged" : "Mind kizár", "alt", () => __async(this, null, function* () {
           if (!needAdmin()) return;
           const to = !L.every(banned);
@@ -30314,6 +30251,38 @@ function initAdmin() {
       head.appendChild(lo);
     }
     root.appendChild(head);
+    const hubG = el("div", "grid2");
+    {
+      const hub = el("div", "card");
+      hub.style.marginBottom = "14px";
+      hub.appendChild(el("h3", null, "Központ"));
+      hubG.style.gap = "10px";
+      hub.appendChild(hubG);
+      root.appendChild(hub);
+    }
+    const hubL = (t, sub, href, fn) => {
+      const a = el(fn ? "button" : "a", "btn alt");
+      if (fn) a.onclick = fn;
+      else {
+        a.href = href;
+        a.target = "_blank";
+        a.rel = "noopener";
+      }
+      a.style.cssText = "display:block;text-align:left;text-decoration:none;padding:12px;height:auto";
+      a.appendChild(el("b", null, t));
+      const d = el("div", "phint", sub);
+      d.style.marginTop = "4px";
+      a.appendChild(d);
+      hubG.appendChild(a);
+      return a;
+    };
+    hubL("Játék", "A játék kezdőoldala (TV vagy telefon)", location.pathname);
+    hubL("Koreográfia-stúdió", "Szerkesztő, jóváhagyás, koreográfusok meghívása, riport (számítógépen)", location.pathname + "?editor");
+    hubL("Tanulás Manager és elemzések", "Zenetérkép (dalok elemzése), tanulás videóból, mozdulatkönyvtár, kizárások", location.pathname + "?studio");
+    hubL("Statisztika", "Használat: országok, belépések, idő, funkciók", location.pathname + "?stats");
+    hubL("Automata feladatok (GitHub)", "Elemzések és építések futtatása: válassz feladatot → Run workflow", "https://github.com/zorits1/zk-dance-party/actions");
+    const hubAcc = hubL("Fiókok és előfizetések", "Játékos-fiókok, e-mailek, csomagok kiadása, előfizetés-kapcsoló", null, () => {
+    });
     {
       const box = el("div", "card");
       box.style.marginBottom = "14px";
@@ -30386,10 +30355,13 @@ function initAdmin() {
     const tabs = el("div", "seg wrap full");
     tabs.style.margin = "0 0 14px";
     root.appendChild(tabs);
-    const secFb = el("div"), secL = el("div"), secE = el("div");
-    root.append(secFb, secL, secE);
-    const TABS = [["learn", "Tanítás és tanult lépések", secL], ["fb", "Jelzések", secFb], ["edit", "Koreográfia-szerkesztő", secE]];
+    const secFb = el("div"), secL = el("div"), secE = el("div"), secA = el("div");
+    root.append(secFb, secL, secE, secA);
+    const TABS = [["learn", "Tanítás és tanult lépések", secL], ["fb", "Jelzések", secFb], ["edit", "Koreográfia-szerkesztő", secE], ["acc", "Fiókok és előfizetések", secA]];
+    let accShow = () => {
+    };
     const showTab = (k) => {
+      if (k === "acc") accShow();
       for (const [t, , sec] of TABS) sec.hidden = t !== k;
       tabs.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === k));
       try {
@@ -30402,6 +30374,174 @@ function initAdmin() {
       b.dataset.v = k;
       b.onclick = () => showTab(k);
       tabs.appendChild(b);
+    }
+    hubAcc.onclick = () => {
+      showTab("acc");
+      tabs.scrollIntoView({ behavior: "smooth" });
+    };
+    {
+      let drawSw = function() {
+        sw.innerHTML = "";
+        sw.appendChild(el("h3", null, "Előfizetés-kapcsoló: " + (on ? "BE" : "KI")));
+        sw.appendChild(el("div", "phint", on ? "A csoportok (párbajjal), a ranglistára kerülés és a profi koreók csomaghoz kötöttek. Az egy-egy elleni kihívás ingyenes marad." : "Minden ingyenes. Bekapcsolás előtt add ki a csomagokat a már fizető játékosoknak."));
+        const b = el("button", "btn alt", on ? "Kikapcsolás (minden ingyenes lesz)" : "Bekapcsolás");
+        b.style.marginTop = "8px";
+        b.onclick = () => __async(this, null, function* () {
+          if (!confirm(on ? "Kikapcsolod? Mindenki ingyen használhat mindent." : "Bekapcsolod? Csomag nélkül a csoportok, a ranglista és a profi koreók elérhetetlenek lesznek.")) return;
+          try {
+            yield put("cfg/pay/on", !on);
+            on = !on;
+            drawSw();
+          } catch (e) {
+            alert("Nem sikerült: " + e.message);
+          }
+        });
+        sw.appendChild(b);
+      }, drawDet = function() {
+        det.innerHTML = "";
+        const a = ACCS.find((x) => x.u === sel);
+        det.hidden = !a;
+        if (!a) return;
+        det.appendChild(el("h3", null, a.nick + " – " + a.name));
+        for (const t of ["E-mail: " + (a.em || "–"), "Ország: " + (a.cc || "–") + " · születési év: " + (a.by || "–"), "Hírlevél: " + (a.nl ? "igen" : "nem") + " · felhasználási feltételek elfogadva: " + (a.svc ? fmtD(a.svc) : "–"), "Pont: " + (LB[a.u] && LB[a.u].pts || 0).toLocaleString("hu-HU") + " · dalok: " + (LB[a.u] && LB[a.u].n || 0), "Azonosító (uid): " + a.u]) det.appendChild(el("div", "phint", t));
+        const pu = planOf(a.u);
+        const pt = el("div", null, pu ? "Csomag érvényes eddig: " + fmtD(pu) : PL[a.u] ? "A csomag lejárt: " + fmtD(PL[a.u].until) : "Nincs csomagja.");
+        pt.style.cssText = "margin:10px 0 6px;font-weight:600";
+        det.appendChild(pt);
+        const g = el("div", "grid2");
+        g.style.gap = "8px";
+        for (const [l, mo] of [["+1 hónap", 1], ["+3 hónap", 3], ["+12 hónap", 12]]) {
+          const b = el("button", "btn alt", l);
+          b.onclick = () => __async(this, null, function* () {
+            const d = new Date(Math.max(Date.now(), pu));
+            d.setMonth(d.getMonth() + mo);
+            try {
+              yield put("plans/" + a.u, { until: d.getTime(), p: "plus" });
+              PL[a.u] = { until: d.getTime(), p: "plus" };
+              drawList();
+              drawDet();
+            } catch (e) {
+              alert("Nem sikerült: " + e.message);
+            }
+          });
+          g.appendChild(b);
+        }
+        if (pu) {
+          const b = el("button", "btn alt", "Visszavonás");
+          b.onclick = () => __async(this, null, function* () {
+            if (!confirm("Visszavonod a csomagot?")) return;
+            try {
+              yield put("plans/" + a.u, { until: Date.now() - 1, p: "plus" });
+              PL[a.u] = { until: Date.now() - 1, p: "plus" };
+              drawList();
+              drawDet();
+            } catch (e) {
+              alert("Nem sikerült: " + e.message);
+            }
+          });
+          g.appendChild(b);
+        }
+        det.appendChild(g);
+      }, csv = function() {
+        const Q = (v) => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"', rows = [["Név", "E-mail", "Becenév", "Ország", "Születési év", "Hírlevél", "Csomag eddig", "Pont"]];
+        for (const a of ACCS) rows.push([a.name, a.em, a.nick, a.cc, a.by, a.nl ? "igen" : "nem", planOf(a.u) ? fmtD(planOf(a.u)) : "", LB[a.u] && LB[a.u].pts || 0]);
+        const l = document.createElement("a");
+        l.href = URL.createObjectURL(new Blob(["\uFEFF" + rows.map((r) => r.map(Q).join(";")).join("\r\n")], { type: "text/csv;charset=utf-8" }));
+        l.download = "cutrug-fiokok-" + (/* @__PURE__ */ new Date()).toISOString().slice(0, 10) + ".csv";
+        l.click();
+      }, drawList = function() {
+        tb.innerHTML = "";
+        const k = q.value.trim().toLowerCase();
+        let L = ACCS.filter((a) => !k || [a.nick, a.name, a.em, a.cc].some((v) => String(v || "").toLowerCase().includes(k)));
+        const n = L.length;
+        L = L.slice(0, 100);
+        if (!L.length) {
+          tb.appendChild(el("div", "phint", "Nincs találat."));
+          return;
+        }
+        const t = el("table"), hr = el("tr");
+        t.style.cssText = "width:100%;border-collapse:collapse;font-size:13px";
+        for (const h of ["Becenév", "Név", "E-mail", "Ország", "Pont", "Csomag"]) hr.appendChild(el("th", null, h));
+        t.appendChild(hr);
+        for (const a of L) {
+          const r = el("tr");
+          r.style.cursor = "pointer";
+          if (a.u === sel) r.style.background = "rgba(255,255,255,.08)";
+          const pu = planOf(a.u);
+          for (const v of [a.nick, a.name, a.em || "–", a.cc || "–", (LB[a.u] && LB[a.u].pts || 0).toLocaleString("hu-HU"), pu ? "eddig: " + fmtD(pu) : "–"]) {
+            const c = el("td", null, v);
+            c.style.cssText = "padding:5px 6px;border-bottom:1px solid rgba(255,255,255,.07);text-align:left";
+            r.appendChild(c);
+          }
+          r.onclick = () => {
+            sel = a.u;
+            drawList();
+            drawDet();
+            det.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          };
+          t.appendChild(r);
+        }
+        tb.appendChild(t);
+        if (n > L.length) tb.appendChild(el("div", "phint", "Az első 100 találat látszik (" + n + " van) – szűkítsd a keresést."));
+      };
+      const put = (path, val) => __async(this, null, function* () {
+        const r = yield fetch(`${fbUrl()}/${path}.json`, { method: val == null ? "DELETE" : "PUT", headers: { "Content-Type": "application/json" }, body: val == null ? void 0 : JSON.stringify(val) });
+        if (!r.ok) throw new Error(fbDenied(r.status));
+        return true;
+      });
+      const fmtD = (t) => t ? (/* @__PURE__ */ new Date(+t)).toLocaleDateString("hu-HU", { year: "numeric", month: "short", day: "numeric" }) : "–";
+      const sw = el("div", "card"), box = el("div", "card"), det = el("div", "card");
+      sw.style.marginBottom = box.style.marginBottom = det.style.marginBottom = "14px";
+      det.hidden = true;
+      secA.append(sw, box, det);
+      let ACCS = [], PL = {}, LB = {}, on = false, loaded = false, sel = "";
+      const planOf = (u) => {
+        const p = PL[u];
+        return p && +p.until > Date.now() ? +p.until : 0;
+      };
+      const q = el("input");
+      q.placeholder = "Keresés: becenév, név, e-mail, ország";
+      q.style.cssText = "width:100%;margin:6px 0;padding:9px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:#0b0b10;color:#fff";
+      q.oninput = () => drawList();
+      const tb = el("div");
+      function load() {
+        return __async(this, null, function* () {
+          box.innerHTML = "";
+          box.appendChild(el("div", "phint", "Betöltés…"));
+          try {
+            const [a, p, l, o] = yield Promise.all([fbGet("accounts"), fbGet("plans"), fbGet("lb"), fbGet("cfg/pay/on")]);
+            ACCS = Object.entries(a || {}).map(([u, v]) => Object.assign({ u }, v)).sort((x, y) => String(x.nick).toLowerCase().localeCompare(String(y.nick).toLowerCase()));
+            PL = p || {};
+            LB = l || {};
+            on = !!o;
+            loaded = true;
+          } catch (e) {
+            box.innerHTML = "";
+            box.appendChild(el("div", "phint", "Nem sikerült betölteni (" + e.message + "). Lépj be adminként (fent, „Firebase admin-belépés”), és a Firebase-szabályokat közzé kell tenni (accounts és plans admin-olvasása)."));
+            return;
+          }
+          drawSw();
+          box.innerHTML = "";
+          const h = el("div");
+          h.style.cssText = "display:flex;gap:10px;align-items:center;flex-wrap:wrap";
+          h.appendChild(el("h3", null, "Játékos-fiókok (" + ACCS.length + ")"));
+          const act = Object.keys(PL).filter((u) => planOf(u)).length;
+          h.appendChild(el("span", "phint", "aktív csomag: " + act + " · hírlevélre feliratkozott: " + ACCS.filter((a) => a.nl).length));
+          const sp = el("span");
+          sp.style.flex = "1";
+          const cb = el("button", "btn alt", "CSV (számlázáshoz)");
+          cb.onclick = csv;
+          const rb = el("button", "btn alt", "Frissítés");
+          rb.onclick = load;
+          h.append(sp, cb, rb);
+          box.append(h, q, tb);
+          drawList();
+          drawDet();
+        });
+      }
+      accShow = () => {
+        if (!loaded) load();
+      };
     }
     const info = el("div", "card");
     secFb.appendChild(info);
