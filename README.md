@@ -35,6 +35,15 @@ Böngészős táncjáték TV-re (Android TV-n is), telefonkamerás pontozással 
 7. Indulhat a tánc, vagy előbb a **Lépések begyakorlása** fél tempóban.
 8. A telefon kamerája figyeli a mozgást (max. 2 játékos), a TV pontoz: Perfect / Szuper / Jó / Hoppá.
 
+## Koreográfusok a stúdióban: meghívás, beküldés, jóváhagyás, riport (2026. december 9.)
+
+- **Meghívás (fő admin):** stúdió → **Koreográfusok** → e-mail + név → **Meghívás**. A meghívó szövege másolható, WhatsAppon vagy e-mailben küldhető. A koreográfus számítógépen a `?editor&inv=1` linket nyitja meg, és azzal a Google-fiókkal lép be, amelyre a meghívó szól. A hozzáférés bármikor visszavonható (a munkái és a riport megmaradnak).
+- **Koreográfus:** saját mozdulatlistákat és piszkozatokat kezel (a fiókjához kötve, más nem látja). Élesíteni, lockolni, mozdulatot kizárni nem tud. Ha kész: **Beküldés jóváhagyásra** (üzenettel). A **Beküldéseim** alatt látja az állapotot (Jóváhagyásra vár / Élesítve / Visszaküldve) és a jóváhagyó megjegyzését; visszaküldöttet javíthat és újraküldhet.
+- **Jóváhagyás (fő admin):** **Jóváhagyásra vár (N)** → **Átnézés**: a koreó betöltődik a szerkesztőbe, végignézhető, javítható. **Jóváhagyás és élesítés** → a játékban ez megy; vagy **Visszaküldés** megjegyzéssel.
+- **Szerzőség:** élesítéskor rögzül, ki állította össze (és hogy az admin javított-e rajta) – `credits/<dal>/<szint>`, csak a fő admin olvassa, sehol nem jelenik meg nyilvánosan.
+- **Riport:** **Koreográfusok** ablak: koreográfusonként beküldött / jóváhagyott / most élesben / várakozó / visszaküldött, időszak-szűrővel; **Riport letöltése (CSV)** soronként minden beküldéssel (a javadalmazáshoz). A **Listái** gombbal a koreográfus mozdulatlistái megnézhetők és átvehetők.
+- Firebase-ágak: `invites`, `editors`, `subs`, `credits` (új), `adminlib` (a meghívott koreográfus is a sajátját). A szabályokat közzé kell tenni (firebase-rules.json).
+
 ## Automata koreó csak a kiválasztott stílusból (2026. december 8. este)
 
 - Az **✨ Automata koreó** csak abból a mozdulatkészletből dolgozik, amit a mozdulattárban éppen kiválasztottál: stílus-chip (pl. Hip-hop / Rap), forrás-szűrő (Tanult / Profi / Okt. 23 / Tervezett) és/vagy saját lista. Ha semmi nincs kiválasztva (Mind), az egész tárból.

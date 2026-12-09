@@ -140,4 +140,50 @@ await t('adminlib: admin piszkozatot ment', assertSucceeds(adm.ref(`adminlib/${A
 await t('adminlib: admin verziót ment', assertSucceeds(adm.ref(`adminlib/${ADMIN}/hist/${'e'.repeat(11)}_halado/1765200000000`).set('{"seq":"a"}')));
 await t('adminlib: nem-admin nem ment piszkozatot', assertFails(u1.ref(`adminlib/u1/drafts/${'e'.repeat(11)}_halado`).set('{}')));
 
+// --- koreográfusok (2026-12-09): meghívás, saját listák, beküldés, jóváhagyás – a szerző nem publikus
+{const V = 'f'.repeat(11), EK = 'tanar,anna@gmail,com',
+  gm = env.authenticatedContext('goog1', { email: 'zorits1@gmail.com', email_verified: true }).database(),
+  ta = env.authenticatedContext('ta1', { email: 'Tanar.Anna@gmail.com', email_verified: true }).database(),
+  tb = env.authenticatedContext('tb1', { email: 'nincs.meghivva@gmail.com', email_verified: true }).database(),
+  tu = env.authenticatedContext('tu1', { email: 'tanar.anna@gmail.com', email_verified: false }).database();
+const SUB = { vid: V, lv: 'halado', title: 'Dal', d: '{"seq":"a"}', ts: 1, st: 'wait', nm: 'Anna', em: 'tanar.anna@gmail.com' };
+await t('invites: koreográfus nem hívhat meg', assertFails(tb.ref('invites/' + 'x,y@gmail,com').set({ em: 'x.y@gmail.com', ts: 1 })));
+await t('invites: admin meghív', assertSucceeds(gm.ref('invites/' + EK).set({ em: 'tanar.anna@gmail.com', nm: 'Anna', ts: 1 })));
+await t('invites: rossz kulcs (nem az e-mail) tiltva', assertFails(gm.ref('invites/' + 'mas,kulcs').set({ em: 'tanar.anna@gmail.com', ts: 1 })));
+await t('invites: a meghívott a sajátját olvassa', assertSucceeds(ta.ref('invites/' + EK).get()));
+await t('invites: más nem olvassa', assertFails(tb.ref('invites/' + EK).get()));
+await t('invites: igazolatlan e-mail nem olvassa', assertFails(tu.ref('invites/' + EK).get()));
+await t('invites: listázni csak admin', assertFails(ta.ref('invites').get()));
+await t('editors: meghívott profilt hoz létre', assertSucceeds(ta.ref('editors/ta1').set({ em: 'tanar.anna@gmail.com', nm: 'Anna', ts: 1 })));
+await t('editors: nem meghívott nem', assertFails(tb.ref('editors/tb1').set({ em: 'nincs.meghivva@gmail.com', ts: 1 })));
+await t('editors: más e-mail-címmel nem', assertFails(ta.ref('editors/ta1').set({ em: 'hamis@gmail.com', ts: 1 })));
+await t('editors: listázni csak admin', assertFails(ta.ref('editors').get()));
+await t('editors: admin listáz', assertSucceeds(gm.ref('editors').get()));
+await t('adminlib: koreográfus a saját listáját írja', assertSucceeds(ta.ref('adminlib/ta1/lists/Salsa/m1').set(true)));
+await t('adminlib: koreográfus piszkozatot ment', assertSucceeds(ta.ref(`adminlib/ta1/drafts/${V}_halado`).set('{"seq":"a"}')));
+await t('adminlib: koreográfus más listáját nem írja', assertFails(ta.ref('adminlib/goog1/lists/X/m9').set(true)));
+await t('adminlib: koreográfus más listáját nem olvassa', assertFails(ta.ref('adminlib/goog1/lists').get()));
+await t('adminlib: fő admin a koreográfus listáját olvassa', assertSucceeds(gm.ref('adminlib/ta1/lists').get()));
+await t('adminlib: nem meghívott nem ír', assertFails(tb.ref('adminlib/tb1/lists/X/m1').set(true)));
+await t('choreo: koreográfus NEM élesíthet', assertFails(ta.ref(`choreo/${V}/halado`).set({ v: 2, seq: 'a' })));
+await t('moveban: koreográfus nem tilthat', assertFails(ta.ref('moveban/' + MID).set({ all: true })));
+await t('subs: koreográfus beküld', assertSucceeds(ta.ref('subs/ta1/s1').set(SUB)));
+await t('subs: nem várakozó állapottal nem küldhet', assertFails(ta.ref('subs/ta1/s2').set({ ...SUB, st: 'ok' })));
+await t('subs: más nevében nem küldhet', assertFails(ta.ref('subs/tb1/s1').set(SUB)));
+await t('subs: nem meghívott nem küldhet', assertFails(tb.ref('subs/tb1/s1').set(SUB)));
+await t('subs: koreográfus a sajátját olvassa', assertSucceeds(ta.ref('subs/ta1').get()));
+await t('subs: koreográfus másét nem olvassa', assertFails(tb.ref('subs/ta1').get()));
+await t('subs: összes beküldést csak admin listáz', assertFails(ta.ref('subs').get()));
+await t('subs: koreográfus nem írhat megjegyzést', assertFails(ta.ref('subs/ta1/s1').set({ ...SUB, note: 'jó' })));
+await t('subs: admin elutasít megjegyzéssel', assertSucceeds(gm.ref('subs/ta1/s1').update({ st: 'no', note: 'A refrén gyors', rts: 2 })));
+await t('subs: koreográfus újraküldi (a megjegyzés marad)', assertSucceeds(ta.ref('subs/ta1/s1').set({ ...SUB, ts: 3, note: 'A refrén gyors', rts: 2 })));
+await t('subs: admin jóváhagy', assertSucceeds(gm.ref('subs/ta1/s1').update({ st: 'ok', rts: 4, ed: true })));
+await t('subs: jóváhagyott beküldés már nem írható át', assertFails(ta.ref('subs/ta1/s1').set({ ...SUB, ts: 5 })));
+await t('subs: jóváhagyott nem vonható vissza', assertFails(ta.ref('subs/ta1/s1').remove()));
+await t('credits: admin rögzíti a szerzőt', assertSucceeds(gm.ref(`credits/${V}/halado`).set({ by: 'ta1', nm: 'Anna', em: 'tanar.anna@gmail.com', sid: 's1', ts: 4, sts: 3, ed: true })));
+await t('credits: nem publikus (névtelen)', assertFails(anon.ref(`credits/${V}/halado`).get()));
+await t('credits: nem publikus (koreográfus)', assertFails(ta.ref(`credits/${V}/halado`).get()));
+await t('credits: koreográfus nem írja', assertFails(ta.ref(`credits/${V}/pro`).set({ by: 'ta1', ts: 1 })));
+await t('invites: visszavonás után a koreográfus nem küldhet', assertSucceeds(gm.ref('invites/' + EK).remove()).then(() => assertFails(ta.ref('subs/ta1/s9').set(SUB))));}
+
 await env.cleanup(); process.exit(fail ? 1 : 0);
