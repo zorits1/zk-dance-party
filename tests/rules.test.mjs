@@ -40,6 +40,8 @@ await t('moves: belépett új lépést hozhat létre', assertSucceeds(u1.ref('mo
 await t('moves: más nem írhatja felül', assertFails(u2.ref('moves/' + MID).set(MV('y'))));
 await t('moves: névtelen nem ír', assertFails(anon.ref('moves/vzzzzzzzzzzz').set(MV('x'))));
 await t('moves: fő admin felülírhat', assertSucceeds(adm.ref('moves/' + MID).set(MV('z'))));
+await t('moves: a fő tárból senki nem törölhet (admin sem)', assertFails(adm.ref('moves/' + MID).remove()));
+await t('moves: a szerző sem törölheti a sajátját', assertFails(u1.ref('moves/' + MID).remove()));
 await t('moves: szerepkörös admin felülírhat', assertSucceeds(adm2.ref('moves/' + MID).set(MV('w'))));
 // --- admin-only ágak
 for (const p of ['moveban/' + MID, 'learnmix/pop', 'custom/' + 'a'.repeat(11)]) {
@@ -83,7 +85,7 @@ await t('accounts: admin olvashatja (hírlevélhez)', assertSucceeds(adm.ref('ac
 await t('accounts: más nem írhatja át', assertFails(gb.ref('accounts/g1').set(ACC('Zori'))));
 await t('accounts: idegen mező tiltva', assertFails(ga.ref('accounts/g1').set({ ...ACC('Zori'), admin: true })));
 await t('accounts: teljes név és ország nélkül nem írható', assertFails(ga.ref('accounts/g1').set({ nick: 'Zori', svc: 1, nl: false, v: 1 })));
-await t('accounts: gyökér listázás tiltva', assertFails(adm.ref('accounts').get()));
+await t('accounts: gyökér listázás csak adminnak (az admin fiók-lista oldalhoz)', assertFails(gb.ref('accounts').get()).then(() => assertSucceeds(adm.ref('accounts').get())));
 await t('accounts: saját fiók törölhető', assertSucceeds(ga.ref('accounts/g1').remove()));
 await t('nicks: a tulajdonos felszabadíthatja', assertSucceeds(ga.ref('nicks/zori').remove()));
 console.log(fail ? `\n${fail} teszt BUKOTT` : '\nminden szabályteszt rendben');
@@ -238,6 +240,8 @@ await t('invites: visszavonás után a koreográfus nem küldhet', assertSucceed
   await t('lb: bárki olvashatja', assertSucceeds(anon.ref('lb').orderByChild('pts').limitToLast(10).get()));
   await t('cfg: előfizetés-kapcsolót csak admin', assertFails(k1.ref('cfg/pay/on').set(true)));
   await t('cfg: admin kapcsol', assertSucceeds(adm.ref('cfg/pay/on').set(false)));
+  await t('accounts: összes fiók listázása csak adminnak', assertFails(k1.ref('accounts').get()).then(() => assertSucceeds(adm.ref('accounts').get())));
+  await t('plans: összes csomag listázása csak adminnak', assertFails(k1.ref('plans').get()).then(() => assertSucceeds(adm.ref('plans').get())));
   await t('plans: csomagot csak admin ad', assertFails(k1.ref('plans/k1').set({ until: now + 1e9 })));
   await t('plans: admin ad, a tulajdonos olvassa', assertSucceeds(adm.ref('plans/k1').set({ until: now + 1e9, p: 'plus' }).then(() => k1.ref('plans/k1').get())));
   await t('choreo: pro jelző engedett', assertSucceeds(adm.ref(`choreo/${V}/halado`).set({ v: 2, seq: 'a', pro: true })));}

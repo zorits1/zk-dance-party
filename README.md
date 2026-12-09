@@ -35,6 +35,13 @@ Böngészős táncjáték TV-re (Android TV-n is), telefonkamerás pontozással 
 7. Indulhat a tánc, vagy előbb a **Lépések begyakorlása** fél tempóban.
 8. A telefon kamerája figyeli a mozgást (max. 2 játékos), a TV pontoz: Perfect / Szuper / Jó / Hoppá.
 
+## Központi admin lap, fiókok és előfizetések; a fő tárból nem törölhető mozdulat (2026. december 9.)
+
+- **Központ (`?admin`, PIN + Firebase admin-belépés):** az admin lap tetején egy kártya: **Játék**, **Koreográfia-stúdió** (`?editor`), **Tanulás Manager és elemzések** (`?studio`: zenetérkép, videóból tanulás, mozdulatkönyvtár), **Statisztika** (`?stats`), **Automata feladatok** (a GitHub Actions oldala: elemzések és építések futtatása a „Run workflow” gombbal) és **Fiókok és előfizetések**.
+- **Fiókok és előfizetések (új fül az admin lapon):** a játékosok listája (becenév, név, e-mail, ország, pont, csomag) keresővel; egy sorra kattintva a részletek (születési év, hírlevél, feltételek elfogadása, uid) és a csomag: +1 / +3 / +12 hónap vagy visszavonás; **előfizetés-kapcsoló** (`cfg/pay/on`); **CSV (számlázáshoz)**. Az `accounts` és a `plans` ág teljes listáját csak az admin olvashatja (új szabály). A játékos saját fiókja továbbra is a telefonon van (Fiók).
+- **A fő mozgástárból nem lehet mozdulatot törölni:** a Tanulás Managerből kikerült a „Videó törlése a lépéseivel”; a `moves` ágon a Firebase-szabály sem enged törlést senkinek (az admin sem). Mozdulatot kizárni (egészben vagy stílusonként), visszaengedni és átsorolni lehet; a „Törlöm” gomb az átnézésben „Kizárom a játékból” lett. **Saját listát bárki törölhet** (a „↺ Törölt listák” visszahozza). Ha valamit mégis végleg törölni kell, azt a Firebase-konzolban lehet.
+- Böngészős próba: `tests/browser/admin_hub.py`.
+
 ## Kihívás, csoportok, ranglista (2026. december 9.)
 
 - **Kihívás (alapfunkció, ingyenes):** tánc után a telefonon (vagy a TV eredménykártyáján) **Kihívás küldése** → **Barátnak – link küldése**: a telefon saját megosztás-menüje nyílik (WhatsApp, Messenger, Viber, SMS…). A link (`?c=<azonosító>`) telefonon a kihívás-lapot nyitja: ki hívott ki, melyik dalra, milyen szinten, hány ponttal. A meghívott regisztrál / belép, **Elfogadom**, majd a TV-hez csatlakozva a **Kihívások** kártyáról indítja (a TV a dalt a kihívás szintjén tölti be, és az eredménynél a kihívó pontjához méri). Az eredmény mindkét félnél megjelenik (a kihívónál „új eredmény” jelzéssel).
