@@ -6890,6 +6890,152 @@ const MOVES2 = [
       kf(7.25, { fr: FT(0.4), fl: FT(-0.4), dn: 0.15, fw: 0, ar: AR.V, al: AR.V }, "h")
     ]
   },
+  /* ===================== Gyerekeknek – ÚJ, VIDÁM MOZDULATOK (2026-12-09) =====================
+     A gyerek-koreó eddig alig 30 mozdulatból állt, és egy dalban a kutyus-kergetés meg a pörgés ismétlődött a legtöbbször. Ezek mind 8 ütemesek, egyszerűen utánozhatók,
+     és állatok / játékok / mesék képei (nyuszi, elefánt, majom, autó, evezés, dob, mászás, vonat, szellő) – a vers- és a refrén-szakaszokban váltakoznak. */
+  ...(() => {
+    const EARS = { h: [0.12, 1, 0.1], p: [1, 0.2, 0] }, SIDE = { h: [0.45, -0.25, 0.25], p: [1, 0, 0] }, DR = { h: [0.28, -0.55, 0.85], p: [0.3, -1, 0] }, DU = { h: [0.3, -0.05, 0.8], p: [0.3, -1, 0] }, CU = { h: [0.14, 1.05, 0.3], p: [1, 0, 0] }, CD = { h: [0.14, 0.35, 0.35], p: [1, 0, 0] }, B8 = [0, 1, 2, 3, 4, 5, 6, 7];
+    return [
+      {
+        id: "kidbunny",
+        role: "g",
+        name: "Nyuszi",
+        tip: "Kezek a fejed mellé, mint a nyuszi füle – ugorj kicsit előre, aztán hátra!",
+        lv: "kj",
+        e: 2,
+        sig: 2,
+        fam: "kidbunny",
+        st: "kids:5,pop:1",
+        k: [
+          ...B8.flatMap((b) => [kf(b, { fr: FT(0.2), fl: FT(-0.2), dn: 0.3, fw: 6, nod: 6, ar: EARS, al: EARS }, "h"), kf(b + 0.5, { fr: FT(0.2, 0.14, b % 4 < 2 ? 0.12 : -0.12), fl: FT(-0.2, 0.14, b % 4 < 2 ? 0.12 : -0.12), dn: -0.04, fw: -2, nod: -4, ar: EARS, al: EARS })])
+        ]
+      },
+      {
+        id: "kidelephant",
+        role: "g",
+        name: "Elefánt",
+        tip: "Két kezed az elefánt ormánya – lengesd jobbra-balra, és dobbants nagyokat!",
+        lv: "kj",
+        e: 2,
+        sig: 2,
+        fam: "kidelephant",
+        st: "kids:5,pop:1",
+        k: [
+          ...B8.map((b) => {
+            const t = b % 4 < 2 ? 1 : -1;
+            return kf(b, { fr: FT(0.34, b % 2 ? 0 : 0.16), fl: FT(-0.34, b % 2 ? 0.16 : 0), w: b % 2 ? 0.7 : -0.7, dn: 0.2, sl: t * 10, ar: { h: [0.7 * t, -0.55, 0.85], p: [0, -1, 0] }, al: { h: [-0.7 * t, -0.55, 0.85], p: [0, -1, 0] } }, "h");
+          })
+        ]
+      },
+      {
+        id: "kidmonkey",
+        role: "g",
+        name: "Majom",
+        tip: "Guggolj meg, vakard a fejed és az oldalad váltva, mint a majom!",
+        lv: "kj",
+        e: 2,
+        sig: 2,
+        fam: "kidmonkey",
+        st: "kids:5,pop:1",
+        k: [
+          ...B8.map((b) => kf(b, { fr: FT(0.38), fl: FT(-0.38), dn: 0.38, w: b % 2 ? 0.5 : -0.5, sl: b % 2 ? 8 : -8, nod: b % 2 ? 8 : -8, fw: 8, ar: b % 2 ? HD.head : SIDE, al: b % 2 ? SIDE : HD.head }, "h"))
+        ]
+      },
+      {
+        id: "kidcar",
+        role: "g",
+        name: "Autóvezetés",
+        tip: "Fogd a kormányt két kézzel, és kanyarodj jobbra-balra – brrrm!",
+        lv: "kj",
+        e: 1,
+        sig: 2,
+        fam: "kidcar",
+        st: "kids:5,pop:1.5",
+        k: [
+          ...B8.map((b) => {
+            const t = b % 4 < 2 ? 1 : -1;
+            return kf(b, { fr: FT(0.3, b % 2 ? 0 : 0.1), fl: FT(-0.3, b % 2 ? 0.1 : 0), dn: 0.12, yaw: t * 10, sl: t * 10, hyaw: -t * 8, ar: { h: [0.32, -0.15 + 0.3 * t, 0.85], p: [1, 0, 0] }, al: { h: [0.32, -0.15 - 0.3 * t, 0.85], p: [1, 0, 0] } }, "h");
+          })
+        ]
+      },
+      {
+        id: "kidrow",
+        role: "g",
+        name: "Evezés",
+        tip: "Nyúlj előre, húzd magadhoz – evezz a csónakban, és hajolj előre-hátra!",
+        lv: "kj",
+        e: 1,
+        sig: 2,
+        fam: "kidrow",
+        st: "kids:5,pop:1.5",
+        k: [
+          ...B8.map((b) => kf(b, { fr: FT(0.3), fl: FT(-0.3), dn: 0.18, fw: b % 2 ? -8 : 14, nod: b % 2 ? -4 : 6, ar: b % 2 ? { h: [0.45, -0.75, 0.3], p: [1, 0, 0] } : { h: [0.28, -0.4, 0.95], p: [1, 0, 0] }, al: b % 2 ? { h: [0.45, -0.75, 0.3], p: [1, 0, 0] } : { h: [0.28, -0.4, 0.95], p: [1, 0, 0] } }, "h"))
+        ]
+      },
+      {
+        id: "kiddrum",
+        role: "g",
+        name: "Dobolás",
+        tip: "Dobolj a két kezeddel a képzeletbeli dobon – és rugózz a térdeddel!",
+        lv: "kj",
+        e: 2,
+        sig: 2,
+        fam: "kiddrum",
+        st: "kids:5,pop:2",
+        k: [
+          ...B8.flatMap((b) => [kf(b, { fr: FT(0.36, b % 2 ? 0 : 0.12), fl: FT(-0.36, b % 2 ? 0.12 : 0), dn: b % 2 ? 0.28 : 0.14, nod: b % 2 ? 8 : -4, ar: b % 2 ? DR : DU, al: b % 2 ? DU : DR }, "h"), kf(b + 0.5, { dn: 0.2, nod: 2, ar: b % 2 ? DU : DR, al: b % 2 ? DR : DU })])
+        ]
+      },
+      {
+        id: "kidclimb",
+        role: "g",
+        name: "Mászás a kötélen",
+        tip: "Kapaszkodj kézről kézre fölfelé a kötélen, közben menetelj a lábaddal!",
+        lv: "kj",
+        e: 2,
+        sig: 2,
+        fam: "kidclimb",
+        st: "kids:5,pop:1",
+        k: [
+          ...B8.map((b) => kf(b, { fr: FT(0.2, b % 2 ? 0 : 0.2, b % 2 ? 0 : 0.1), fl: FT(-0.2, b % 2 ? 0.2 : 0, b % 2 ? 0.1 : 0), dn: 0.1, sl: b % 2 ? 6 : -6, ar: b % 2 ? CU : CD, al: b % 2 ? CD : CU }, "h"))
+        ]
+      },
+      {
+        id: "kidtrain",
+        role: "g",
+        name: "Vonat",
+        tip: "Karjaid a vonat kerekei – körbe-körbe, és közben menetelj: csu-csu, csu-csu!",
+        lv: "kj",
+        e: 2,
+        sig: 2,
+        fam: "kidtrain",
+        st: "kids:5,pop:1",
+        k: [
+          ...circKeys(0, 8, 0.5, (b) => {
+            const t = b * Math.PI, bi = Math.floor(b) % 2, a = (ph) => ({ h: [0.55, -0.55 + 0.28 * Math.sin(ph), 0.45 + 0.3 * Math.cos(ph)], p: [0, -1, 0] });
+            return { fr: FT(0.3, bi ? 0 : 0.12), fl: FT(-0.3, bi ? 0.12 : 0), w: bi ? 0.5 : -0.5, dn: 0.1, nod: bi ? 5 : -5, ar: a(t * 2), al: a(t * 2 + Math.PI) };
+          })
+        ]
+      },
+      {
+        id: "kidwind",
+        role: "g",
+        name: "Szellő",
+        tip: "Karok fel, mint a fa ágai – hajolj a szélben jobbra-balra, lassan!",
+        lv: "kjs",
+        e: 1,
+        sig: 2,
+        fam: "kidwind",
+        st: "kids:5,pop:1.5",
+        k: [
+          ...circKeys(0, 8, 0.5, (b) => {
+            const t = b * Math.PI / 2;
+            return { fr: FT(0.34), fl: FT(-0.34), dn: 0.05 + 0.04 * Math.cos(2 * t), sl: 22 * Math.sin(t), yaw: 10 * Math.sin(t), w: 0.7 * Math.sin(t), hyaw: -8 * Math.sin(t), ar: AR.V, al: AR.V };
+          })
+        ]
+      }
+    ];
+  })(),
   /* ===================== Gyerekeknek – MESEJELENETEK (2026-12-04) =====================
      Kis történet a zenére: oldalra lépünk a kiskutyához és megsimogatjuk, aztán a másik oldalra a cicához; felvesszük az ölünkbe és ringatjuk;
      lufi száll le felülről – felugrunk és elkapjuk; végül a kutyus kerget, és körbefutunk. A kellékeket (kutya, cica, lufi) a 3D-s jelenet rajzolja (prop). */
@@ -8056,6 +8202,7 @@ function planPv(vid) {
   }
   return v;
 }
+const KID_MX_IDS = ["MXe0f4c600", "MX343eaf00", "MX852afa00", "MX343eaf00v3", "MX766a4702", "MX6f58fd01", "MXda6f9900", "MX459cdf01", "MXde14f100", "MX57d1ea01", "MXd2633800", "MX35794001", "MXd9b5a602", "MX4e100904v2", "MX1d8ed703v2"], KID_MX_CH = ["MXda6f9900", "MXde14f100", "MXd2633800", "MX6f58fd01", "MXd9b5a602"];
 function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, DC) {
   const L = LV[level] || LV.halado, tag = L.tag, p = 60 / bpm;
   let code = STY2[normStyle(style)] || "pop";
@@ -8162,7 +8309,14 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
       code = "kids";
     }
   }
-  const SL2 = tag === "k" ? ["MXe0f4c600", "MX343eaf00", "MX852afa00", "MX343eaf00v3", "MX766a4702"].map((id) => PRO2.find((m) => m.id === id)).filter((m) => m && !adminBanned(m.id, "kids")) : [];
+  const SL2 = tag === "k" ? (() => {
+    const L2 = KID_MX_IDS.map((id) => PRO2.find((m) => m.id === id)).filter((m) => m && !adminBanned(m.id, "kids")), Rk = rng(hashStr(vid + "|kidmx"));
+    for (let i = L2.length - 1; i > 0; i--) {
+      const j = Math.floor(Rk() * (i + 1));
+      [L2[i], L2[j]] = [L2[j], L2[i]];
+    }
+    return L2;
+  })() : [];
   const pro = tag === "p";
   if (pro) {
     const hard = teach.filter((m) => m.amp >= 0.95 && m.e >= 2);
@@ -8357,6 +8511,23 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
     const kc = DM("kidchase");
     if (kc) C[0] = kc;
   }
+  if (tag === "k" && C.length >= 2) {
+    const Rc = rng(hashStr(vid + "|kidch")), cand = KID_MX_CH.map((id) => SL2.find((m) => m.id === id)).filter(Boolean);
+    for (let i = cand.length - 1; i > 0; i--) {
+      const j = Math.floor(Rc() * (i + 1));
+      [cand[i], cand[j]] = [cand[j], cand[i]];
+    }
+    if (cand[0]) C.splice(1, 0, cand[0]);
+    if (cand[1]) C.push(cand[1]);
+  }
+  const EXK = tag === "k" ? (() => {
+    const Rx = rng(hashStr(vid + "|kidex")), L2 = ["kidbunny", "kidelephant", "kidmonkey", "kidcar", "kiddrum", "kidrow", "kidtrain", "kidclimb"].map(DM).filter(Boolean).concat(SL2.filter((m) => !C.includes(m)));
+    for (let i = L2.length - 1; i > 0; i--) {
+      const j = Math.floor(Rx() * (i + 1));
+      [L2[i], L2[j]] = [L2[j], L2[i]];
+    }
+    return L2.filter((m, i) => L2.indexOf(m) === i);
+  })() : [];
   const CL2 = DC ? DM("stepclap") || DM("clapstomp") : null, PRE = DC ? DM("kneeclap") || CL2 : null, SPIN = DC ? DM("spinclap") || DM("kidspin") : null, FIN = DC ? DM("finale") : null;
   const segs = [], bsegs = [];
   let t = t0, cur = "", fi = 0, bi = 3;
@@ -8364,7 +8535,7 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
   for (let i = 0; i < nPr; i++) PI.add(Math.min(vTot - 1, Math.round((i + 0.5) * vTot / nPr - 0.5)));
   let vIdx = 0, kfN = 0, kfM = null, kfK = 0, slK = 0;
   const LIVE = tag === "k" ? (() => {
-    const d = ["kidknee", "kidhop", "chicken", "kidsquat", "kidflick", "swim", "frog", "airplane"].map(DM).filter(Boolean), o = [];
+    const d = ["kidknee", "kidbunny", "kidhop", "kidelephant", "chicken", "kidmonkey", "kidsquat", "kidcar", "kidflick", "kidrow", "swim", "kiddrum", "frog", "kidclimb", "airplane", "kidtrain", "kidwind"].map(DM).filter(Boolean), o = [];
     for (let i = 0; i < Math.max(d.length, SL2.length); i++) {
       if (d[i]) o.push(d[i]);
       if (SL2[i]) o.push(SL2[i]);
@@ -8470,8 +8641,14 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
       const lst = sec === "verse" && own.length ? own.concat(V2).slice(0, 2) : sec === "verse" ? V2 : V22;
       fill(lst, n, true, "free");
     } else if (sec === "pre") fill([Pm], n, true, "same");
-    else if (sec === "chorus") fill(C, n, easy || DC, "same");
-    else if (sec === "bridge") {
+    else if (sec === "chorus") {
+      let CC = C;
+      if (tag === "k" && C.length >= 4 && EXK.length) {
+        const o = (nCh - 1) * 2;
+        CC = [C[0], nCh > 1 ? EXK[o % EXK.length] : C[1], C[2], nCh > 1 ? EXK[(o + 1) % EXK.length] : C[3]];
+      }
+      fill(CC, n, easy || DC, "same");
+    } else if (sec === "bridge") {
       if (PH.length && n >= 2 && !DC) show(n, "same");
       else fill(B, n, true, "free");
     } else if (sec === "outro") {
@@ -27161,7 +27338,7 @@ body.ed-page{overflow:hidden;background:#07060c}
       });
     };
     const bid = (id) => String(id || "").replace(/~m$/, ""), isMir = (id) => /~m$/.test(String(id || "")), findMove = (id) => ALL.find((x) => x.id === bid(id));
-    const KID_MX = /* @__PURE__ */ new Set(["MXe0f4c600", "MX343eaf00", "MX852afa00", "MX343eaf00v3", "MX766a4702"]), kidOK = (x) => !!(x.m.lv && String(x.m.lv).includes("k") && x.src === "Tervezett") || KID_MX.has(x.id) || ED.auto.some((a) => a && a.id === x.id);
+    const KID_MX = new Set(KID_MX_IDS), kidOK = (x) => !!(x.m.lv && String(x.m.lv).includes("k") && x.src === "Tervezett") || KID_MX.has(x.id) || ED.auto.some((a) => a && a.id === x.id);
     const j3of = (m) => {
       if (!m) return null;
       if (m._j3e) return m._j3e;
