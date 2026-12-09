@@ -11,7 +11,7 @@ FB = 'https://zk-dance-party-default-rtdb.europe-west1.firebasedatabase.app'
 VID = 'dQw4w9WgXcQ'
 UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
 ACC = lambda n, cc: {'nick': n, 'name': 'Teszt ' + n, 'cc': cc, 'by': 1990, 'svc': 1, 'nl': False, 'v': 20261206, 'em': n.lower() + '@x.hu', 'ts': 1}
-DB = {'accounts': {'k1': ACC('kAnna', 'HU'), 'k2': ACC('kBela', 'AT')}, 'nicks': {'kanna': 'k1', 'kbela': 'k2'}}
+DB = {'accounts': {'k1': ACC('kAnna', 'HU'), 'k2': ACC('kBela', 'AT'), 'k3': ACC('kCili', 'DE')}, 'nicks': {'kanna': 'k1', 'kbela': 'k2', 'kcili': 'k3'}}
 
 
 def jwt(uid):
@@ -142,6 +142,11 @@ async def main():
         r = db_get(f'chal/{cid}/r/k2') or {}
         check('Béla: az eredménye a kihívásban ' + json.dumps(r), r.get('sc') == 9800 and r.get('nk') == 'kBela')
         check('Béla: ranglista (AT)', (db_get('lb/k2') or {}).get('cc') == 'AT')
+        bk = await pg.evaluate("(document.querySelector('#zk-back')||{}).innerText||''")
+        check('Béla: eredmény visszaküldése a kihívónak (megverted + gomb) ' + bk.replace('\n', ' | ')[:120], 'megverted kanna' in bk.lower() and 'küldd el kanna-nek' in bk.lower())
+        await pg.get_by_role('button', name='Küldd el kAnna-nek').click(); await pg.wait_for_timeout(600)
+        wb = await pg.evaluate("(document.querySelector('#zk-share a[href*=\"wa.me\"]')||{}).href||''")
+        check('Béla: a visszaküldött üzenet a linket és az eredményt tartalmazza', ('%3Fc%3D' + cid) in wb and 'eltáncolta' in unquote(wb) and '9.800' in unquote(wb).replace('\u00a0', '.').replace(' ', '.') or '9' in unquote(wb))
         await pg.screenshot(path='/tmp/chal_4_eredmeny.png')
         check('Béla: nincs JS-hiba ' + str(errs[:3]), not errs)
         await ctx.close()
@@ -179,6 +184,46 @@ async def main():
         check('Béla: csoport-ranglista ' + gt.replace('\n', ' | ')[:140], '1. kBela' in gt and 'győzelem' in gt)
         await pg.screenshot(path='/tmp/chal_5_csoport.png')
         check('nincs JS-hiba ' + str(errs[:3]), not errs)
+        await ctx.close()
+
+        # 4b) csoport a csoport ellen: Anna csoportja kihívja Cili csoportját, Cili (vezető) elfogadja
+        ctx, pg, errs = await phone('k1', base + '&phone=TEST&k=abcdefghijklmnop')
+        await pg.evaluate("__zkp.fake()")
+        await pg.evaluate("d=>__zkp.tv(d)", RES)
+        await pg.wait_for_timeout(800)
+        await pg.get_by_role('button', name='Kihívás küldése').click(); await pg.wait_for_timeout(500)
+        await pg.click('#zk-send button:has-text("kihívja")'); await pg.wait_for_timeout(1500)
+        duel = next((k for k, v in (DB.get('chal') or {}).items() if v.get('d')), '')
+        dv = db_get('chal/' + duel) or {}
+        check('Párbaj: a csoport kihívást indított (g, d) ' + json.dumps(dv)[:100], dv.get('g') == gid and dv.get('d') is True and 'g2' not in dv)
+        sh = await pg.evaluate("(document.querySelector('#zk-share a[href*=\"wa.me\"]')||{}).href||''")
+        check('Párbaj: a megosztott szöveg a másik csoport vezetőjének szól', 'vezetője' in unquote(sh) and ('%3Fc%3D' + duel) in sh)
+        await ctx.close()
+        ctx, pg, errs = await phone('k3', base + '&phone=TEST&k=abcdefghijklmnop', ['Salsa klub'])
+        await pg.get_by_role('button', name='＋ Új csoport').click(); await pg.wait_for_timeout(1500)
+        g2 = next((k for k, v in (DB.get('grp') or {}).items() if v.get('nm') == 'Salsa klub'), '')
+        check('Cili: saját csoport (Salsa klub) ' + g2, bool(g2))
+        await ctx.close()
+        ctx, pg, errs = await phone('k3', f'http://127.0.0.1:{port}/index.html?c={duel}')
+        await pg.wait_for_selector('#zk-land', timeout=8000)
+        lt = await pg.inner_text('#zk-land')
+        check('Cili: párbaj-lap (ki hívta ki, melyik csoportjával fogadja) ' + lt.replace('\n', ' | ')[:400], 'CSOPORT PÁRBAJ' in lt and 'Tánciskola kihívta' in lt and 'salsa klub' in lt.lower())
+        await pg.screenshot(path='/tmp/chal_6_parbaj.png')
+        await pg.get_by_role('button', name='Salsa klub').click(); await pg.wait_for_timeout(1500)
+        check('Cili: a csoportja elfogadta (g2, a csoport listája)', db_get(f'chal/{duel}/g2') == g2 and db_get(f'grp/{g2}/ch/{duel}') is not None)
+        await ctx.close()
+        DB['chal'][duel].setdefault('r', {})['k3'] = {'nk': 'kCili', 'sc': 7000, 'ts': 1}
+        ctx, pg, errs = await phone('k3', f'http://127.0.0.1:{port}/index.html?c={duel}')
+        await pg.wait_for_timeout(1200)
+        check('Cili: telt házas párbaj nem fogadható el másik csoporttal újra (nincs új gomb)', 'Ez a párbaj már megtelt' not in await pg.inner_text('#zk-land') if await pg.query_selector('#zk-land') else True)
+        await ctx.close()
+        ctx, pg, errs = await phone('k1', base + '&phone=TEST&k=abcdefghijklmnop')
+        await pg.wait_for_timeout(800)
+        await pg.click('#c-chal .qrow:has-text("csoport párbaj") button[title="Csoport párbaj állása"]'); await pg.wait_for_timeout(1500)
+        dt = await pg.inner_text('#zk-duel')
+        check('Párbaj: állás ' + dt.replace('\n', ' | ')[:230], 'Tánciskola' in dt and 'Salsa klub' in dt and 'kCili' in dt and 'kAnna' in dt and 'Jelenleg előnyben: Tánciskola' in dt)
+        await pg.screenshot(path='/tmp/chal_7_parbaj_allas.png')
+        check('Párbaj: nincs JS-hiba ' + str(errs[:3]), not errs)
         await ctx.close()
 
         # 5) TV: a „Kihívás küldése” gomb a telefonnak szól

@@ -50,7 +50,7 @@ async def fb_route(route):
     path = unquote(u.path)[:-5]  # .json
     m = req.method
     if m == 'GET':
-        return await route.fulfill(json=db_get(path))
+        return await route.fulfill(body=json.dumps(db_get(path)), content_type='application/json')
     val = json.loads(req.post_data) if req.post_data else None
     parent, key = node(path, True)
     if m == 'PUT':
@@ -173,6 +173,21 @@ async def main():
         csv = open(await dlf.path(), encoding='utf-8-sig').read()
         check('admin: CSV riport (Anna, élesítve, admin javított)', 'Anna' in csv and 'Élesítve' in csv and ';"igen";"igen"' in csv)
         print(csv.splitlines()[0]); print(csv.splitlines()[1])
+        # csomagok (előfizetés): becenév → csomag, kapcsoló
+        DB.setdefault('nicks', {})['kcili'] = 'k3'; DB.setdefault('accounts', {})['k3'] = {'nick': 'kCili', 'name': 'Teszt Cili', 'em': 'cili@x.hu'}
+        await pg.get_by_role('button', name='Bezár').first.click(); await pg.wait_for_timeout(300)
+        await pg.get_by_role('button', name='Csomagok').click(); await pg.wait_for_timeout(600)
+        await pg.fill('.ed-modal input[placeholder^="Becenév"]', 'kCili')
+        await pg.get_by_role('button', name='Keresés').click(); await pg.wait_for_timeout(600)
+        pt = await pg.inner_text('.ed-modal')
+        check('admin: csomag-keresés (név, e-mail, nincs csomag) ' + pt.replace('\n', ' | ')[:500], 'Teszt Cili' in pt and 'Nincs csomagja' in pt)
+        await pg.get_by_role('button', name='+3 hónap').click(); await pg.wait_for_timeout(600)
+        pl = db_get('plans/k3') or {}
+        check('admin: +3 hónap csomag írva ' + json.dumps(pl), pl.get('p') == 'plus' and pl.get('until', 0) > 1796000000000 + 80 * 86400000)
+        await pg.get_by_role('button', name='Bezár').first.click(); await pg.wait_for_timeout(300)
+        await pg.get_by_role('button', name='Csomagok').click(); await pg.wait_for_timeout(500)
+        await pg.get_by_role('button', name='Bekapcsolás').click(); await pg.wait_for_timeout(600)
+        check('admin: előfizetés-kapcsoló BE', db_get('cfg/pay/on') is True)
         check('admin: nincs JS-hiba ' + str(errs[:3]), not errs)
         await ctx.close()
 

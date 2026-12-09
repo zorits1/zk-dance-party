@@ -3437,7 +3437,10 @@ function chalGet(cid) {
 function chalCreate(o) {
   return __async(this, null, function* () {
     const uid = ACCT.s.uid, cid = zkRid(10), ts = Date.now(), rec = { by: uid, nk: ACCT.prof.nick, vid: o.vid, t: String(o.title || "").slice(0, 150), lv: o.lv, sc: Math.max(0, Math.min(9e6, o.sc | 0)), ts };
-    if (o.g) rec.g = o.g;
+    if (o.g) {
+      rec.g = o.g;
+      if (o.d) rec.d = true;
+    }
     yield acctDb("PUT", "chal/" + cid, rec);
     try {
       yield acctDb("PUT", `inbox/${uid}/${cid}`, { ts, o: true });
@@ -3452,6 +3455,11 @@ function chalCreate(o) {
 }
 const zkEn = () => window.ZK_LANG === "en";
 const chalText = (r, url) => zkEn() ? `${r.nk} challenged you on Cut The Rug! Song: ${prettyTitle(r.t) || "surprise"} · level: ${LV[r.lv] ? LV[r.lv].name : r.lv} · ${(r.sc | 0).toLocaleString("en-GB")} points. Can you beat it? ${url}` : `${r.nk} kihívott a Cut The Rug-ban! Dal: ${prettyTitle(r.t) || "meglepetés"} · szint: ${LV[r.lv] ? LV[r.lv].name : r.lv} · ${(r.sc | 0).toLocaleString("hu-HU")} pont. Meg tudod verni? ${url}`;
+const duelText = (r, gn, url) => zkEn() ? `${r.nk}'s group “${gn}” challenged YOUR group on Cut The Rug! Song: ${prettyTitle(r.t) || "surprise"} · level: ${LV[r.lv] ? LV[r.lv].name : r.lv}. Your group leader can accept it here – the best 5 dancers of each group count: ${url}` : `${r.nk} csoportja („${gn}”) kihívta a ti csoportotokat a Cut The Rug-ban! Dal: ${prettyTitle(r.t) || "meglepetés"} · szint: ${LV[r.lv] ? LV[r.lv].name : r.lv}. A csoportotok vezetője itt fogadhatja el – mindkét csoport legjobb 5 táncosának pontja számít: ${url}`;
+const backText = (r, x, url) => {
+  const d = (r.sc | 0) - (x.sc | 0), sg = prettyTitle(x.t) || "";
+  return zkEn() ? `${r.nk} danced your challenge on Cut The Rug! ${sg} · ${(r.sc | 0).toLocaleString("en-GB")} points (${d > 0 ? "I beat you by " + d.toLocaleString("en-GB") : d === 0 ? "a tie" : "I am " + (-d).toLocaleString("en-GB") + " short"}). Your turn! ${url}` : `${r.nk} eltáncolta a kihívásodat a Cut The Rug-ban! ${sg} · ${(r.sc | 0).toLocaleString("hu-HU")} pont (${d > 0 ? "megvertelek " + d.toLocaleString("hu-HU") + " ponttal" : d === 0 ? "döntetlen" : "még " + (-d).toLocaleString("hu-HU") + " pont hiányzik"}). Most te jössz! ${url}`;
+};
 const grpText = (g, url) => zkEn() ? `Join my dance group “${g.nm}” on Cut The Rug – let's compete! ${url}` : `Csatlakozz a(z) „${g.nm}” táncos csoportomhoz a Cut The Rug-ban – versenyezzünk! ${url}`;
 function zkShareSheet(title, text, url, toast) {
   const go = () => __async(this, null, function* () {
@@ -3591,8 +3599,15 @@ function zkcPhone(A) {
         const g = S.grps.find((q) => q.gid === x.g);
         if (g) sub += " · csoport: " + g.nm;
       }
+      if (x.d) sub += x.g2 ? " · csoport párbaj" : " · csoport párbaj – még nincs ellenfél csoport";
       t.appendChild(E("small", null, sub));
       r.appendChild(t);
+      if (x.d) {
+        const db = E("button", null, "⚔");
+        db.title = "Csoport párbaj állása";
+        db.onclick = () => duelOpen(x);
+        r.appendChild(db);
+      }
       const b = E("button", "go", "▶");
       b.title = "Indítás a TV-n";
       b.onclick = () => startOnTV(x);
@@ -3605,6 +3620,10 @@ function zkcPhone(A) {
     }
     $("#chal-sub").textContent = fresh ? fresh + " új eredmény a kihívásaidon" : "hívd ki a barátaidat egy dalra";
     if (fresh) cC.classList.add("hl");
+    if (fresh && !S.told) {
+      S.told = 1;
+      A.toast(fresh + " új eredmény a kihívásaidon");
+    }
     S.seenNext = Date.now();
   }
   cC.addEventListener("click", () => {
@@ -3614,6 +3633,80 @@ function zkcPhone(A) {
       cC.classList.remove("hl");
     }
   });
+  function duelBoard(x) {
+    return __async(this, null, function* () {
+      const G = yield Promise.all([x.g, x.g2].map((id) => id ? fbGet("grp/" + id).catch(() => null) : null)), A0 = G[0], B0 = G[1], sc = {};
+      sc[x.by] = x.sc | 0;
+      for (const [u, r] of Object.entries(x.r || {})) sc[u] = Math.max(sc[u] || 0, r.sc | 0);
+      const side = (g, other) => {
+        const L = [];
+        if (g) {
+          for (const [u, nk] of Object.entries(g.m || {})) if (sc[u] != null && !(other && other.m && other.m[u] && g === B0)) L.push({ u, nk, sc: sc[u] });
+        }
+        L.sort((a2, b2) => b2.sc - a2.sc);
+        return { nm: g ? g.nm : "", L, n: L.length, size: g ? Object.keys(g.m || {}).length : 0, tot: L.slice(0, 5).reduce((a2, b2) => a2 + b2.sc, 0) };
+      };
+      const a = side(A0, B0), b = side(B0, A0);
+      return { a, b, wait: !B0, win: !B0 ? "" : a.tot > b.tot ? "a" : b.tot > a.tot ? "b" : "=" };
+    });
+  }
+  function duelOpen(x) {
+    return __async(this, null, function* () {
+      let m = document.getElementById("zk-duel");
+      if (m) m.remove();
+      m = E("div", "zks-wrap");
+      m.id = "zk-duel";
+      const c = E("div", "zks");
+      m.appendChild(c);
+      document.body.appendChild(m);
+      m.onclick = (e) => {
+        if (e.target === m) m.remove();
+      };
+      c.append(E("div", "zkl-h", "CSOPORT A CSOPORT ELLEN"), E("div", "zkl-song", prettyTitle(x.t) || x.vid), E("div", "zkl-meta", lvN(x.lv) + " szint"));
+      c.appendChild(E("div", "phint", "Betöltés…"));
+      const D = yield duelBoard(x);
+      c.lastChild.remove();
+      const col = (q, tag) => {
+        const d = E("div", "plist");
+        const h = E("div", "qrow" + (D.win === tag ? " now" : "")), t = E("div", "t");
+        t.appendChild(document.createTextNode(q.nm || "Még nincs ellenfél"));
+        t.appendChild(E("small", null, q.nm ? nf(q.tot) + " pont · " + q.n + " táncos" + (q.size ? " a " + q.size + " tagból" : "") : "a másik csoport vezetője a linken fogadhatja el"));
+        h.appendChild(t);
+        d.appendChild(h);
+        q.L.forEach((p, i) => {
+          const r = E("div", "qrow"), t2 = E("div", "t");
+          t2.appendChild(document.createTextNode(i + 1 + ". " + p.nk + (i >= 5 ? " (nem számít)" : "")));
+          t2.appendChild(E("small", null, nf(p.sc) + " pont"));
+          r.appendChild(t2);
+          d.appendChild(r);
+        });
+        return d;
+      };
+      c.append(col(D.a, "a"), col(D.b, "b"));
+      c.appendChild(E("div", "phint", D.wait ? "Várunk az ellenfél csoportra. Küldd el a linket a vezetőjének." : D.win === "=" ? "Döntetlen!" : "Jelenleg előnyben: " + (D.win === "a" ? D.a.nm : D.b.nm) + ". Mindkét csoport legjobb 5 táncosának pontja számít."));
+      const u = me(), mine = S.grps.some((g) => g.gid === x.g || g.gid === x.g2);
+      if (mine && u) {
+        const go = E("button", "btn", "▶ Táncolom a TV-n");
+        go.style.cssText = "width:100%;margin-top:10px";
+        go.onclick = () => __async(this, null, function* () {
+          if (yield accept(x.cid, x)) {
+            startOnTV(x);
+            m.remove();
+            refresh();
+          }
+        });
+        c.appendChild(go);
+      }
+      const sh = E("button", "btn alt", "↗ Link küldése a másik csoportnak");
+      sh.style.cssText = "width:100%;margin-top:8px";
+      sh.onclick = () => zkShareSheet("Csoport párbaj", duelText(x, D.a.nm || "", zkSite() + "?c=" + x.cid), zkSite() + "?c=" + x.cid, A.toast);
+      c.appendChild(sh);
+      const cl = E("button", "btn alt zks-x", "Bezár");
+      cl.style.cssText = "width:100%;margin-top:8px";
+      cl.onclick = () => m.remove();
+      c.appendChild(cl);
+    });
+  }
   function loadGrp() {
     return __async(this, null, function* () {
       const u = me();
@@ -3718,8 +3811,17 @@ function zkcPhone(A) {
         const cid = x2.cid;
         const r = E("div", "qrow"), t = E("div", "t");
         t.appendChild(document.createTextNode(x2.nk + " · " + (prettyTitle(x2.t) || x2.vid)));
-        t.appendChild(E("small", null, lvN(x2.lv) + " · " + nf(x2.sc) + " pont"));
+        t.appendChild(E("small", null, lvN(x2.lv) + " · " + nf(x2.sc) + " pont" + (x2.d ? " · párbaj" + (x2.g2 ? "" : " – nincs még ellenfél") : "")));
         r.appendChild(t);
+        if (x2.d) {
+          const db = E("button", null, "⚔");
+          db.title = "Párbaj állása";
+          db.onclick = () => {
+            m.remove();
+            duelOpen(x2);
+          };
+          r.appendChild(db);
+        }
         const b = E("button", "go", "▶");
         b.title = "Elfogadom és indítás a TV-n";
         b.onclick = () => __async(this, null, function* () {
@@ -3894,6 +3996,57 @@ function zkcPhone(A) {
           box.appendChild(b);
           return;
         }
+        if (x.d) {
+          const gA = yield fbGet("grp/" + x.g).catch(() => null), mineG = S.grps.filter((g2) => g2.gid !== x.g), inG = S.grps.some((g2) => g2.gid === x.g || g2.gid === x.g2);
+          box.querySelector(".zkl-h").textContent = "CSOPORT PÁRBAJ";
+          box.querySelector(".zkl-who").textContent = (gA ? gA.nm : x.nk + " csoportja") + " kihívta a csoportodat!";
+          box.querySelector(".zkl-meta").textContent = lvN(x.lv) + " szint · mindkét csoport legjobb 5 táncosának pontja számít";
+          if (!inG) {
+            const lead = mineG.filter((g2) => g2.by === me());
+            if (x.g2) {
+              box.appendChild(E("div", "phint", "Ez a párbaj már megtelt: két csoport mérkőzik."));
+              const b = E("button", "btn alt zks-x", "Bezár");
+              b.style.cssText = "width:100%;margin-top:8px";
+              b.onclick = close;
+              box.appendChild(b);
+              return;
+            }
+            if (!lead.length) {
+              box.appendChild(E("div", "phint", "Párbajt a csoport vezetője fogadhat el. Hozz létre egy csoportot a barátaiddal („Csoportok” kártya), vagy kérd meg a csoportotok vezetőjét, hogy nyissa meg ezt a linket."));
+              const b = E("button", "btn alt zks-x", "Bezár");
+              b.style.cssText = "width:100%;margin-top:8px";
+              b.onclick = close;
+              box.appendChild(b);
+              return;
+            }
+            box.appendChild(E("div", "lbl2", "Melyik csoportoddal fogadod el?"));
+            for (const g2 of lead) {
+              const b = E("button", "btn", g2.nm);
+              b.style.cssText = "width:100%;margin-top:6px";
+              b.onclick = () => __async(this, null, function* () {
+                b.disabled = true;
+                try {
+                  yield acctDb("PUT", `chal/${c}/g2`, g2.gid);
+                  yield acctDb("PUT", `grp/${g2.gid}/ch/${c}`, Date.now());
+                  yield accept(c, x);
+                  store.set("zk_pend_c", "");
+                  m.remove();
+                  A.toast("✓ Párbaj elfogadva: " + g2.nm);
+                  refresh();
+                } catch (e) {
+                  A.toast("Nem sikerült: " + e.message);
+                  b.disabled = false;
+                }
+              });
+              box.appendChild(b);
+            }
+            const no22 = E("button", "btn alt", "Most nem");
+            no22.style.cssText = "width:100%;margin-top:8px";
+            no22.onclick = close;
+            box.appendChild(no22);
+            return;
+          }
+        }
         const ok = E("button", "btn", "Elfogadom");
         ok.style.width = "100%";
         box.appendChild(ok);
@@ -4004,13 +4157,16 @@ function zkcPhone(A) {
         if (e.target === m) m.remove();
       };
       box.append(E("div", "zkl-h", "KIHÍVÁS KÜLDÉSE"), E("div", "zkl-song", prettyTitle(i.title) || i.vid), E("div", "zkl-meta", lvN(i.level) + " · " + nf(r.score) + " pont"));
-      const mk = (g) => __async(this, null, function* () {
+      const mk = (g, d) => __async(this, null, function* () {
         box.querySelectorAll("button").forEach((b) => b.disabled = true);
         try {
-          const { cid, rec } = yield chalCreate({ vid: i.vid, title: i.title, lv: i.level || "halado", sc: r.score, g });
+          const { cid, rec } = yield chalCreate({ vid: i.vid, title: i.title, lv: i.level || "halado", sc: r.score, g, d });
           m.remove();
           const url = zkSite() + "?c=" + cid;
-          if (g) {
+          if (d) {
+            const gg = S.grps.find((q) => q.gid === g);
+            yield zkShareSheet("Csoport párbaj", duelText(rec, gg ? gg.nm : "", url), url, A.toast);
+          } else if (g) {
             A.toast("✓ Elküldve a csoportnak");
           } else yield zkShareSheet("Kihívás küldése", chalText(rec, url), url, A.toast);
           refresh();
@@ -4032,12 +4188,44 @@ function zkcPhone(A) {
           b.onclick = () => mk(g.gid);
           box.appendChild(b);
         }
+        box.appendChild(E("div", "lbl2", "Csoport a csoport ellen"));
+        box.appendChild(E("div", "phint", "A linket a másik csoport vezetőjének küldd. Mindkét csoport legjobb 5 táncosának pontja számít."));
+        for (const g of S.grps) {
+          const b = E("button", "btn alt", "⚔ " + g.nm + " kihívja…");
+          b.style.cssText = "width:100%;margin-top:6px";
+          b.onclick = () => mk(g.gid, true);
+          box.appendChild(b);
+        }
       }
       const x = E("button", "btn alt zks-x", "Mégsem");
       x.style.cssText = "width:100%;margin-top:10px";
       x.onclick = () => m.remove();
       box.appendChild(x);
     });
+  }
+  function resultBack(x, r) {
+    let m = document.getElementById("zk-back");
+    if (m) m.remove();
+    m = E("div", "zks-wrap");
+    m.id = "zk-back";
+    const box = E("div", "zks");
+    m.appendChild(box);
+    document.body.appendChild(m);
+    m.onclick = (e) => {
+      if (e.target === m) m.remove();
+    };
+    const d = r.sc - (x.sc | 0);
+    box.append(E("div", "zkl-h", "EREDMÉNY"), E("div", "zkl-song", prettyTitle(x.t) || x.vid), E("div", "zkl-meta", nf(r.sc) + " pont – " + (d > 0 ? "megverted " + x.nk + "-t " + nf(d) + " ponttal!" : d === 0 ? "döntetlen " + x.nk + "-val" : "még " + nf(-d) + " pont kell " + x.nk + " legyőzéséhez")));
+    const url = zkSite() + "?c=" + x.cid, b = E("button", "btn", "Küldd el " + x.nk + "-nek");
+    b.style.cssText = "width:100%;margin-top:10px";
+    b.onclick = () => {
+      m.remove();
+      zkShareSheet("Eredmény", backText(r, x, url), url, A.toast);
+    };
+    const n = E("button", "btn alt", "Most nem");
+    n.style.cssText = "width:100%;margin-top:8px";
+    n.onclick = () => m.remove();
+    box.append(b, n);
   }
   function onResult(i) {
     return __async(this, null, function* () {
@@ -4049,12 +4237,14 @@ function zkcPhone(A) {
       if (!act || act.vid !== i.vid || Date.now() - act.ts > 6 * 36e5) return;
       const x = yield chalGet(act.cid);
       if (!x) return;
+      x.cid = act.cid;
       const u = me(), old = x.r && x.r[u];
       if (x.by !== u && (!old || (r.score | 0) > (old.sc | 0))) try {
         yield acctDb("PUT", `chal/${act.cid}/r/${u}`, { nk: ACCT.prof.nick, sc: r.score | 0, pct: Math.max(0, Math.min(100, r.pct | 0)), ts: Date.now() });
       } catch (e) {
         console.warn("kihívás", e);
       }
+      if (x.by !== u) resultBack(x, { sc: r.score | 0, nk: ACCT.prof.nick });
       A.toast(x.by === u ? "Saját kihívásod – a többiek eredményét a Kihívások kártyán látod." : (r.score | 0) > (x.sc | 0) ? "Megverted " + x.nk + "-t! (" + nf(r.score) + " > " + nf(x.sc) + ")" : "Még " + nf(x.sc - r.score) + " pont kell " + x.nk + " legyőzéséhez – próbáld újra!");
       refresh();
     });
@@ -29892,6 +30082,109 @@ A játékban mostantól ez megy ezen a szinten; az előző publikált a Verziók
         }
       });
     }
+    const plansB = el("button", "ed-b", "Csomagok");
+    plansB.title = "Előfizetés: csomag kiadása becenév alapján, előfizetés-kapcsoló";
+    if (ADM) H.insertBefore(plansB, dirtyEl);
+    function plansModal() {
+      return __async(this, null, function* () {
+        const { body } = modal("Csomagok (előfizetés)");
+        body.appendChild(el("div", "ed-tm", "Betöltés…"));
+        let on = false;
+        try {
+          on = !!(yield fbGet("cfg/pay/on"));
+        } catch (e) {
+        }
+        body.innerHTML = "";
+        const sw = el("div", "ed-sec");
+        sw.appendChild(el("b", null, "Előfizetés-kapcsoló: " + (on ? "BE – a csoportok, a ranglistára kerülés és a profi koreók csomaghoz kötöttek" : "KI – minden ingyenes")));
+        const swb = el("button", "ed-b" + (on ? " bad" : ""), on ? "Kikapcsolás (minden ingyenes lesz)" : "Bekapcsolás");
+        swb.onclick = () => __async(this, null, function* () {
+          if (!confirm(on ? "Kikapcsolod? Mindenki ingyen használhat mindent." : "Bekapcsolod? Csomag nélkül a csoportok, a ranglista és a profi koreók elérhetetlenek lesznek.")) return;
+          try {
+            yield putFb("cfg/pay/on", !on);
+            plansModal();
+          } catch (e) {
+            alert("Nem sikerült (" + e.message + ").");
+          }
+        });
+        const sr = el("div", "ed-btns");
+        sr.appendChild(swb);
+        sw.append(sr, el("div", "ed-tm", "Az egy-egy elleni kihívás mindig ingyenes marad."));
+        body.appendChild(sw);
+        const f = el("div", "ed-sec");
+        f.appendChild(el("b", null, "Csomag kiadása"));
+        const row = el("div", "ed-btns"), nk = el("input"), go = el("button", "btn", "Keresés");
+        nk.placeholder = "Becenév (pl. kAnna)";
+        nk.maxLength = 16;
+        row.append(nk, go);
+        const out = el("div");
+        f.append(row, out);
+        body.appendChild(f);
+        const fmt2 = (t) => (/* @__PURE__ */ new Date(+t)).toLocaleDateString("hu-HU", { year: "numeric", month: "long", day: "numeric" });
+        go.onclick = () => __async(this, null, function* () {
+          const k = nk.value.trim().toLowerCase();
+          out.innerHTML = "";
+          if (!/^[a-z0-9_.-]{3,16}$/.test(k)) {
+            out.appendChild(el("div", "ed-tm", "Érvénytelen becenév."));
+            return;
+          }
+          let uid = null, acc = null, pl = null;
+          try {
+            uid = yield fbGet("nicks/" + k);
+            if (uid) {
+              acc = yield fbGet("accounts/" + uid);
+              pl = yield fbGet("plans/" + uid);
+            }
+          } catch (e) {
+            out.appendChild(el("div", "ed-tm", "Nem sikerült (" + e.message + ")."));
+            return;
+          }
+          if (!uid) {
+            out.appendChild(el("div", "ed-tm", "Nincs ilyen becenév."));
+            return;
+          }
+          const now2 = Date.now(), act = pl && +pl.until > now2;
+          out.appendChild(el("div", null, (acc && acc.nick || k) + (acc && acc.name ? " – " + acc.name : "") + (acc && acc.em ? " – " + acc.em : "")));
+          out.appendChild(el("div", "ed-tm", act ? "Érvényes csomag eddig: " + fmt2(pl.until) : pl ? "A csomag lejárt: " + fmt2(pl.until) : "Nincs csomagja."));
+          const bt = el("div", "ed-btns");
+          bt.style.marginTop = "8px";
+          for (const [l, mo] of [["+1 hónap", 1], ["+3 hónap", 3], ["+12 hónap", 12]]) {
+            const b = el("button", "ed-b", l);
+            b.onclick = () => __async(this, null, function* () {
+              const d = new Date(Math.max(now2, act ? +pl.until : 0));
+              d.setMonth(d.getMonth() + mo);
+              try {
+                yield putFb("plans/" + uid, { until: d.getTime(), p: "plus" });
+                out.innerHTML = "";
+                out.appendChild(el("div", null, "✓ " + (acc && acc.nick || k) + " csomagja érvényes eddig: " + fmt2(d.getTime())));
+              } catch (e) {
+                alert("Nem sikerült (" + e.message + ").");
+              }
+            });
+            bt.appendChild(b);
+          }
+          if (act) {
+            const rv = el("button", "ed-b bad", "Visszavonás");
+            rv.onclick = () => __async(this, null, function* () {
+              if (!confirm("Visszavonod a csomagot?")) return;
+              try {
+                yield putFb("plans/" + uid, { until: now2 - 1, p: "plus" });
+                out.innerHTML = "";
+                out.appendChild(el("div", null, "✓ Visszavonva"));
+              } catch (e) {
+                alert("Nem sikerült (" + e.message + ").");
+              }
+            });
+            bt.appendChild(rv);
+          }
+          out.appendChild(bt);
+        });
+        nk.onkeydown = (e) => {
+          if (e.key === "Enter") go.onclick();
+        };
+      });
+    }
+    plansB.onclick = plansModal;
     crewB.onclick = crewModal;
     document.addEventListener("keydown", (e) => {
       const tg = e.target, typing = tg && (/^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName) || tg.isContentEditable);
