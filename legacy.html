@@ -688,6 +688,17 @@ body.ytl-on{overflow:hidden}
 .btn.sq{flex:none;width:auto;min-width:52px;padding:0 .7em;white-space:nowrap}
 /* REGISZTRÁCIÓ (2026-12-08): a játék stílusában – nagy, jól olvasható mezők, címkék a mezők fölött */
 #acct-gate{position:fixed;top:0;right:0;bottom:0;left:0;z-index:9999;overflow:auto;color:#fff;background:radial-gradient(120% 70% at 50% 0%,#2a0f3d 0%,#0b0714 55%,#06040c 100%);padding:18px 16px 48px;font-family:Inter,system-ui,sans-serif}
+/* kihívás / csoport / megosztás lapok (2026-12-09) */
+.zks-wrap{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,.72);z-index:9000;display:flex;align-items:flex-end;justify-content:center;padding:12px}
+.zks{width:100%;max-width:480px;max-height:88vh;overflow:auto;background:#0d0c14;border:1.5px solid var(--line2);border-radius:18px;padding:16px;color:#fff;box-sizing:border-box}
+.zks .btn{display:block;text-align:center;text-decoration:none;box-sizing:border-box}
+.zks-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;grid-gap:8px;margin:12px 0}
+.zks .lbl2{margin-top:12px}
+.zkl-h{font:800 12px/1 Inter,system-ui,sans-serif;letter-spacing:.14em;color:var(--pink);margin-bottom:8px}
+.zkl-who{font:800 22px/1.2 Inter,system-ui,sans-serif}
+.zkl-song{font:700 16px/1.3 Inter,system-ui,sans-serif;color:var(--cyan);margin-top:6px}
+.zkl-meta{color:var(--mut);margin:4px 0 12px}
+#c-chal.hl{border-color:var(--pink);box-shadow:0 0 0 1px var(--pink)}
 #acct-gate .ag-wrap{max-width:480px;margin:0 auto}
 #acct-gate .ag-logo{display:block;width:150px;height:auto;margin:4px auto 6px;filter:drop-shadow(0 0 18px rgba(255,62,165,.45))}
 #acct-gate .ag-h{margin:.2em 0 .35em;text-align:center;font-weight:900;font-style:italic;text-transform:uppercase;font-size:7vw;line-height:1.08;letter-spacing:.01em;background:linear-gradient(90deg,#fff 0%,#ff3ea5 60%,#ff9a3c 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -1234,7 +1245,11 @@ var __async = (__this, __arguments, generator) => {
 };
 const $ = (s) => document.querySelector(s);
 const qs = new URLSearchParams(location.search);
-const ROLE = qs.has("phone") || qs.has("share") || qs.has("text") || qs.has("url") ? "phone" : "tv";
+const zkMobile = () => {
+  const ua = navigator.userAgent || "";
+  return /Android|iPhone|iPad|iPod|Mobile/i.test(ua) && !/SmartTV|SMART-TV|Tizen|Web0S|WebOS|AFT[A-Z]|CrKey|HbbTV|\bTV\b/i.test(ua);
+};
+const ROLE = qs.has("phone") || qs.has("share") || qs.has("text") || qs.has("url") || (qs.has("c") || qs.has("g")) && zkMobile() ? "phone" : "tv";
 const PEER_PREFIX = "zkdance-v1-";
 const MP_VER = "0.10.14";
 const MODEL_URL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
@@ -3076,6 +3091,10 @@ function acctUI() {
       yield acctGateCheck();
     } catch (e) {
     }
+    try {
+      window.zkAcctChanged && window.zkAcctChanged();
+    } catch (e) {
+    }
   });
 }
 function acctGateCheck() {
@@ -3346,6 +3365,713 @@ setTimeout(() => {
   }
   acctInit();
 }, 300);
+const PAYV = { on: false, plus: true, ld: false };
+function payLoad() {
+  return __async(this, null, function* () {
+    try {
+      PAYV.on = !!(yield fbGet("cfg/pay/on"));
+    } catch (e) {
+    }
+    PAYV.ld = true;
+    return PAYV.on;
+  });
+}
+function plusCheck() {
+  return __async(this, null, function* () {
+    if (!PAYV.ld) yield payLoad();
+    if (!PAYV.on) return PAYV.plus = true;
+    if (!acctIn()) return PAYV.plus = false;
+    try {
+      const p = yield acctDb("GET", "plans/" + ACCT.s.uid);
+      PAYV.plus = !!(p && +p.until > Date.now());
+    } catch (e) {
+      PAYV.plus = false;
+    }
+    return PAYV.plus;
+  });
+}
+const zkRid = (n) => {
+  const a = "abcdefghijkmnpqrstuvwxyz23456789", r = crypto.getRandomValues(new Uint8Array(n));
+  let s = "";
+  for (const x of r) s += a[x % a.length];
+  return s;
+};
+const zkSite = () => location.origin + location.pathname;
+const isoWeek = (d) => {
+  d = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const day = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - day);
+  const y = d.getUTCFullYear(), w = Math.ceil(((d - Date.UTC(y, 0, 1)) / 864e5 + 1) / 7);
+  return y + "-" + String(w).padStart(2, "0");
+};
+function lbAdd(sc) {
+  return __async(this, null, function* () {
+    if (!acctReady() || !(sc > 0)) return null;
+    if (!(yield plusCheck())) return null;
+    const uid = ACCT.s.uid, p = ACCT.prof;
+    let o = null;
+    try {
+      o = yield acctDb("GET", "lb/" + uid);
+    } catch (e) {
+    }
+    const wk = isoWeek(/* @__PURE__ */ new Date()), add = Math.min(2e5, Math.max(0, sc | 0)), rec = { nk: p.nick, cc: /^[A-Z]{2}$/.test(p.cc || "") ? p.cc : "XX", pts: (o && +o.pts || 0) + add, n: (o && +o.n || 0) + 1, ts: Date.now(), wk, wp: (o && o.wk === wk ? +o.wp || 0 : 0) + add };
+    try {
+      yield acctDb("PUT", "lb/" + uid, rec);
+      return rec;
+    } catch (e) {
+      console.warn("ranglista", e);
+      return null;
+    }
+  });
+}
+function chalGet(cid) {
+  return __async(this, null, function* () {
+    if (!/^[a-z0-9]{8,16}$/.test(cid || "")) return null;
+    try {
+      return yield fbGet("chal/" + cid);
+    } catch (e) {
+      return null;
+    }
+  });
+}
+function chalCreate(o) {
+  return __async(this, null, function* () {
+    const uid = ACCT.s.uid, cid = zkRid(10), ts = Date.now(), rec = { by: uid, nk: ACCT.prof.nick, vid: o.vid, t: String(o.title || "").slice(0, 150), lv: o.lv, sc: Math.max(0, Math.min(9e6, o.sc | 0)), ts };
+    if (o.g) rec.g = o.g;
+    yield acctDb("PUT", "chal/" + cid, rec);
+    try {
+      yield acctDb("PUT", `inbox/${uid}/${cid}`, { ts, o: true });
+    } catch (e) {
+    }
+    if (o.g) try {
+      yield acctDb("PUT", `grp/${o.g}/ch/${cid}`, ts);
+    } catch (e) {
+    }
+    return { cid, rec };
+  });
+}
+const zkEn = () => window.ZK_LANG === "en";
+const chalText = (r, url) => zkEn() ? `${r.nk} challenged you on Cut The Rug! Song: ${prettyTitle(r.t) || "surprise"} · level: ${LV[r.lv] ? LV[r.lv].name : r.lv} · ${(r.sc | 0).toLocaleString("en-GB")} points. Can you beat it? ${url}` : `${r.nk} kihívott a Cut The Rug-ban! Dal: ${prettyTitle(r.t) || "meglepetés"} · szint: ${LV[r.lv] ? LV[r.lv].name : r.lv} · ${(r.sc | 0).toLocaleString("hu-HU")} pont. Meg tudod verni? ${url}`;
+const grpText = (g, url) => zkEn() ? `Join my dance group “${g.nm}” on Cut The Rug – let's compete! ${url}` : `Csatlakozz a(z) „${g.nm}” táncos csoportomhoz a Cut The Rug-ban – versenyezzünk! ${url}`;
+function zkShareSheet(title, text, url, toast) {
+  const go = () => __async(this, null, function* () {
+    if (navigator.share) {
+      try {
+        yield navigator.share({ title, text, url });
+        return;
+      } catch (e) {
+        if (e && e.name === "AbortError") return;
+      }
+    }
+    open();
+  });
+  const open = () => {
+    let m = document.getElementById("zk-share");
+    if (m) m.remove();
+    m = document.createElement("div");
+    m.id = "zk-share";
+    m.className = "zks-wrap";
+    const full = text.includes(url) ? text : text + " " + url, enc = encodeURIComponent(full);
+    m.innerHTML = `<div class="zks"><b>${title.replace(/[<>&]/g, "")}</b><div class="zks-btns"><a class="btn" href="https://wa.me/?text=${enc}" target="_blank" rel="noopener">WhatsApp</a><a class="btn alt" href="viber://forward?text=${enc}">Viber</a><a class="btn alt" href="fb-messenger://share/?link=${encodeURIComponent(url)}">Messenger</a><a class="btn alt" href="sms:?&body=${enc}">SMS</a><button class="btn alt" data-cp>Link másolása</button></div><button class="btn alt zks-x">Bezár</button></div>`;
+    document.body.appendChild(m);
+    m.onclick = (e) => {
+      if (e.target === m || e.target.classList.contains("zks-x")) m.remove();
+    };
+    m.querySelector("[data-cp]").onclick = (e) => __async(this, null, function* () {
+      try {
+        yield navigator.clipboard.writeText(full);
+        e.target.textContent = "✓ Másolva";
+      } catch (x) {
+        prompt("Másold ki:", full);
+      }
+    });
+  };
+  return go();
+}
+function zkcPhone(A) {
+  const E = (t, c, x) => {
+    const e = document.createElement(t);
+    if (c) e.className = c;
+    if (x != null) e.textContent = x;
+    return e;
+  };
+  const lvN = (k) => LV[k] ? LV[k].name : k || "";
+  const nf = (n) => (+n || 0).toLocaleString("hu-HU");
+  const me = () => acctReady() ? ACCT.s.uid : "";
+  const host = $("#c-gyors") || $("#c-charts");
+  if (!host) return {};
+  const cC = E("div", "card");
+  cC.id = "c-chal";
+  cC.innerHTML = '<div class="lbl2">Kihívások <small id="chal-sub">hívd ki a barátaidat egy dalra</small></div><div class="plist" id="chal-list"></div>';
+  const cG = E("div", "card");
+  cG.id = "c-grp";
+  cG.innerHTML = '<div class="lbl2">Csoportok <small>versenyezz a csapatoddal</small></div><div class="plist" id="grp-list"></div><button class="btn alt" id="grp-new" style="width:100%;margin-top:8px">＋ Új csoport</button>';
+  const cL = E("div", "card");
+  cL.id = "c-lb";
+  cL.innerHTML = '<div class="lbl2">Ranglista</div><div class="row"><div class="seg" id="lb-seg"><button data-v="wp" class="on">Heti</button><button data-v="pts">Összesített</button></div><div class="seg" id="lb-reg"><button data-v="all" class="on">Világ</button><button data-v="cc">Országom</button></div></div><div class="plist" id="lb-list"><div class="phint">Betöltés…</div></div>';
+  host.after(cC, cG, cL);
+  const S = { list: [], grps: [], act: null, seen: +store.get("zk_chal_seen", 0) || 0 };
+  const startOnTV = (x) => {
+    const t = A.tv();
+    if (!t.on) {
+      A.toast("Előbb csatlakoztasd a telefont a TV-hez (cutrug.com a TV-n → QR-kód).");
+      return false;
+    }
+    S.act = x.cid;
+    store.set("zk_chal_act", { cid: x.cid, vid: x.vid, lv: x.lv, ts: Date.now() });
+    A.cmd("level", x.lv);
+    A.psend({ t: "q", op: "now", id: x.vid, title: x.t || "" });
+    A.psend({ t: "chal", vid: x.vid, sc: x.sc | 0, nk: x.nk || "" });
+    A.toast("▶ Indul a TV-n: " + (prettyTitle(x.t) || x.vid) + " · " + lvN(x.lv));
+    return true;
+  };
+  function accept(cid, c) {
+    return __async(this, null, function* () {
+      const u = me();
+      if (!u) return false;
+      try {
+        yield acctDb("PUT", `inbox/${u}/${cid}`, { ts: Date.now(), o: c.by === u });
+      } catch (e) {
+        A.toast("Nem sikerült elfogadni: " + e.message);
+        return false;
+      }
+      return true;
+    });
+  }
+  function loadChal() {
+    return __async(this, null, function* () {
+      const u = me();
+      if (!u) {
+        S.list = [];
+        return S.list;
+      }
+      let ib = {};
+      try {
+        ib = (yield acctDb("GET", "inbox/" + u)) || {};
+      } catch (e) {
+      }
+      const ids = Object.entries(ib).sort((a, b) => (+b[1].ts || 0) - (+a[1].ts || 0)).slice(0, 30);
+      S.list = (yield Promise.all(ids.map((_0) => __async(this, [_0], function* ([cid, m]) {
+        const c = yield chalGet(cid);
+        return c ? Object.assign({ cid, o: c.by === u }, c) : null;
+      })))).filter(Boolean);
+      return S.list;
+    });
+  }
+  function outcome(x) {
+    const u = me(), R = Object.entries(x.r || {}).map(([id, r]) => Object.assign({ id }, r)).filter((r) => r.id !== x.by), mine = R.find((r) => r.id === u);
+    return { R, mine };
+  }
+  function renderChal() {
+    const box = $("#chal-list");
+    if (!box) return;
+    box.innerHTML = "";
+    if (!acctReady()) {
+      box.appendChild(E("div", "phint", "A kihívásokhoz be kell lépned (Fiók)."));
+      return;
+    }
+    if (!S.list.length) {
+      box.appendChild(E("div", "phint", "Még nincs kihívásod. Tánc után a „Kihívás küldése” gombbal hívhatsz ki bárkit – a linket WhatsAppon, Messengeren vagy Viberen küldheted."));
+      return;
+    }
+    let fresh = 0;
+    for (const x of S.list) {
+      const { R, mine } = outcome(x), r = E("div", "qrow" + (S.act === x.cid ? " now" : "")), t = E("div", "t");
+      t.appendChild(document.createTextNode((x.o ? "Te kihívtál · " : x.nk + " kihívott · ") + (prettyTitle(x.t) || x.vid)));
+      let sub = lvN(x.lv) + " · " + (x.o ? "te" : x.nk) + ": " + nf(x.sc) + " pont";
+      if (x.o) {
+        if (!R.length) sub += " · még senki nem táncolta";
+        else {
+          const best = R.slice().sort((a, b2) => b2.sc - a.sc);
+          sub += " · " + best.slice(0, 3).map((q) => q.nk + " " + nf(q.sc) + (q.sc > x.sc ? " (jobb)" : "")).join(", ");
+          for (const q of R) if (+q.ts > S.seen) fresh++;
+        }
+      } else if (mine) sub += " · te: " + nf(mine.sc) + (mine.sc > x.sc ? " – megverted!" : " – még " + nf(x.sc - mine.sc) + " kell");
+      if (x.g) {
+        const g = S.grps.find((q) => q.gid === x.g);
+        if (g) sub += " · csoport: " + g.nm;
+      }
+      t.appendChild(E("small", null, sub));
+      r.appendChild(t);
+      const b = E("button", "go", "▶");
+      b.title = "Indítás a TV-n";
+      b.onclick = () => startOnTV(x);
+      r.appendChild(b);
+      const sh = E("button", null, "↗");
+      sh.title = "Kihívás továbbküldése";
+      sh.onclick = () => zkShareSheet("Kihívás küldése", chalText(x, zkSite() + "?c=" + x.cid), zkSite() + "?c=" + x.cid, A.toast);
+      r.appendChild(sh);
+      box.appendChild(r);
+    }
+    $("#chal-sub").textContent = fresh ? fresh + " új eredmény a kihívásaidon" : "hívd ki a barátaidat egy dalra";
+    if (fresh) cC.classList.add("hl");
+    S.seenNext = Date.now();
+  }
+  cC.addEventListener("click", () => {
+    if (S.seenNext) {
+      S.seen = S.seenNext;
+      store.set("zk_chal_seen", S.seen);
+      cC.classList.remove("hl");
+    }
+  });
+  function loadGrp() {
+    return __async(this, null, function* () {
+      const u = me();
+      if (!u) {
+        S.grps = [];
+        return S.grps;
+      }
+      let mg = {};
+      try {
+        mg = (yield acctDb("GET", "mygrp/" + u)) || {};
+      } catch (e) {
+      }
+      S.grps = (yield Promise.all(Object.keys(mg).map((gid) => __async(this, null, function* () {
+        try {
+          const g = yield fbGet("grp/" + gid);
+          return g && g.m && g.m[u] ? Object.assign({ gid }, g) : null;
+        } catch (e) {
+          return null;
+        }
+      })))).filter(Boolean);
+      return S.grps;
+    });
+  }
+  function grpBoard(g) {
+    return __async(this, null, function* () {
+      const ids = Object.keys(g.ch || {}), C = (yield Promise.all(ids.map((id) => __async(this, null, function* () {
+        const c = yield chalGet(id);
+        return c ? Object.assign({ cid: id }, c) : null;
+      })))).filter(Boolean), P2 = {};
+      for (const [u, nk] of Object.entries(g.m || {})) P2[u] = { nk, pts: 0, wins: 0, n: 0 };
+      for (const c of C) {
+        const sc = {};
+        sc[c.by] = c.sc | 0;
+        for (const [u, r] of Object.entries(c.r || {})) sc[u] = Math.max(sc[u] || 0, r.sc | 0);
+        const top = Math.max(0, ...Object.values(sc));
+        for (const [u, v] of Object.entries(sc)) {
+          const p = P2[u];
+          if (!p) continue;
+          p.pts += v;
+          p.n++;
+          if (v === top && top > 0) p.wins++;
+        }
+      }
+      return { C, L: Object.values(P2).sort((a, b) => b.wins - a.wins || b.pts - a.pts) };
+    });
+  }
+  function renderGrp() {
+    const box = $("#grp-list");
+    if (!box) return;
+    box.innerHTML = "";
+    if (!acctReady()) {
+      box.appendChild(E("div", "phint", "A csoportokhoz be kell lépned (Fiók)."));
+      return;
+    }
+    if (!S.grps.length) box.appendChild(E("div", "phint", "Hozz létre csoportot a barátaiddal, a tánciskolával vagy a családdal: a csoport kihívásaiból csoport-ranglista készül."));
+    for (const g of S.grps) {
+      const r = E("div", "qrow"), t = E("div", "t");
+      t.appendChild(document.createTextNode(g.nm));
+      t.appendChild(E("small", null, Object.keys(g.m || {}).length + " tag · " + Object.keys(g.ch || {}).length + " kihívás" + (g.by === me() ? " · te hoztad létre" : "")));
+      r.appendChild(t);
+      const rk = E("button", null, "☰");
+      rk.title = "Csoport-ranglista és kihívások";
+      rk.onclick = () => grpOpen(g);
+      r.appendChild(rk);
+      const sh = E("button", null, "↗");
+      sh.title = "Meghívó küldése";
+      sh.onclick = () => zkShareSheet("Meghívó a csoportba", grpText(g, zkSite() + "?g=" + g.gid), zkSite() + "?g=" + g.gid, A.toast);
+      r.appendChild(sh);
+      box.appendChild(r);
+    }
+  }
+  function grpOpen(g) {
+    return __async(this, null, function* () {
+      let m = document.getElementById("zk-grp");
+      if (m) m.remove();
+      m = E("div", "zks-wrap");
+      m.id = "zk-grp";
+      const c = E("div", "zks");
+      m.appendChild(c);
+      document.body.appendChild(m);
+      m.onclick = (e) => {
+        if (e.target === m) m.remove();
+      };
+      c.appendChild(E("b", null, g.nm));
+      c.appendChild(E("div", "phint", "Betöltés…"));
+      const { C, L } = yield grpBoard(g);
+      c.lastChild.remove();
+      c.appendChild(E("div", "lbl2", "Csoport-ranglista"));
+      const tb = E("div", "plist");
+      L.forEach((p, i) => {
+        const r = E("div", "qrow" + (i === 0 && p.wins ? " now" : "")), t = E("div", "t");
+        t.appendChild(document.createTextNode(i + 1 + ". " + p.nk));
+        t.appendChild(E("small", null, p.wins + " győzelem · " + nf(p.pts) + " pont · " + p.n + " kihívás"));
+        r.appendChild(t);
+        tb.appendChild(r);
+      });
+      c.appendChild(tb);
+      c.appendChild(E("div", "lbl2", "A csoport kihívásai"));
+      const cl = E("div", "plist");
+      if (!C.length) cl.appendChild(E("div", "phint", "Még nincs. Tánc után a „Kihívás küldése” → a csoport nevére koppintva küldhetsz a csoportnak."));
+      C.sort((a, b) => b.ts - a.ts).forEach((x2) => {
+        const cid = x2.cid;
+        const r = E("div", "qrow"), t = E("div", "t");
+        t.appendChild(document.createTextNode(x2.nk + " · " + (prettyTitle(x2.t) || x2.vid)));
+        t.appendChild(E("small", null, lvN(x2.lv) + " · " + nf(x2.sc) + " pont"));
+        r.appendChild(t);
+        const b = E("button", "go", "▶");
+        b.title = "Elfogadom és indítás a TV-n";
+        b.onclick = () => __async(this, null, function* () {
+          if (yield accept(cid, x2)) {
+            startOnTV(x2);
+            m.remove();
+            refresh();
+          }
+        });
+        r.appendChild(b);
+        cl.appendChild(r);
+      });
+      c.appendChild(cl);
+      const bt = E("div", "grid2");
+      bt.style.marginTop = "10px";
+      const iv = E("button", "btn alt", "Meghívó küldése");
+      iv.onclick = () => zkShareSheet("Meghívó a csoportba", grpText(g, zkSite() + "?g=" + g.gid), zkSite() + "?g=" + g.gid, A.toast);
+      const lv = E("button", "btn alt", g.by === me() ? "Csoport törlése" : "Kilépés");
+      lv.onclick = () => __async(this, null, function* () {
+        if (!confirm(g.by === me() ? "Törlöd a csoportot minden tagnak?" : "Kilépsz a csoportból?")) return;
+        const u = me();
+        try {
+          if (g.by === u) yield acctDb("DELETE", "grp/" + g.gid);
+          else yield acctDb("DELETE", `grp/${g.gid}/m/${u}`);
+          yield acctDb("DELETE", `mygrp/${u}/${g.gid}`);
+        } catch (e) {
+          A.toast("Nem sikerült: " + e.message);
+        }
+        m.remove();
+        refresh();
+      });
+      bt.append(iv, lv);
+      c.appendChild(bt);
+      const x = E("button", "btn alt zks-x", "Bezár");
+      x.style.cssText = "width:100%;margin-top:8px";
+      x.onclick = () => m.remove();
+      c.appendChild(x);
+    });
+  }
+  $("#grp-new").onclick = () => __async(this, null, function* () {
+    if (!acctReady()) {
+      A.toast("Előbb lépj be (Fiók).");
+      acctOpen();
+      return;
+    }
+    if (!(yield plusCheck())) {
+      A.toast("A csoportok előfizetéssel érhetők el.");
+      return;
+    }
+    const nm = (prompt("A csoport neve (pl. Tánciskola Fehérvár):", "") || "").replace(/[<>]/g, "").trim().slice(0, 40);
+    if (nm.length < 2) return;
+    const u = me(), gid = zkRid(10), ts = Date.now();
+    try {
+      yield acctDb("PUT", "grp/" + gid, { nm, by: u, ts, m: { [u]: ACCT.prof.nick } });
+      yield acctDb("PUT", `mygrp/${u}/${gid}`, ts);
+      yield refresh();
+      zkShareSheet("Meghívó a csoportba", grpText({ nm }, zkSite() + "?g=" + gid), zkSite() + "?g=" + gid, A.toast);
+    } catch (e) {
+      A.toast("Nem sikerült: " + e.message);
+    }
+  });
+  const LBS = { k: "wp", reg: "all" };
+  function renderLb() {
+    return __async(this, null, function* () {
+      const box = $("#lb-list");
+      if (!box) return;
+      box.innerHTML = "";
+      box.appendChild(E("div", "phint", "Betöltés…"));
+      let g = {};
+      try {
+        g = (yield fbGet("lb", `orderBy=%22${LBS.k}%22&limitToLast=300`)) || {};
+      } catch (e) {
+        box.innerHTML = "";
+        box.appendChild(E("div", "phint", "A ranglista most nem érhető el."));
+        return;
+      }
+      const wk = isoWeek(/* @__PURE__ */ new Date()), cc = acctReady() ? ACCT.prof.cc : "";
+      let L = Object.entries(g).map(([u2, r]) => Object.assign({ u: u2 }, r));
+      if (LBS.k === "wp") L = L.filter((r) => r.wk === wk);
+      if (LBS.reg === "cc" && cc) L = L.filter((r) => r.cc === cc);
+      L.sort((a, b) => (b[LBS.k] | 0) - (a[LBS.k] | 0));
+      box.innerHTML = "";
+      if (PAYV.on && !PAYV.plus) box.appendChild(E("div", "phint", "A ranglistára kerülés előfizetéssel érhető el."));
+      if (!L.length) {
+        box.appendChild(E("div", "phint", LBS.k === "wp" ? "Ezen a héten még senki nincs a listán – légy te az első!" : "Még üres a ranglista."));
+        return;
+      }
+      const u = me();
+      L.slice(0, 50).forEach((r, i) => {
+        const q = E("div", "qrow" + (r.u === u ? " now" : "")), t = E("div", "t");
+        t.appendChild(document.createTextNode(i + 1 + ". " + r.nk + (r.cc && r.cc !== "XX" ? " · " + r.cc : "")));
+        t.appendChild(E("small", null, nf(r[LBS.k]) + " pont · " + (r.n | 0) + " dal összesen"));
+        q.appendChild(t);
+        box.appendChild(q);
+      });
+      const mi = L.findIndex((r) => r.u === u);
+      if (u && mi >= 50) {
+        const r = L[mi], q = E("div", "qrow now"), t = E("div", "t");
+        t.appendChild(document.createTextNode(mi + 1 + ". " + r.nk + " (te)"));
+        t.appendChild(E("small", null, nf(r[LBS.k]) + " pont"));
+        q.appendChild(t);
+        box.appendChild(q);
+      }
+    });
+  }
+  for (const [id, key] of [["#lb-seg", "k"], ["#lb-reg", "reg"]]) $(id).querySelectorAll("button").forEach((b) => b.onclick = () => {
+    LBS[key] = b.dataset.v;
+    $(id).querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+    renderLb();
+  });
+  function refresh() {
+    return __async(this, null, function* () {
+      if (acctIn()) yield acctLoad();
+      yield plusCheck();
+      try {
+        A.psend({ t: "plus", v: PAYV.plus });
+      } catch (e) {
+      }
+      yield loadGrp();
+      yield loadChal();
+      renderChal();
+      renderGrp();
+      renderLb();
+      cG.hidden = false;
+      $("#grp-new").hidden = PAYV.on && !PAYV.plus;
+    });
+  }
+  {
+    const c = (qs.get("c") || "").toLowerCase(), g = (qs.get("g") || "").toLowerCase();
+    if (/^[a-z0-9]{8,16}$/.test(c)) store.set("zk_pend_c", c);
+    if (/^[a-z0-9]{8,16}$/.test(g)) store.set("zk_pend_g", g);
+  }
+  function landing() {
+    return __async(this, null, function* () {
+      const c = store.get("zk_pend_c", ""), g = store.get("zk_pend_g", "");
+      if (!c && !g) return;
+      let m = document.getElementById("zk-land");
+      if (m) m.remove();
+      m = E("div", "zks-wrap");
+      m.id = "zk-land";
+      const box = E("div", "zks");
+      m.appendChild(box);
+      document.body.appendChild(m);
+      const close = () => {
+        m.remove();
+        store.set("zk_pend_c", "");
+        store.set("zk_pend_g", "");
+      };
+      if (c) {
+        const x = yield chalGet(c);
+        if (!x) {
+          box.append(E("b", null, "Ez a kihívás nem található"), E("div", "phint", "Lehet, hogy elírták a linket."));
+          const b = E("button", "btn alt zks-x", "Bezár");
+          b.onclick = close;
+          box.appendChild(b);
+          return;
+        }
+        box.innerHTML = `<div class="zkl-h">KIHÍVÁS</div><div class="zkl-who"></div><div class="zkl-song"></div><div class="zkl-meta"></div>`;
+        box.querySelector(".zkl-who").textContent = x.nk + " kihívott!";
+        box.querySelector(".zkl-song").textContent = prettyTitle(x.t) || x.vid;
+        box.querySelector(".zkl-meta").textContent = lvN(x.lv) + " szint · " + nf(x.sc) + " pont – meg tudod verni?";
+        if (!acctReady()) {
+          box.appendChild(E("div", "phint", "A kihívás elfogadásához regisztrálj vagy lépj be – egy perc az egész."));
+          const b = E("button", "btn", "Regisztráció / belépés");
+          b.style.width = "100%";
+          b.onclick = () => {
+            m.remove();
+            acctGateCheck().catch(() => {
+            });
+            acctOpen();
+          };
+          box.appendChild(b);
+          return;
+        }
+        const ok = E("button", "btn", "Elfogadom");
+        ok.style.width = "100%";
+        box.appendChild(ok);
+        ok.onclick = () => __async(this, null, function* () {
+          ok.disabled = true;
+          if (yield accept(c, x)) {
+            store.set("zk_pend_c", "");
+            box.querySelectorAll(".btn").forEach((b2) => b2.remove());
+            if (A.tv().on) {
+              const go = E("button", "btn", "▶ Indítás a TV-n");
+              go.style.width = "100%";
+              go.onclick = () => {
+                if (startOnTV(Object.assign({ cid: c }, x))) m.remove();
+              };
+              box.appendChild(go);
+            } else box.appendChild(E("div", "phint", "Elfogadva! Nyisd meg a cutrug.com-ot a TV-n vagy a laptopon, és olvasd be a QR-kódot ezzel a telefonnal. A kihívás a „Kihívások” kártyán vár – onnan indítod."));
+            const b = E("button", "btn alt zks-x", "Rendben");
+            b.style.cssText = "width:100%;margin-top:8px";
+            b.onclick = () => {
+              m.remove();
+            };
+            box.appendChild(b);
+            refresh();
+          } else ok.disabled = false;
+        });
+        const no2 = E("button", "btn alt", "Most nem");
+        no2.style.cssText = "width:100%;margin-top:8px";
+        no2.onclick = close;
+        box.appendChild(no2);
+        return;
+      }
+      const gr = yield fbGet("grp/" + g).catch(() => null);
+      if (!gr) {
+        box.append(E("b", null, "Ez a csoport nem található"));
+        const b = E("button", "btn alt zks-x", "Bezár");
+        b.onclick = close;
+        box.appendChild(b);
+        return;
+      }
+      box.innerHTML = '<div class="zkl-h">CSOPORT</div><div class="zkl-who"></div><div class="zkl-meta"></div>';
+      box.querySelector(".zkl-who").textContent = gr.nm;
+      box.querySelector(".zkl-meta").textContent = Object.keys(gr.m || {}).length + " tag – csatlakozol?";
+      if (!acctReady()) {
+        box.appendChild(E("div", "phint", "A csatlakozáshoz regisztrálj vagy lépj be."));
+        const b = E("button", "btn", "Regisztráció / belépés");
+        b.style.width = "100%";
+        b.onclick = () => {
+          m.remove();
+          acctGateCheck().catch(() => {
+          });
+          acctOpen();
+        };
+        box.appendChild(b);
+        return;
+      }
+      const j = E("button", "btn", "Csatlakozom");
+      j.style.width = "100%";
+      j.onclick = () => __async(this, null, function* () {
+        j.disabled = true;
+        const u = me();
+        try {
+          yield acctDb("PUT", `grp/${g}/m/${u}`, ACCT.prof.nick);
+          yield acctDb("PUT", `mygrp/${u}/${g}`, Date.now());
+          store.set("zk_pend_g", "");
+          m.remove();
+          A.toast("✓ Csatlakoztál: " + gr.nm);
+          refresh();
+        } catch (e) {
+          A.toast("Nem sikerült: " + e.message);
+          j.disabled = false;
+        }
+      });
+      const no = E("button", "btn alt", "Most nem");
+      no.style.cssText = "width:100%;margin-top:8px";
+      no.onclick = close;
+      box.append(j, no);
+    });
+  }
+  function myRes(i) {
+    const R = i && i.res || [];
+    if (!R.length) return null;
+    const nk = acctReady() ? String(ACCT.prof.nick).toLowerCase() : "";
+    return R.find((r) => String(r.nm || "").toLowerCase() === nk) || (R.length === 1 ? R[0] : R[0]);
+  }
+  function send() {
+    return __async(this, null, function* () {
+      const t = A.tv(), i = t.i || {};
+      const r = myRes(i);
+      if (!r || !i.vid) {
+        A.toast("Előbb táncolj el egy dalt – az eredményeddel hívhatsz ki valakit.");
+        return;
+      }
+      if (!acctReady()) {
+        A.toast("A kihíváshoz be kell lépned.");
+        acctGateCheck().catch(() => {
+        });
+        acctOpen();
+        return;
+      }
+      let m = document.getElementById("zk-send");
+      if (m) m.remove();
+      m = E("div", "zks-wrap");
+      m.id = "zk-send";
+      const box = E("div", "zks");
+      m.appendChild(box);
+      document.body.appendChild(m);
+      m.onclick = (e) => {
+        if (e.target === m) m.remove();
+      };
+      box.append(E("div", "zkl-h", "KIHÍVÁS KÜLDÉSE"), E("div", "zkl-song", prettyTitle(i.title) || i.vid), E("div", "zkl-meta", lvN(i.level) + " · " + nf(r.score) + " pont"));
+      const mk = (g) => __async(this, null, function* () {
+        box.querySelectorAll("button").forEach((b) => b.disabled = true);
+        try {
+          const { cid, rec } = yield chalCreate({ vid: i.vid, title: i.title, lv: i.level || "halado", sc: r.score, g });
+          m.remove();
+          const url = zkSite() + "?c=" + cid;
+          if (g) {
+            A.toast("✓ Elküldve a csoportnak");
+          } else yield zkShareSheet("Kihívás küldése", chalText(rec, url), url, A.toast);
+          refresh();
+        } catch (e) {
+          A.toast("Nem sikerült: " + e.message);
+          box.querySelectorAll("button").forEach((b) => b.disabled = false);
+        }
+      });
+      const b1 = E("button", "btn", "Barátnak – link küldése");
+      b1.style.width = "100%";
+      b1.onclick = () => mk("");
+      box.appendChild(b1);
+      box.appendChild(E("div", "phint", "WhatsApp, Messenger, Viber, SMS – amit a telefonod felkínál."));
+      if (S.grps.length && PAYV.plus) {
+        box.appendChild(E("div", "lbl2", "Vagy a csoportodnak"));
+        for (const g of S.grps) {
+          const b = E("button", "btn alt", g.nm);
+          b.style.cssText = "width:100%;margin-top:6px";
+          b.onclick = () => mk(g.gid);
+          box.appendChild(b);
+        }
+      }
+      const x = E("button", "btn alt zks-x", "Mégsem");
+      x.style.cssText = "width:100%;margin-top:10px";
+      x.onclick = () => m.remove();
+      box.appendChild(x);
+    });
+  }
+  function onResult(i) {
+    return __async(this, null, function* () {
+      const r = myRes(i);
+      if (!r || !acctReady()) return;
+      lbAdd(r.score).then(() => renderLb()).catch(() => {
+      });
+      const act = store.get("zk_chal_act", null);
+      if (!act || act.vid !== i.vid || Date.now() - act.ts > 6 * 36e5) return;
+      const x = yield chalGet(act.cid);
+      if (!x) return;
+      const u = me(), old = x.r && x.r[u];
+      if (x.by !== u && (!old || (r.score | 0) > (old.sc | 0))) try {
+        yield acctDb("PUT", `chal/${act.cid}/r/${u}`, { nk: ACCT.prof.nick, sc: r.score | 0, pct: Math.max(0, Math.min(100, r.pct | 0)), ts: Date.now() });
+      } catch (e) {
+        console.warn("kihívás", e);
+      }
+      A.toast(x.by === u ? "Saját kihívásod – a többiek eredményét a Kihívások kártyán látod." : (r.score | 0) > (x.sc | 0) ? "Megverted " + x.nk + "-t! (" + nf(r.score) + " > " + nf(x.sc) + ")" : "Még " + nf(x.sc - r.score) + " pont kell " + x.nk + " legyőzéséhez – próbáld újra!");
+      refresh();
+    });
+  }
+  window.zkAcctChanged = () => {
+    refresh().then(landing).catch(() => {
+    });
+  };
+  setTimeout(() => {
+    refresh().then(landing).catch((e) => console.warn("kihívás", e));
+  }, 1200);
+  setInterval(() => {
+    if (!document.hidden && acctReady()) refresh().catch(() => {
+    });
+  }, 12e4);
+  return { send, onResult, refresh, landing };
+}
 window.fetch = function(input, init) {
   return __async(this, null, function* () {
     if (typeof input !== "string" || !FIREBASE_API_KEY || !FIREBASE_URL || !input.startsWith(FIREBASE_URL + "/") || input.startsWith(FIREBASE_URL + "/relay/")) return _fbFetch(input, init);
@@ -6577,7 +7303,7 @@ let CHOREO = store.get("zk_choreo", {});
 const CVSEL = {};
 function customFor(vid, level) {
   const r = CHOREO[vid] && CHOREO[vid][level];
-  if (r && r.seq) {
+  if (r && r.seq && !(r.pro && PAYV.on && !PAYV.plus)) {
     const L = [{ rec: r, id: "d" }];
     const V2 = r.vars || {};
     for (const k of Object.keys(V2)) if (V2[k] && V2[k].seq && !V2[k].off) L.push({ rec: Object.assign({}, r, { seq: V2[k].seq }), id: k });
@@ -9883,13 +10609,29 @@ function initTV() {
     return b.off;
   }
   let queue = store.get("zk_queue", []), autoNext = false, autoT = 0, nextT = 0, chainQ = false;
-  const CHAL = (() => {
+  let CHAL = (() => {
     const v = parseYT(qs.get("ch") || "");
     return v && !qs.get("phone") ? { vid: v, score: Math.max(0, Math.min(9e6, +qs.get("cs") || 0)), name: String(qs.get("cn") || "").replace(/[<>&"]/g, "").slice(0, 24) } : null;
   })();
   if (CHAL) setTimeout(() => {
     if (!curVid2 && !run) loadVideo(CHAL.vid, "");
   }, 2500);
+  {
+    const c = (qs.get("c") || "").toLowerCase();
+    if (/^[a-z0-9]{8,16}$/.test(c)) chalGet(c).then((x) => {
+      if (!x) return;
+      CHAL = { vid: x.vid, score: x.sc | 0, name: String(x.nk || "") };
+      setTimeout(() => {
+        if (LV[x.lv]) setLevel(x.lv);
+        if (!curVid2 && !run) loadVideo(x.vid, x.t || "");
+        toast(x.nk + " kihívott: " + (prettyTitle(x.t) || "") + " – " + x.sc + " pont. Csatlakoztasd a telefont (QR), és indulhat!");
+      }, 2500);
+    });
+  }
+  payLoad().then((on) => {
+    if (on) PAYV.plus = false;
+  }).catch(() => {
+  });
   function saveQueue() {
     try {
       store.set("zk_queue", queue.slice(0, 100));
@@ -10062,6 +10804,14 @@ function initTV() {
         break;
       case "q":
         onQueue(d);
+        break;
+      case "chal": {
+        const v = parseYT(d.vid || "");
+        if (v) CHAL = { vid: v, score: Math.max(0, Math.min(9e6, +d.sc || 0)), name: String(d.nk || "").replace(/[<>&"]/g, "").slice(0, 24) };
+        break;
+      }
+      case "plus":
+        PAYV.plus = !!d.v;
         break;
       case "psok":
         if (run && d.rid === run.rid) {
@@ -14319,8 +15069,12 @@ Ez nem vonható vissza.`)) return;
       const cb = document.createElement("button");
       cb.className = "btn ghost";
       cb.textContent = "Kihívás küldése";
-      cb.disabled = true;
-      cb.title = "Hamarosan";
+      cb.onclick = () => {
+        if (conn && conn.open) {
+          conn.send({ t: "chalask" });
+          toast("Nézd a telefonod – ott küldheted el a kihívást (WhatsApp, Messenger, Viber…).");
+        } else toast("A kihíváshoz csatlakoztasd a telefont (QR-kód).");
+      };
       bot.appendChild(cb);
       {
         const W3 = weakMoves(p);
@@ -21697,6 +22451,11 @@ function initPhone() {
   }, 700);
   $("#phone").hidden = false;
   document.body.style.overflow = "auto";
+  window.ZKC = zkcPhone({ psend: (o) => psend(o), cmd: (c, v) => cmd(c, v), toast: (t) => {
+    toastP(t);
+    const e = $("#ptoast");
+    if (e) e.style.zIndex = "10001";
+  }, tv: () => ({ on: !!(pconn && pconn.open), s: tvS, i: tvInfo || {} }) });
   let room = (qs.get("phone") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
   if (room.length !== 4) room = store.get("zk_last_room", "");
   let rkey = (qs.get("k") || "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -22062,6 +22821,12 @@ function initPhone() {
       if (st === "song") btn("Most a refrén szól!", () => cmd("chorus"), "wide alt");
       if (i.needtap) btn("▶ Lejátszás indítása a TV-n", () => cmd("tapplay"), "wide");
     } else if (st === "results") {
+      btn("Kihívás küldése", () => {
+        try {
+          window.ZKC && ZKC.send();
+        } catch (e) {
+        }
+      }, "wide");
       const lvRow = () => {
         const r = document.createElement("div");
         r.className = "chipsel";
@@ -22253,6 +23018,13 @@ function initPhone() {
         }
       } catch (e) {
       }
+    }
+    if (d.t === "chalask") {
+      try {
+        window.ZKC && ZKC.send && ZKC.send();
+      } catch (e) {
+      }
+      if (navigator.vibrate) navigator.vibrate(80);
     }
     if (d.t === "rankup") {
       try {
@@ -22655,6 +23427,10 @@ function initPhone() {
         lastRes = key;
         U.hist.unshift({ k: Date.now().toString(36), vid: i.vid, t: cut(i.title, 150), st: cut(i.style, 30), lv: cut(i.level, 10), sc: i.res.map((r) => r.score | 0), pc: i.res.map((r) => r.pct | 0), stars: 0, ts: Date.now() });
         uSave();
+        try {
+          window.ZKC && ZKC.onResult && ZKC.onResult(i);
+        } catch (e) {
+        }
       }
     }
     if (i.rate && i.rate.stars && U.hist[0] && U.hist[0].vid === i.vid && Date.now() - U.hist[0].ts < 9e5 && U.hist[0].stars !== i.rate.stars) {
@@ -28368,6 +29144,10 @@ body.ed-page{overflow:hidden;background:#07060c}
       const seq = trim(ED.SLs.d || []);
       if (!seq) return null;
       const v = { v: 2, seq, bpm: +ED.bpm.toFixed(2), t0: +ED.t0.toFixed(3), title: String(ED.song.title || "").slice(0, 150), ts: Date.now(), lock: !!ED.lock };
+      {
+        const r0 = rec();
+        if (ADM && (ED.proPub || r0 && r0.pro)) v.pro = true;
+      }
       const V2 = {};
       for (const k of Object.keys(ED.vars)) {
         const s = trim(ED.SLs[k] || []);
@@ -28805,7 +29585,12 @@ A játékban mostantól ez megy ezen a szinten; az előző publikált a Verziók
         pubB.disabled = true;
         pubB.textContent = "Élesítés…";
         try {
-          yield doSave(false);
+          ED.proPub = true;
+          try {
+            yield doSave(false);
+          } finally {
+            ED.proPub = false;
+          }
           const now2 = Date.now();
           try {
             yield putFb(`credits/${ED.song.id}/${ED.lv}`, { by: R.u, nm: String(R.nm || "").slice(0, 60), em: String(R.em || "").slice(0, 120), sid: R.k, ts: now2, sts: R.ts || now2, ed });

@@ -186,4 +186,49 @@ await t('credits: nem publikus (koreográfus)', assertFails(ta.ref(`credits/${V}
 await t('credits: koreográfus nem írja', assertFails(ta.ref(`credits/${V}/pro`).set({ by: 'ta1', ts: 1 })));
 await t('invites: visszavonás után a koreográfus nem küldhet', assertSucceeds(gm.ref('invites/' + EK).remove()).then(() => assertFails(ta.ref('subs/ta1/s9').set(SUB))));}
 
+// --- kihívás, csoportok, ranglista, előfizetés-kapcsoló (2026-12-09)
+{const G = p => env.authenticatedContext(p, { firebase: { sign_in_provider: 'google.com' }, email_verified: true }).database();
+  const k1 = G('k1'), k2 = G('k2'), k3 = G('k3'), an1 = env.authenticatedContext('an9', { firebase: { sign_in_provider: 'anonymous' } }).database();
+  await env.withSecurityRulesDisabled(async c => { await c.database().ref('nicks/kanna').set('k1'); await c.database().ref('accounts/k1').set({ ...ACC('kAnna') }); await c.database().ref('nicks/kbela').set('k2'); await c.database().ref('accounts/k2').set({ ...ACC('kBela') }) });
+  const V = 'g'.repeat(11), now = Date.now(), CH = { by: 'k1', nk: 'kAnna', vid: V, t: 'Dal', lv: 'halado', sc: 9100, ts: now };
+  await t('chal: regisztrált fiók létrehoz', assertSucceeds(k1.ref('chal/abcdefgh12').set(CH)));
+  await t('chal: névtelen nem hoz létre', assertFails(an1.ref('chal/abcdefgh13').set({ ...CH, by: 'an9' })));
+  await t('chal: más nevében nem', assertFails(k2.ref('chal/abcdefgh14').set(CH)));
+  await t('chal: nem írható felül', assertFails(k1.ref('chal/abcdefgh12').set({ ...CH, sc: 99999 })));
+  await t('chal: link alapján bárki olvassa', assertSucceeds(anon.ref('chal/abcdefgh12').get()));
+  await t('chal: nem listázható', assertFails(anon.ref('chal').get()));
+  await t('chal: a kihívott beírja az eredményét', assertSucceeds(k2.ref('chal/abcdefgh12/r/k2').set({ nk: 'kBela', sc: 8200, pct: 71, ts: now })));
+  await t('chal: más eredményét nem írhatja', assertFails(k2.ref('chal/abcdefgh12/r/k3').set({ nk: 'kBela', sc: 1, ts: now })));
+  await t('chal: a kihívás adatai nem írhatók át eredménnyel együtt', assertFails(k2.ref('chal/abcdefgh12/sc').set(1)));
+  await t('inbox: saját bejegyzés', assertSucceeds(k2.ref('inbox/k2/abcdefgh12').set({ ts: now, o: false })));
+  await t('inbox: másé nem', assertFails(k1.ref('inbox/k2/abcdefgh12').set({ ts: now })));
+  await t('inbox: másé nem olvasható', assertFails(k1.ref('inbox/k2').get()));
+  const GR = { nm: 'Tánciskola', by: 'k1', ts: now, m: { k1: 'kAnna' } };
+  await t('grp: létrehozás', assertSucceeds(k1.ref('grp/grpabcd12').set(GR)));
+  await t('grp: más nem írja felül', assertFails(k2.ref('grp/grpabcd12').set({ ...GR, by: 'k2' })));
+  await t('grp: csatlakozás (saját magát)', assertSucceeds(k2.ref('grp/grpabcd12/m/k2').set('kBela')));
+  await t('grp: mást nem vehet fel', assertFails(k2.ref('grp/grpabcd12/m/k3').set('kCili')));
+  await t('grp: nem létező csoportba nem lehet belépni', assertFails(k2.ref('grp/nincsilyen1/m/k2').set('kBela')));
+  await t('grp: csoportos kihívás (tag)', assertSucceeds(k2.ref('chal/abcdefgh20').set({ ...CH, by: 'k2', nk: 'kBela', g: 'grpabcd12' }).then(() => k2.ref('grp/grpabcd12/ch/abcdefgh20').set(now))));
+  await t('grp: nem tag nem küld a csoportnak', assertFails(k3.ref('chal/abcdefgh21').set({ ...CH, by: 'k3', nk: 'kCili', g: 'grpabcd12' })));
+  await t('grp: nem tag nem tesz kihívást a csoportba', assertFails(k3.ref('grp/grpabcd12/ch/abcdefgh21').set(now)));
+  await t('grp: a tulajdonos tagot töröl', assertSucceeds(k1.ref('grp/grpabcd12/m/k2').remove()));
+  await t('mygrp: saját', assertSucceeds(k2.ref('mygrp/k2/grpabcd12').set(now)));
+  const LB = { nk: 'kAnna', cc: 'HU', pts: 9100, n: 1, ts: now, wk: '2026-50', wp: 9100 };
+  await t('lb: saját sor létrehozása', assertSucceeds(k1.ref('lb/k1').set(LB)));
+  await t('lb: dalonként legfeljebb 200 000 pont', assertFails(k1.ref('lb/k1').set({ ...LB, pts: 9100 + 250000, n: 2, wp: 9100 + 250000 })));
+  await t('lb: a dalszám pontosan eggyel nő', assertFails(k1.ref('lb/k1').set({ ...LB, pts: 12000, n: 5, wp: 12000 })));
+  await t('lb: a pont nem csökkenhet', assertFails(k1.ref('lb/k1').set({ ...LB, pts: 100, n: 2, wp: 100 })));
+  await t('lb: érvényes frissítés', assertSucceeds(k1.ref('lb/k1').set({ ...LB, pts: 17300, n: 2, wp: 17300 })));
+  await t('lb: új hét – a heti pont újraindul', assertSucceeds(k1.ref('lb/k1').set({ ...LB, pts: 20000, n: 3, wk: '2026-51', wp: 2700 })));
+  await t('lb: más becenévvel nem', assertFails(k2.ref('lb/k2').set({ ...LB, nk: 'kAnna' })));
+  await t('lb: másét nem írhatja', assertFails(k2.ref('lb/k1').set({ ...LB, pts: 1, n: 4 })));
+  await t('lb: névtelen nem kerül fel', assertFails(an1.ref('lb/an9').set({ ...LB, nk: 'anon1' })));
+  await t('lb: bárki olvashatja', assertSucceeds(anon.ref('lb').orderByChild('pts').limitToLast(10).get()));
+  await t('cfg: előfizetés-kapcsolót csak admin', assertFails(k1.ref('cfg/pay/on').set(true)));
+  await t('cfg: admin kapcsol', assertSucceeds(adm.ref('cfg/pay/on').set(false)));
+  await t('plans: csomagot csak admin ad', assertFails(k1.ref('plans/k1').set({ until: now + 1e9 })));
+  await t('plans: admin ad, a tulajdonos olvassa', assertSucceeds(adm.ref('plans/k1').set({ until: now + 1e9, p: 'plus' }).then(() => k1.ref('plans/k1').get())));
+  await t('choreo: pro jelző engedett', assertSucceeds(adm.ref(`choreo/${V}/halado`).set({ v: 2, seq: 'a', pro: true })));}
+
 await env.cleanup(); process.exit(fail ? 1 : 0);
