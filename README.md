@@ -929,3 +929,7 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
   - Új bemutatóvideó (`promo-tv-4ffad0e0.mp4`, ugyanaz a tartalom): a szélei már a fájlban feketébe úsznak.
   - Vásznon (asztali böngészők): a videó mindig egészben látszik (befoglalva, nem vágva), a szélei a háttérbe olvadnak.
   - Ha a böngésző nem adja ki a képkockákat (TV): a videó a csatlakozó kártyával azonos keretben (színátmenetes szegély, lekerekítés, ragyogás), a kártyával egyforma magasságban, mellette jelenik meg; a döntés ~1 mp alatt megszületik (eddig ~3 mp).
+
+## Nyitóoldal: nincs elmozdulás, élénk táncosok (2026-12-10, `fix/promo-stable`)
+- **TV:** a videó indulásakor a kártyák lejjebb csúsztak (a vászonról a keretes videóra váltás más rácsméretet adott). Most a rács sorai mindig a tartalomhoz igazodnak, így semmi nem mozdul; TV-böngészőn (webOS, Tizen, Android TV stb.) eleve a keretes videó jelenik meg, benne előbb a táncos-kép, majd ugyanott a videó.
+- **Laptop:** a táncosok halványak voltak (a „screen” keverés kifakította őket a világos háttéren). Most normál rajzolás lágy szélekkel, a háttér-fény halványabb – a táncosok teljes színben látszanak.
