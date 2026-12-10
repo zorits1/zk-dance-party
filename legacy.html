@@ -16791,7 +16791,7 @@ function initTV() {
     if (s._xk !== n.m.id + "|" + (n.off || 0) + "|" + (s.off || 0) + "|" + s.start) {
       s._xk = n.m.id + "|" + (n.off || 0) + "|" + (s.off || 0) + "|" + s.start;
       try {
-        const d = dist3(segCyc3(ch, s, n.start), segCyc3(ch, n, n.start)), XP = [1.6, 0.3, 1.4, 2.6];
+        const d = dist3(segCyc3(ch, s, n.start), segCyc3(ch, n, n.start)), XP = [1.2, 0.3, 1, 2];
         s._xv = clamp(XP[0] + XP[1] * d, XP[2], XP[3]);
       } catch (e) {
         s._xv = 1;
@@ -22204,8 +22204,8 @@ function initTV() {
     },
     wallInit() {
       const T2 = this.T, c = document.createElement("canvas");
-      c.width = 1024;
-      c.height = 420;
+      c.width = 512;
+      c.height = 210;
       this.wallC = c;
       const tx = new T2.CanvasTexture(c);
       tx.colorSpace = T2.SRGBColorSpace;
@@ -22232,10 +22232,22 @@ function initTV() {
       g.fill();
       this.starTex = new T2.CanvasTexture(sc2);
       this.wallDirty = true;
+      try {
+        const g0 = new T2.BufferGeometry();
+        g0.setAttribute("position", new T2.BufferAttribute(new Float32Array([0, -50, 0]), 3));
+        g0.setAttribute("color", new T2.BufferAttribute(new Float32Array([0, 0, 0]), 3));
+        const w0 = new T2.Points(g0, new T2.PointsMaterial({ size: 0.13, map: this.starTex, vertexColors: true, transparent: true, depthWrite: false, alphaTest: 0.05, toneMapped: false }));
+        w0.frustumCulled = false;
+        this.sc.add(w0);
+      } catch (e) {
+      }
     },
+    /* 2026-12-10: előmelegítés – a konfetti árnyalója és textúrája már az első képkockán kész */
     wallDraw(now) {
       const c = this.wallC, g = c.getContext("2d");
+      g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(0, 0, c.width, c.height);
+      g.setTransform(0.5, 0, 0, 0.5, 0, 0);
       let anim = false;
       const cols = [["#ff3ea5", "#ffd1ea"], ["#22e4ff", "#d6fbff"]], duo = !!this.duo;
       for (let i = 0; i < (duo ? 2 : 1); i++) {
@@ -22258,7 +22270,7 @@ function initTV() {
           P2.forEach(([a, b], q) => q ? g.lineTo(a + 5, b + 6) : g.moveTo(a + 5, b + 6));
           g.stroke();
           g.shadowColor = col;
-          g.shadowBlur = 28;
+          g.shadowBlur = 12;
           g.strokeStyle = col;
           g.lineWidth = w;
           g.beginPath();
@@ -22307,7 +22319,7 @@ function initTV() {
           g.strokeStyle = "#050505";
           g.strokeText("x2", 0, 0);
           g.shadowColor = "#ffd23f";
-          g.shadowBlur = 30;
+          g.shadowBlur = 13;
           g.fillStyle = "#ffd23f";
           g.fillText("x2", 0, 0);
           g.restore();
@@ -22339,8 +22351,9 @@ function initTV() {
     },
     fxStep(dt, now) {
       if (!this.wall) this.wallInit();
-      if (this.wallDirty || this.wallAnim) {
+      if (this.wallDirty || this.wallAnim && now - (this.wallT || 0) >= 33) {
         this.wallDirty = false;
+        this.wallT = now;
         this.wallAnim = this.wallDraw(now);
       }
       for (let b = this.burst.length - 1; b >= 0; b--) {
@@ -22948,7 +22961,11 @@ function initTV() {
   function fpsTick(t) {
     if (PERF.r !== run) {
       PERF.r = run;
-      PERF.cur = store.get("zk_perf3", null) != null ? PERF.saved() : V3D.tvLike && V3D.tvLike() ? 1 : 0;
+      {
+        const sv = PERF.saved(), c = Math.max(0, sv - 1);
+        PERF.cur = PERF.bad && PERF.bad[c] ? sv : c;
+      }
+      PERF.slow = 0;
       PERF.good = 0;
       PERF.up = 0;
       PERF.told = false;
@@ -22964,6 +22981,8 @@ function initTV() {
     fpsT = t;
     const a = fpsA.sort((x, y) => x - y), fps = Math.round(1e3 / a[a.length >> 1]);
     fpsA = [];
+    if (run && run.t0w == null) run.t0w = t;
+    if (run && t - run.t0w < 1e4) return;
     if (PERF.probe && PERF.cur === 1) {
       const pr = PERF.probe;
       PERF.probe = null;
@@ -22980,7 +22999,10 @@ function initTV() {
         diag("Lassú háttér azonosítva: #" + pr.th + " (" + pr.fps + " → " + fps + " kép/mp állóképpel) – többet nem használjuk");
       }
     }
-    if (fps < 26 && PERF.cur < 4 && !(run && run.cd)) {
+    if (fps < 26 && PERF.cur < 4 && !(run && run.cd) && ++PERF.slow < 2) {
+      diag("Lassú ablak (~" + fps + " kép/mp) – még nem könnyítünk, megvárjuk a következőt");
+    } else if (fps < 26 && PERF.cur < 4 && !(run && run.cd)) {
+      PERF.slow = 0;
       (PERF.bad = PERF.bad || {})[PERF.cur] = 1;
       if (PERF.cur === 0) PERF.probe = { th: BGFX.cur ? BGFX.cur() : -1, fps };
       PERF.failT[PERF.cur] = t;
@@ -22994,10 +23016,11 @@ function initTV() {
         PERF.told = true;
         toast("A TV teljesítményéhez igazítjuk a játékot – a következő tánc már optimalizálva indul.");
       }
-    } else if (fps >= 50 && PERF.saved() > 0 && !(run && run.cd)) {
+    } else if (fps >= 44 && PERF.saved() > 0 && !(run && run.cd)) {
+      PERF.slow = 0;
       PERF.up = 0;
       const tgt = PERF.saved() - 1;
-      if (++PERF.good >= 3 && !(PERF.bad && PERF.bad[tgt])) {
+      if (++PERF.good >= 2 && !(PERF.bad && PERF.bad[tgt])) {
         PERF.good = 0;
         store.set("zk_perf3", tgt);
         diag("Tartósan gyors kép (~" + fps + " kép/mp) → a következő tánc jobb minőségben: " + (tgt === 0 ? "animált háttér" : tgt === 1 ? "animált parkett" : PSTEP[tgt]));
@@ -23005,6 +23028,7 @@ function initTV() {
     } else {
       PERF.good = 0;
       PERF.up = 0;
+      if (fps >= 26) PERF.slow = 0;
     }
     if (fps < 28 && t - (fpsTick.d || -1e9) > 6e4) {
       fpsTick.d = t;

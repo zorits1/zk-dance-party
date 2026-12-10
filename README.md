@@ -939,3 +939,8 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - Kamera után: „Még nincs dal” – „Válassz egy dalt a TV-n vagy a telefonon!”.
 - **Telefon:** dal indítása / sorba tétele / lista indítása kamera nélkül nem megy – üzenet, és a Kamera gomb felvillan.
 - **A TV dönt:** a telefonról érkező dalkérés (most / sorba / következő) kamera nélkül nem indul.
+
+## TV-teljesítmény és kicsavart ízületek (2026-12-10, `fix/tv-perf-joints`)
+- **Háttér azonnal megáll / nincsenek háttértáncosok:** a teljesítmény-lépcső „ragadós” volt – egy lassú 8 mp-es ablak után a könnyített szintet elmentette, és csak 3 × 8 mp tartósan ≥50 kép/mp után lépett vissza (TV-n ez szinte sosem teljesül), TV-n ráadásul eleve álló háttérrel indult. Most: minden dal egy lépéssel jobb minőségben indul, mint az előző mentett szint (ha ebben a munkamenetben az a szint nem bizonyult lassúnak), TV-n sem eleve álló háttérrel; a dal első 10 mp-e nem számít; csak két egymás utáni lassú ablak után könnyít; ≥44 kép/mp 2 ablakon át már visszalép.
+- **Konfetti-akadás:** a pontfal (kézírásos vonások, „x2”) 1024×420-as vásznát erős ragyogással animációnként minden képkockán újrarajzolta és feltöltötte; most fél felbontás, fele ragyogás, legfeljebb ~30-szor/mp. A konfetti árnyalója és csillag-textúrája előre elkészül (az első robbanás eddig fordította le – ez okozta a pillanatnyi megakadást).
+- **Kicsavart karok, derék, mellkas:** a 12-10-i (#53) hosszabb átúszás (1,4–2,6 ütem a határ mindkét oldalán) miatt a táncos az idő nagy részében két eltérő mozdulat keverékében volt – ez hozta vissza a csavarodást. Az átúszás visszaállt a bevált 1–2 ütemre; az ugrás elleni javítás (a szomszéd a saját kezdő/záró pózán) megmaradt – mérve: a váltási csúcs ugyanúgy alacsony (gyerek 1,4).
