@@ -909,3 +909,15 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - **Távirányító:** ↑↓ a sorok között (a lista végén lapoz), a legfelső sorról ↑ a fülekre, ott ←→ vált Világ / ország között, a sorokról → az indító gombra, Vissza (Esc / Backspace / webOS Back) a top listára.
 - **Kijelzők:** 16:9 TV (720p–4K), 16:10 monitor, laptop, fekvő és álló tablet (állóban a két panel egymás alatt) – mindegyiken mérve: nincs görgetés.
 - **Kivezetve (holt kód):** a régi párosított elrendezés (nagy középső logó, régi lejátszási lista doboz, „Korábbi dalok”, régi top lista kártyák) és a hozzájuk tartozó CSS.
+## Nyitóvideó előbb (2026-12-10, `fix/promo-first`)
+- **Panasz:** LG TV-n az oldal 4 mp-nél kint volt, de a táncosok csak ~23 mp-nél indultak (előtte állókép).
+- **Ok:** a nyitáskor egyszerre indult a 2,7 MB-os videó, ~13 MB mozdulat-/koreó-adat (`pro_moves`, `moves_aist`, `mixamo_moves`, `pro_rot.bin`, `pro_phrases`), a Firebase-ból a tanult mozdulatok és a 3D-motor. Lassú TV-hálón a sávszélesség megoszlik, a videó utolsónak ér be.
+- **Javítás:** `dataGate()` – a nehéz letöltések (tanult mozdulatok, koreók, profi adat, 3D-motor) megvárják, hogy a videó elinduljon és teljesen letöltődjön (vagy a böngésző abbahagyja a töltést); legkésőbb 9 mp után, vagy ha a TV elhagyja a nyitóoldalt, mindenképp indulnak. A pároztatás (QR / kód) nem vár. A videó előtöltése `fetchpriority="high"`.
+- **Mérés** (közös 0,7 MB/s sávszél-korlátú helyi szerveren): a videó teljesen letöltve 10,5 mp → 6,5 mp (a maradék idő az oldal 1,2 MB-ja + logók).
+- Nyitott: valódi TV-n kell kipróbálni; ha így is lassú, a következő lépés az `index.html` (1,2 MB) tömörítése/szétvágása.
+
+## Nyitóoldal újratervezve TV-re, monitorra, tabletre (2026-12-10, `feat/tv-start`)
+- **Elrendezés (Zori mintája):** fejléc (vízszintes logó, hang, jelzők), balra a cím két sorban + „A telefonod figyel, a TV-n te vagy a sztár.” + csatlakozó kártya (QR, „Csatlakoztasd a telefonod”, kód kiemelve, 3 számozott lépés), jobbra keret nélküli táncos-jelenet, alul 4 címke (YouTube-dalok · Profi koreográfia · Valós idejű pontozás · Világranglista) és középre zárt jogi linkek. Állva (álló tablet) egy oszlopban. Mindenhol mérve: nincs görgetés.
+- **Kép előbb, videó utána:** `promo-art.jpg` (143 KB, a mintából kivágott táncos-illusztráció) azonnal megjelenik (előtöltve, magas prioritással). Amint a videó ténylegesen ad képkockát, 1,4 mp alatt a kép lágy, sötétített fény-háttérré halványul, és a videó táncosai „screen” keveréssel elé úsznak; a jelenet és a videó szélei a háttérbe olvadnak (vásznon, így TV-n is működik). Ha a videó nem jön be, a kép marad; ha a böngésző nem adja ki a képkockákat, a sima videó jelenik meg.
+- **Sebesség:** a kép a 2,7 MB-os videó ~5%-a, előbb ér be; a nehéz adatletöltések a videó után indulnak (#55) – az oldal nem lassul, a látható tartalom korábban kész.
+- **Telefonon megnyitva** a régi (telefonos) nyitóoldal marad, csak a szövegek és címkék frissültek. A régi asztali szabályok csak a telefonos nézetben élnek tovább; a `promo-28b07d39.jpg` régi állókép törölve.
