@@ -81,7 +81,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <title>Cut The Rug</title>
 <link rel="preload" as="image" fetchpriority="high" href="promo-art.jpg" media="(min-width:761px)">
-<link rel="preload" as="video" fetchpriority="high" href="promo-tv-6734952a.mp4" type="video/mp4" media="(min-width:761px) and (min-height:501px)">
+<link rel="preload" as="video" fetchpriority="high" href="promo-tv-4ffad0e0.mp4" type="video/mp4" media="(min-width:761px) and (min-height:501px)">
 <link rel="preconnect" href="https://unpkg.com">
 <link rel="preconnect" href="https://cdnjs.cloudflare.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -810,7 +810,10 @@ body.ytl-on{overflow:hidden}
 #p-lobby.panel.panel:not(.paired) .steps li::before{content:counter(s);flex:none;width:1.55em;height:1.55em;border-radius:50%;border:2px solid #ff3ea5;display:flex;align-items:center;justify-content:center;font:700 .85em/1 Inter,sans-serif;color:#fff;box-shadow:0 0 .5em rgba(255,62,165,.55)}
 #p-lobby.panel.panel:not(.paired) .quick .pvid{grid-area:scene;align-self:stretch;justify-self:stretch;position:relative;width:auto!important;height:auto!important;max-height:none!important;aspect-ratio:auto!important;margin:-2vh -3vw 0 0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;overflow:visible!important;-webkit-mask-image:none!important;mask-image:none!important}
 #p-lobby.panel.panel:not(.paired) .quick .pvid #promoc{position:absolute;inset:0;width:100%!important;height:100%!important}
-#p-lobby.panel.panel:not(.paired) .quick .pvid:not(.cv) #promo{width:100%!important;height:100%!important;object-fit:contain;object-position:center bottom}
+#p-lobby.panel.panel:not(.paired) .quick .pvid:not(.cv){grid-row:2;align-self:stretch;contain:size;justify-self:center;height:100%!important;width:auto!important;max-width:100%!important;aspect-ratio:16/9!important;margin:0!important;padding:.45em;box-sizing:border-box;border:2.5px solid transparent!important;border-radius:1.5em!important;background:linear-gradient(#04030a,#04030a) padding-box,linear-gradient(135deg,#22e4ff,#a855f7 50%,#ff3ea5) border-box!important;box-shadow:0 0 2em rgba(168,85,247,.35)!important;overflow:hidden!important}
+#p-lobby.panel.panel.novcv:not(.paired) .lobbyhero{grid-template-rows:auto auto auto;align-content:center}
+#p-lobby.panel.panel:not(.paired) .quick .pvid:not(.cv) #promo{position:static!important;display:block;width:100%!important;height:100%!important;opacity:1!important;object-fit:contain;border-radius:1.1em;background:#04030a}
+/* ha a TV böngészője nem engedi vászonra rajzolni a videót (hardveres lejátszás – ott a szélek nem olvaszthatók a háttérbe), a videó a csatlakozó kártyával azonos keretben, ugyanakkora magasságban jelenik meg; a videófájl szélei már feketébe úsznak */
 #p-lobby.panel.panel:not(.paired) .pchips{grid-area:chips;display:flex!important;justify-content:center;align-items:center;gap:0;max-width:none;margin:0}
 #p-lobby.panel.panel:not(.paired) .pchips span{display:inline-flex;align-items:center;gap:.6em;font:700 1.25em/1 Inter,sans-serif;color:#fff;padding:.7em 1.4em;border-radius:999px;border:2px solid transparent;background:linear-gradient(rgba(14,8,34,.88),rgba(14,8,34,.88)) padding-box,linear-gradient(90deg,#ff3ea5,#22e4ff) border-box;box-shadow:0 0 1em rgba(168,85,247,.3);position:relative}
 #p-lobby.panel.panel:not(.paired) .pchips span svg{width:1.45em;height:1.45em;flex:none}
@@ -874,7 +877,7 @@ body.ytl-on{overflow:hidden}
       </div>
       <div class="camframe" id="camframe"><div class="kicker">Kamera-keret</div><canvas id="lobcam" width="360" height="460"></canvas><div class="camhint" id="camhint">Állj a kamera elé, tetőtől talpig</div></div>
       <div class="quick" id="quick"><div class="pitch"><h1>Táncolj a kedvenc dalodra<br><em>Profi koreográfiával</em></h1><p>A telefonod figyel, a TV-n te vagy a sztár.</p></div>
-        <div class="pvid"><video id="promo" data-src="promo-tv-6734952a.mp4" data-msrc="promo-m-da56289a.mp4" poster="promo-art.jpg" autoplay muted loop playsinline preload="auto" disablepictureinpicture></video><canvas id="promoc" width="1280" height="720" aria-hidden="true"></canvas></div>
+        <div class="pvid"><video id="promo" data-src="promo-tv-4ffad0e0.mp4" data-msrc="promo-m-da56289a.mp4" poster="promo-art.jpg" autoplay muted loop playsinline preload="auto" disablepictureinpicture></video><canvas id="promoc" width="1280" height="720" aria-hidden="true"></canvas></div>
         <script>/* 2026-12-06: telefonon a kisebb (640x360, ~1,5 MB) változat töltődik; adattakarékos módban csak az állókép */
         (function(){var v=document.getElementById('promo');if(!v)return;var c=navigator.connection||{};
           if(c.saveData||/(^|-)2g$/.test(c.effectiveType||'')){v.removeAttribute('autoplay');v.preload='none';return}
@@ -894,7 +897,7 @@ body.ytl-on{overflow:hidden}
           function size(){var r=pv.getBoundingClientRect(),d=Math.min(window.devicePixelRatio||1,1.5),fr=matchMedia('(min-width:761px)').matches,
               w=Math.round(Math.max(320,Math.min(1600,(r.width||960)*d))),h=Math.round(Math.max(180,Math.min(1400,(r.height||540)*d)));
             if(w!==W||h!==H||fr!==free){W=w;H=h;free=fr;c.width=W;c.height=H;mk();need=true}}
-          function vid(){var iw=v.videoWidth,ih=v.videoHeight;if(!iw||!ih)return;var s=free?Math.max(W/iw,H*.9/ih):Math.max(W/iw,H/ih),dw=Math.round(iw*s),dh=Math.round(ih*s);
+          function vid(){var iw=v.videoWidth,ih=v.videoHeight;if(!iw||!ih)return;var s=free?Math.min(W/iw,H/ih):Math.max(W/iw,H/ih),dw=Math.round(iw*s),dh=Math.round(ih*s);
             if(!free){x.drawImage(v,(W-dw)/2,(H-dh)/2,dw,dh);return}
             /* a videó saját téglalapja se látsszon: külön vásznon a széleit (főleg a tetejét) a háttérbe olvasztjuk, és csak utána keverjük a jelenetre */
             if(!vc||vc.width!==dw||vc.height!==dh){vc=document.createElement('canvas');vc.width=dw;vc.height=dh;vm=document.createElement('canvas');vm.width=dw;vm.height=dh;var m=vm.getContext('2d');
@@ -907,14 +910,14 @@ body.ytl-on{overflow:hidden}
             if(art&&art.naturalWidth){if(e>0&&artB&&free){x.globalAlpha=.42*e;x.drawImage(artB,0,0,W,H)}if(e<1){x.globalAlpha=1-e;cover(x,art,W,H)}}
             if(e>0){x.globalAlpha=free?e:1;if(free)x.globalCompositeOperation='screen';try{vid()}catch(er){return false}}
             if(mask){x.globalCompositeOperation='destination-in';x.globalAlpha=1;x.drawImage(mask,0,0)}x.globalCompositeOperation='source-over';x.globalAlpha=1;return true}
-          function off(){dead=true;pv.classList.remove('cv')}
+          function off(){dead=true;pv.classList.remove('cv');var lb=document.getElementById('p-lobby');if(lb)lb.classList.add('novcv')}
           function check(){try{tx.clearRect(0,0,32,18);tx.drawImage(v,0,0,32,18);var d=tx.getImageData(0,0,32,18).data,m=0;
               for(var i=0;i<d.length;i+=4)m=Math.max(m,d[i],d[i+1],d[i+2]);return m}catch(e){return -1}}
           pv.classList.add('cv');
           art=new Image();art.decoding='async';art.onload=function(){mk();need=true};art.src=v.getAttribute('poster')||'promo-art.jpg';
           function loop(now){if(dead)return;requestAnimationFrame(loop);
             if(pv.offsetParent===null||document.hidden)return;size();
-            if(!ok){if(v.readyState>=2){var ct=v.currentTime;if(ct>.4&&ct!==lastT){lastT=ct;var m=check();if(m<0){off();return}if(m>24){ok=true;t0=now}else if(++dark>90){off();return}}}
+            if(!ok){if(v.readyState>=2){var ct=v.currentTime;if(ct>.4&&ct!==lastT){lastT=ct;var m=check();if(m<0){off();return}if(m>24){ok=true;t0=now}else if(++dark>30){off();return}}}
               if(need){paint(now);need=false}return}
             var ct2=v.currentTime;if(now-t0<1500||ct2!==lastT||need){lastT=ct2;need=false;if(!paint(now))off()}}
           requestAnimationFrame(loop);

@@ -921,3 +921,11 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - **Kép előbb, videó utána:** `promo-art.jpg` (143 KB, a mintából kivágott táncos-illusztráció) azonnal megjelenik (előtöltve, magas prioritással). Amint a videó ténylegesen ad képkockát, 1,4 mp alatt a kép lágy, sötétített fény-háttérré halványul, és a videó táncosai „screen” keveréssel elé úsznak; a jelenet és a videó szélei a háttérbe olvadnak (vásznon, így TV-n is működik). Ha a videó nem jön be, a kép marad; ha a böngésző nem adja ki a képkockákat, a sima videó jelenik meg.
 - **Sebesség:** a kép a 2,7 MB-os videó ~5%-a, előbb ér be; a nehéz adatletöltések a videó után indulnak (#55) – az oldal nem lassul, a látható tartalom korábban kész.
 - **Telefonon megnyitva** a régi (telefonos) nyitóoldal marad, csak a szövegek és címkék frissültek. A régi asztali szabályok csak a telefonos nézetben élnek tovább; a `promo-28b07d39.jpg` régi állókép törölve.
+
+## Nyitóoldali jelenet javítva (2026-12-10, `fix/promo-scene`)
+- **Panasz (LG TV felvétel):** a videóra váltáskor éles szélű sötét téglalap jelent meg, és a középső táncos kilógott (fejénél levágva).
+- **Ok:** a TV böngészője hardveresen játssza le a videót, így vászonra nem adja ki a képkockákat → a kód a sima videóra váltott, aminek széleit a TV nem tudja a háttérbe olvasztani; a vásznas útvonalon pedig a videó szélességre volt nagyítva, ami a tetejét levágta.
+- **Javítás:**
+  - Új bemutatóvideó (`promo-tv-4ffad0e0.mp4`, ugyanaz a tartalom): a szélei már a fájlban feketébe úsznak.
+  - Vásznon (asztali böngészők): a videó mindig egészben látszik (befoglalva, nem vágva), a szélei a háttérbe olvadnak.
+  - Ha a böngésző nem adja ki a képkockákat (TV): a videó a csatlakozó kártyával azonos keretben (színátmenetes szegély, lekerekítés, ragyogás), a kártyával egyforma magasságban, mellette jelenik meg; a döntés ~1 mp alatt megszületik (eddig ~3 mp).
