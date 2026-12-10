@@ -890,3 +890,11 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - A versszakok mozgalmas mozdulatai 8 → 17 saját + 15 Mixamo mozdulatból állnak, dalonként más sorrendben.
 - A refrénben a kutyus-kergetés és a pörgés marad (megtanulható horgony), a két közbülső mozdulat minden refrénben más.
 - Mérés (180 mp-es dal): dalonként 11–18 különböző mozdulat (korábban 8–14).
+
+## Mozdulatváltás ugrás nélkül (2026-12-10, PR #53)
+- **Ok:** két mozdulat átúszásakor a szomszéd mozdulat a saját ciklusának körbefordított pózát adta (pl. a kezdés előtt a végpózát), ami nem egyezett – a csípő egy képkocka alatt odébb ugrott (gyerekdalban a váltásnál a normál sebesség ~10-szerese).
+- **Javítás (`pos3dRaw`, `rot3dRaw`):** átúszás alatt a bejövő mozdulat a saját kezdőpózán, a kimenő a saját végpózán áll; az átúszás 1,4–2,6 ütem; ha két mozdulat között rés van, a figura a következő kezdőpózába úszik (nem az alappózba).
+- **Mérés:** a vizsgált gyerekdalban a váltási sebességcsúcs 7,6 → 1,4. Nyitott: egy haladó dalban 3,1-szeres váltási csúcs maradt; a „merev” érzet többi lehetséges oka (ritka kulcspózok, simítás, Mixamo-fázis) még nincs vizsgálva.
+
+## Élő szabály-ellenőrzés bővítve (2026-12-10)
+- `rules-live-check.yml` most a 12-09-i ágakat is próbálja (csak olvasás): `cfg` és `lb` névtelenül olvasható, `subs` nem; admin olvassa a `subs` és `plans` ágat. Ha piros: a `firebase-rules.json`-t be kell másolni a Firebase-konzolba (Realtime Database → Rules → Publish).

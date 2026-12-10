@@ -2,7 +2,7 @@ name: Élő Firebase-szabály ellenőrzése (stats)
 
 # Az ÉLŐ adatbázison próbálja ki, hogy a legfrissebb firebase-rules.json „stats” ága közzé van-e téve:
 # névtelen írás a legújabb mezőkkel (csak az új szabállyal megy át), tiltott mező elutasítása, admin olvasás, admin törlés.
-# Utolsó futtatás kérve: 2026-12-06 12:50.
+# Utolsó futtatás kérve: 2026-12-10 19:55, új admin-titokkal (bővítve: a 12-09-i ágak – beállítások, ranglista, előfizetések, csomagok).
 # (2026-12-06: admin = a beépített azonosító VAGY az admins lista.) A próbarekord a 2000-01-01 napra kerül (a statisztikában nem látszik), és a végén törlődik. Semmit nem módosít a szabályokon.
 on:
   workflow_dispatch:
@@ -31,7 +31,7 @@ jobs:
           const rec = { k: 'p'.repeat(16), st: Date.now(), r: 'ph', c: 'HU', cs: 'ip', l: 'hu-HU', lg: 'hu', d: 'mobil', h: 10, wd: 0, du: 5,
             f: { ui_psheet__p_backd__1_hosszu_gombnev: 1, t_beallitasok: 1 }, sg: 0, sf: 0, sc: 0, pl: 0, src: 'kozvetlen', t: 1,
             ok: 1, v: 'proba1234567', n: 2, fs: '2026-12-01', dl: 5 };
-          let ok = true; const res = (n, good, extra) => { console.log((good ? 'RENDBEN  ' : 'HIBA     ') + n + (extra ? ' – ' + extra : '')); if (!good) ok = false; };
+          let ok = true, rulesOk = true, loginOk = true; const res = (n, good, extra, isLogin) => { console.log((good ? 'RENDBEN  ' : 'HIBA     ') + n + (extra ? ' – ' + extra : '')); if (!good) { ok = false; if (isLogin) loginOk = false; else rulesOk = false; } };
           // 1) névtelen írás a legújabb mezőkkel
           let r = await fetch(url, { method: 'PUT', body: JSON.stringify(rec) });
           res('Névtelen írás a legújabb mezőkkel (visszatérő látogató, IP-ország, hosszú gombnév)', r.ok, 'HTTP ' + r.status + (r.ok ? '' : ' → a Firebase-ben NEM a legfrissebb szabály él'));
@@ -41,18 +41,29 @@ jobs:
           // 3) névtelen olvasás tiltva
           r = await fetch(`${DB}/stats/s/${day}.json`);
           res('Névtelen olvasás tiltva', !r.ok, 'HTTP ' + r.status);
+          // 3b) 2026-12-09-i szabályok: csak olvasó próbák. A cfg és az lb csak az új szabállyal olvasható névtelenül.
+          r = await fetch(`${DB}/cfg.json?shallow=true`);
+          res('12-09-i szabály: beállítások (cfg) nyilvánosan olvasható', r.ok, 'HTTP ' + r.status + (r.ok ? '' : ' → a 12-09-i szabály NINCS közzétéve'));
+          r = await fetch(`${DB}/lb.json?shallow=true`);
+          res('12-09-i szabály: ranglista (lb) nyilvánosan olvasható', r.ok, 'HTTP ' + r.status);
+          r = await fetch(`${DB}/subs.json?shallow=true`);
+          res('12-09-i szabály: előfizetések (subs) névtelenül NEM olvasható', !r.ok, 'HTTP ' + r.status);
           // 4) admin belépés, olvasás, törlés
-          if (!process.env.FB_ADMIN_EMAIL) { res('Admin-belépés', false, 'nincs FB_ADMIN_EMAIL titok'); process.exit(1); }
+          if (!process.env.FB_ADMIN_EMAIL) { res('Admin-belépés', false, 'nincs FB_ADMIN_EMAIL titok', true); process.exit(1); }
           r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${KEY}`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ email: process.env.FB_ADMIN_EMAIL, password: process.env.FB_ADMIN_PASSWORD, returnSecureToken: true }) });
-          const j = await r.json(); res('Admin-belépés', !!j.idToken, j.idToken ? '' : (j.error && j.error.message));
+          const j = await r.json(); res('Admin-belépés', !!j.idToken, j.idToken ? '' : (j.error && j.error.message) + ' → a GitHub-titok (FB_ADMIN_EMAIL / FB_ADMIN_PASSWORD) nem érvényes; az admin-próbák nem futottak', true);
           if (j.idToken) {
             r = await fetch(`${DB}/stats/s/${day}.json?auth=${j.idToken}`); const body = r.ok ? await r.json() : null;
             res('Admin olvasás', r.ok && body && body[sid] && body[sid].v === rec.v, 'HTTP ' + r.status);
             r = await fetch(`${DB}/stats/s/${day}.json?auth=${j.idToken}`, { method: 'DELETE' });
             res('Admin törlés (a próbarekord eltávolítva)', r.ok, 'HTTP ' + r.status);
+            r = await fetch(`${DB}/subs.json?shallow=true&auth=${j.idToken}`);
+            res('12-09-i szabály: admin olvassa az előfizetéseket (subs)', r.ok, 'HTTP ' + r.status);
+            r = await fetch(`${DB}/plans.json?shallow=true&auth=${j.idToken}`);
+            res('12-09-i szabály: admin olvassa a csomagokat (plans)', r.ok, 'HTTP ' + r.status);
           }
-          console.log(ok ? '\nÖSSZEGZÉS: a legfrissebb stats-szabály ÉL a Firebase-ben.' : '\nÖSSZEGZÉS: a legfrissebb szabály NINCS (teljesen) közzétéve – a firebase-rules.json-t be kell másolni a Firebase-konzolba (Rules → Publish).');
+          console.log(ok ? '\nÖSSZEGZÉS: a legfrissebb szabály (statisztika + 12-09-i ágak) ÉL a Firebase-ben.' : !rulesOk ? '\nÖSSZEGZÉS: a legfrissebb szabály NINCS (teljesen) közzétéve – a firebase-rules.json-t be kell másolni a Firebase-konzolba (Rules → Publish).' : '\nÖSSZEGZÉS: a névtelen próbák szerint a legfrissebb szabály ÉL, de az admin-belépés nem sikerült – a GitHub-titkot (FB_ADMIN_EMAIL / FB_ADMIN_PASSWORD) frissíteni kell, az admin-próbák nem futottak.');
           process.exit(ok ? 0 : 1);
           EOF
           node /tmp/check.mjs
