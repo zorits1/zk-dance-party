@@ -898,3 +898,14 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 
 ## Élő szabály-ellenőrzés bővítve (2026-12-10)
 - `rules-live-check.yml` most a 12-09-i ágakat is próbálja (csak olvasás): `cfg` és `lb` névtelenül olvasható, `subs` nem; admin olvassa a `subs` és `plans` ágat. Ha piros: a `firebase-rules.json`-t be kell másolni a Firebase-konzolba (Realtime Database → Rules → Publish).
+
+## Párosított TV-kezdőképernyő újratervezve (2026-12-10, `feat/tv-home`)
+- **Mire:** ha a telefon csatlakozva van (és dal után is), a TV-n egy egységes, profi képernyő látszik – Zori mintája alapján.
+  - **Fejléc:** vízszintes logó (`logo-h.png`, a meglévő logóból összerakva) balra, a Telefon / Kamera jelzők jobbra.
+  - **Bal panel – Top lista:** fül a Világ és a saját ország listája között (zászlóval), sorszám + klip-bélyegkép + cím + előadó.
+  - **Jobb panel – Lejátszási lista:** üresen „Még nincs dal” + a vezető üzenet; dalokkal a lista (ami nem fér ki: „+ még N dal”); alatta az 1–4 lépés, az állapot (telefon / kamera, „Várunk a játékosra…”) és az „Indítsd el a bulit” gomb (van dal a listán → indítja a következőt).
+  - **Alul:** távirányító-súgó (Navigáció · OK Kiválasztás · Vissza).
+- **Sosincs görgetés:** a top lista látható sorainak száma a panel magasságához igazodik (2–8 sor), a távirányítóval lapoz; a lejátszási lista is csak annyit mutat, amennyi kifér.
+- **Távirányító:** ↑↓ a sorok között (a lista végén lapoz), a legfelső sorról ↑ a fülekre, ott ←→ vált Világ / ország között, a sorokról → az indító gombra, Vissza (Esc / Backspace / webOS Back) a top listára.
+- **Kijelzők:** 16:9 TV (720p–4K), 16:10 monitor, laptop, fekvő és álló tablet (állóban a két panel egymás alatt) – mindegyiken mérve: nincs görgetés.
+- **Kivezetve (holt kód):** a régi párosított elrendezés (nagy középső logó, régi lejátszási lista doboz, „Korábbi dalok”, régi top lista kártyák) és a hozzájuk tartozó CSS.
