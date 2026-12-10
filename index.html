@@ -5170,7 +5170,7 @@ function initTV(){
   const dist3=(a,b)=>{let q=0;for(let i=0;i<51;i++){const d=a[i]-b[i];q+=d*d}return Math.sqrt(q)};
   /* a váltás hossza (ütem, a határ két oldalán): kis pózkülönbségnél 1, nagynál akár 2 – a nagy ugrást hosszabban, lágyabban vezeti át */
   function xfOf(s,n,ch){if(s._xk!==n.m.id+'|'+(n.off||0)+'|'+(s.off||0)+'|'+s.start){s._xk=n.m.id+'|'+(n.off||0)+'|'+(s.off||0)+'|'+s.start;
-      try{const d=dist3(segCyc3(ch,s,n.start),segCyc3(ch,n,n.start)),XP=[1.2,.3,1,2];s._xv=clamp(XP[0]+XP[1]*d,XP[2],XP[3])}catch(e){s._xv=1}}
+      try{const d=dist3(segCyc3(ch,s,n.start),segCyc3(ch,n,n.start)),XP=[1.6,.3,1.4,2.6];s._xv=clamp(XP[0]+XP[1]*d,XP[2],XP[3])}catch(e){s._xv=1}}
     return Math.min(s._xv||1,s.m.len/2,n.m.len/2)}
   window.__zkP3=pos3dRaw;window.__zkR3=rot3dRaw;   /* mérő-/tesztfogantyú: a váltások simaságát ezzel mérjük */
   /* Kisgyerek-mese: a 3D-s jelenet kellékeinek állapota (kutya, cica, lufi) a vezető táncos aktuális nyolcasából; a kéz várható helye a mozdulat kulcspillanatában */
@@ -5183,11 +5183,13 @@ function initTV(){
     const i=segIndexAt(ch,t);let p;
     if(i<0){const f=S[0],w=smoother(1-(f.start-t)/(f.bd*1.5));p=mix3(fk3(idlePose(t,ch)),segCyc3(ch,f,t),w)}
     else{const s=S[i],lb=(t-s.start)/s.bd,L=s.m.len;
-      if(lb>=L){p=mix3(segCyc3(ch,s,t),fk3(idlePose(t,ch)),smoother((lb-L)/1.5))}
+      if(lb>=L){const n=S[i+1],gap=n?(n.start-(s.start+L*s.bd))/s.bd:0;   /* 2026-12-10: a rövidebb (pl. mesejelenet) mozdulat után a következő mozdulat kezdőpózába úszunk át (korábban a semleges pózba, majd ugrás) */
+        if(n&&gap>.05&&gap<=3)p=mix3(segCyc3(ch,s,t),segCyc3(ch,n,n.start),smoother((lb-L)/gap));
+        else p=mix3(segCyc3(ch,s,t),fk3(idlePose(t,ch)),smoother((lb-L)/1.5))}
       else{p=segCyc3(ch,s,t);const n=S[i+1],pr=S[i-1];
         const XN=n?xfOf(s,n,ch):1,XP=pr?xfOf(pr,s,ch):1;
-        if(n&&L-lb<XN&&contig(s,n))p=mix3(p,segCyc3(ch,n,t),smoother((XN-(L-lb))/(2*XN)));
-        else if(pr&&lb<XP&&contig(pr,s))p=mix3(segCyc3(ch,pr,t),p,smoother((XP+lb)/(2*XP)))}}
+        if(n&&L-lb<XN&&contig(s,n))p=mix3(p,segCyc3(ch,n,Math.max(t,n.start)),smoother((XN-(L-lb))/(2*XN)));   /* 2026-12-10: a szomszéd a SAJÁT kezdő/záró pózán áll (nem a körbefordított ciklusán) – így a váltásnál nincs ugrás */
+        else if(pr&&lb<XP&&contig(pr,s))p=mix3(segCyc3(ch,pr,Math.min(t,pr.start+pr.m.len*pr.bd-1e-3)),p,smoother((XP+lb)/(2*XP)))}}
     return p}
   /* ---- ízületi forgások az idő függvényében (a pos3dRaw párja): ugyanazok a szegmensek, ugyanaz az átúszás, ugyanaz a tükrözés ----
      Eredmény: {q: 20 ízület globális kvaterniója (x,y,z,w) a színpad keretében, w: mennyi jön a forgásadatból (0–1), ls: a forrás lábhossza}.
@@ -5210,11 +5212,13 @@ function initTV(){
   function rot3dRaw(ch,t){const S=ch&&ch.segs;if(!ROT||!PROROT||!S||!S.length)return null;const i=segIndexAt(ch,t);let p;
     if(i<0){const f=S[0];p=mixR(null,segRot(ch,f,t),smoother(1-(f.start-t)/(f.bd*1.5)))}
     else{const s=S[i],lb=(t-s.start)/s.bd,L=s.m.len;
-      if(lb>=L)p=mixR(segRot(ch,s,t),null,smoother((lb-L)/1.5));
+      if(lb>=L){const n=S[i+1],gap=n?(n.start-(s.start+L*s.bd))/s.bd:0;
+        if(n&&gap>.05&&gap<=3)p=mixR(segRot(ch,s,t),segRot(ch,n,n.start),smoother((lb-L)/gap));
+        else p=mixR(segRot(ch,s,t),null,smoother((lb-L)/1.5))}
       else{p=segRot(ch,s,t);const n=S[i+1],pr=S[i-1];
         const XN=n?xfOf(s,n,ch):1,XP=pr?xfOf(pr,s,ch):1;
-        if(n&&L-lb<XN&&contig(s,n))p=mixR(p,segRot(ch,n,t),smoother((XN-(L-lb))/(2*XN)));
-        else if(pr&&lb<XP&&contig(pr,s))p=mixR(segRot(ch,pr,t),p,smoother((XP+lb)/(2*XP)))}}
+        if(n&&L-lb<XN&&contig(s,n))p=mixR(p,segRot(ch,n,Math.max(t,n.start)),smoother((XN-(L-lb))/(2*XN)));
+        else if(pr&&lb<XP&&contig(pr,s))p=mixR(segRot(ch,pr,Math.min(t,pr.start+pr.m.len*pr.bd-1e-3)),p,smoother((XP+lb)/(2*XP)))}}
     return p&&p.w>.002?p:null}
   /* Egységes csontváz: minden pózt (bármelyik profi táncostól jön) ugyanarra a testméretre igazítunk – így nincs "ugrás" a táncosok között.
      A csontváz a kamerán látott játékos testarányait veszi fel (lásd: testre szabás). */
