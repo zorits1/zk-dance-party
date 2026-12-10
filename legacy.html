@@ -79,7 +79,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <!-- GENERÁLT FÁJL – ne szerkeszd! Forrás: index.html, build: tools/build_legacy.py -->
 <title>Cut The Rug</title>
-<link rel="preload" as="video" href="promo-tv-6734952a.mp4" type="video/mp4" media="(min-width:761px) and (min-height:501px)">
+<link rel="preload" as="video" fetchpriority="high" href="promo-tv-6734952a.mp4" type="video/mp4" media="(min-width:761px) and (min-height:501px)">
 <link rel="preconnect" href="https://unpkg.com">
 <link rel="preconnect" href="https://cdnjs.cloudflare.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2222,9 +2222,29 @@ const x3FromK = (k) => {
   return { x3: o, x3n: n };
 };
 const unpackMove = (id, o) => smoothLearned(Object.assign(__spreadProps(__spreadValues({ id, name: o.n, tip: "Más játékosok által videóból tanított mozdulat.", lv: o.lv, st: o.st, e: o.e, len: 8, learned: true, src: o.src }, o.b ? { srcBpm: +o.b } : {}), { k: (o.k || []).map((a) => [a[0], P(Object.fromEntries(LKEYS.map((f, i) => [f, a[i + 1]])))]) }), o.j3 ? Object.assign({ j3b: o.j3 }, decodeJ3(o.j3), x3FromK(o.k)) : {}));
+const __GT0 = performance.now(), __gateW = [];
+let __gateOpen = false;
+function zkGateOpen() {
+  if (__gateOpen) return;
+  __gateOpen = true;
+  while (__gateW.length) __gateW.shift()();
+}
+function dataGate() {
+  return new Promise((r) => {
+    if (__gateOpen) r();
+    else __gateW.push(r);
+  });
+}
+(function chk() {
+  if (__gateOpen) return;
+  const v = document.getElementById("promo"), dt = performance.now() - __GT0;
+  if (!v || !v.getAttribute("src") || v.error || v.currentTime > 0.5 && (v.networkState === 1 || v.duration > 0 && v.buffered.length && v.buffered.end(v.buffered.length - 1) >= v.duration - 0.3) || dt > 9e3 || v.paused && dt > 3e3) zkGateOpen();
+  else setTimeout(chk, 150);
+})();
 let PRO = [], PRO_SRC = "";
 function loadPro() {
   return __async(this, null, function* () {
+    yield dataGate();
     try {
       const r = yield fetch("data/moves_aist.json", { cache: "no-cache" });
       if (!r.ok) return 0;
@@ -4738,14 +4758,14 @@ function ytPlaylistIds(list) {
         d.remove();
         ids && ids.length ? res(ids) : rej(new Error("A lejátszási lista nem olvasható (privát vagy üres?) – illeszd be a videók linkjeit soronként."));
       };
-      const chk = () => {
+      const chk2 = () => {
         try {
           const L = p && p.getPlaylist && p.getPlaylist();
           if (Array.isArray(L) && L.length) fin(L.filter((x) => /^[\w-]{11}$/.test(x)));
         } catch (e) {
         }
       };
-      iv = setInterval(chk, 400);
+      iv = setInterval(chk2, 400);
       tm = setTimeout(() => fin(null), 12e3);
       try {
         p = new YT.Player(pd, { width: 320, height: 200, playerVars: { listType: "playlist", list, autoplay: 0, mute: 1, origin: location.origin }, events: { onReady: () => {
@@ -4753,8 +4773,8 @@ function ytPlaylistIds(list) {
             p.cuePlaylist({ listType: "playlist", list });
           } catch (e) {
           }
-          chk();
-        }, onStateChange: chk, onError: () => fin(null) } });
+          chk2();
+        }, onStateChange: chk2, onError: () => fin(null) } });
       } catch (e) {
         fin(null);
       }
@@ -8043,6 +8063,7 @@ function calmArms(m, amp, sig) {
 }
 function loadPro2() {
   return __async(this, null, function* () {
+    yield dataGate();
     try {
       const r = yield fetch("data/pro_moves.json", { cache: "no-cache" });
       if (!r.ok) return 0;
@@ -10293,6 +10314,7 @@ function initTV() {
   const RUNNING = ["song", "practice", "demo", "learn"];
   function setState(s) {
     state = s;
+    if (s !== "lobby" && s !== "splash") zkGateOpen();
     if (s === "lobby") renderQueue();
     for (const k in PANEL) $(PANEL[k]).classList.toggle("on", k === s);
     tv.classList.toggle("idle", s !== "song" && s !== "learn");
@@ -10854,37 +10876,39 @@ function initTV() {
       history.pushState({ zk: 1 }, "");
     } catch (e) {
     }
-    loadLearned();
-    fbkLoadRemote();
-    loadMoveBan();
-    setInterval(loadMoveBan, 10 * 6e4);
-    loadLearnMix().then(() => {
-      if (choreo && analysis2 && !run) rebuild();
-    });
-    setInterval(loadLearnMix, 10 * 6e4);
-    loadAdminData();
-    setInterval(loadAdminData, 10 * 6e4);
-    loadPro2().then((n) => {
-      if (n && choreo && analysis2) {
-        rebuild();
-        if (state === "ready") showReady();
-      }
-      if (n) Promise.all([loadProRot(), loadProPhrases()]).then(([a, b]) => {
-        if ((a || b) && choreo && analysis2 && !run) {
-          rebuild();
-          if (state === "ready") showReady();
-        }
-      });
-    });
-    loadPro().then((n) => {
-      if (n) {
-        $("#prosrc").textContent = `${n} profi mozdulat betöltve · Forrás: AIST++ (Google LLC, CC BY 4.0)`;
-        if (choreo && analysis2) rebuild();
-      }
-    });
     setState("lobby");
     initPeer();
     loadYTApi();
+    dataGate().then(() => {
+      loadLearned();
+      fbkLoadRemote();
+      loadMoveBan();
+      setInterval(loadMoveBan, 10 * 6e4);
+      loadLearnMix().then(() => {
+        if (choreo && analysis2 && !run) rebuild();
+      });
+      setInterval(loadLearnMix, 10 * 6e4);
+      loadAdminData();
+      setInterval(loadAdminData, 10 * 6e4);
+      loadPro2().then((n) => {
+        if (n && choreo && analysis2) {
+          rebuild();
+          if (state === "ready") showReady();
+        }
+        if (n) Promise.all([loadProRot(), loadProPhrases()]).then(([a, b]) => {
+          if ((a || b) && choreo && analysis2 && !run) {
+            rebuild();
+            if (state === "ready") showReady();
+          }
+        });
+      });
+      loadPro().then((n) => {
+        if (n) {
+          $("#prosrc").textContent = `${n} profi mozdulat betöltve · Forrás: AIST++ (Google LLC, CC BY 4.0)`;
+          if (choreo && analysis2) rebuild();
+        }
+      });
+    });
     if (USEVRM) V3D.init().then(() => __async(this, null, function* () {
       yield myAvRestore();
       if (V3D.ok && !V3D.team.length) newTeam();
@@ -19095,6 +19119,8 @@ function initTV() {
     leadFile: store.get("zk_lead", ""),
     init() {
       return __async(this, null, function* () {
+        if (this.T || this.failed) return;
+        yield dataGate();
         if (this.T || this.failed) return;
         try {
           const T2 = yield __zkImport("three"), { GLTFLoader } = yield __zkImport("three/addons/loaders/GLTFLoader.js"), VR = yield __zkImport("@pixiv/three-vrm");
