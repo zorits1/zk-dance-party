@@ -958,3 +958,21 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - **Gombok (telefon):** az iOS „beragadt” :hover miatt a legutóbb megérintett gomb 5%-kal nagyobb és keretes maradt – a nagyítás / keret mostantól csak egérrel vagy távirányítós fókusszal jelenik meg. Eredmény után egy fő gomb (Indulás újra), alatta a szintek 3 × 2 egyforma rácsban, majd két egyforma mellékgomb (Kihívás küldése, Másik dal). A megosztó lapon a „Link másolása” és a „Bezár” teljes szélességű, minden gomb egyforma magas. A figuraválasztó „Auto” csempéjének szövege nem lóg ki. A ragadós fejléc a képernyő tetejéig ér (eddig fölötte kilátszott a görgetett tartalom).
 - **Meghívó → regisztráció:** a belépő link eddig csak abban a böngészőben működött, ahol kérték – a Gmail beépített böngészőjében megnyitva angol nyelvű ablakban újra kérte az e-mail-címet, és a kihívás / csoport is elveszett. Most a link maga azonosít (a cím a linkben, régi linkeknél a kódból), bármelyik böngészőben belép, és visszavisz a kihíváshoz / csoporthoz; a regisztrációs kapu jelzi, hogy kihívást / meghívást kapott. A belépő levél a felhasználó nyelvén megy, a meghívó link a küldő nyelvén nyílik meg (meghívó szöveg, oldal és levél egy nyelven).
 - **Tesztek:** `tests/browser/invite_login.py` (más böngészőben nyitott link, nyelv, kihívás megmarad), `tests/browser/cam_match.py` (nem, kor, ruha, kopasz fej, kézi bőrtónus).
+
+## Choreography Engine 2.0 – 1. kör: gráf, lágy átvezetés, minőségkapu (2026-12-11, `feat/choreo-graph`)
+- **Mozdulat-kompatibilitási gráf:** minden nyolcas kezdő és záró pózát, sebességét és a talpak helyét összevetjük (`joinCostM`).
+  - *Választás:* a refrén, a versszak és a híd következő mozdulata az előzőhöz illőt részesíti előnyben (a stílus, a tempó és az energia továbbra is dönt).
+  - *Lánc-optimalizálás:* a kész táncot egészben optimalizálja egy Viterbi-keresés (dinamikus programozás), hogy melyik nyolcas hányadik ütemével induljon; eddig váltásonként, mohón dőlt el.
+  - Tükrözést is kipróbáltunk, de mérhetően nem javított, ezért kimaradt.
+  - A gyerek-készlet választása változatlan.
+- **Lágy átvezetés (inertialization) a forgás-úton:**
+  - *Eddig:* a váltásnál 2–4 ütemig két mozdulat keveréke látszott, ettől jöttek a kicsavart, „egyik sem” pózok.
+  - *Most:* a váltás pillanatától az új mozdulat megy, és csak az előzőtől való eltérése (forgás és szögsebesség) cseng le ötödfokú görbén.
+  - A pont-alapú út (a talpzár célpontja) a bevált átúszást tartja; ott az új módszer mérhetően csúsztatta a támaszlábat.
+- **Minden dal új koreográfiát kap:** a terv kulcsa `t4` → `t5`.
+- **Mérés:** `tests/browser/choreo_qa.py`, 12 dalprofil × 4 szint, a régi motorhoz képest:
+  - *Váltási pózugrás:* Junior −12%, Haladó −18%, Profi −17%, Kisgyerek −4%.
+  - *Szögsebesség-csúcs a váltásnál (a „csavarodás”):* átlag −20…−43%, a legrosszabb 10% −35…−68% (Profi: 5,1 → 1,65).
+  - *Rántás a váltásnál:* −10…−19%.
+  - *Változatlan:* a mozdulaton belüli sebesség-csúcs és a talpcsúszás (±3%).
+- **Minőségkapu (CI):** a `.github/workflows/choreo-qa.yml` minden koreográfia-változásnál lefut. Ha bármelyik mutató 10%-nál többet romlik az alapértékhez (`tests/choreo_qa_baseline.json`) képest, a változás piros lesz. Szándékos változás után az alapérték frissítése: `python3 tests/browser/choreo_qa.py --save`.

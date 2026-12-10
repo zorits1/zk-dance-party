@@ -1,0 +1,23 @@
+name: Koreográfia-minőségkapu
+# A koreográfia-motor minden változásánál lefut: a valódi koreográfia-építővel 12 dalprofil × 4 szint táncát méri
+# (váltási pózugrás, szögsebesség-csúcs, rántás, talpcsúszás, változatosság), és hibát jelez, ha bármelyik mutató
+# több mint 10%-kal romlik az alapértékhez (tests/choreo_qa_baseline.json) képest.
+# Szándékos változásnál az alapérték frissítése: python3 tests/browser/choreo_qa.py --save
+on:
+  push:
+    paths: ['index.html', 'data/pro_moves.json', 'data/pro_rot.*', 'data/pro_phrases*', 'data/mixamo_moves.json', 'data/move_tags.json', 'tests/browser/choreo_qa.py', 'tests/choreo_qa_baseline.json', '.github/workflows/choreo-qa.yml']
+  pull_request:
+    paths: ['index.html', 'data/**', 'tests/browser/choreo_qa.py', 'tests/choreo_qa_baseline.json']
+  workflow_dispatch:
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q playwright
+      - name: Minőségmérés és összevetés az alapértékkel
+        env: { CHROME: /usr/bin/google-chrome }
+        run: python tests/browser/choreo_qa.py --check
