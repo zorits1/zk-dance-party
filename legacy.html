@@ -729,6 +729,9 @@ body.ytl-on{overflow:hidden}
 .ph-note{display:flex;align-items:center;gap:.5em;color:#22e4ff;filter:drop-shadow(0 0 .5em rgba(34,228,255,.6))}
 .ph-note::before,.ph-note::after{content:"";width:1.6em;height:.5em;border-top:.18em solid currentColor;border-bottom:.18em solid currentColor;opacity:.85}
 .ph-note svg{width:3.4em;height:3.4em}
+.ph-camic{display:none}#p-lobby.nocam .ph-camic{display:flex;color:#ff3ea5;filter:drop-shadow(0 0 .5em rgba(255,62,165,.6))}#p-lobby.nocam .ph-songic{display:none!important}
+#p-lobby.nocam .ph-empty b{color:#ff3ea5;text-shadow:0 0 .5em rgba(255,62,165,.45)}
+#p-lobby.nocam .ph-row,#p-lobby.nocam .ph-tab{opacity:.38;filter:grayscale(.6)}#p-lobby.nocam .ph-row:focus{opacity:.7}
 .ph-empty b{font:800 2.2em/1.1 Outfit,var(--fd);color:#22e4ff;text-shadow:0 0 .5em rgba(34,228,255,.45)}
 .ph-q .guide{font-size:1.2em;line-height:1.35;color:#e6e8ff;max-width:22em}
 .ph-q .guide small{display:block;font-size:.82em;color:#a9aed6;margin-top:.3em}
@@ -834,6 +837,7 @@ body.ytl-on{overflow:hidden}
 #p-lobby.panel.panel:not(.paired) .quick .pvid{margin:0 -3vw!important}
 #p-lobby.panel.panel:not(.paired) .pchips{flex-wrap:wrap;row-gap:.7em;column-gap:.8em}#p-lobby.panel.panel:not(.paired) .pchips span{font-size:1.05em;padding:.6em 1.1em}#p-lobby.panel.panel:not(.paired) .pchips span+span{margin-left:0}#p-lobby.panel.panel:not(.paired) .pchips span+span::before{display:none}
 }
+.camcta.pulse{animation:ccp .6s ease-in-out 4;box-shadow:0 0 0 3px #ff3ea5,0 0 18px rgba(255,62,165,.6)}@keyframes ccp{50%{transform:scale(1.03)}}
 
 .nogap .seg>*{margin:calc(4px / 2) calc(4px / 2)}
 .nogap .row>*{margin:calc(.7em / 2) calc(.7em / 2)}
@@ -1041,7 +1045,7 @@ body.ytl-on{overflow:hidden}
       <section class="ph-card ph-q" aria-label="Lejátszási lista">
         <h2 class="ph-h"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h13M3 12h13M3 18h8"/><path d="m16 15 5 3-5 3z" fill="currentColor"/></svg><span>Lejátszási lista</span></h2>
         <div class="ph-body">
-          <div class="ph-empty" id="ph-empty"><span class="ph-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3" fill="currentColor"/><circle cx="17" cy="16" r="3" fill="currentColor"/></svg></span><b>Még nincs dal</b></div>
+          <div class="ph-empty" id="ph-empty"><span class="ph-note ph-songic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3" fill="currentColor"/><circle cx="17" cy="16" r="3" fill="currentColor"/></svg></span><span class="ph-note ph-camic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="2.5"/><path d="m16 10 6-3v10l-6-3z"/></svg></span><b id="ph-etitle">Még nincs dal</b></div>
           <div class="ph-list" id="ph-list" hidden><div id="songinfo" class="songinfo"></div><div id="qbox" class="ph-qbox"></div></div>
           <div class="guide" id="guide"></div>
         </div>
@@ -11350,6 +11354,10 @@ function initTV() {
     loadVideo(it.id, it.title);
   }
   function onQueue(d) {
+    if (!camOK() && /^(now|play|next|add)$/.test(d.op || "")) {
+      toast("Előbb engedélyezd a kamerát a telefonon – utána választhatsz dalt.");
+      return;
+    }
     const id = parseYT(d.id || d.url || ""), i = d.i | 0, sw = (a, b) => {
       if (a < 0 || b < 0 || a >= queue.length || b >= queue.length) return;
       const t = queue[a];
@@ -12775,6 +12783,10 @@ function initTV() {
       };
       b.onclick = () => {
         unlockAudio();
+        if (!camOK()) {
+          toast("Előbb engedélyezd a kamerát a telefonon – utána választhatsz dalt.");
+          return;
+        }
         queue = queue.filter((q) => q.id !== x.id);
         saveQueue();
         autoNext = false;
@@ -12863,15 +12875,19 @@ function initTV() {
   function phCta() {
     const c = $("#ph-cta"), t = $("#ph-cta-t");
     if (!c || !t) return;
-    const busy = !!curVid2, has = queue.length > 0;
-    c.classList.toggle("busy", busy);
-    t.textContent = busy ? "A dal betöltődik…" : has ? "Indítsd el a bulit!" : "Indítsd el a bulit, ha készen állsz!";
+    const cam = camOK(), busy = !!curVid2, has = queue.length > 0;
+    c.classList.toggle("busy", busy || !cam);
+    t.textContent = !cam ? "Előbb engedélyezd a kamerát a telefonon" : busy ? "A dal betöltődik…" : has ? "Indítsd el a bulit!" : "Indítsd el a bulit, ha készen állsz!";
   }
   {
     const c = $("#ph-cta");
     if (c) {
       c.onclick = () => {
         unlockAudio();
+        if (!camOK()) {
+          toast("Előbb engedélyezd a kamerát a telefonon – utána választhatsz dalt.");
+          return;
+        }
         if (curVid2) return;
         if (queue.length) {
           playNext();
@@ -15741,29 +15757,40 @@ function initTV() {
     } catch (e) {
     }
   }
+  function camOK() {
+    return !(conn && conn.open) || !!(caps && caps.cam);
+  }
   function guideUpd() {
     const g = $("#guide"), o = $("#gsteps"), lb = $("#p-lobby");
     if (!g || !lb) return;
     lb.classList.toggle("hasq", !!(curVid2 || queue.length));
     const done = localStorage.getItem("zk_guide_done") === "1", hasSong = !!(curVid2 || queue.length);
-    const S = ["Profil", "Dal", "Szint", "Tánc!"];
-    let cur = !phoneProf ? 0 : !hasSong ? 1 : 2;
+    const cam = camOK();
+    lb.classList.toggle("nocam", !!(conn && conn.open) && !cam);
+    const S = ["Profil", "Kamera", "Dal", "Tánc!"];
+    let cur = !phoneProf ? 0 : !cam ? 1 : !hasSong ? 2 : 3;
     {
-      const em = $("#ph-empty"), li = $("#ph-list");
-      if (em) em.hidden = hasSong;
-      if (li) li.hidden = !hasSong;
+      const em = $("#ph-empty"), li = $("#ph-list"), et = $("#ph-etitle");
+      if (em) em.hidden = hasSong && cam;
+      if (li) li.hidden = !(hasSong && cam);
+      if (et) et.textContent = cam ? "Még nincs dal" : "Engedélyezd a kamerát";
     }
     try {
       phSt();
       phCta();
     } catch (e) {
     }
-    if (done) {
-      g.innerHTML = hasSong ? "Mindjárt jön a következő dal" : "Válassz dalt a telefonon vagy a távirányítóval.";
+    if (!cam && phoneProf) {
+      g.innerHTML = "Koppints a telefonon a <b>Kamera</b> gombra, és engedélyezd<small>Amíg a rendszer nem látja, hogy a kamera működik, nem lehet dalt választani.</small>";
       o.innerHTML = S.map((t, i) => `<li class="${i < cur ? "ok" : i === cur ? "on" : ""}">${t}</li>`).join("");
       return;
     }
-    const M = ["Töltsd ki a profilodat a telefonon<small>Név, ki táncol, szint – egyszer kell, elmenti.</small>", "Válassz zenét a listából, vagy tegyél be YouTube-linket<small>A telefonon – a lista magától megy egymás után.</small>", "Válaszd ki a nehézségi szintet<small>Tornázni szeretnél? Torna mód. Csemetét kötnél le? Gyerek mód.</small>", "Gyerünk, táncoljunk!"];
+    if (done) {
+      g.innerHTML = hasSong ? "Mindjárt jön a következő dal" : "Válassz egy dalt a TV-n vagy a telefonon!";
+      o.innerHTML = S.map((t, i) => `<li class="${i < cur ? "ok" : i === cur ? "on" : ""}">${t}</li>`).join("");
+      return;
+    }
+    const M = ["Töltsd ki a profilodat a telefonon<small>Név, ki táncol, szint – egyszer kell, elmenti.</small>", "Koppints a telefonon a <b>Kamera</b> gombra, és engedélyezd<small>Amíg a rendszer nem látja, hogy a kamera működik, nem lehet dalt választani.</small>", "Válassz egy dalt a TV-n vagy a telefonon!<small>A toplistából a távirányítóval, vagy a telefonon listából, YouTube-linkkel.</small>", "Gyerünk, táncoljunk!"];
     g.innerHTML = M[cur];
     o.innerHTML = S.map((t, i) => `<li class="${i < cur ? "ok" : i === cur ? "on" : ""}">${t}</li>`).join("");
   }
@@ -22840,11 +22867,11 @@ function initTV() {
     vt: () => vclock.now(),
     bgfx: () => BGFX,
     perf: () => PERF,
-    fakePhone: () => {
+    fakePhone: (nc) => {
       conn = { open: true, send(o) {
         (window.__tvSent = window.__tvSent || []).push(o);
       } };
-      caps = { cam: true, mic: false };
+      caps = { cam: !nc, mic: false };
       phoneUI();
       sendState();
     },
@@ -24021,12 +24048,29 @@ function initPhone() {
       }
     });
   }
+  function camFirst() {
+    if (stream) return false;
+    camstat("Előbb indítsd el a kamerát – utána választhatsz dalt.");
+    try {
+      toastP("Előbb a kamera: koppints a Kamera gombra");
+    } catch (e) {
+    }
+    try {
+      const c = $("#camcta");
+      c.scrollIntoView({ behavior: "smooth", block: "center" });
+      c.classList.add("pulse");
+      setTimeout(() => c.classList.remove("pulse"), 2400);
+    } catch (e) {
+    }
+    return true;
+  }
   function addSong(id, title, op) {
     return __async(this, null, function* () {
       if (!(pconn && pconn.open)) {
         camstat("Előbb csatlakozz a TV-hez.");
         return;
       }
+      if (camFirst()) return;
       if (!title) {
         const k = libItems.concat(popItems).find((s) => s.id === id);
         title = k ? k.title : yield ytTitle(id);
@@ -24365,6 +24409,7 @@ function initPhone() {
       camstat("Előbb csatlakozz a TV-hez.");
       return;
     }
+    if (camFirst()) return;
     items.forEach((x, k) => setTimeout(() => psend({ t: "q", op: k ? "add" : "now", id: x.id, title: x.t || "" }), k * 250));
     toastP("▶ Lista indul: " + items.length + " dal");
   }
