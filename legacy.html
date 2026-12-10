@@ -788,7 +788,7 @@ body.ytl-on{overflow:hidden}
 #p-lobby.panel.panel:not(.paired) .tvtop .psnd{border:0;background:none;padding:.2em .4em}#p-lobby.panel.panel:not(.paired) .tvtop .psnd svg{width:1.7em;height:1.7em}
 #p-lobby.panel.panel:not(.paired) .pdiv{width:1.5px;height:1.9em;background:rgba(255,255,255,.3)}
 #p-lobby.panel.panel:not(.paired) .lobbyhero{display:grid!important;flex:1;min-height:0;margin-top:1.4vh;padding:0;overflow:visible;gap:2.4vh 1.5vw;grid-gap:2.4vh 1.5vw;align-items:start;
-  grid-template-columns:minmax(0,46fr) minmax(0,54fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"pitch scene" "join scene" "chips chips"}
+  grid-template-columns:minmax(0,46fr) minmax(0,54fr);grid-template-rows:auto auto auto;align-content:center;grid-template-areas:"pitch scene" "join scene" "chips chips"}
 #p-lobby.panel.panel:not(.paired) .quick{display:contents!important}
 #p-lobby.panel.panel:not(.paired) .camframe,#p-lobby.panel.panel:not(.paired) .enterbar,#p-lobby.panel.panel:not(.paired) #quickgrid,#p-lobby.panel.panel:not(.paired) .tvfoot .fact,#p-lobby.panel.panel:not(.paired) .join small,#p-lobby.panel.panel:not(.paired) .mjoin{display:none!important}
 #p-lobby.panel.panel:not(.paired) .pitch{grid-area:pitch;display:block!important;align-self:end}
@@ -810,7 +810,6 @@ body.ytl-on{overflow:hidden}
 #p-lobby.panel.panel:not(.paired) .quick .pvid{grid-area:scene;align-self:stretch;justify-self:stretch;position:relative;width:auto!important;height:auto!important;max-height:none!important;aspect-ratio:auto!important;margin:-2vh -3vw 0 0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;overflow:visible!important;-webkit-mask-image:none!important;mask-image:none!important}
 #p-lobby.panel.panel:not(.paired) .quick .pvid #promoc{position:absolute;top:0;right:0;bottom:0;left:0;width:100%!important;height:100%!important}
 #p-lobby.panel.panel:not(.paired) .quick .pvid:not(.cv){grid-row:2;align-self:stretch;contain:size;justify-self:center;height:100%!important;width:auto!important;max-width:100%!important;aspect-ratio:16/9!important;margin:0!important;padding:.45em;box-sizing:border-box;border:2.5px solid transparent!important;border-radius:1.5em!important;background:linear-gradient(#04030a,#04030a) padding-box,linear-gradient(135deg,#22e4ff,#a855f7 50%,#ff3ea5) border-box!important;box-shadow:0 0 2em rgba(168,85,247,.35)!important;overflow:hidden!important}
-#p-lobby.panel.panel.novcv:not(.paired) .lobbyhero{grid-template-rows:auto auto auto;align-content:center}
 #p-lobby.panel.panel:not(.paired) .quick .pvid:not(.cv) #promo{position:static!important;display:block;width:100%!important;height:100%!important;opacity:1!important;object-fit:contain;border-radius:1.1em;background:#04030a}
 /* ha a TV böngészője nem engedi vászonra rajzolni a videót (hardveres lejátszás – ott a szélek nem olvaszthatók a háttérbe), a videó a csatlakozó kártyával azonos keretben, ugyanakkora magasságban jelenik meg; a videófájl szélei már feketébe úsznak */
 #p-lobby.panel.panel:not(.paired) .pchips{grid-area:chips;display:flex!important;justify-content:center;align-items:center;gap:0;max-width:none;margin:0}
@@ -1013,12 +1012,14 @@ body.ytl-on{overflow:hidden}
             x.drawImage(vc,(W-dw)/2,H-dh)}
           function paint(now){x.globalCompositeOperation='source-over';x.globalAlpha=1;x.clearRect(0,0,W,H);
             var e=0;if(t0){e=Math.min(1,(now-t0)/1400);e=e*e*(3-2*e)}
-            if(art&&art.naturalWidth){if(e>0&&artB&&free){x.globalAlpha=.42*e;x.drawImage(artB,0,0,W,H)}if(e<1){x.globalAlpha=1-e;cover(x,art,W,H)}}
-            if(e>0){x.globalAlpha=free?e:1;if(free)x.globalCompositeOperation='screen';try{vid()}catch(er){return false}}
+            if(art&&art.naturalWidth){if(e>0&&artB&&free){x.globalAlpha=.32*e;x.drawImage(artB,0,0,W,H)}if(e<1){x.globalAlpha=1-e;cover(x,art,W,H)}}
+            if(e>0){x.globalAlpha=free?e:1;try{vid()}catch(er){return false}}
             if(mask){x.globalCompositeOperation='destination-in';x.globalAlpha=1;x.drawImage(mask,0,0)}x.globalCompositeOperation='source-over';x.globalAlpha=1;return true}
           function off(){dead=true;pv.classList.remove('cv');var lb=document.getElementById('p-lobby');if(lb)lb.classList.add('novcv')}
           function check(){try{tx.clearRect(0,0,32,18);tx.drawImage(v,0,0,32,18);var d=tx.getImageData(0,0,32,18).data,m=0;
               for(var i=0;i<d.length;i+=4)m=Math.max(m,d[i],d[i+1],d[i+2]);return m}catch(e){return -1}}
+          /* TV-böngészők (webOS, Tizen, Android TV…) hardveresen játsszák a videót: ott vászon helyett rögtön a keretes videó (benne előbb a kép) – így semmi nem ugrik át */
+          if(/Web0S|webOS|NetCast|SMART-TV|SmartTV|Tizen|BRAVIA|HbbTV|Android TV|AFT[A-Z]|CrKey|VIDAA|Hisense|Philips|NETTV/i.test(navigator.userAgent)){off();return}
           pv.classList.add('cv');
           art=new Image();art.decoding='async';art.onload=function(){mk();need=true};art.src=v.getAttribute('poster')||'promo-art.jpg';
           function loop(now){if(dead)return;requestAnimationFrame(loop);
