@@ -19465,7 +19465,7 @@ function initTV() {
           const T2 = yield __zkImport("three"), { GLTFLoader } = yield __zkImport("three/addons/loaders/GLTFLoader.js"), VR = yield __zkImport("@pixiv/three-vrm");
           this.T = T2;
           this.VR = VR;
-          const cv3 = $("#stage3d"), rd = new T2.WebGLRenderer({ canvas: cv3, alpha: true, antialias: true, powerPreference: "high-performance" });
+          const cv3 = $("#stage3d"), rd = new T2.WebGLRenderer({ canvas: cv3, alpha: true, antialias: !this.tvLike(), powerPreference: "high-performance" });
           rd.setClearColor(0, 0);
           rd.outputColorSpace = T2.SRGBColorSpace;
           this.rd = rd;
@@ -19855,6 +19855,11 @@ function initTV() {
         R.height = Math.max(0.5, bb.max.y - Math.min(bb.min.y, R.footY));
       }
       R.norm = (a && a.age === "child" ? 1.3 : a && a.sex === "m" ? 1.72 : 1.64) / R.height;
+      try {
+        this.jlPrep(R, wp);
+      } catch (e) {
+        console.warn("ízület-határ", e);
+      }
       try {
         this.relaxHands(vrm.scene, R, vrm.plain ? null : H2);
       } catch (e) {
@@ -21523,7 +21528,10 @@ function initTV() {
         B.hips.updateWorldMatrix(false, false);
       }
       if (tSec > 0 && this.footLock !== false && R.legLen && !noTail) this.legLock(R, J, offX, offZ, R.k, R.base == null ? 0 : R.base, dt, tSec, hZ.clone());
-      if (!noTail) this.anatFix(R, dt);
+      if (!noTail) {
+        this.anatFix(R, dt);
+        this.jointLim(R);
+      }
       if (!noTail) this.tail(R, dt);
     },
     /* 2026-12-06: ANATÓMIAI HATÁROK (haladó szint: a videóból tanult / felvett mozgásnál a kar hátracsavarodott, a mellkas előre-ki tolódott).
@@ -21531,6 +21539,119 @@ function initTV() {
        2) a felkar a mellkas síkja MÖGÉ legfeljebb 30°-ot mutathat (lelógó karnál legfeljebb 55°-ot) – a többletet előre forgatjuk, az alkar és a kéz követi;
        3) a felkar csavarása a könyök valódi hajlásához igazodik (lásd lent) – a kéz és a könyök helye nem változik.
        Mérés: V3D.anat(); kikapcsolás teszthez: V3D.noFix=true. */
+    /* 2026-12-10: ANATÓMIAI ÍZÜLET-HATÁROK – utolsó biztonsági réteg minden mozgás (felvétel, tervezett, átúszás, forgás- és pont-alapú út) után.
+       Minden csont HELYI forgását a nyugalmi helyzetéhez képest csavarásra (a csont saját tengelye körül) és kilengésre bontjuk (swing-twist),
+       és az emberi határok fölötti részt lágyan visszavesszük (a határ 70%-áig nem nyúlunk hozzá, fölötte folytonosan tömörítjük – nincs rántás).
+       A könyök valódi zsanér: csak előre hajolhat (−5°…150°), oldalra alig; az alkar a saját tengelye körül ±85°-ot fordulhat.
+       A lábakhoz nem nyúl (a talpzár ott már a végső helyzetet adja). Kikapcsolás teszthez: V3D.noLim=true. */
+    jlPrep(R, wp) {
+      const T2 = this.T, B = R.B, rest = R.rest, UP2 = new T2.Vector3(0, 1, 0), out = {};
+      const pq = (o) => o.parent.getWorldQuaternion(new T2.Quaternion()).invert();
+      const add = (n, aW, lim) => {
+        const o = B[n];
+        if (!o || !o.parent || !aW) return;
+        const Pi = pq(o), a = aW.clone().normalize().applyQuaternion(Pi);
+        out[n] = { L0i: o.quaternion.clone().invert(), a, lim };
+        if (lim.hinge && rest[n] && rest[n].n) out[n].h = rest[n].n.clone().applyQuaternion(Pi).normalize();
+        return out[n];
+      };
+      const D = Math.PI / 180;
+      add("spine", UP2, { tw: 22 * D, sw: 30 * D });
+      add("chest", UP2, { tw: 18 * D, sw: 22 * D });
+      add("upperChest", UP2, { tw: 12 * D, sw: 15 * D });
+      add("neck", UP2, { tw: 45 * D, sw: 32 * D });
+      add("head", UP2, { tw: 40 * D, sw: 32 * D });
+      for (const sd of ["left", "right"]) {
+        const sh = B[sd + "Shoulder"], ua = B[sd + "UpperArm"];
+        if (sh && ua) add(sd + "Shoulder", wp(sd + "UpperArm").sub(wp(sd + "Shoulder")), { tw: 15 * D, sw: 22 * D });
+        if (rest[sd + "UpperArm"]) add(sd + "UpperArm", rest[sd + "UpperArm"].d, { tw: 85 * D, sw: 0 });
+        if (rest[sd + "LowerArm"]) {
+          add(sd + "LowerArm", rest[sd + "LowerArm"].d, { tw: 85 * D, hinge: [-5 * D, 150 * D], off: 12 * D });
+          add(sd + "Hand", rest[sd + "LowerArm"].d, { tw: 50 * D, sw: 70 * D });
+        }
+      }
+      R.jl = out;
+      R.jlT = {};
+    },
+    jointLim(R) {
+      if (this.noLim || !R.jl) return;
+      const T2 = this.T, B = R.B, soft = (x, l) => {
+        const ax = Math.abs(x), k = 0.7 * l;
+        if (ax <= k) return x;
+        return Math.sign(x) * (k + (l - k) * Math.tanh((ax - k) / (l - k)));
+      };
+      const q = this._jq || (this._jq = { d: new T2.Quaternion(), tw: new T2.Quaternion(), sw: new T2.Quaternion(), v: new T2.Vector3(), a2: new T2.Vector3(), t: new T2.Quaternion() });
+      let n0 = 0;
+      for (const n in R.jl) {
+        const o = B[n], J = R.jl[n];
+        if (!o) continue;
+        const L = J.lim;
+        q.d.copy(o.quaternion).multiply(J.L0i);
+        const a = J.a, dot = q.d.x * a.x + q.d.y * a.y + q.d.z * a.z;
+        q.tw.set(a.x * dot, a.y * dot, a.z * dot, q.d.w);
+        const tl = q.tw.length();
+        if (tl < 1e-9) q.tw.set(0, 0, 0, 1);
+        else q.tw.set(q.tw.x / tl, q.tw.y / tl, q.tw.z / tl, q.tw.w / tl);
+        if (q.tw.w < 0) q.tw.set(-q.tw.x, -q.tw.y, -q.tw.z, -q.tw.w);
+        q.sw.copy(q.d).multiply(q.t.copy(q.tw).invert());
+        let ta = 2 * Math.atan2(q.tw.x * a.x + q.tw.y * a.y + q.tw.z * a.z, q.tw.w);
+        const pt = R.jlT[n];
+        if (pt != null && Math.abs(ta) > 2.2 && Math.sign(ta) !== Math.sign(pt)) ta = pt;
+        const ta2 = soft(ta, L.tw);
+        R.jlT[n] = ta2;
+        let changed = Math.abs(ta2 - ta) > 1e-4;
+        const ST2 = this.jlStat;
+        if (ST2) {
+          const k = n + ".tw", e = Math.abs(ta) / L.tw;
+          ST2[k] = Math.max(ST2[k] || 0, e);
+        }
+        let sw = q.sw;
+        if (L.hinge) {
+          const a2 = q.a2.copy(a).applyQuaternion(sw), h = J.h;
+          if (h) {
+            const off = Math.asin(Math.max(-1, Math.min(1, a2.dot(h))));
+            const pr = q.v.copy(a2).addScaledVector(h, -a2.dot(h));
+            if (pr.lengthSq() > 1e-8) {
+              pr.normalize();
+              const th = Math.atan2(new T2.Vector3().crossVectors(a, pr).dot(h), a.dot(pr)), lo = L.hinge[0], hi = L.hinge[1];
+              const th2 = th < lo ? lo + (th - lo) * 0.15 : th > hi ? hi + (th - hi) * 0.15 : th, off2 = soft(off, L.off);
+              if (ST2) {
+                ST2[n + ".hb"] = Math.min(ST2[n + ".hb"] || 0, th * 57.3);
+                ST2[n + ".off"] = Math.max(ST2[n + ".off"] || 0, Math.abs(off) / L.off);
+              }
+              if (Math.abs(th2 - th) > 1e-4 || Math.abs(off2 - off) > 1e-4) {
+                changed = true;
+                const dir = a.clone().applyAxisAngle(h, th2);
+                dir.multiplyScalar(Math.cos(off2)).addScaledVector(h, Math.sin(off2)).normalize();
+                sw = new T2.Quaternion().setFromUnitVectors(a, dir);
+              }
+            }
+          }
+        } else if (L.sw > 0) {
+          const sa = 2 * Math.acos(Math.min(1, Math.abs(sw.w)));
+          if (ST2) {
+            ST2[n + ".sw"] = Math.max(ST2[n + ".sw"] || 0, sa / L.sw);
+          }
+          if (sa > 0.7 * L.sw) {
+            const sa2 = soft(sa, L.sw);
+            if (sa2 < sa - 1e-4) {
+              changed = true;
+              const k = Math.sin(sa2 / 2) / Math.max(1e-9, Math.sin(sa / 2)), sg = sw.w < 0 ? -1 : 1;
+              sw = new T2.Quaternion(sw.x * k * sg, sw.y * k * sg, sw.z * k * sg, Math.cos(sa2 / 2)).normalize();
+            }
+          }
+        }
+        if (!changed) continue;
+        n0++;
+        const tw2 = new T2.Quaternion().setFromAxisAngle(a, ta2);
+        o.quaternion.copy(sw).multiply(tw2).multiply(q.t.copy(J.L0i).invert());
+        o.updateMatrix();
+      }
+      if (n0) {
+        R.grp.updateMatrixWorld(true);
+      }
+      R.jlN = (R.jlN || 0) + n0;
+    },
     anatFix(R, dt) {
       if (this.noFix) return;
       dt = Math.max(1e-3, Math.min(0.2, dt || 0.016));
@@ -21802,11 +21923,13 @@ function initTV() {
         putHips(hw);
       }
       this.anatFix(R, dt);
+      this.jointLim(R);
       this.tail(R, dt);
     },
     draw(J, pulse, W3, H2, dpr2, now, Jb, hype, X) {
       hype = hype || 0;
       this._pl = pulse || 0;
+      this.frameN = (this.frameN | 0) + 1;
       if (!this.ready()) return false;
       const T2 = this.T, dt = Math.min(0.1, (now - (this.last || now)) / 1e3);
       this.last = now;
@@ -21893,6 +22016,8 @@ function initTV() {
           R.grp.visible = true;
           if (R.shadow) R.shadow.visible = true;
         }
+        if (R.slot >= nLead && this.tvLike() && this.frameN + R.slot & 1 && R.posed) continue;
+        R.posed = 1;
         try {
           const ld = R.slot < nLead || !Jb, Fq = ld ? this.rotL : Jb ? this.rotB : this.rotL;
           if (Fq && PROROT && R.legLen) this.poseQ(R, ld ? J : Jb, Fq, dt, now / 1e3, ld ? X : null);
@@ -22981,6 +23106,14 @@ function initTV() {
     fpsT = t;
     const a = fpsA.sort((x, y) => x - y), fps = Math.round(1e3 / a[a.length >> 1]);
     fpsA = [];
+    try {
+      const tv2 = V3D.tvLike && V3D.tvLike() ? "tv" : "pc";
+      ZS.ev("perf_" + tv2 + "_fps" + (fps >= 55 ? 55 : fps >= 45 ? 45 : fps >= 35 ? 35 : fps >= 26 ? 26 : fps >= 18 ? 18 : 0));
+      ZS.ev("perf_" + tv2 + "_lvl" + PERF.cur);
+      ZS.ev("perf_" + tv2 + "_dn" + (V3D.dancers || []).length);
+      ZS.once("perf_gpu_" + String(V3D.gpu || "x").replace(/^ANGLE \(/, "").slice(0, 30));
+    } catch (e) {
+    }
     if (run && run.t0w == null) run.t0w = t;
     if (run && t - run.t0w < 1e4) return;
     if (PERF.probe && PERF.cur === 1) {
