@@ -884,3 +884,9 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - Az **Automata koreó** és a **rendszer javaslata** a gyerek, junior és senior szinten csak az adott szintre címkézett mozdulatból dolgozik (korábban a „tanult” statisztika és a szűrő-tartalék – ha kevés mozdulat volt a kijelölt stílusban – nehezebb, felnőtt mozdulatokat is behozott). Ha a kijelölt szűrőben kevés a szintnek megfelelő mozdulat, az összes ilyen szintűből dolgozik, és ezt kiírja.
 - **Gyerek szint:** a játék saját gyerek-koreója a „Tervezett” (k címkés) mozdulatokból + a válogatott gyerek-mozdulatokból (Csirketánc, Bolondos tánc…) dolgozik – a stúdió is csak ezekből ajánl.
 - **Jelzés az idővonalon:** a kézzel betett, a szintnek nem megfelelő mozdulaton „⚠ Kisgyerek?” címke jelenik meg.
+
+## Gyerek-koreó: több mozdulat (2026-12-09)
+- 9 új, saját tervezésű gyerekmozdulat: Nyuszi, Elefánt, Majom, Autóvezetés, Evezés, Dobolás, Mászás a kötélen, Vonat, Szellő (`MOVES2`, `kid*` azonosítók).
+- A versszakok mozgalmas mozdulatai 8 → 17 saját + 15 Mixamo mozdulatból állnak, dalonként más sorrendben.
+- A refrénben a kutyus-kergetés és a pörgés marad (megtanulható horgony), a két közbülső mozdulat minden refrénben más.
+- Mérés (180 mp-es dal): dalonként 11–18 különböző mozdulat (korábban 8–14).

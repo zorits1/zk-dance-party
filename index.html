@@ -81,12 +81,12 @@
 <meta name="mobile-web-app-capable" content="yes">
 <title>Cut The Rug</title>
 <link rel="preload" as="video" href="promo-tv-6734952a.mp4" type="video/mp4" media="(min-width:761px) and (min-height:501px)">
+<link rel="preconnect" href="https://unpkg.com">
+<link rel="preconnect" href="https://cdnjs.cloudflare.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://api.fontshare.com">
-<link href="https://api.fontshare.com/v2/css?f[]=clash-display@600,700&display=swap" rel="stylesheet">
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@700;800&family=Sedgwick+Ave+Display&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<link href="https://api.fontshare.com/v2/css?f[]=clash-display@600,700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@700;800&family=Sedgwick+Ave+Display&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 /* cutrug – Cyber-Athletic / Neon-Brutalism. Mélyfekete alap, fénylő vékony neon keretek, éles vektoros formák.
    Szándékosan NINCS backdrop-filter blur és nagy box-shadow (a gyenge TV-k miatt); animáció csak transform + opacity. */
@@ -353,6 +353,20 @@ html:not(.touch) .tv.needtap #tapplay{display:none}
 .songinfo:empty{display:none}
 #p-lobby .tvq{max-height:42vh;gap:.45em}
 #p-lobby .tvq div{font-size:1.05em;padding:.6em .9em;border-radius:10px}
+/* 2026-12-10: dal után a lejátszási lista helyén az ország heti top listája – a távirányítóval választható, klip-előnézettel (mint a telefonon) */
+.tvchart{margin-top:.5em;min-height:0}
+.tvch-grid{display:flex;flex-direction:column;gap:.45em;margin-top:.4em}
+.tvch-c{font-size:.9em;display:flex;gap:.6em;align-items:center;text-align:left;background:rgba(5,5,5,.72);border:1.5px solid var(--line);border-radius:10px;padding:.35em .6em .35em .35em;color:var(--txt);outline:none;cursor:pointer;min-width:0;transition:transform .12s,border-color .12s}
+.tvch-c img{width:6.4em;aspect-ratio:16/9;object-fit:cover;border-radius:6px;background:#12142a;flex:none}
+.tvch-c span{display:block;min-width:0;flex:1}
+.tvch-c b{display:block;font-size:.95em;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tvch-c small{display:block;color:var(--mut);font-size:.72em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:.15em}
+.tvch-c em{font-style:normal;color:var(--pink);font-family:var(--fd);font-size:1.1em;flex:none;width:1.5em;text-align:center}
+.tvch-c:focus,.tvch-c:hover{border-color:var(--cyan);background:rgba(6,182,212,.18);transform:scale(1.03);outline:2px solid var(--cyan);outline-offset:1px}
+.tvch-sw{grid-column:1/-1;justify-self:start;background:transparent;border:1.5px solid var(--line2);color:#fff;border-radius:999px;padding:.3em .9em;font-size:.8em;outline:none;cursor:pointer}
+.tvch-sw:focus,.tvch-sw:hover{border-color:var(--cyan);outline:2px solid var(--cyan);outline-offset:1px}
+#p-lobby.paired .nowq .hint{display:none}
+#p-lobby.paired .nowq .tvq{max-height:13vh;flex:none}
 #p-lobby.paired .nowq{display:block}
 #p-lobby.paired .join{flex-direction:column;gap:.6em;padding:1.1em 1.3em;text-align:center}
 #p-lobby.paired .join .steps,#p-lobby.paired .join small{display:none}
@@ -412,7 +426,7 @@ html:not(.touch) .tv.needtap #tapplay{display:none}
 #p-lobby.paired .tvfoot .fact{display:none}
 #p-lobby.paired.hasq .biglogo{max-height:26vh}
 #p-lobby.paired .join,#p-lobby.paired .camframe,#p-lobby.paired #libvis,#p-lobby.paired .nowq .hint{display:none}
-#p-lobby.paired .nowq{display:none}#p-lobby.paired.hasq .nowq{display:flex;max-width:30vw}
+#p-lobby.paired .nowq{display:flex;min-width:34vw;max-width:40vw;max-height:80vh}   /* 2026-12-10: mindig látszik (dal után a top lista) */
 #p-lobby .biglogo{margin:0 0 1vh!important;width:min(38vw,600px);max-height:34vh;object-fit:contain;mix-blend-mode:screen}
 .guide{font-size:clamp(1.3rem,2.9vh,2.1rem);font-weight:900;font-style:italic;color:#fff;text-shadow:0 0 18px #ff3ea5,0 0 6px #22e4ff;max-width:60vw;line-height:1.25}
 .guide small{display:block;font-size:.55em;font-weight:500;font-style:normal;color:#cfd3ff;text-shadow:none;margin-top:.5em}
@@ -432,9 +446,9 @@ html:not(.touch) .tv.needtap #tapplay{display:none}
 #p-lobby.paired.hasq .quick{display:none}
 /* 2026-12-06 (v3): párosítva NINCS bemutató videó – a logó, az üzenet és az 1-2-3-4 lépés középen (a régi, bevált elrendezés) */
 #p-lobby.paired .quick{display:none!important}
-#p-lobby.paired:not(.hasq) .lobbyhero{grid-template-columns:minmax(0,1fr)}
+
 #p-lobby.paired:not(.hasq) .lobstage{justify-self:center}
-#p-lobby.paired.hasq .lobbyhero{grid-template-columns:minmax(0,1fr) minmax(0,30vw)}
+#p-lobby.paired .lobbyhero{grid-template-columns:minmax(0,1fr) minmax(0,38vw)}   /* 2026-12-10: a jobb oldali panel (dal után: top lista) mindig látszik */
 #p-lobby.paired .nowq{background:rgba(5,5,20,.55);border-radius:14px}
 #waitmsg{display:none;position:static;transform:none;pointer-events:none;padding:.4em 1.2em;border-radius:999px;background:rgba(5,5,20,.72);border:2px solid #3dff9a;color:#fff;font:700 clamp(16px,2.2vw,36px) Inter,sans-serif;box-shadow:0 0 24px rgba(61,255,154,.35);animation:waitp 1.8s ease-in-out infinite;white-space:nowrap}
 #p-lobby.paired.waitp #waitmsg{display:block}
@@ -819,6 +833,7 @@ body.ytl-on{overflow:hidden}
         <div class="kicker">Lejátszási lista</div>
         <div id="songinfo" class="songinfo"></div>
         <div id="qbox" class="tvq"></div>
+        <div id="tvchart" class="tvchart" hidden><div class="kicker" id="tvch-h"></div><div class="tvch-grid" id="tvch-grid"></div></div>
         <div class="hint">Dalt a telefonon választasz – a lista magától megy egymás után.</div>
         <div id="libvis" hidden><div class="kicker">Korábbi dalok – válassz innen is</div><div class="songs" id="lib2"></div></div>
       </div>
@@ -1079,6 +1094,9 @@ body.ytl-on{overflow:hidden}
   setInterval(function(){var L=document.getElementById('p-lobby');if(L&&L.offsetParent!==null&&!document.hidden)fitLobbyHero()},1000);
 })();
 </script>
+<!-- 2026-12-10: a külső könyvtárak a nyitó-videó UTÁN töltődnek (korábban az oldal elején blokkolták a feldolgozást, így a videó késve indult) -->
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 'use strict';
 /* ============================================================
@@ -2594,6 +2612,67 @@ const MOVES2=[
   st:'kids:5,pop:1',k:[
   ...[0,1,2,3,4,5].map(b=>kf(b,{fr:FT(.4),fl:FT(-.4),dn:b%2?.08:.8,fw:b%2?0:20,nod:b%2?-4:8,ar:b%2?AR.out:{h:[.4,-.5,.9],p:[1,0,0]},al:b%2?AR.out:{h:[.4,-.5,.9],p:[1,0,0]}},'h')),
   kf(6,{dn:.85,fw:22,ar:{h:[.4,-.5,.9],p:[1,0,0]},al:{h:[.4,-.5,.9],p:[1,0,0]}}),kf(6.75,{fr:FT(.4,.45),fl:FT(-.4,.45),dn:-.1,fw:-4,ar:AR.V,al:AR.V}),kf(7.25,{fr:FT(.4),fl:FT(-.4),dn:.15,fw:0,ar:AR.V,al:AR.V},'h')]},
+ /* ===================== Gyerekeknek – ÚJ, VIDÁM MOZDULATOK (2026-12-09) =====================
+    A gyerek-koreó eddig alig 30 mozdulatból állt, és egy dalban a kutyus-kergetés meg a pörgés ismétlődött a legtöbbször. Ezek mind 8 ütemesek, egyszerűen utánozhatók,
+    és állatok / játékok / mesék képei (nyuszi, elefánt, majom, autó, evezés, dob, mászás, vonat, szellő) – a vers- és a refrén-szakaszokban váltakoznak. */
+ ...(()=>{const B8=[0,1,2,3,4,5,6,7],EARS=[150,6,125,40],KNEE=70,
+   /* 2026-12-10: NAGY, jól látható mozdulatok (előző változat túl finom volt): térdemelés, guggolás-ugrás, oldalra dőlés, karok a magasban / lent */
+   K=(b,o,e)=>kf(b,o,e||'h');
+  return[
+ {id:'kidbunny',role:'g',name:'Nyuszi',tip:'Kezek a fejed fölé, mint a nyuszi füle – ugorj előre-hátra, guggolj és pattanj!',lv:'kj',e:2,sig:2,fam:'kidbunny',
+  st:'kids:5,pop:1',k:[
+  ...B8.flatMap(b=>[K(b,{fr:FT(.2),fl:FT(-.2),dn:.55,fw:10,nod:6,ar:EARS,al:EARS}),K(b+.5,{fr:FT(.2,.38,b%4<2?.25:-.25),fl:FT(-.2,.38,b%4<2?.25:-.25),dn:-.18,fw:-3,ar:AR.V,al:AR.V})])]},
+ {id:'kidelephant',role:'g',name:'Elefánt',tip:'Két kezed az elefánt ormánya – lengesd nagyot jobbra-balra, és dobbants a lábaddal!',lv:'kj',e:2,sig:2,fam:'kidelephant',
+  st:'kids:5,pop:1',k:[
+  ...B8.map(b=>{const t=b%4<2?1:-1;return K(b,{fr:FT(.36,b%2?0:.38,b%2?0:.1),fl:FT(-.36,b%2?.38:0,b%2?.1:0),w:b%2?.9:-.9,dn:.3,sl:t*20,yaw:t*18,fw:10,ar:[78,t>0?-8:50,4,0],al:[78,t>0?50:-8,4,0]})})]},
+ {id:'kidmonkey',role:'g',name:'Majom',tip:'Guggolj mélyen, vakard a fejed és a hónaljad váltva – huu-hú-hú, mint a majom!',lv:'kj',e:2,sig:2,fam:'kidmonkey',
+  st:'kids:5,pop:1',k:[
+  ...B8.map(b=>K(b,{fr:FT(.45),fl:FT(-.45),dn:.62,w:b%2?.9:-.9,sl:b%2?14:-14,nod:b%2?10:-10,fw:12,ar:b%2?AR.up:AR.diagDn,al:b%2?AR.diagDn:AR.up}))]},
+ {id:'kidcar',role:'g',name:'Autóvezetés',tip:'Fogd a kormányt két kézzel, és kanyarodj nagyot jobbra-balra – brrrm, brrrm!',lv:'kj',e:1,sig:2,fam:'kidcar',
+  st:'kids:5,pop:1.5',k:[
+  ...B8.map(b=>{const t=b%4<2?1:-1;return K(b,{fr:FT(.3,b%2?0:.18),fl:FT(-.3,b%2?.18:0),dn:.2,yaw:t*38,sl:t*14,hyaw:-t*18,fw:6,ar:[80,t>0?60:90,4,0],al:[80,t>0?90:60,4,0]})})]},
+ {id:'kidrow',role:'g',name:'Evezés',tip:'Nyúlj előre, húzd magadhoz – evezz a csónakban, hajolj nagyot előre-hátra!',lv:'kj',e:1,sig:2,fam:'kidrow',
+  st:'kids:5,pop:1.5',k:[
+  ...B8.map(b=>K(b,{fr:FT(.34),fl:FT(-.34),dn:b%2?.3:.12,fw:b%2?-14:30,nod:b%2?-6:12,ar:b%2?[40,40,120,0]:AR.fwd,al:b%2?[40,40,120,0]:AR.fwd}))]},
+ {id:'kiddrum',role:'g',name:'Dobolás',tip:'Dobolj a két kezeddel a képzeletbeli dobon – és emeld a térdedet az ütemre!',lv:'kj',e:2,sig:2,fam:'kiddrum',
+  st:'kids:5,pop:2',k:[
+  ...B8.flatMap(b=>[K(b,{fr:FT(.3,b%2?.1:0),fl:FT(-.3,b%2?0:.1),kR:b%2?KNEE:0,kL:b%2?0:KNEE,dn:.14,nod:b%2?10:-10,fw:8,ar:b%2?AR.diagUp:AR.diagDn,al:b%2?AR.diagDn:AR.diagUp}),K(b+.5,{dn:.08,ar:b%2?AR.diagDn:AR.diagUp,al:b%2?AR.diagUp:AR.diagDn})])]},
+ {id:'kidclimb',role:'g',name:'Mászás a kötélen',tip:'Kapaszkodj kézről kézre fölfelé a kötélen, közben emeld felváltva a térdeidet!',lv:'kj',e:2,sig:2,fam:'kidclimb',
+  st:'kids:5,pop:1',k:[
+  ...B8.map(b=>K(b,{fr:FT(.2),fl:FT(-.2),kR:b%2?KNEE:0,kL:b%2?0:KNEE,dn:.1,sl:b%2?8:-8,fw:-4,ar:b%2?AR.up:AR.diagDn,al:b%2?AR.diagDn:AR.up}))]},
+ {id:'kidtrain',role:'g',name:'Vonat',tip:'Karjaid a vonat kerekei – körbe-körbe, közben menetelj nagyot: csu-csu, csu-csu!',lv:'kj',e:2,sig:2,fam:'kidtrain',
+  st:'kids:5,pop:1',k:[
+  ...circKeys(0,8,.5,b=>{const t=b*Math.PI,bi=Math.floor(b)%2,l1=70+45*Math.sin(t*2),l2=70+45*Math.sin(t*2+Math.PI);
+    return{fr:FT(.3,bi?0:.2),fl:FT(-.3,bi?.2:0),kR:bi?0:KNEE,kL:bi?KNEE:0,dn:.12,fw:14,nod:bi?5:-5,ar:[l1,70,95,0],al:[l2,70,95,0]}})]},
+ {id:'kidwind',role:'g',name:'Szellő',tip:'Karok fel, mint a fa ágai – hajolj a szélben nagyot jobbra-balra, és ringatózz!',lv:'kjs',e:1,sig:2,fam:'kidwind',
+  st:'kids:5,pop:1.5',k:[
+  ...circKeys(0,8,.5,b=>{const t=b*Math.PI/2,u=Math.sin(t);return{fr:FT(.4),fl:FT(-.4),dn:.08+.06*Math.cos(2*t),sl:32*u,yaw:14*u,w:u,hyaw:-10*u,ar:[150+10*u,8,4,0],al:[150-10*u,8,4,0]}})]},
+ {id:'kidpenguin',role:'g',name:'Pingvin',tip:'Karok lent, a tenyered kifelé – totyogj jobbra-balra, mint a pingvin!',lv:'kj',e:1,sig:2,fam:'kidpenguin',
+  st:'kids:5,pop:1',k:[
+  ...B8.map(b=>{const t=b%2?1:-1;return K(b,{fr:FT(.24,b%2?0:.16),fl:FT(-.24,b%2?.16:0),dn:.16,sl:t*26,w:t,yaw:t*14,ar:[34,26,6,0],al:[34,26,6,0]})})]},
+ {id:'kidkangaroo',role:'g',name:'Kenguru',tip:'Kezek előre, mint a kenguru mancsa – guggolj, aztán ugorj nagyot előre-hátra!',lv:'kj',e:3,sig:2,fam:'kidkangaroo',
+  st:'kids:5,pop:2',k:[
+  ...B8.flatMap(b=>[K(b,{fr:FT(.28),fl:FT(-.28),dn:.62,fw:18,nod:6,ar:[62,86,100,0],al:[62,86,100,0]}),K(b+.5,{fr:FT(.28,.42,b%4<2?.3:-.3),fl:FT(-.28,.42,b%4<2?.3:-.3),dn:-.2,fw:-6,ar:[50,86,100,0],al:[50,86,100,0]})])]},
+ {id:'kidbear',role:'g',name:'Maci',tip:'Lépegess a nagy macival – lassan, nagyokat jobbra, nagyokat balra, a karod lengjen!',lv:'kjs',e:1,sig:2,fam:'kidbear',
+  st:'kids:5,pop:1.5',k:[
+  ...B8.map(b=>{const t=b%2?1:-1;return K(b,{fr:FT(.5,b%2?0:.22),fl:FT(-.5,b%2?.22:0),w:t,sl:t*22,yaw:t*24,dn:.3,nod:b%2?8:-8,ar:[70,t>0?20:70,6,0],al:[70,t>0?70:20,6,0]})})]},
+ {id:'kidrain',role:'g',name:'Eső',tip:'Karok a magasban, ujjaid az eső – lassan hullanak lefelé, aztán guggolj és takarózz!',lv:'kjs',e:1,sig:2,fam:'kidrain',
+  st:'kids:5,pop:1.5',k:[
+  ...[0,1,2,3].map(b=>K(b,{fr:FT(.3),fl:FT(-.3),dn:.04+.05*b,ar:[172-34*b,8,6,0],al:[172-34*b,8,6,0]})),
+  ...[4,5,6,7].map(b=>K(b,{fr:FT(.4),fl:FT(-.4),dn:b<6?.72:.04,fw:b<6?24:0,nod:b<6?12:0,ar:b<6?[130,10,100,0]:AR.up,al:b<6?[130,10,100,0]:AR.up}))]},
+ {id:'kidsnake',role:'g',name:'Kígyó',tip:'Két karod a kígyó – hullámzik fel-le, és te is ringatózz nagyot jobbra-balra!',lv:'kj',e:2,sig:2,fam:'kidsnake',
+  st:'kids:5,pop:1',k:[
+  ...circKeys(0,8,.5,b=>{const t=b*Math.PI*.5,u=Math.sin(t);return{fr:FT(.4),fl:FT(-.4),dn:.12,sl:22*u,yaw:16*u,w:u,ar:[95+55*u,40,6,0],al:[95-55*u,40,6,0]}})]},
+ {id:'kidjackbox',role:'g',name:'Dobozból ugró bohóc',tip:'Guggolj le összebújva, aztán PATTANJ fel karokkal a magasba – hopp!',lv:'kj',e:3,sig:2,fam:'kidjackbox',
+  st:'kids:5,pop:2',k:[
+  ...B8.map(b=>b%2===0?K(b,{fr:FT(.3),fl:FT(-.3),dn:.85,fw:26,nod:12,ar:[40,30,120,0],al:[40,30,120,0]}):K(b,{fr:FT(.34,.42),fl:FT(-.34,.42),dn:-.22,fw:-6,ar:AR.up,al:AR.up}))]},
+ {id:'kidwave',role:'g',name:'Integetés',tip:'Integess a kamerának nagyot – az egyik kezed fent, a másik lent, aztán cserélj!',lv:'kjs',e:1,sig:2,fam:'kidwave',
+  st:'kids:5,pop:1.5',k:[
+  ...B8.map(b=>{const t=b%2?1:-1;return K(b,{fr:FT(.36),fl:FT(-.36),dn:.08,sl:t*14,nod:b%2?8:-8,ar:t>0?AR.up:AR.diagDn,al:t>0?AR.diagDn:AR.up})})]},
+ {id:'kidbutterfly',role:'g',name:'Pillangó',tip:'Karok oldalra, mint a pillangó szárnya – csapkodj nagyot fel-le, és közben fordulj körbe!',lv:'kjs',e:1,sig:2,fam:'kidbutterfly',
+  st:'kids:5,pop:1.5',k:[
+  ...circKeys(0,8,.5,b=>{const u=Math.sin(b*Math.PI);return{fr:FT(.4),fl:FT(-.4),dn:.1+.1*Math.max(0,-u),yaw:b*45,ar:[95+55*u,4,4,0],al:[95+55*u,4,4,0]}})]},
+ ]})(),
  /* ===================== Gyerekeknek – MESEJELENETEK (2026-12-04) =====================
     Kis történet a zenére: oldalra lépünk a kiskutyához és megsimogatjuk, aztán a másik oldalra a cicához; felvesszük az ölünkbe és ringatjuk;
     lufi száll le felülről – felugrunk és elkapjuk; végül a kutyus kerget, és körbefutunk. A kellékeket (kutya, cica, lufi) a 3D-s jelenet rajzolja (prop). */
@@ -2944,6 +3023,10 @@ function buildPro(a){if(a.level==='kid'){const ch=buildPro0(a,false,true);ch.cmo
    a következő lejátszáskor új terv készül (más véletlen mag, a közben összegyűlt hangtérképpel), és az lesz zárolva. A verzió a terv kulcsában is benne van (…_p<n>),
    így a Firebase-ből letöltött tervekből minden eszköz ugyanazt a legújabbat látja. */
 function planPv(vid){const r=(typeof lib!=='undefined'&&lib.get(vid))||{};let v=+r.pv||0;for(const k of Object.keys(r.plans||{})){const m=k.match(/_p(\d+)$/);if(m)v=Math.max(v,+m[1])}return v}
+/* KISGYEREK: vidám, felismerhető Mixamo-felvételek (csirketánc, Hokey Pokey, bolondos tánc, Macarena, Gangnam, Twist, robot, szabad tánc) – kevés helyváltoztatás, nincs ugrálás.
+   KID_MX_IDS = a verszakok közbeiktatott mozdulatai és a szerkesztő gyerek-készlete; KID_MX_CH = ezekből kerül egy-egy a refrénbe (dalonként más). */
+const KID_MX_IDS=['MXe0f4c600','MX343eaf00','MX852afa00','MX343eaf00v3','MX766a4702','MX6f58fd01','MXda6f9900','MX459cdf01','MXde14f100','MX57d1ea01','MXd2633800','MX35794001','MXd9b5a602','MX4e100904v2','MX1d8ed703v2'],
+  KID_MX_CH=['MXda6f9900','MXde14f100','MXd2633800','MX6f58fd01','MXd9b5a602'];
 function buildPro0({vid,bpm,t0,duration,energy,level,style,chz},RAW,DC){
   const L=LV[level]||LV.halado,tag=L.tag,p=60/bpm;let code=STY2[normStyle(style)]||'pop';for(const m of PRO2)delete m._nm2;
   const weak=typeof analysis!=='undefined'&&!!analysis&&typeof curVid!=='undefined'&&curVid===vid&&analysis.styleSrc==='alap';
@@ -2989,7 +3072,8 @@ function buildPro0({vid,bpm,t0,duration,energy,level,style,chz},RAW,DC){
       sig:1+.3*r2StyleW(m,'kids')+.25*r2StyleW(m,sc),e:m.e,st:m.st,fam:'kid_'+m.fam,kid:1}));
     if(KP.length>=6){teach=KP;free=KP;code='kids'}}
   /* vicces, bolondos mozgásrögzítések (Mixamo: Csirketánc, Hokey Pokey, Bolondos tánc) – a kisgyerek-koreó eleven közbeiktatott mozdulatai és a freestyle záró */
-  const SL=tag==='k'?['MXe0f4c600','MX343eaf00','MX852afa00','MX343eaf00v3','MX766a4702'].map(id=>PRO2.find(m=>m.id===id)).filter(m=>m&&!adminBanned(m.id,'kids')):[];
+  const SL=tag==='k'?(()=>{const L=KID_MX_IDS.map(id=>PRO2.find(m=>m.id===id)).filter(m=>m&&!adminBanned(m.id,'kids')),Rk=rng(hashStr(vid+'|kidmx'));
+    for(let i=L.length-1;i>0;i--){const j=Math.floor(Rk()*(i+1));[L[i],L[j]]=[L[j],L[i]]}return L})():[];   /* dalonként más sorrend (de egy dalon belül állandó) */
   const pro=tag==='p';
   if(pro){   // Profi: nehezebb, összetettebb – nagy mozgású nyolcasok, plusz a legmintázatosabb profi szabad-tánc frázisok is tanított mozdulatként
     const hard=teach.filter(m=>m.amp>=.95&&m.e>=2);if(hard.length>=8)teach=hard;
@@ -3057,13 +3141,19 @@ function buildPro0({vid,bpm,t0,duration,energy,level,style,chz},RAW,DC){
      a refrénben a kutyus kerget, és körbefutunk (meg a pörgés). A kellékeket (kutya, cica, lufi) a 3D-s jelenet rajzolja a vezető táncos mellé. */
   const ST=tag==='k'?['kidpetR','kidpetL','kidcradle','kidballoon'].map(DM).filter(Boolean):[];let stK=0;
   if(tag==='k'){const kc=DM('kidchase');if(kc)C[0]=kc}
+  /* a refrén ne csak két mozdulat (kutyus + pörgés) ismétlődjön: dalonként két további, felismerhető mozdulat is bekerül (kutyus, X, pörgés, Y) */
+  if(tag==='k'&&C.length>=2){const Rc=rng(hashStr(vid+'|kidch')),cand=KID_MX_CH.map(id=>SL.find(m=>m.id===id)).filter(Boolean);
+    for(let i=cand.length-1;i>0;i--){const j=Math.floor(Rc()*(i+1));[cand[i],cand[j]]=[cand[j],cand[i]]}
+    if(cand[0])C.splice(1,0,cand[0]);if(cand[1])C.push(cand[1])}
+  const EXK=tag==='k'?(()=>{const Rx=rng(hashStr(vid+'|kidex')),L=['kidbunny','kidelephant','kidmonkey','kidcar','kiddrum','kidrow','kidtrain','kidclimb','kidpenguin','kidkangaroo','kidbear','kidsnake','kidjackbox','kidwave','kidbutterfly','kidrain'].map(DM).filter(Boolean).concat(SL.filter(m=>!C.includes(m)));
+    for(let i=L.length-1;i>0;i--){const j=Math.floor(Rx()*(i+1));[L[i],L[j]]=[L[j],L[i]]}return L.filter((m,i)=>L.indexOf(m)===i)})():[];
   const CL=DC?(DM('stepclap')||DM('clapstomp')):null,PRE=DC?(DM('kneeclap')||CL):null,SPIN=DC?(DM('spinclap')||DM('kidspin')):null,FIN=DC?DM('finale'):null;
   const segs=[],bsegs=[];let t=t0,cur='',fi=0,bi=3;
   /* kisgyerek: hányadik versszak-nyolcason jön kellékes jelenet (kutya, cica, ölbe vétel, lufi) – egyenletes elosztás, nem egymás után */
-  const vTot=plan.filter(([s])=>s==='verse'||s==='verse2').reduce((a,[,n])=>a+n,0),nPr=tag==='k'?clamp(Math.round(vTot/2),3,8):0,PI=new Set();
+  const vTot=plan.filter(([s])=>s==='verse'||s==='verse2').reduce((a,[,n])=>a+n,0),nPr=tag==='k'?clamp(Math.round(vTot/3),3,5):0,PI=new Set();
   for(let i=0;i<nPr;i++)PI.add(Math.min(vTot-1,Math.round((i+.5)*vTot/nPr-.5)));
   let vIdx=0,kfN=0,kfM=null,kfK=0,slK=0;
-  const LIVE=tag==='k'?(()=>{const d=['kidknee','kidhop','chicken','kidsquat','kidflick','swim','frog','airplane'].map(DM).filter(Boolean),o=[];
+  const LIVE=tag==='k'?(()=>{const d=['kidknee','kidbunny','kidhop','kidelephant','chicken','kidmonkey','kidsquat','kidcar','kidflick','kidrow','swim','kiddrum','frog','kidclimb','airplane','kidtrain','kidwind','kidpenguin','kidkangaroo','kidbear','kidrain','kidsnake','kidjackbox','kidwave','kidbutterfly'].map(DM).filter(Boolean),o=[];
     for(let i=0;i<Math.max(d.length,SL.length);i++){if(d[i])o.push(d[i]);if(SL[i])o.push(SL[i])}return o})():[];
   const push=(m,eights,free2,back)=>{for(let e=0;e<eights;e++){if(t+8*bd>duration-.3)return;const sg={start:t,m,mir:false,bd,sec:cur,free:!!free2,nm:m._nm2};segs.push(sg);
       const bm=back==='same'?m:(backPh&&backPh())||FR[(bi++)%FR.length];bsegs.push({start:t,m:bm,mir:false,bd,sec:cur});t+=8*bd}};
@@ -3086,10 +3176,12 @@ function buildPro0({vid,bpm,t0,duration,energy,level,style,chz},RAW,DC){
     if(sec==='intro'){if(PH.length)show(n,'free');else for(let e=0;e<n;e++)push(FR[(fi++)%FR.length],1,true,'free')}
     else if((sec==='verse'||sec==='verse2')&&ST.length>=2){for(let e=0;e<n;e++){   // mese: a kellékes jelenetek egyenletesen szétosztva az egész dalban, közöttük mozgalmas mozdulatok (2×)
         const gi=vIdx++,isP=PI.has(gi);if(isP){kfN=0;push(ST[(stK++)%ST.length],1,false,'free')}
-        else{if(kfN<=0){kfM=LIVE[(kfK++)%LIVE.length];kfN=2}kfN--;push(kfM,1,false,'free')}}}
+        else{if(kfN<=0){kfM=LIVE[(kfK++)%LIVE.length];kfN=kfK<=2?2:1}   /* az első két mozdulat kétszer (megtanulható), utána minden nyolcas új */kfN--;push(kfM,1,false,'free')}}}
     else if(sec==='verse'||sec==='verse2'){const lst=sec==='verse'&&own.length?own.concat(V).slice(0,2):sec==='verse'?V:V2;fill(lst,n,true,'free')}
     else if(sec==='pre')fill([Pm],n,true,'same');
-    else if(sec==='chorus')fill(C,n,easy||DC,'same');   // Dance Central: a refrén mozdulatai is kétszer (×2) – megtanulható   // refrén: az egész csapat egyszerre, ugyanazt – katarzis
+    else if(sec==='chorus'){let CC=C;
+      if(tag==='k'&&C.length>=4&&EXK.length){const o=(nCh-1)*3,g=i=>EXK[(o+i)%EXK.length];CC=nCh===1?C.slice(0,4):nCh%2?[C[0],g(0),C[2],g(1)]:[g(0),g(1),g(2),g(3)]}   /* a pörgés végig horgony; a kutyus-kergetés minden második refrénben, a többi helyen új mozdulatok */   // gyerek: a kutyus + pörgés marad (megtanulható), a két közbülső mozdulat minden refrénben más
+      fill(CC,n,(easy||DC)&&!(tag==='k'&&nCh>1&&nCh%2===0),'same')}   // Dance Central: a refrén mozdulatai is kétszer (×2) – megtanulható   // refrén: az egész csapat egyszerre, ugyanazt – katarzis
     else if(sec==='bridge'){if(PH.length&&n>=2&&!DC)show(n,'same');else fill(B,n,true,'free')}   // híd: „Nézd a profit” – az egész csapat egy profi vágatlan koreográfiáját táncolja (nem kell utánozni)
     else if(sec==='outro'){for(let e=0;e<n;e++)push(C[(e+(nCh>1?1:0))%C.length],1,false,'same')}}   /* kilépő: a refrén mozdulatai (nem freestyle) */
   /* BELÉPŐ / KILÉPŐ (2026-12-05): az első nyolcas = belépő (pl. breakdance „Ready” / uprock), az utolsó = kilépő (fagyasztás, záró póz) – a dal stílusához illően,
@@ -3763,7 +3855,7 @@ function initTV(){
   document.addEventListener('keydown',()=>{if(autoT&&state==='ready')clearTimers()},true);
   $('#p-ready').addEventListener('pointerdown',()=>{if(autoT)clearTimers()},true);
   function sendLib(){if(!(conn&&conn.open))return;const items=lib.list().sort((a,b)=>(b.lastPlayed||b.analyzedAt||0)-(a.lastPlayed||a.analyzedAt||0)).slice(0,30).map(s=>({id:s.id,title:s.title,bpm:s.bpm,style:s.style,plays:s.plays}));conn.send({t:'lib',items})}
-  function phoneUI(){guideUpdate();const on=!!(conn&&conn.open);if(on)ZS.once('telefon_csatlakozott');if(on&&caps.cam)ZS.once('kamera_kesz');$('#p-lobby').classList.toggle('paired',on);$('#dot-phone').classList.toggle('ok',on);$('#t-phone').textContent=on?'Telefon csatlakozva':'Nincs telefon';
+  function phoneUI(){guideUpdate();const on=!!(conn&&conn.open);if(on)ZS.once('telefon_csatlakozott');if(on&&caps.cam)ZS.once('kamera_kesz');$('#p-lobby').classList.toggle('paired',on);if(on&&state==='lobby'){try{renderTvChart(false)}catch(e){}}$('#dot-phone').classList.toggle('ok',on);$('#t-phone').textContent=on?'Telefon csatlakozva':'Nincs telefon';
     const ok=on&&caps.cam&&caps.mic;$('#dot-cam').classList.toggle('ok',ok);$('#t-cam').textContent=!on?'Kamera + mikrofon':ok?'Kamera + mikrofon kész':'Telefonon: Kamera → Indítás'}
   function onData(d){
     if(!d||!d.t)return;
@@ -4093,6 +4185,24 @@ function initTV(){
       b.onkeydown=e=>{const all=[...box.querySelectorAll('button')],i=all.indexOf(b),cols=all.filter(x=>x.offsetTop===all[0].offsetTop).length,j=e.key==='ArrowRight'?i+1:e.key==='ArrowLeft'?i-1:e.key==='ArrowDown'?i+(cols||1):e.key==='ArrowUp'?i-(cols||1):-9;if(j>=0&&j<all.length){e.preventDefault();all[j].focus()}};
       box.appendChild(b)}
     }
+  /* ---- Dal után: az ország heti top listája a TV-n (távirányítóval választható) ---- */
+  const TVC={cc:'',all:false,cache:{},busy:0};
+  async function tvcGet(cc){if(TVC.cache[cc])return TVC.cache[cc];try{const r=await fetch('data/charts/'+cc+'.json',{cache:'no-cache'});if(!r.ok)return null;const j=await r.json();if(j&&Array.isArray(j.items)&&j.items.length)return TVC.cache[cc]=j}catch(e){}return null}
+  async function renderTvChart(focus){const box=$('#tvchart'),g=$('#tvch-grid'),h=$('#tvch-h');if(!box||!g)return;
+    const my=++TVC.busy,own=detectCountry();let cc=TVC.all?'GLOBAL':own,j=await tvcGet(cc);if(!j&&cc!=='GLOBAL'){cc='GLOBAL';j=await tvcGet(cc)}
+    if(my!==TVC.busy)return;if(!j){box.hidden=true;return}
+    box.hidden=false;h.textContent=(cc==='GLOBAL'?'Világ top lista':countryName(cc)+' – top lista')+' · válassz a távirányítóval';g.innerHTML='';
+    const sw=document.createElement('button');sw.className='tvch-sw';sw.textContent=cc==='GLOBAL'?(own&&own!=='XX'&&own!=='GLOBAL'?'↩ '+countryName(own)+' lista':'Világ lista'):'🌍 Világ lista';
+    sw.onclick=()=>{TVC.all=cc!=='GLOBAL';renderTvChart(true)};g.appendChild(sw);
+    const cards=[sw];
+    j.items.slice(0,12).forEach((x,i)=>{const b=document.createElement('button');b.className='tvch-c';
+      b.innerHTML='<em></em><img alt="" loading="lazy"><span><b></b><small></small></span>';b.querySelector('em').textContent=i+1;
+      const im=b.querySelector('img');if(/^[\w-]{11}$/.test(x.id))im.src='https://i.ytimg.com/vi/'+x.id+'/mqdefault.jpg';
+      b.querySelector('b').textContent=prettyTitle(x.t)||x.t;b.querySelector('small').textContent=x.a||'';
+      b.onclick=()=>{unlockAudio();queue=queue.filter(q=>q.id!==x.id);saveQueue();autoNext=false;chainQ=false;clearTimers();loadVideo(x.id,x.t)};cards.push(b);g.appendChild(b)});
+    cards.forEach((b,i)=>{b.onkeydown=e=>{const k=e.key,n=k==='ArrowDown'?i+1:k==='ArrowUp'?i-1:-9;
+      if(n>=0&&n<cards.length){e.preventDefault();cards[n].focus({preventScroll:false})}}});
+    if(focus||(state==='lobby'&&$('#p-lobby').classList.contains('paired')&&(!document.activeElement||document.activeElement===document.body))){const f=cards[1]||cards[0];try{f.focus({preventScroll:true})}catch(e){}}}
   function renderLib(){
     const items=lib.list().sort((a,b)=>(b.lastPlayed||b.analyzedAt||0)-(a.lastPlayed||a.analyzedAt||0)).slice(0,20);
     $('#libbox').hidden=!items.length;$('#p-lobby').classList.toggle('haslib',!!items.length);const box=$('#lib');box.innerHTML='';
@@ -4101,6 +4211,7 @@ function initTV(){
       b.querySelector('small').textContent=`${s.bpm?Math.round(s.bpm)+' BPM':'? BPM'} · ${s.style?normStyle(s.style):'–'} · ${s.plays||0}× táncolva`+(s.best?` · rekord ${s.best}`:'');
       b.onclick=()=>loadVideo(s.id);box.appendChild(b)}
     try{renderQuickTV()}catch(e){}
+    try{renderTvChart(false)}catch(e){}
     {const v=$('#libvis'),b2=$('#lib2');if(v&&b2){b2.innerHTML='';v.hidden=!items.length;for(const s of items.slice(0,8)){const b=document.createElement('button');b.className='song';b.innerHTML='<b></b><small></small>';b.querySelector('b').textContent=prettyTitle(s.title||s.id);b.querySelector('small').textContent=`${s.style?normStyle(s.style):'–'}`+(s.best?` · rekord ${s.best}`:'');b.onclick=()=>loadVideo(s.id);b2.appendChild(b)}}}
   }
 
@@ -5059,7 +5170,7 @@ function initTV(){
   const dist3=(a,b)=>{let q=0;for(let i=0;i<51;i++){const d=a[i]-b[i];q+=d*d}return Math.sqrt(q)};
   /* a váltás hossza (ütem, a határ két oldalán): kis pózkülönbségnél 1, nagynál akár 2 – a nagy ugrást hosszabban, lágyabban vezeti át */
   function xfOf(s,n,ch){if(s._xk!==n.m.id+'|'+(n.off||0)+'|'+(s.off||0)+'|'+s.start){s._xk=n.m.id+'|'+(n.off||0)+'|'+(s.off||0)+'|'+s.start;
-      try{const d=dist3(segCyc3(ch,s,n.start),segCyc3(ch,n,n.start)),XP=[1.2,.3,1,2];s._xv=clamp(XP[0]+XP[1]*d,XP[2],XP[3])}catch(e){s._xv=1}}
+      try{const d=dist3(segCyc3(ch,s,n.start),segCyc3(ch,n,n.start)),XP=[1.6,.3,1.4,2.6];s._xv=clamp(XP[0]+XP[1]*d,XP[2],XP[3])}catch(e){s._xv=1}}
     return Math.min(s._xv||1,s.m.len/2,n.m.len/2)}
   window.__zkP3=pos3dRaw;window.__zkR3=rot3dRaw;   /* mérő-/tesztfogantyú: a váltások simaságát ezzel mérjük */
   /* Kisgyerek-mese: a 3D-s jelenet kellékeinek állapota (kutya, cica, lufi) a vezető táncos aktuális nyolcasából; a kéz várható helye a mozdulat kulcspillanatában */
@@ -5072,11 +5183,13 @@ function initTV(){
     const i=segIndexAt(ch,t);let p;
     if(i<0){const f=S[0],w=smoother(1-(f.start-t)/(f.bd*1.5));p=mix3(fk3(idlePose(t,ch)),segCyc3(ch,f,t),w)}
     else{const s=S[i],lb=(t-s.start)/s.bd,L=s.m.len;
-      if(lb>=L){p=mix3(segCyc3(ch,s,t),fk3(idlePose(t,ch)),smoother((lb-L)/1.5))}
+      if(lb>=L){const n=S[i+1],gap=n?(n.start-(s.start+L*s.bd))/s.bd:0;   /* 2026-12-10: a rövidebb (pl. mesejelenet) mozdulat után a következő mozdulat kezdőpózába úszunk át (korábban a semleges pózba, majd ugrás) */
+        if(n&&gap>.05&&gap<=3)p=mix3(segCyc3(ch,s,t),segCyc3(ch,n,n.start),smoother((lb-L)/gap));
+        else p=mix3(segCyc3(ch,s,t),fk3(idlePose(t,ch)),smoother((lb-L)/1.5))}
       else{p=segCyc3(ch,s,t);const n=S[i+1],pr=S[i-1];
         const XN=n?xfOf(s,n,ch):1,XP=pr?xfOf(pr,s,ch):1;
-        if(n&&L-lb<XN&&contig(s,n))p=mix3(p,segCyc3(ch,n,t),smoother((XN-(L-lb))/(2*XN)));
-        else if(pr&&lb<XP&&contig(pr,s))p=mix3(segCyc3(ch,pr,t),p,smoother((XP+lb)/(2*XP)))}}
+        if(n&&L-lb<XN&&contig(s,n))p=mix3(p,segCyc3(ch,n,Math.max(t,n.start)),smoother((XN-(L-lb))/(2*XN)));   /* 2026-12-10: a szomszéd a SAJÁT kezdő/záró pózán áll (nem a körbefordított ciklusán) – így a váltásnál nincs ugrás */
+        else if(pr&&lb<XP&&contig(pr,s))p=mix3(segCyc3(ch,pr,Math.min(t,pr.start+pr.m.len*pr.bd-1e-3)),p,smoother((XP+lb)/(2*XP)))}}
     return p}
   /* ---- ízületi forgások az idő függvényében (a pos3dRaw párja): ugyanazok a szegmensek, ugyanaz az átúszás, ugyanaz a tükrözés ----
      Eredmény: {q: 20 ízület globális kvaterniója (x,y,z,w) a színpad keretében, w: mennyi jön a forgásadatból (0–1), ls: a forrás lábhossza}.
@@ -5099,11 +5212,13 @@ function initTV(){
   function rot3dRaw(ch,t){const S=ch&&ch.segs;if(!ROT||!PROROT||!S||!S.length)return null;const i=segIndexAt(ch,t);let p;
     if(i<0){const f=S[0];p=mixR(null,segRot(ch,f,t),smoother(1-(f.start-t)/(f.bd*1.5)))}
     else{const s=S[i],lb=(t-s.start)/s.bd,L=s.m.len;
-      if(lb>=L)p=mixR(segRot(ch,s,t),null,smoother((lb-L)/1.5));
+      if(lb>=L){const n=S[i+1],gap=n?(n.start-(s.start+L*s.bd))/s.bd:0;
+        if(n&&gap>.05&&gap<=3)p=mixR(segRot(ch,s,t),segRot(ch,n,n.start),smoother((lb-L)/gap));
+        else p=mixR(segRot(ch,s,t),null,smoother((lb-L)/1.5))}
       else{p=segRot(ch,s,t);const n=S[i+1],pr=S[i-1];
         const XN=n?xfOf(s,n,ch):1,XP=pr?xfOf(pr,s,ch):1;
-        if(n&&L-lb<XN&&contig(s,n))p=mixR(p,segRot(ch,n,t),smoother((XN-(L-lb))/(2*XN)));
-        else if(pr&&lb<XP&&contig(pr,s))p=mixR(segRot(ch,pr,t),p,smoother((XP+lb)/(2*XP)))}}
+        if(n&&L-lb<XN&&contig(s,n))p=mixR(p,segRot(ch,n,Math.max(t,n.start)),smoother((XN-(L-lb))/(2*XN)));
+        else if(pr&&lb<XP&&contig(pr,s))p=mixR(segRot(ch,pr,Math.min(t,pr.start+pr.m.len*pr.bd-1e-3)),p,smoother((XP+lb)/(2*XP)))}}
     return p&&p.w>.002?p:null}
   /* Egységes csontváz: minden pózt (bármelyik profi táncostól jön) ugyanarra a testméretre igazítunk – így nincs "ugrás" a táncosok között.
      A csontváz a kamerán látott játékos testarányait veszi fel (lásd: testre szabás). */
@@ -6166,7 +6281,7 @@ function initTV(){
     /* MESE-KELLÉKEK (Kisgyerek, 2026-12-04): kiskutya, cica, lufi – egyszerű, kerek formákból (nincs letöltés); a vezető táncos mozdulatához igazodnak:
        odaszaladnak, megállnak a simogató kéz alatt, ölbe kerülnek, a lufi leszáll és a kézbe kerül, a kutyus körbekergeti a táncost; a refrénben színes lufik szállnak fel jobbra-balra.
        this.prop = {k: 'petR' | 'petL' | 'cradle' | 'balloon' | 'chase' | null, lb: ütem a nyolcason belül, a: a kéz várható helye (a mozdulat koordinátáiban), cr: körsugár, deco, ts} – a játékhurok állítja */
-    propMk(){if(this.pp)return this.pp;const T=this.T,M=(c,r,e)=>{const m=new T.MeshStandardMaterial({color:c,roughness:r==null?.75:r,metalness:0});if(e)m.emissive=new T.Color(c).multiplyScalar(e);return m},
+    propMk(sl){sl=sl|0;this.ppS=this.ppS||{};if(this.ppS[sl])return this.ppS[sl];const T=this.T,M=(c,r,e)=>{const m=new T.MeshStandardMaterial({color:c,roughness:r==null?.75:r,metalness:0});if(e)m.emissive=new T.Color(c).multiplyScalar(e);return m},
         S=(r,m,x,y,z,sx,sy,sz)=>{const o=new T.Mesh(new T.SphereGeometry(r,18,12),m);o.position.set(x||0,y||0,z||0);o.scale.set(sx||1,sy||sx||1,sz||sx||1);return o},
         C=(r1,r2,h,m,x,y,z)=>{const g=new T.CylinderGeometry(r1,r2,h,10);g.translate(0,-h/2,0);const o=new T.Mesh(g,m);o.position.set(x,y,z);return o};
       const animal=cat=>{const g=new T.Group(),body=new T.Group(),fur=M(cat?0xa9afba:0xc98d52),dk=M(cat?0x7d838f:0x7b4a26),lt=M(cat?0xf1f1f1:0xf4e2c4),bk=M(0x141414,.3),pk=M(0xf08aa6,.6);
@@ -6184,9 +6299,10 @@ function initTV(){
       const balloon=col=>{const g=new T.Group(),m=M(col,.28,.18);g.add(S(.15,m,0,.19,0,1,1.18,1));const kn=new T.Mesh(new T.ConeGeometry(.022,.04,8),m);kn.position.y=.025;g.add(kn);
         const lg=new T.BufferGeometry();lg.setAttribute('position',new T.BufferAttribute(new Float32Array(24),3));const ln=new T.Line(lg,new T.LineBasicMaterial({color:0xe8e8e8}));ln.frustumCulled=false;
         g.visible=false;ln.visible=false;this.sc.add(g);this.sc.add(ln);return{g,ln,pos:new T.Vector3(),vel:new T.Vector3(),end:new T.Vector3(),on:0,y:0,x:0,z:0,sp:0,ph:0,side:1}};
-      return this.pp={dog:animal(false),cat:animal(true),bal:balloon(0xff3b5c),deco:[0xffd23f,0x3ec1ff,0x7be05a,0xb06bff,0xff8a3d,0xff5fa8].map(balloon),dT:0,dk:0}},
-    propTick(dt,now){let P=this.prop;if(P&&now-(P.ts||0)>600)P=null;if(!P&&!this.pp)return;   // soha nem kellett – nem is jön létre
-      const T=this.T,pp=this.propMk(),t=now/1000,R=this.dancers.find(d=>d.slot===0),ok=!!(P&&R&&R._off&&R.B.hips&&R.B.leftHand&&R.B.rightHand),k=ok?P.k:null,lb=P?P.lb:0;
+      return this.ppS[sl]={dog:animal(false),cat:animal(true),bal:balloon(0xff3b5c),deco:sl===0?[0xffd23f,0x3ec1ff,0x7be05a,0xb06bff,0xff8a3d,0xff5fa8].map(balloon):[],dT:0,dk:0}},   /* 2026-12-10: minden vezető táncosnak (ketten játszva mindkettőnek) saját kutyája, cicája, lufija van; a díszlet-lufik csak egyszer */
+    propTick(dt,now){for(const R of this.dancers)if(R.slot<(this.duo?2:1))this.propTick1(dt,now,R,R.slot)},
+    propTick1(dt,now,R,sl){let P=this.prop;if(P&&now-(P.ts||0)>600)P=null;if(!P&&!(this.ppS&&this.ppS[sl]))return;   // soha nem kellett – nem is jön létre
+      const T=this.T,pp=this.propMk(sl),t=now/1000,ok=!!(P&&R&&R._off&&R.B.hips&&R.B.leftHand&&R.B.rightHand),k=ok?P.k:null,lb=P?P.lb:0;
       const cam=this.cam,tn=Math.tan(cam.fov*Math.PI/360),hip=ok?R.B.hips.getWorldPosition(new T.Vector3()):new T.Vector3(),
         hw=z=>tn*Math.max(1,cam.position.z-z)*cam.aspect,top=z=>cam.position.y+tn*Math.max(1,cam.position.z-z);
       const W=(x,z)=>{const v=R.grp.localToWorld(new T.Vector3((x-R._off[0])*R.k,0,(z-R._off[1])*R.k));v.y=0;return v};   // a mozdulat koordinátái → világ (talaj)
@@ -6241,7 +6357,7 @@ function initTV(){
           const dv=Bl.pos.clone().sub(Bl.end);Bl.g.position.copy(Bl.pos);Bl.g.quaternion.setFromUnitVectors(up,dv.lengthSq()>1e-6?dv.normalize():up);
           const pa=Bl.ln.geometry.attributes.position;for(let i=0;i<8;i++){const u=i/7,q=Bl.pos.clone().lerp(Bl.end,u);q.x+=Math.sin(Math.PI*u)*.025;pa.setXYZ(i,q.x,q.y,q.z)}pa.needsUpdate=true}}
       // díszlet: a refrénben színes lufik szállnak fel a színpad két oldalán
-      {const act=!!(P&&P.deco);pp.dT-=dt;
+      {const act=!!(P&&P.deco)&&sl===0;pp.dT-=dt;
         if(act&&pp.dT<=0){const B=pp.deco.find(b=>!b.g.visible);if(B){pp.dk++;B.side=pp.dk%2?1:-1;B.z=-1.1-Math.random()*1.1;B.x=.55+Math.random()*.3;B.y=.35+Math.random()*.4;B.age=0;B.sp=.32+Math.random()*.16;B.ph=Math.random()*6;B.g.visible=B.ln.visible=true}pp.dT=.9+Math.random()*.6}
         for(const B of pp.deco){if(!B.g.visible)continue;B.y+=B.sp*dt;B.age=(B.age||0)+dt;const ag=Math.min(1,B.age/.45);B.g.scale.setScalar(ag<1?ag*ag*(3-2*ag)*1.08:1);const x=B.side*B.x*hw(B.z)+Math.sin(t*.7+B.ph)*.12;B.pos.set(x,B.y,B.z);B.g.position.copy(B.pos);B.g.rotation.z=Math.sin(t*.9+B.ph)*.12;
           const pa=B.ln.geometry.attributes.position;for(let i=0;i<8;i++){const u=i/7;pa.setXYZ(i,x+Math.sin(t*1.4+B.ph+u*3)*.03*u,B.y-u*.6,B.z)}pa.needsUpdate=true;
@@ -7980,7 +8096,7 @@ body.ed-page{overflow:hidden;background:#07060c}
   const uniq=a=>{const seen=new Set();return a.filter(x=>{const k=dupKey(x);if(seen.has(k))return false;seen.add(k);return true})};
   const bid=id=>String(id||'').replace(/~m$/,''),isMir=id=>/~m$/.test(String(id||'')),findMove=id=>ALL.find(x=>x.id===bid(id));
   /* gyerek szint: a játék saját gyerek-koreója a „Tervezett” (k címkés) mozdulatokból + a kézzel válogatott gyerek-mozdulatokból (MX…) dolgozik – a stúdió is csak ezeket ajánlja */
-  const KID_MX=new Set(['MXe0f4c600','MX343eaf00','MX852afa00','MX343eaf00v3','MX766a4702']),kidOK=x=>!!(x.m.lv&&String(x.m.lv).includes('k')&&x.src==='Tervezett')||KID_MX.has(x.id)||ED.auto.some(a=>a&&a.id===x.id);   // + amit a játék saját gyerek-koreója is használ
+  const KID_MX=new Set(KID_MX_IDS),kidOK=x=>!!(x.m.lv&&String(x.m.lv).includes('k')&&x.src==='Tervezett')||KID_MX.has(x.id)||ED.auto.some(a=>a&&a.id===x.id);   // + amit a játék saját gyerek-koreója is használ
   const j3of=m=>{if(!m)return null;if(m._j3e)return m._j3e;let r=null;if(m.j3)r={J:m.j3,N:m.j3n,L:m.len||8};else{try{const B=r2Bake(m,'pop','h');r={J:B.j3,N:B.j3n,L:m.len||8}}catch(e){}}return m._j3e=r};
   let songs=Object.values(store.get('zk_lib',{})).map(x=>({id:x.id,title:x.title,bpm:x.bpm,t0:x.t0,style:x.style}));
   try{const g=await fbGet('songs','orderBy=%22dancers%22&limitToLast=400')||{};for(const[id,v]of Object.entries(g)){const o=songs.find(x=>x.id===id);if(o){o.fb=v;if(o.t0==null&&v.t0!=null)o.t0=v.t0;if(!o.bpm&&v.bpm)o.bpm=v.bpm;if(!o.style&&v.style)o.style=v.style;if(!o.title&&v.title)o.title=v.title}else songs.push({id,title:v.title,bpm:v.bpm,t0:v.t0,style:v.style,fb:v})}}catch(e){}
