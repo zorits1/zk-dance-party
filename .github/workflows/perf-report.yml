@@ -1,0 +1,50 @@
+name: TV-teljesítmény jelentés (névtelen statisztikából)
+
+# 2026-12-10: a játék 8 mp-enként névtelen számlálót ír a statisztikába (perf_tv_fps45 = egy 8 mp-es ablak ~45 kép/mp-vel,
+# perf_tv_lvl2 = 2-es könnyítési szint, perf_tv_dn3 = 3 táncos a színpadon, perf_gpu_… = grafikus egység).
+# Ez a munkafolyamat CSAK OLVAS: összesíti az utolsó 3 nap számlálóit, eszköztípusonként (TV / gép). Kézzel indítható (Actions → Run workflow).
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/perf-report.yml']
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Összesítés
+        env:
+          FB_ADMIN_EMAIL: ${{ secrets.FB_ADMIN_EMAIL }}
+          FB_ADMIN_PASSWORD: ${{ secrets.FB_ADMIN_PASSWORD }}
+        run: |
+          cat > /tmp/r.mjs <<'EOF'
+          import fs from 'fs';
+          const src = fs.readFileSync('index.html', 'utf8');
+          const KEY = (src.match(/FIREBASE_API_KEY='([^']+)'/) || [])[1], DB = (src.match(/FIREBASE_URL='([^']+)'/) || [])[1];
+          const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${KEY}`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: process.env.FB_ADMIN_EMAIL, password: process.env.FB_ADMIN_PASSWORD, returnSecureToken: true }) });
+          const tok = (await r.json()).idToken; if (!tok) { console.log('Admin-belépés sikertelen'); process.exit(1); }
+          const sum = {}, sess = { tv: 0, pc: 0 };
+          for (let i = 0; i < 3; i++) {
+            const day = new Date(Date.now() - i * 864e5).toISOString().slice(0, 10);
+            const d = await (await fetch(`${DB}/stats/s/${day}.json?auth=${tok}`)).json() || {};
+            for (const rec of Object.values(d)) { const f = rec.f || {}; let has = false;
+              for (const [k, v] of Object.entries(f)) if (k.startsWith('perf_')) { sum[k] = (sum[k] || 0) + v; has = true; }
+              if (has) { if (Object.keys(f).some(k => k.startsWith('perf_tv'))) sess.tv++; else sess.pc++; } }
+          }
+          console.log('Munkamenetek teljesítmény-adattal (3 nap): TV ' + sess.tv + ', gép ' + sess.pc);
+          for (const g of ['tv', 'pc']) {
+            const fps = Object.entries(sum).filter(([k]) => k.startsWith(`perf_${g}_fps`)), tot = fps.reduce((a, [, v]) => a + v, 0) || 1;
+            console.log(`\n== ${g === 'tv' ? 'TV' : 'Számítógép'} – 8 mp-es ablakok kép/mp szerint`);
+            for (const [k, v] of fps.sort()) console.log('  ' + k.replace(`perf_${g}_fps`, '≥') + ' kép/mp: ' + v + ' ablak (' + Math.round(100 * v / tot) + '%)');
+            for (const [k, v] of Object.entries(sum).filter(([k]) => k.startsWith(`perf_${g}_lvl`) || k.startsWith(`perf_${g}_dn`)).sort()) console.log('  ' + k + ': ' + v);
+          }
+          console.log('\n== Grafikus egységek');
+          for (const [k, v] of Object.entries(sum).filter(([k]) => k.startsWith('perf_gpu_')).sort((a, b) => b[1] - a[1])) console.log('  ' + k.slice(9) + ': ' + v);
+          EOF
+          node /tmp/r.mjs

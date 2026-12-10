@@ -6060,7 +6060,7 @@ function initTV(){
     async init(){if(this.T||this.failed)return;await dataGate();if(this.T||this.failed)return;
       try{
         const T=await import('three'),{GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js'),VR=await import('@pixiv/three-vrm');this.T=T;this.VR=VR;
-        const cv3=$('#stage3d'),rd=new T.WebGLRenderer({canvas:cv3,alpha:true,antialias:true,powerPreference:'high-performance'});rd.setClearColor(0,0);rd.outputColorSpace=T.SRGBColorSpace;this.rd=rd;
+        const cv3=$('#stage3d'),rd=new T.WebGLRenderer({canvas:cv3,alpha:true,antialias:!this.tvLike(),powerPreference:'high-performance'});rd.setClearColor(0,0);   /* 2026-12-10: TV-n élsimítás nélkül (a TV grafikus egységének a pixelkitöltés a szűk keresztmetszete) */rd.outputColorSpace=T.SRGBColorSpace;this.rd=rd;
         /* melyik grafikus egységen fut? Ha a böngésző GPU-hibák után SZOFTVERES rajzolásra váltott (SwiftShader / Basic Render), minden nagyon lassú lesz –
            ezt jelezzük (a böngésző teljes újraindítása megoldja), és addig kisebb felbontással rajzolunk */
         try{const gl=rd.getContext(),ex=gl.getExtension('WEBGL_debug_renderer_info'),ren=String(ex?gl.getParameter(ex.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER)||'');this.gpu=ren;
@@ -6141,6 +6141,7 @@ function initTV(){
       const legMid=wp('leftUpperLeg').add(wp('rightUpperLeg')).multiplyScalar(.5),armMid=wp('leftUpperArm').add(wp('rightUpperArm')).multiplyScalar(.5);
       R.k=legMid.distanceTo(armMid)/1.55;R.hipsOff=wp('hips').sub(legMid);R.legMid0=legMid.clone();
       R.legLen=(wp('leftUpperLeg').distanceTo(wp('leftLowerLeg'))+wp('leftLowerLeg').distanceTo(wp('leftFoot'))+wp('rightUpperLeg').distanceTo(wp('rightLowerLeg'))+wp('rightLowerLeg').distanceTo(wp('rightFoot')))/2;/* PRÓBA: forgásos lejátszáshoz */R.footY=Math.min(wp('leftFoot').y,wp('rightFoot').y);{const bb=new T.Box3().setFromObject(vrm.scene,true);R.height=Math.max(.5,bb.max.y-Math.min(bb.min.y,R.footY))}R.norm=(a&&a.age==='child'?1.3:a&&a.sex==='m'?1.72:1.64)/R.height;   // minden karakter kb. 1,62 m magas
+      try{this.jlPrep(R,wp)}catch(e){console.warn('ízület-határ',e)}
       try{this.relaxHands(vrm.scene,R,vrm.plain?null:H)}catch(e){console.warn('kéz',e)}
       try{this.setupToes(vrm,R)}catch(e){console.warn('lábujj',e)}
       R.grp.add(vrm.scene);R.base=null;R.blink=0;return R},
@@ -6620,13 +6621,48 @@ function initTV(){
         const minF=(Math.min(lf.y,rf.y)-gy)/sc;const dy=(R.footY+lift)-minF;   // világkoordinátában emeljük (a VALID/FBX csontváz szülője el van forgatva – a helyi y nem a felfelé irány)
         const hw=B.hips.getWorldPosition(new T.Vector3());hw.y+=dy*sc;B.hips.parent.updateWorldMatrix(true,false);B.hips.position.copy(B.hips.parent.worldToLocal(hw));B.hips.updateWorldMatrix(false,false)}
       if(tSec>0&&this.footLock!==false&&R.legLen&&!noTail)this.legLock(R,J,offX,offZ,R.k,R.base==null?0:R.base,dt,tSec,hZ.clone());   /* talpzár a pont-alapú úton is (torna, Kisgyerek, tanult lépések) – a talp nem csúszik */
-      if(!noTail)this.anatFix(R,dt);   // (a forgás-alapú út a keverés után maga hívja)
+      if(!noTail){this.anatFix(R,dt);this.jointLim(R)}   // (a forgás-alapú út a keverés után maga hívja)
       if(!noTail)this.tail(R,dt)},
     /* 2026-12-06: ANATÓMIAI HATÁROK (haladó szint: a videóból tanult / felvett mozgásnál a kar hátracsavarodott, a mellkas előre-ki tolódott).
        1) a felső mellkas legfeljebb 10°-ot hajolhat hátra a csípőhöz képest (a „kitolt mellkas”);
        2) a felkar a mellkas síkja MÖGÉ legfeljebb 30°-ot mutathat (lelógó karnál legfeljebb 55°-ot) – a többletet előre forgatjuk, az alkar és a kéz követi;
        3) a felkar csavarása a könyök valódi hajlásához igazodik (lásd lent) – a kéz és a könyök helye nem változik.
        Mérés: V3D.anat(); kikapcsolás teszthez: V3D.noFix=true. */
+    /* 2026-12-10: ANATÓMIAI ÍZÜLET-HATÁROK – utolsó biztonsági réteg minden mozgás (felvétel, tervezett, átúszás, forgás- és pont-alapú út) után.
+       Minden csont HELYI forgását a nyugalmi helyzetéhez képest csavarásra (a csont saját tengelye körül) és kilengésre bontjuk (swing-twist),
+       és az emberi határok fölötti részt lágyan visszavesszük (a határ 70%-áig nem nyúlunk hozzá, fölötte folytonosan tömörítjük – nincs rántás).
+       A könyök valódi zsanér: csak előre hajolhat (−5°…150°), oldalra alig; az alkar a saját tengelye körül ±85°-ot fordulhat.
+       A lábakhoz nem nyúl (a talpzár ott már a végső helyzetet adja). Kikapcsolás teszthez: V3D.noLim=true. */
+    jlPrep(R,wp){const T=this.T,B=R.B,rest=R.rest,UP=new T.Vector3(0,1,0),out={};
+      const pq=o=>o.parent.getWorldQuaternion(new T.Quaternion()).invert();
+      const add=(n,aW,lim)=>{const o=B[n];if(!o||!o.parent||!aW)return;const Pi=pq(o),a=aW.clone().normalize().applyQuaternion(Pi);out[n]={L0i:o.quaternion.clone().invert(),a,lim};
+        if(lim.hinge&&rest[n]&&rest[n].n)out[n].h=rest[n].n.clone().applyQuaternion(Pi).normalize();return out[n]};
+      const D=Math.PI/180;
+      add('spine',UP,{tw:22*D,sw:30*D});add('chest',UP,{tw:18*D,sw:22*D});add('upperChest',UP,{tw:12*D,sw:15*D});add('neck',UP,{tw:45*D,sw:32*D});add('head',UP,{tw:40*D,sw:32*D});
+      for(const sd of['left','right']){const sh=B[sd+'Shoulder'],ua=B[sd+'UpperArm'];if(sh&&ua)add(sd+'Shoulder',wp(sd+'UpperArm').sub(wp(sd+'Shoulder')),{tw:15*D,sw:22*D});
+        if(rest[sd+'UpperArm'])add(sd+'UpperArm',rest[sd+'UpperArm'].d,{tw:85*D,sw:0});
+        if(rest[sd+'LowerArm']){add(sd+'LowerArm',rest[sd+'LowerArm'].d,{tw:85*D,hinge:[-5*D,150*D],off:12*D});add(sd+'Hand',rest[sd+'LowerArm'].d,{tw:50*D,sw:70*D})}}
+      R.jl=out;R.jlT={}},
+    jointLim(R){if(this.noLim||!R.jl)return;const T=this.T,B=R.B,soft=(x,l)=>{const ax=Math.abs(x),k=.7*l;if(ax<=k)return x;return Math.sign(x)*(k+(l-k)*Math.tanh((ax-k)/(l-k)))};
+      const q=this._jq||(this._jq={d:new T.Quaternion(),tw:new T.Quaternion(),sw:new T.Quaternion(),v:new T.Vector3(),a2:new T.Vector3(),t:new T.Quaternion()});let n0=0;
+      for(const n in R.jl){const o=B[n],J=R.jl[n];if(!o)continue;const L=J.lim;
+        q.d.copy(o.quaternion).multiply(J.L0i);   // helyi eltérés a nyugalmi helyzettől (a szülő terében)
+        const a=J.a,dot=q.d.x*a.x+q.d.y*a.y+q.d.z*a.z;q.tw.set(a.x*dot,a.y*dot,a.z*dot,q.d.w);const tl=q.tw.length();if(tl<1e-9)q.tw.set(0,0,0,1);else q.tw.set(q.tw.x/tl,q.tw.y/tl,q.tw.z/tl,q.tw.w/tl);
+        if(q.tw.w<0)q.tw.set(-q.tw.x,-q.tw.y,-q.tw.z,-q.tw.w);
+        q.sw.copy(q.d).multiply(q.t.copy(q.tw).invert());
+        let ta=2*Math.atan2(q.tw.x*a.x+q.tw.y*a.y+q.tw.z*a.z,q.tw.w);   // csavarás (előjeles)
+        const pt=R.jlT[n];if(pt!=null&&Math.abs(ta)>2.2&&Math.sign(ta)!==Math.sign(pt))ta=pt;   // ±180° körüli átfordulás: marad az előző oldalon (nincs csapkodás)
+        const ta2=soft(ta,L.tw);R.jlT[n]=ta2;let changed=Math.abs(ta2-ta)>1e-4;const ST=this.jlStat;if(ST){const k=n+'.tw',e=Math.abs(ta)/L.tw;ST[k]=Math.max(ST[k]||0,e)}
+        let sw=q.sw;
+        if(L.hinge){const a2=q.a2.copy(a).applyQuaternion(sw),h=J.h;if(h){const off=Math.asin(Math.max(-1,Math.min(1,a2.dot(h))));const pr=q.v.copy(a2).addScaledVector(h,-a2.dot(h));
+            if(pr.lengthSq()>1e-8){pr.normalize();const th=Math.atan2(new T.Vector3().crossVectors(a,pr).dot(h),a.dot(pr)),lo=L.hinge[0],hi=L.hinge[1];
+              const th2=th<lo?lo+(th-lo)*.15:th>hi?hi+(th-hi)*.15:th,off2=soft(off,L.off);if(ST){ST[n+'.hb']=Math.min(ST[n+'.hb']||0,th*57.3);ST[n+'.off']=Math.max(ST[n+'.off']||0,Math.abs(off)/L.off)}
+              if(Math.abs(th2-th)>1e-4||Math.abs(off2-off)>1e-4){changed=true;const dir=a.clone().applyAxisAngle(h,th2);dir.multiplyScalar(Math.cos(off2)).addScaledVector(h,Math.sin(off2)).normalize();sw=new T.Quaternion().setFromUnitVectors(a,dir)}}}}
+        else if(L.sw>0){const sa=2*Math.acos(Math.min(1,Math.abs(sw.w)));if(ST){ST[n+'.sw']=Math.max(ST[n+'.sw']||0,sa/L.sw)}if(sa>.7*L.sw){const sa2=soft(sa,L.sw);if(sa2<sa-1e-4){changed=true;const k=Math.sin(sa2/2)/Math.max(1e-9,Math.sin(sa/2)),sg=sw.w<0?-1:1;
+          sw=new T.Quaternion(sw.x*k*sg,sw.y*k*sg,sw.z*k*sg,Math.cos(sa2/2)).normalize()}}}
+        if(!changed)continue;n0++;
+        const tw2=new T.Quaternion().setFromAxisAngle(a,ta2);o.quaternion.copy(sw).multiply(tw2).multiply(q.t.copy(J.L0i).invert());o.updateMatrix()}
+      if(n0){R.grp.updateMatrixWorld(true)}R.jlN=(R.jlN||0)+n0},
     anatFix(R,dt){if(this.noFix)return;dt=Math.max(.001,Math.min(.2,dt||.016));const tw=R.twFix||(R.twFix={left:0,right:0}),aT=1-Math.exp(-dt/.25);const T=this.T,B=R.B,rest=R.rest,chN=B.upperChest?'upperChest':'chest';if(!B.hips||!B[chN]||!rest.hips||!rest[chN])return;
       const wq=n=>B[n].getWorldQuaternion(new T.Quaternion()),dq=n=>wq(n).multiply(rest[n].q.clone().invert()),V=(x,y,z,q)=>new T.Vector3(x,y,z).applyQuaternion(q),P=n=>B[n].getWorldPosition(new T.Vector3());
       const setW=(n,q)=>{const o=B[n],pq=o.parent.getWorldQuaternion(new T.Quaternion());o.quaternion.copy(pq.invert().multiply(q));o.updateWorldMatrix(false,true)},D=Math.PI/180;
@@ -6730,9 +6766,9 @@ function initTV(){
         putHips(Pp.clone().lerp(hr,w));for(const n of this.BN)if(Rw[n]&&Pq[n])setW(n,Pq[n].clone().slerp(Rw[n],w));
         const lf=B.leftFoot.getWorldPosition(new T.Vector3()),rf=B.rightFoot.getWorldPosition(new T.Vector3()),gy=R.grp.position.y,sc=R.grp.scale.y,minF=(Math.min(lf.y,rf.y)-gy)/sc;
         const ank=Math.min(J[46],J[49]),lift=Math.max(0,ank-(R.base==null?ank:R.base))*(R.k+(k2-R.k)*w),dy=(R.footY+lift)-minF,hw=B.hips.getWorldPosition(new T.Vector3());hw.y+=dy*sc;putHips(hw)}
-      this.anatFix(R,dt);
+      this.anatFix(R,dt);this.jointLim(R);
       this.tail(R,dt)},
-    draw(J,pulse,W,H,dpr,now,Jb,hype,X){hype=hype||0;this._pl=pulse||0;
+    draw(J,pulse,W,H,dpr,now,Jb,hype,X){hype=hype||0;this._pl=pulse||0;this.frameN=(this.frameN|0)+1;
       if(!this.ready())return false;const T=this.T,dt=Math.min(.1,(now-(this.last||now))/1000);this.last=now;
       // gyenge eszköz (pl. olcsó Android TV): ha 3 mp alatt 24 kép/mp alatt marad, a háttértáncosok elmaradnak és kisebb a felbontás
       /* felbontás: TV-n legfeljebb ~1920×1080 képpont a 3D-nek (a 4K TV böngészője 2–3× ennyit kért, élsimítással – ettől akadt) */
@@ -6755,7 +6791,8 @@ function initTV(){
       const nLead=this.duo?2:1;
       if(this.duo){const al2=1-Math.exp(-dt/.22);for(const R of this.dancers)if(R.slot<2){const tx=(R.slot===0?-.9:.9)*(this.lr?-1:1);R.grp.position.x+=(tx-R.grp.position.x)*al2}}   /* melyik játékos hol áll: a vezető táncosok oldala követi (lr) */
       if(this.rotF){for(const R of this.dancers){try{this.poseRot(R,this.rotF,dt)}catch(e){console.warn(e)}}}
-      else for(const R of this.dancers){if(this.noBack&&R.slot>=nLead){if(R.grp.visible){R.grp.visible=false;if(R.shadow)R.shadow.visible=false}continue}else if(!R.grp.visible){R.grp.visible=true;if(R.shadow)R.shadow.visible=true}try{const ld=R.slot<nLead||!Jb,Fq=ld?this.rotL:(Jb?this.rotB:this.rotL);if(Fq&&PROROT&&R.legLen)this.poseQ(R,ld?J:Jb,Fq,dt,now/1000,ld?X:null);else this.pose(R,ld?J:Jb,dt,now/1000,ld?X:null)}catch(e){console.warn(e)}}
+      else for(const R of this.dancers){if(this.noBack&&R.slot>=nLead){if(R.grp.visible){R.grp.visible=false;if(R.shadow)R.shadow.visible=false}continue}else if(!R.grp.visible){R.grp.visible=true;if(R.shadow)R.shadow.visible=true}if(R.slot>=nLead&&this.tvLike()&&((this.frameN+R.slot)&1)&&R.posed)continue;R.posed=1;   /* 2026-12-10: TV-n a háttértáncosok csontjai minden második képkockán frissülnek (a vezető táncos mindig) */
+        try{const ld=R.slot<nLead||!Jb,Fq=ld?this.rotL:(Jb?this.rotB:this.rotL);if(Fq&&PROROT&&R.legLen)this.poseQ(R,ld?J:Jb,Fq,dt,now/1000,ld?X:null);else this.pose(R,ld?J:Jb,dt,now/1000,ld?X:null)}catch(e){console.warn(e)}}
       // a fénykör mindig a vezető táncos(ok) talpa alatt
       // a fénykör nyugodtan áll a vezető táncos helyén (nem követi a csípő ringását, nem lüktet – az „lepkedett”)
       {const T2=this.T,lead=this.dancers.filter(R=>R.slot<nLead),al=1-Math.exp(-dt/.9);   // a kör a talpak közepe alatt – lassan követi (nem lepked)
@@ -6963,6 +7000,7 @@ function initTV(){
   function fpsTick(t){
     if(PERF.r!==run){PERF.r=run;{const sv=PERF.saved(),c=Math.max(0,sv-1);PERF.cur=(PERF.bad&&PERF.bad[c])?sv:c}PERF.slow=0;PERF.good=0;PERF.up=0;PERF.told=false;fpsA=[];fpsT=t;perfApply();if(PERF.cur>0)diag('Teljesítmény-mód a TV-hez igazítva: '+PSTEP.slice(1,PERF.cur+1).join(', '))}
     if(fpsL&&t-fpsL<1000)fpsA.push(t-fpsL);fpsL=t;if(!fpsT)fpsT=t;if(fpsA.length<30||t-fpsT<8000)return;fpsT=t;const a=fpsA.sort((x,y)=>x-y),fps=Math.round(1000/a[a.length>>1]);fpsA=[];
+    try{const tv=V3D.tvLike&&V3D.tvLike()?'tv':'pc';ZS.ev('perf_'+tv+'_fps'+(fps>=55?55:fps>=45?45:fps>=35?35:fps>=26?26:fps>=18?18:0));ZS.ev('perf_'+tv+'_lvl'+PERF.cur);ZS.ev('perf_'+tv+'_dn'+(V3D.dancers||[]).length);ZS.once('perf_gpu_'+String(V3D.gpu||'x').replace(/^ANGLE \(/,'').slice(0,30))}catch(e){}
     /* 2026-12-10: a dal első 10 mp-e (betöltés, beállás) nem számít, és csak KÉT egymás utáni lassú ablak után könnyít – egy pillanatnyi akadás (konfetti, adatbetöltés) nem kapcsolja ki a hátteret */
     if(run&&run.t0w==null)run.t0w=t;if(run&&t-run.t0w<10000)return;
     /* lassú kép tánc közben: lépcsőnként könnyít (már ebben a táncban), és a TV-n jelzi, hogy a következő tánc eleve így indul */
