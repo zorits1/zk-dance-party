@@ -8679,13 +8679,28 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
     });
     return L2[0][key] = V3[0];
   };
-  const pickFrom = (pool, eT, sigW, uniq) => {
+  const cmpC = /* @__PURE__ */ new Map(), cmpOf = (prev, m) => {
+    if (!prev || !prev.j3 || !m.j3) return null;
+    const key = prev.id + ">" + m.id;
+    if (cmpC.has(key)) return cmpC.get(key);
+    let b = 1e9;
+    for (const o of [0, 2, 4, 6]) {
+      if (o >= m.len) continue;
+      const c = joinCostM(prev, 0, false, m, o, false);
+      if (c != null && c < b) b = c;
+    }
+    const v = b < 1e9 ? b : null;
+    cmpC.set(key, v);
+    return v;
+  };
+  const pickFrom = (pool, eT, sigW, uniq, prev) => {
     const tiers = [(m) => r2StyleW(m, code) >= 0.55, (m) => r2StyleW(m, code) >= 0.35, (m) => r2StyleW(m, code) >= 0.15, () => true];
+    const cc = prev && tag !== "k" ? pool.map((m) => cmpOf(prev, m)) : null, cv = cc ? cc.filter((x) => x != null).sort((a, b) => a - b) : [], cmed = cv.length ? cv[cv.length >> 1] : 0, cf = (i) => cc && cc[i] != null && cmed > 1e-6 ? Math.exp(-1.2 * cc[i] / cmed) : 1;
     for (const ok of tiers) for (const famOk of [true, false]) {
       let tot = 0;
-      const ws = pool.map((m) => {
+      const ws = pool.map((m, i) => {
         if (usedI.has(m.id) || !ok(m) || famOk && usedF.has(m.fam)) return 0;
-        let w = Math.pow(r2StyleW(m, code) + 0.05, 2) * (0.04 + tfit(m)) * (0.03 + pfit(m)) * (m.e === eT ? 2 : Math.abs(m.e - eT) === 1 ? 1 : 0.4) * Math.pow(m.sig || 1, sigW || 0) * fbw(m) * (/karkörzés/.test(m.name) ? tag !== "p" ? 0.35 : 0.7 : 1);
+        let w = cf(i) * Math.pow(r2StyleW(m, code) + 0.05, 2) * (0.04 + tfit(m)) * (0.03 + pfit(m)) * (m.e === eT ? 2 : Math.abs(m.e - eT) === 1 ? 1 : 0.4) * Math.pow(m.sig || 1, sigW || 0) * fbw(m) * (/karkörzés/.test(m.name) ? tag !== "p" ? 0.35 : 0.7 : 1);
         return tot += w, w;
       });
       if (tot <= 0) continue;
@@ -8706,7 +8721,7 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
       const keep = [...usedI];
       usedI.clear();
       usedF.clear();
-      const m = pickFrom(pool, eT, sigW, uniq);
+      const m = pickFrom(pool, eT, sigW, uniq, prev);
       retry = 0;
       for (const k of keep) usedI.add(k);
       return m;
@@ -8716,13 +8731,20 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
   let retry = 0;
   const easy = tag === "s" || tag === "j" || tag === "k";
   const jr = tag === "j" || tag === "k", eC = jr ? Math.min(2, eS) : pro ? Math.min(3, eS + 1) : eS;
-  const C = [pickFrom(teach, eC, 2.2), pickFrom(teach, eC, 1.8)];
-  if (!easy) C.push(pickFrom(teach, eS, 1.5), pickFrom(teach, eC, 1.5));
+  const C = [pickFrom(teach, eC, 2.2)];
+  C.push(pickFrom(teach, eC, 1.8, void 0, C[0]));
+  if (!easy) {
+    C.push(pickFrom(teach, eS, 1.5, void 0, C[1]));
+    C.push(pickFrom(teach, eC, 1.5, void 0, C[2]));
+  }
   const nV = pro || tag === "h" ? 3 : 2, V2 = [], V22 = [];
-  for (let i = 0; i < nV; i++) V2.push(pickFrom(teach, eS, 0.4));
+  for (let i = 0; i < nV; i++) V2.push(pickFrom(teach, eS, 0.4, void 0, V2[i - 1] || C[C.length - 1]));
   if (easy && tag !== "k") V22.push(...V2);
-  else for (let i = 0; i < nV; i++) V22.push(pickFrom(teach, pro ? Math.min(3, eS + 1) : eS, 0.4));
-  const Pm = jr ? C[0] : pickFrom(teach, Math.min(3, eS + 1), 1), B = tag === "k" ? [pickFrom(teach, eS, 0.8), pickFrom(teach, eS, 0.6)] : jr ? V2.slice() : [pickFrom(teach, eS, 0.8), pickFrom(teach, Math.max(1, eS - 1), 0.6)];
+  else for (let i = 0; i < nV; i++) V22.push(pickFrom(teach, pro ? Math.min(3, eS + 1) : eS, 0.4, void 0, V22[i - 1] || C[C.length - 1]));
+  const Pm = jr ? C[0] : pickFrom(teach, Math.min(3, eS + 1), 1, void 0, V22[V22.length - 1]), B = tag === "k" ? [pickFrom(teach, eS, 0.8), pickFrom(teach, eS, 0.6)] : jr ? V2.slice() : (() => {
+    const b0 = pickFrom(teach, eS, 0.8, void 0, C[C.length - 1]);
+    return [b0, pickFrom(teach, Math.max(1, eS - 1), 0.6, void 0, b0)];
+  })();
   if (!RAW) {
     const IC = MOVES2.filter((m) => m.icon && m.lv.includes(tag) && r2StyleW(m, code) >= 0.5 && !adminBanned(m.id, code)).map((m) => Object.assign(r2Inst(m, code, tag), { kind: "m", g: "icon", bpm: dbpm, amp: 1, per: 1, jump: 0, trav: m.travel ? 0.9 : 0.2, sig: 3, e: m.e, st: m.st, fam: "icon_" + m.fam, icon: 1 })).map((m) => ({ m, w: r2StyleW(m, code) * (0.6 + 0.8 * R()) })).filter((x) => x.w > 0.15).sort((a, b) => b.w - a.w).map((x) => x.m);
     if (IC[0] && tag !== "k") C[Math.min(1, C.length - 1)] = IC[0];
@@ -9256,54 +9278,105 @@ const d3 = (a, b) => {
   }
   return Math.sqrt(q);
 };
-function joinCost(pm, po, cm, co) {
+const mir51 = (a) => {
+  const o = new Float32Array(51);
+  const PR = [[1, 2], [3, 4], [5, 6], [7, 8], [9, 10], [11, 12], [13, 14], [15, 16]];
+  o.set(a);
+  for (const [p, q] of PR) for (let c = 0; c < 3; c++) {
+    o[p * 3 + c] = a[q * 3 + c];
+    o[q * 3 + c] = a[p * 3 + c];
+  }
+  for (let i = 0; i < 17; i++) o[i * 3] = -o[i * 3];
+  return o;
+};
+function joinCostM(pm, po, pr, cm, co, cr) {
   const P2 = fr3(pm, po), Q = fr3(cm, co);
   if (!P2 || !Q) return null;
-  const k = 0.25;
+  const f = (x, r) => r ? mir51(x) : x, Pa = f(P2.a, pr), Pc = f(P2.c, pr), Qa = f(Q.a, cr), Qb = f(Q.b, cr), k = 0.25;
   let q = 0;
+  let fp = 0;
   for (let i = 0; i < 51; i++) {
-    const dv = (P2.a[i] - P2.c[i]) / P2.dt * k - (Q.b[i] - Q.a[i]) / Q.dt * k;
+    const dv = (Pa[i] - Pc[i]) / P2.dt * k - (Qb[i] - Qa[i]) / Q.dt * k;
     q += dv * dv;
   }
-  return d3(P2.a, Q.a) + Math.sqrt(q);
-}
-function bestPhase(pm, po, cm) {
-  let bo = 0, bc = 1e9;
-  for (let o = 0; o < cm.len; o++) {
-    const c = joinCost(pm, po, cm, o);
-    if (c == null) return null;
-    const cc = c * (o === 0 ? 1 : o % 4 === 0 ? 1.06 : 1.18);
-    if (cc < bc) {
-      bc = cc;
-      bo = o;
-    }
-  }
-  return { off: bo, d: bc, d0: joinCost(pm, po, cm, 0) };
+  for (const j of [15, 16]) fp += Math.hypot(Pa[j * 3] - Qa[j * 3], Pa[j * 3 + 2] - Qa[j * 3 + 2]);
+  return d3(Pa, Qa) + Math.sqrt(q) + fp;
 }
 function alignPhases(ch) {
   if (!ch || !ch.segs || ch.torna || ch.locked) return ch;
-  let n = 0, sum0 = 0, sum1 = 0, ch0 = false;
   const S = ch.segs;
+  if (S.length < 2) return ch;
+  const fixedM = (m) => !m.j3 || !m.j3n || m.story || m.prop || m.role, contig = (p, q) => Math.abs(q.start - (p.start + p.m.len * p.bd)) < 0.02, chain = (p, q) => contig(p, q) && p.m.nx === q.m;
+  const ST2 = S.map((q, i) => {
+    const fx = q.free || q.own || q.mir || fixedM(q.m) || (q.off || 0) !== 0;
+    if (fx) return [{ r: !!q.mir, o: q.off || 0, pen: 1 }];
+    if (i > 0 && chain(S[i - 1], q)) return [{ r: false, o: 0, pen: 1 }];
+    const L = [];
+    for (let o = 0; o < q.m.len; o++) {
+      if ((q.m.nx || q.m.pv) && o) continue;
+      L.push({ r: false, o, pen: o === 0 ? 1 : o % 4 === 0 ? 1.06 : 1.18 });
+    }
+    return L;
+  });
+  const cost = (i, a, b) => {
+    const p = S[i - 1], q = S[i];
+    if (!contig(p, q)) return 0;
+    if (chain(p, q)) return a.r === b.r ? 0 : 1e9;
+    const c = joinCostM(p.m, a.o, a.r, q.m, b.o, b.r);
+    return c == null ? 0 : c * b.pen;
+  };
+  let D = ST2[0].map((s) => s.pen - 1), B = [];
+  for (let i = 1; i < S.length; i++) {
+    const nd = [], nb = [];
+    for (const b of ST2[i]) {
+      let best = 1e18, arg = 0;
+      for (let k2 = 0; k2 < ST2[i - 1].length; k2++) {
+        const v = D[k2] + cost(i, ST2[i - 1][k2], b);
+        if (v < best) {
+          best = v;
+          arg = k2;
+        }
+      }
+      nd.push(best);
+      nb.push(arg);
+    }
+    D = nd;
+    B.push(nb);
+  }
+  let k = D.indexOf(Math.min(...D));
+  const pick = new Array(S.length);
+  for (let i = S.length - 1; i >= 0; i--) {
+    pick[i] = ST2[i][k];
+    if (i > 0) k = B[i - 1][k];
+  }
+  let n = 0, sum0 = 0, sum1 = 0, chg = false;
   for (let i = 1; i < S.length; i++) {
     const p = S[i - 1], q = S[i];
-    if (p.free || q.free || q.own || p.mir || q.mir || p.m.nx || p.m.pv || q.m.nx || q.m.pv || Math.abs(q.start - (p.start + p.m.len * p.bd)) > 0.02) continue;
-    const c0 = joinCost(p.m, p.off || 0, q.m, q.off || 0);
-    if (c0 == null) continue;
-    const b = bestPhase(p.m, p.off || 0, q.m);
-    if (!b) continue;
-    if (b.d < c0 * 0.85 && b.off !== (q.off || 0)) {
-      q.off = b.off;
-      ch0 = true;
-      sum1 += b.d;
-    } else sum1 += c0;
+    if (!contig(p, q) || chain(p, q)) continue;
+    const c0 = joinCostM(p.m, p.off || 0, !!p.mir, q.m, q.off || 0, !!q.mir), c1 = joinCostM(p.m, pick[i - 1].o, pick[i - 1].r, q.m, pick[i].o, pick[i].r);
+    if (c0 == null || c1 == null) continue;
     sum0 += c0;
+    sum1 += c1;
     n++;
-    if (ch.back) {
-      const x = ch.back.segs.find((y) => Math.abs(y.start - q.start) < 0.02);
-      if (x) x.off = q.off;
+  }
+  for (let i = 0; i < S.length; i++) {
+    const q = S[i], s = pick[i];
+    if (!!q.mir !== s.r || (q.off || 0) !== s.o) {
+      chg = true;
+      q.mir = s.r;
+      if (s.o) q.off = s.o;
+      else delete q.off;
+      if (ch.back) {
+        const x = ch.back.segs.find((y) => Math.abs(y.start - q.start) < 0.02 && y.m === q.m);
+        if (x) {
+          x.mir = q.mir;
+          if (s.o) x.off = s.o;
+          else delete x.off;
+        }
+      }
     }
   }
-  if (ch0) {
+  if (chg) {
     finalizeChoreo(ch);
     if (ch.back) finalizeChoreo(ch.back);
   }
@@ -10605,7 +10678,7 @@ function initTV() {
     return choreo;
   }
   function planKey(st) {
-    return [level, st || "", Math.round(analysis2 && analysis2.bpm || 0), Math.round((analysis2 && analysis2.t0 || 0) * 50), Math.round(vidDur), "m" + Math.min(3, ((lib.get(curVid2) || {}).map || {}).n || 0), "t4", mapFp((lib.get(curVid2) || {}).map, analysis2 && analysis2.t0, analysis2 && analysis2.bpm, vidDur)].join("_").replace(/[^\w]/g, "_") + (planPv(curVid2) ? "_p" + planPv(curVid2) : "");
+    return [level, st || "", Math.round(analysis2 && analysis2.bpm || 0), Math.round((analysis2 && analysis2.t0 || 0) * 50), Math.round(vidDur), "m" + Math.min(3, ((lib.get(curVid2) || {}).map || {}).n || 0), "t5", mapFp((lib.get(curVid2) || {}).map, analysis2 && analysis2.t0, analysis2 && analysis2.bpm, vidDur)].join("_").replace(/[^\w]/g, "_") + (planPv(curVid2) ? "_p" + planPv(curVid2) : "");
   }
   function lockPlan(ch, st) {
     if (!ch || ch.custom || ch.torna || !curVid2 || !analysis2 || !ch.segs || !ch.segs.length || !(vidDur > 0) || analysis2.t0 == null) return;
@@ -16830,6 +16903,27 @@ function initTV() {
     }
     return Math.sqrt(q);
   };
+  function inertK(x0, v0, T2, t) {
+    if (x0 < 1e-6 || t >= T2) return 0;
+    let v = Math.min(0, v0);
+    if (v < 0) T2 = Math.min(T2, -5 * x0 / v);
+    if (t >= T2) return 0;
+    const T22 = T2 * T2, a0 = Math.max(0, (-8 * v * T2 - 20 * x0) / T22), A = -(a0 * T22 + 6 * v * T2 + 12 * x0) / (2 * T22 * T22 * T2), B = (3 * a0 * T22 + 16 * v * T2 + 30 * x0) / (2 * T22 * T22), C = -(3 * a0 * T22 + 12 * v * T2 + 20 * x0) / (2 * T22 * T2);
+    return Math.max(0, ((((A * t + B) * t + C) * t + a0 / 2) * t + v) * t + x0);
+  }
+  const INH = 1 / 30;
+  function inertDur(pr, s, ch) {
+    if (s._ik !== pr.m.id + "|" + (pr.off || 0) + "|" + !!pr.mir + "|" + (s.off || 0) + "|" + !!s.mir + "|" + s.start) {
+      s._ik = pr.m.id + "|" + (pr.off || 0) + "|" + !!pr.mir + "|" + (s.off || 0) + "|" + !!s.mir + "|" + s.start;
+      try {
+        const d = dist3(segCyc3(ch, pr, s.start - 1e-3), segCyc3(ch, s, s.start));
+        s._iv = clamp(0.8 + 0.25 * d, 0.8, 1.6);
+      } catch (e) {
+        s._iv = 1;
+      }
+    }
+    return Math.min(s._iv || 1, s.m.len / 2) * s.bd;
+  }
   function xfOf(s, n, ch) {
     if (s._xk !== n.m.id + "|" + (n.off || 0) + "|" + (s.off || 0) + "|" + s.start) {
       s._xk = n.m.id + "|" + (n.off || 0) + "|" + (s.off || 0) + "|" + s.start;
@@ -16842,8 +16936,57 @@ function initTV() {
     }
     return Math.min(s._xv || 1, s.m.len / 2, n.m.len / 2);
   }
+  const qMul = (a, ai, b, bi) => {
+    const ax = a[ai], ay = a[ai + 1], az = a[ai + 2], aw = a[ai + 3], bx = b[bi], by = b[bi + 1], bz = b[bi + 2], bw = b[bi + 3];
+    return [aw * bx + ax * bw + ay * bz - az * by, aw * by - ax * bz + ay * bw + az * bx, aw * bz + ax * by - ay * bx + az * bw, aw * bw - ax * bx - ay * by - az * bz];
+  };
+  const qInv = (a, i) => [-a[i], -a[i + 1], -a[i + 2], a[i + 3]], qLog = (q) => {
+    let [x, y, z, w] = q;
+    if (w < 0) {
+      x = -x;
+      y = -y;
+      z = -z;
+      w = -w;
+    }
+    const s = Math.hypot(x, y, z);
+    if (s < 1e-9) return [0, 0, 0];
+    const th = 2 * Math.atan2(s, w);
+    return [x / s * th, y / s * th, z / s * th];
+  };
+  function inertRot(ch, pr, s, t, p) {
+    const tb = s.start, T2 = inertDur(pr, s, ch), tau = t - tb;
+    if (tau >= T2 || !p) return p;
+    const h = INH;
+    if (!s._ir || s._irk !== s._ik) {
+      const E = segRot(ch, pr, tb - 1e-4), Eh = segRot(ch, pr, tb - 1e-4 - h), N0 = segRot(ch, s, tb), Nh = segRot(ch, s, tb + h);
+      if (!E || !Eh || !N0 || !Nh) {
+        s._ir = [];
+        s._irk = s._ik;
+        return p;
+      }
+      const J = [];
+      for (let j = 0; j < 80; j += 4) {
+        const r0 = qLog(qMul(E.q, j, qInv(N0.q, j), 0)), dN = qMul(Nh.q, j, qInv(N0.q, j), 0), nb = qMul(qInv(dN, 0), 0, N0.q, j), rh = qLog(qMul(Eh.q, j, qInv(nb, 0), 0)), n = Math.hypot(r0[0], r0[1], r0[2]);
+        const v = [0, 1, 2].map((c) => (r0[c] - rh[c]) / h);
+        J.push({ d: n > 1e-6 ? r0.map((q2) => q2 / n) : [0, 0, 0], x: n, v: n > 1e-6 ? (v[0] * r0[0] + v[1] * r0[1] + v[2] * r0[2]) / n : 0 });
+      }
+      s._ir = J;
+      s._irk = s._ik;
+    }
+    if (!s._ir.length) return p;
+    const q = new Float32Array(p.q);
+    for (let j = 0; j < 20; j++) {
+      const z = s._ir[j], k = inertK(z.x, z.v, T2, tau);
+      if (!k) continue;
+      const hk = k / 2, sn = Math.sin(hk), e = [z.d[0] * sn, z.d[1] * sn, z.d[2] * sn, Math.cos(hk)], r = qMul(e, 0, q, j * 4);
+      for (let c = 0; c < 4; c++) q[j * 4 + c] = r[c];
+    }
+    return { q, w: p.w, ls: p.ls };
+  }
   window.__zkP3 = pos3dRaw;
   window.__zkR3 = rot3dRaw;
+  window.__zkS3 = (ch, s, t) => segCyc3(ch, s, t);
+  window.__zkSR = (ch, s, t) => segRot(ch, s, t);
   function kidProp(ch, t, now) {
     if (level !== "kid" || t == null || !ch || !ch.segs) {
       V3D.prop = null;
@@ -16970,10 +17113,15 @@ function initTV() {
         else p = mixR(segRot(ch, s, t), null, smoother((lb - L) / 1.5));
       } else {
         p = segRot(ch, s, t);
-        const n = S[i + 1], pr = S[i - 1];
-        const XN = n ? xfOf(s, n, ch) : 1, XP = pr ? xfOf(pr, s, ch) : 1;
-        if (n && L - lb < XN && contig(s, n)) p = mixR(p, segRot(ch, n, Math.max(t, n.start)), smoother((XN - (L - lb)) / (2 * XN)));
-        else if (pr && lb < XP && contig(pr, s)) p = mixR(segRot(ch, pr, Math.min(t, pr.start + pr.m.len * pr.bd - 1e-3)), p, smoother((XP + lb) / (2 * XP)));
+        const pr = S[i - 1];
+        if (pr && contig(pr, s)) {
+          const a = segRot(ch, pr, s.start - 1e-4);
+          if (p && a) p = inertRot(ch, pr, s, t, p);
+          else if (a || p) {
+            const X = inertDur(pr, s, ch), u = (t - s.start) / X;
+            if (u < 1) p = mixR(segRot(ch, pr, s.start - 1e-4), p, smoother(u));
+          }
+        }
       }
     }
     return p && p.w > 2e-3 ? p : null;
@@ -21380,7 +21528,7 @@ function initTV() {
     },
     pose(R, J, dt, tSec, X, noTail) {
       const [offX, offZ] = this.focus(R, J, dt);
-      const T2 = this.T, V2 = (i) => new T2.Vector3((J[i * 3] - offX) * R.k, J[i * 3 + 1] * R.k, (J[i * 3 + 2] - offZ) * R.k), B = R.B, rest = R.rest, Qw = {}, tmpM = new T2.Matrix4(), qInv = new T2.Quaternion();
+      const T2 = this.T, V2 = (i) => new T2.Vector3((J[i * 3] - offX) * R.k, J[i * 3 + 1] * R.k, (J[i * 3 + 2] - offZ) * R.k), B = R.B, rest = R.rest, Qw = {}, tmpM = new T2.Matrix4(), qInv2 = new T2.Quaternion();
       const nrm = (v) => v.normalize(), orth = (v, ax) => v.sub(ax.clone().multiplyScalar(v.dot(ax))).normalize();
       const basisQ = (x, y, z) => new T2.Quaternion().setFromRotationMatrix(tmpM.makeBasis(x, y, z));
       const setW = (n, q) => {
@@ -21506,8 +21654,8 @@ function initTV() {
       };
       const fwd = cZ.clone(), back = hZ.clone().negate();
       const qla = limb2("leftUpperArm", "leftLowerArm", "leftHand", 5, 7, 9, fwd), qra = limb2("rightUpperArm", "rightLowerArm", "rightHand", 6, 8, 10, fwd);
-      setW("leftHand", Qw.leftLowerArm.clone().multiply(qInv.copy(rest.leftLowerArm.q).invert()).multiply(rest.leftHand.q));
-      setW("rightHand", Qw.rightLowerArm.clone().multiply(qInv.copy(rest.rightLowerArm.q).invert()).multiply(rest.rightHand.q));
+      setW("leftHand", Qw.leftLowerArm.clone().multiply(qInv2.copy(rest.leftLowerArm.q).invert()).multiply(rest.leftHand.q));
+      setW("rightHand", Qw.rightLowerArm.clone().multiply(qInv2.copy(rest.rightLowerArm.q).invert()).multiply(rest.rightHand.q));
       limb2("leftUpperLeg", "leftLowerLeg", "leftFoot", 11, 13, 15, back);
       limb2("rightUpperLeg", "rightLowerLeg", "rightFoot", 12, 14, 16, back);
       const ank = Math.min(J[15 * 3 + 1], J[16 * 3 + 1]);
@@ -22994,6 +23142,7 @@ function initTV() {
       return { move: m.name, meanErr: +(e / n).toFixed(3), b64: encodeJ3(R).length };
     },
     v3d: () => V3D,
+    chor: () => choreo,
     gstep: (t, ms, rot, fl) => {
       GHOLD = true;
       const ch = choreo;
