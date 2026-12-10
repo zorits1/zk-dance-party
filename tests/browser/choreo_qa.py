@@ -1,0 +1,100 @@
+"""Koreográfia-minőség mérése (2026-12-10) – a „minőségkapu”.
+Dalprofilok × szintek: a valódi koreográfia-építővel (buildChoreo) összeállított tánc teljes hosszán mintavételez (60 Hz), és méri:
+  bnd   – a mozdulatváltásnál a két mozdulat pózának távolsága (amit az átvezetésnek el kell rejtenie; a gráf ezt csökkenti)
+  spike – a váltás körüli legnagyobb ízületi sebesség a mozdulatokon belüli tipikus (95. percentilis) sebességhez képest (1 = nem látszik a váltás)
+  jerkB – rángás (harmadik derivált) a váltások körül, a mozdulatokon belülihez képest
+  rotB  – forgás-úton: a váltás körüli legnagyobb szögsebesség a mozdulaton belülihez képest
+  skate – talpcsúszás: a támaszláb (a lejjebb lévő boka) vízszintes sebessége (nyers mozgás, a talpzár előtt)
+  uniq  – különböző mozdulatok aránya a nyolcasokban (változatosság)
+Futtatás: python3 tests/browser/choreo_qa.py [--save] [--check]
+  --save  : az eredmény mentése alapértéknek (tests/choreo_qa_baseline.json)
+  --check : összevetés az alapértékkel; hiba, ha bármelyik mutató 10%-nál többet romlik (CI-kapu)"""
+import asyncio, json, os, re, sys, threading, http.server, functools
+from playwright.async_api import async_playwright
+
+ROOT = os.path.abspath(os.path.dirname(__file__) + '/../..')
+BASE_F = os.path.join(ROOT, 'tests', 'choreo_qa_baseline.json')
+SONGS = [('Pop', 118), ('Hip-hop / Rap', 96), ('Latin / Reggaeton', 100), ('House', 124), ('Disco / Funk', 110), ('R&B', 88)]
+LEVELS = ['kid', 'junior', 'halado', 'profi']
+LOWER_BETTER = ['bnd', 'spike', 'jerkB', 'rotB', 'skate']
+
+JS = r"""async ([songs,levels])=>{
+  const P3=window.__zkP3,S3=window.__zkS3,R3=window.__zkR3,out={};
+  const ang=(a,b,j)=>{const d=Math.abs(a[j]*b[j]+a[j+1]*b[j+1]+a[j+2]*b[j+2]+a[j+3]*b[j+3]);return 2*Math.acos(Math.min(1,d))};
+  for(const lv of levels){const acc={bnd:[],spike:[],jerkB:[],rotB:[],skate:[],uniq:[]};
+    for(let k=0;k<songs.length;k++){const[st,bpm]=songs[k];
+      for(const seed of['a','b']){const ch=buildChoreo({vid:'qa'+seed+lv+k+'xxxx'.slice(0,8-lv.length),bpm,t0:1.2,duration:150,energy:2,level:lv,style:st,chz:null,map:null});
+      const S=ch.segs;if(!S||S.length<4)continue;   // két véletlen mag dalonként (stabilabb átlag)
+      const dt=1/60,T0=S[0].start,T1=Math.min(S[S.length-1].start+S[S.length-1].bd*S[S.length-1].m.len,150);
+      const P=[],Q=[];for(let t=T0;t<T1;t+=dt){P.push(P3(ch,t));const r=R3?R3(ch,t):null;Q.push(r?r.q:null)}
+      const sp=[];for(let i=1;i<P.length;i++){let m=0;for(let j=0;j<17;j++){const d=Math.hypot(P[i][j*3]-P[i-1][j*3],P[i][j*3+1]-P[i-1][j*3+1],P[i][j*3+2]-P[i-1][j*3+2]);if(d>m)m=d}sp.push(m/dt)}
+      const jk=[];for(let i=3;i<P.length;i++){let q=0;for(let c=0;c<51;c++){const v=P[i][c]-3*P[i-1][c]+3*P[i-2][c]-P[i-3][c];q+=v*v}jk.push(Math.sqrt(q)/(dt*dt*dt))}
+      const rs=[];for(let i=1;i<Q.length;i++){if(!Q[i]||!Q[i-1]){rs.push(0);continue}let m=0;for(let j=0;j<80;j+=4){const a=ang(Q[i],Q[i-1],j);if(a>m)m=a}rs.push(m/dt)}
+      const near=new Uint8Array(sp.length),bpos=[];
+      for(let i=1;i<S.length;i++){const a=S[i-1],b=S[i];if(Math.abs(a.start+a.m.len*a.bd-b.start)>.02)continue;if(a.m.nx===b.m&&!!a.mir===!!b.mir)continue;
+        const e=S3(ch,a,b.start-1e-3),s0=S3(ch,b,b.start);let q=0;for(let c=0;c<51;c++){const d=e[c]-s0[c];q+=d*d}acc.bnd.push(Math.sqrt(q));
+        const i0=Math.round((b.start-T0)/dt),w=Math.round(1.5*b.bd/dt);bpos.push([i0,w]);for(let x=Math.max(0,i0-w);x<Math.min(sp.length,i0+w);x++)near[x]=1}
+      const pct=(A,p)=>{const B=A.slice().sort((x,y)=>x-y);return B[Math.min(B.length-1,Math.floor(p*B.length))]||1e-9};
+      const inS=sp.filter((_,i)=>!near[i]),inJ=jk.filter((_,i)=>!near[i+2]),inR=rs.filter((_,i)=>!near[i]);
+      const ref=pct(inS,.95),refJ=pct(inJ,.95),refR=pct(inR,.95);
+      for(const[i0,w]of bpos){let m=0,mj=0,mr=0;for(let x=Math.max(0,i0-w);x<Math.min(sp.length,i0+w);x++){m=Math.max(m,sp[x]);mr=Math.max(mr,rs[x]||0);if(x>=2&&jk[x-2]!=null)mj=Math.max(mj,jk[x-2])}
+        acc.spike.push(m/ref);acc.jerkB.push(mj/refJ);if(refR>1e-6)acc.rotB.push(mr/refR)}
+      {let sum=0,n=0;for(let i=1;i<P.length;i++){const yl=P[i][46],yr=P[i][49];if(Math.abs(yl-yr)<.06)continue;const A=yl<yr?15:16,B=P[i-1];sum+=Math.hypot(P[i][A*3]-B[A*3],P[i][A*3+2]-B[A*3+2])/dt;n++}if(n)acc.skate.push(sum/n)}   // a lejjebb lévő (támasz-) láb vízszintes sebessége
+      acc.uniq.push(new Set(S.map(s=>s.m.id)).size/S.length)}}
+    const mean=A=>A.length?A.reduce((a,b)=>a+b,0)/A.length:0,p90=A=>{const B=A.slice().sort((x,y)=>x-y);return B.length?B[Math.floor(.9*(B.length-1))]:0};
+    out[lv]={bnd:+mean(acc.bnd).toFixed(3),bnd90:+p90(acc.bnd).toFixed(3),spike:+mean(acc.spike).toFixed(3),spike90:+p90(acc.spike).toFixed(3),jerkB:+mean(acc.jerkB).toFixed(3),rotB:+mean(acc.rotB).toFixed(3),rotB90:+p90(acc.rotB).toFixed(3),skate:+mean(acc.skate).toFixed(3),uniq:+mean(acc.uniq).toFixed(3),n:acc.bnd.length}}
+  return out}"""
+
+
+def serve():
+    class Q(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a): pass
+    s = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Q, directory=ROOT))
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    return s.server_address[1]
+
+
+async def measure(extra=''):
+    port = serve()
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path=os.environ.get('CHROME', '/usr/bin/google-chrome'), args=['--no-sandbox'])
+        pg = await (await b.new_context(viewport={'width': 640, 'height': 360}, locale='hu-HU')).new_page()
+        await pg.route(re.compile(r'^https://.*'), lambda r: r.fulfill(body='null', content_type='application/json') if 'firebasedatabase' in r.request.url else r.abort())
+        await pg.add_init_script("localStorage.setItem('zk_stat_ok','0');"+os.environ.get('QA_INIT',''))
+        errs = []
+        pg.on('pageerror', lambda e: errs.append(str(e)[:160]))
+        await pg.goto(f'http://127.0.0.1:{port}/index.html?modern=1&lang=hu{extra}')
+        for _ in range(60):
+            if await pg.evaluate("!!(window.__zkP3&&typeof PRO2!=='undefined'&&PRO2.length>20&&typeof PROROT!=='undefined'&&PROROT)"): break
+            await pg.wait_for_timeout(500)
+        r = await pg.evaluate(JS, [SONGS, LEVELS])
+        await b.close()
+        return r, errs
+
+
+def main():
+    r, errs = asyncio.run(measure(os.environ.get('QA_QS', '')))
+    for lv, v in r.items():
+        print(lv.ljust(7), json.dumps(v))
+    if errs:
+        print('JS-hibák:', errs[:3])
+    ok = not errs
+    if '--save' in sys.argv:
+        json.dump(r, open(BASE_F, 'w'), indent=1)
+        print('alapérték mentve:', BASE_F)
+    if '--check' in sys.argv and os.path.exists(BASE_F):
+        base = json.load(open(BASE_F))
+        for lv, v in base.items():
+            for k in LOWER_BETTER:
+                cur, ref = r.get(lv, {}).get(k), v.get(k)
+                if cur is None or ref is None: continue
+                if cur > ref * 1.10 + 1e-3:
+                    print(f'✘ {lv} {k}: {cur} > {ref} (+10%)'); ok = False
+            cu, ru = r.get(lv, {}).get('uniq'), v.get('uniq')
+            if cu is not None and ru is not None and cu < ru * .9 - 1e-3:
+                print(f'✘ {lv} uniq: {cu} < {ru} (−10%)'); ok = False
+        print('MINŐSÉGKAPU: ' + ('RENDBEN' if ok else 'ROMLOTT'))
+    sys.exit(0 if ok else 1)
+
+
+main()
