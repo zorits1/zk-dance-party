@@ -4567,11 +4567,14 @@ function cloudUpload(file, style, title, prog, fixedId) {
       for (let j = 0; j < buf.length; j += 32768) bin += String.fromCharCode.apply(null, buf.subarray(j, j + 32768));
       let ok = false;
       for (let t = 0; t < 3 && !ok; t++) {
+        let st = 0;
         try {
           const r2 = yield fetch(`${u}/mocap/c_${id}_${i}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(btoa(bin)) });
           ok = r2.ok;
+          st = r2.status;
         } catch (e) {
         }
+        if (st === 401 || st === 403) throw new Error("A feltöltéshez admin-belépés kell (Tanulás Manager teteje).");
         if (!ok) yield new Promise((r2) => setTimeout(r2, 1500));
       }
       if (!ok) throw new Error("A feltöltés megszakadt – próbáld újra (jó Wi-Fin).");
