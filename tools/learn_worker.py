@@ -2,11 +2,10 @@
 """
 Cut The Rug – EGYLÉPÉSES TANÍTÁS VIDEÓBÓL (felhőben, GitHub Actions-ön fut, ingyen).
 
-A telefonon / admin oldalon beillesztesz egy YouTube-linket → a sorba kerül a Firebase-ben (mocap_idx/q_<videóazonosító>, n = 0, bpm = 0).
-A YouTube a felhőből (GitHub) nem enged letölteni, ezért a LAPTOPON futó segéd (tools/windows/cutrug-helper.ps1 – a „Cut The Rug TV”
-parancsikon indítja) letölti, darabokban feltölti (mocap/c_<id>_<k>), és bpm = -1-re állítja. Saját videót a telefon / admin közvetlenül tölt fel így.
+Forrás: CSAK saját vagy engedélyezett videó, amelyet az admin a Tanulás Managerben feltölt (darabokban: mocap/c_<id>_<k>, a sor: mocap_idx/q_<id>, bpm = -1).
+2026-12-11 (P0-03): a YouTube-ból letöltő / felvevő utak (yt-dlp, laptop-segéd, lapfelvétel) megszűntek – a YouTube feltételei ezt nem engedik.
 Ez a program 5 percenként ránéz a sorra, és minden feltöltött videóra:
-  1. összerakja a feltöltött darabokból (vagy próbaüzemben yt-dlp-vel letölti);
+  1. összerakja a feltöltött darabokból;
   2. a zenéből méri a tempót és az első ütemet (librosa);
   3. képkockánként megkeresi a táncost (MediaPipe Pose – „heavy” modell, 3D világkoordináták), követi, ha többen vannak,
      a vágásokat (jelenetváltás) felismeri és ott megszakítja a mozgást;
@@ -17,7 +16,7 @@ Ez a program 5 percenként ránéz a sorra, és minden feltöltött videóra:
   6. a jó lépéseket EGYENESEN a közös stílus-könyvtárba menti (Firebase „moves”) – a játék azonnal használja őket.
 A sorbejegyzésen jelzi az állapotot (n = -1 dolgozik, n > 0 kész: ennyi lépés, n = -2 hiba – a címben az ok).
 
-Helyi próba:  python tools/learn_worker.py --yt <videóazonosító> --style House --dry
+Helyi próba:  python tools/learn_worker.py --file sajat_video.mp4 --style House
 """
 import argparse, json, math, os, re, subprocess, sys, tempfile, time, urllib.request, urllib.error, urllib.parse
 import numpy as np
@@ -119,28 +118,6 @@ def drop_chunks(vid, n):
 def set_status(key, **kw):
     try: fb('PATCH', f'mocap_idx/{key}', kw)
     except Exception as e: print('állapot írása sikertelen', key, e)
-
-
-# ---------------- letöltés ----------------
-def download(yt, out):
-    url = 'https://www.youtube.com/watch?v=' + yt
-    base = ['yt-dlp', '--no-playlist', '--no-progress', '--match-filter', 'duration <= 720', '--retries', '3']
-    tries = [
-        ['-f', 'bv*[height<=720][ext=mp4]+ba[ext=m4a]/b[height<=720]/b', '--merge-output-format', 'mp4'],
-        ['--extractor-args', 'youtube:player_client=tv,web_safari,mweb', '-f', 'bv*[height<=720]+ba/b[height<=720]/b', '--merge-output-format', 'mp4'],
-    ]
-    err = ''
-    for t in tries:
-        r = subprocess.run(base + t + ['-o', out, '--print-json', url], capture_output=True, text=True)
-        if r.returncode == 0 and os.path.exists(out):
-            info = {}
-            for ln in r.stdout.splitlines():
-                if ln.startswith('{'):
-                    try: info = json.loads(ln)
-                    except Exception: pass
-            return info
-        err = (r.stderr or r.stdout)[-600:]
-    raise RuntimeError('a videó nem tölthető le: ' + err.strip().splitlines()[-1][:200] if err.strip() else 'a videó nem tölthető le')
 
 
 # ---------------- zene: tempó, első ütem ----------------
@@ -453,9 +430,9 @@ def learn_tracks(world, img, cut, fps, W, H, bpm, t0, style, title, src, log=lam
 
 def process(yt, style, title, dry=False, work=None, path=None, src=None):
     work = work or tempfile.mkdtemp()
-    vid = path or os.path.join(work, yt + '.mp4')
-    info = {} if path else download(yt, vid)
-    title = title or info.get('title') or yt
+    if not path: raise RuntimeError('nincs feltöltött videó (YouTube-letöltés nincs)')
+    vid = path
+    title = title or yt
     style = ensure_style(style, title)
     note(f'{yt}: videó kész – „{title[:80]}”, {os.path.getsize(vid)//1024} kB, stílus: {style}')
     bpm, t0 = music_grid(vid)
@@ -555,14 +532,12 @@ def run_job(key, v):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--yt'); ap.add_argument('--file'); ap.add_argument('--style', default=''); ap.add_argument('--dry', action='store_true')
+    ap.add_argument('--file'); ap.add_argument('--style', default=''); ap.add_argument('--dry', action='store_true')
     ap.add_argument('--linger', type=int, default=0, help='ennyi mp-ig vár még új videóra az utolsó feladat után (gyors válasz)')
     ap.add_argument('--maxrun', type=int, default=0, help='ennyi mp után új videóba már nem kezd (a futás időkorlátja előtt szabályosan kilép; a munkafolyamat újraindítja magát)')
     a = ap.parse_args()
     if a.file:
         r = process('proba000000', a.style, os.path.basename(a.file), dry=True, path=a.file); note(f'kész: {r}'); sys.exit(0 if r['n'] else 1)
-    if a.yt:
-        r = process(a.yt, a.style, '', dry=a.dry); note(f'kész: {r}'); return
     last = time.time(); done = 0; start = time.time()
     while True:
         if a.maxrun and time.time() - start > a.maxrun: print('Időkeret vége – a következő futás folytatja.'); break

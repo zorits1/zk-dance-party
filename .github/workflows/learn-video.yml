@@ -11,9 +11,6 @@ name: Tanítás videóból (automatikus)
 on:
   workflow_dispatch:
     inputs:
-      yt:
-        description: 'YouTube-videóazonosító (próba, mentés nélkül)'
-        required: false
       selftest:
         description: '1 = önteszt a Commons-videókkal'
         required: false
@@ -56,20 +53,18 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
           # a MediaPipe régi kiadásait időnként törlik a PyPI-ról (2026-12-03-án a 0.10.14 tűnt el): ha a rögzített tartomány nem telepíthető, a legújabb 0.10.x-szel próbáljuk
-          pip install -q -r tools/learn_requirements.txt || pip install -q "numpy<2" opencv-python-headless librosa yt-dlp "mediapipe<0.11"
+          pip install -q -r tools/learn_requirements.txt || pip install -q "numpy<2" opencv-python-headless librosa "mediapipe<0.11"
 
       - name: Feldolgozás
         id: proc
         if: steps.q.outputs.go == '1'
         env:
-          TEST_YT: ${{ github.event.inputs.yt }}
           # Firebase admin fiók (GitHub → Settings → Secrets and variables → Actions); ha hiányzik, a tanító névtelenül lép be
           FB_ADMIN_EMAIL: ${{ secrets.FB_ADMIN_EMAIL }}
           FB_ADMIN_PASSWORD: ${{ secrets.FB_ADMIN_PASSWORD }}
         run: |
           python tools/learn_synth_test.py   # gyors önellenőrzés videó nélkül: ha a tanító kód elromlott, itt megáll (nem ment rossz lépést)
-          if [ -n "$TEST_YT" ]; then python tools/learn_worker.py --yt "$TEST_YT" --dry
-          elif [ "$TEST_YT" = "" ] && [ "${{ github.event.inputs.selftest }}" = "1" ]; then python tools/learn_selftest.py
+          if [ "${{ github.event.inputs.selftest }}" = "1" ]; then python tools/learn_selftest.py
           else python tools/learn_worker.py --linger 18000 --maxrun 18900; fi   # 5 óráig figyel az utolsó videó után; 5 és negyed óra után mindenképp átadja a következő futásnak
 
       - name: Van még munka? Akkor folytatás (önindítás)
