@@ -1,0 +1,31 @@
+name: Firebase-szabályok közzététele
+# A firebase-rules.json minden változásánál (main) magától közzéteszi a szabályokat a zk-dance-party Realtime Database-ben.
+# Ehhez egyszer kell egy GitHub-titok: FIREBASE_SERVICE_ACCOUNT = a Firebase-konzolban letöltött szolgáltatásfiók-kulcs (JSON) teljes tartalma
+# (Projektbeállítások → Szolgáltatásfiókok → Új privát kulcs létrehozása). Titok nélkül a lépés kihagyva, semmi nem változik.
+on:
+  push:
+    branches: [main]
+    paths: ['firebase-rules.json']
+  workflow_dispatch:
+concurrency:
+  group: rules-deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Szabályok közzététele
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$SA" ]; then echo "::notice::Nincs FIREBASE_SERVICE_ACCOUNT titok – a szabályokat kézzel kell közzétenni."; exit 0; fi
+          umask 077; printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          python3 -c "import json;json.load(open('firebase-rules.json'))"
+          npx -y firebase-tools@13 deploy --only database --project zk-dance-party --non-interactive
+          rm -f "$RUNNER_TEMP/sa.json"
+          echo "::notice::A szabályok közzétéve."
