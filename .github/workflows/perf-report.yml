@@ -2,7 +2,8 @@ name: TV-teljesítmény jelentés (névtelen statisztikából)
 # Teljesítmény-jelentés: futás a main-re kerüléskor (2026-12-11 újrafuttatás)
 
 # 2026-12-10: a játék 8 mp-enként névtelen számlálót ír a statisztikába (perf_tv_fps45 = egy 8 mp-es ablak ~45 kép/mp-vel,
-# perf_tv_lvl2 = 2-es könnyítési szint, perf_tv_dn3 = 3 táncos a színpadon, perf_gpu_… = grafikus egység).
+# perf_tv_lvl2 = 2-es könnyítési szint, perf_tv_dn3 = 3 táncos a színpadon, perf_gpu_… = grafikus egység;
+# 2026-12-11: perf_tv_js16 = egy képkocka JS-ideje ≥16 ms, perf_tv_v38 = ebből a 3D ≥8 ms – kicsi JS + alacsony kép/mp → a grafikus egység a szűk keresztmetszet).
 # Ez a munkafolyamat CSAK OLVAS: összesíti az utolsó 3 nap számlálóit, eszköztípusonként (TV / gép). Kézzel indítható (Actions → Run workflow).
 on:
   workflow_dispatch:
@@ -44,6 +45,10 @@ jobs:
             console.log(`\n== ${g === 'tv' ? 'TV' : 'Számítógép'} – 8 mp-es ablakok kép/mp szerint`);
             for (const [k, v] of fps.sort()) console.log('  ' + k.replace(`perf_${g}_fps`, '≥') + ' kép/mp: ' + v + ' ablak (' + Math.round(100 * v / tot) + '%)');
             for (const [k, v] of Object.entries(sum).filter(([k]) => k.startsWith(`perf_${g}_lvl`) || k.startsWith(`perf_${g}_dn`)).sort()) console.log('  ' + k + ': ' + v);
+            for (const [lab, pre] of [['egy képkocka JS-ideje (ms)', 'js'], ['ebből a 3D (ms)', 'v3']]) {
+              const L = Object.entries(sum).filter(([k]) => k.startsWith(`perf_${g}_${pre}`)).map(([k, v]) => [+k.slice(`perf_${g}_${pre}`.length), v]).sort((a, b) => a[0] - b[0]);
+              if (L.length) console.log('  ' + lab + ': ' + L.map(([b, v]) => '≥' + b + ': ' + v).join(', '));
+            }
           }
           console.log('\n== Grafikus egységek');
           for (const [k, v] of Object.entries(sum).filter(([k]) => k.startsWith('perf_gpu_')).sort((a, b) => b[1] - a[1])) console.log('  ' + k.slice(9) + ': ' + v);
