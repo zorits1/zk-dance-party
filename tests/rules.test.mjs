@@ -267,6 +267,11 @@ await t('invites: visszavonás után a koreográfus nem küldhet', assertSucceed
   await t('lb: bárki olvashatja', assertSucceeds(anon.ref('lb').orderByChild('pts').limitToLast(10).get()));
   await t('cfg: előfizetés-kapcsolót csak admin', assertFails(k1.ref('cfg/pay/on').set(true)));
   await t('cfg: admin kapcsol', assertSucceeds(adm.ref('cfg/pay/on').set(false)));
+  await t('cfg/rights: nem-admin nem kapcsol', assertFails(k1.ref('cfg/rights/preview').set(true)));
+  await t('cfg/rights: admin kapcsol', assertSucceeds(adm.ref('cfg/rights/preview').set(false)));
+  await t('cfg/rights: csak logikai érték', assertFails(adm.ref('cfg/rights/mic').set('igen')));
+  await t('cfg/rights: ismeretlen kapcsoló tiltva', assertFails(adm.ref('cfg/rights/x').set(true)));
+  await t('cfg/rights: bárki olvashatja', assertSucceeds(anon.ref('cfg/rights').get()));
   await t('accounts: összes fiók listázása csak adminnak', assertFails(k1.ref('accounts').get()).then(() => assertSucceeds(adm.ref('accounts').get())));
   await t('plans: összes csomag listázása csak adminnak', assertFails(k1.ref('plans').get()).then(() => assertSucceeds(adm.ref('plans').get())));
   await t('plans: csomagot csak admin ad', assertFails(k1.ref('plans/k1').set({ until: now + 1e9 })));

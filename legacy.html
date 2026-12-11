@@ -2794,6 +2794,7 @@ function songMeta(title) {
 }
 function analyzePreview(urls, ac) {
   return __async(this, null, function* () {
+    if (!RIGHTS.preview) return null;
     for (const u of urls || []) {
       try {
         const ctl = window.AbortController ? new AbortController() : null, tm = setTimeout(() => ctl && ctl.abort(), 1e4);
@@ -4499,6 +4500,28 @@ function fbGet(path, query) {
     return r.json();
   });
 }
+const RIGHTS_DEF = { preview: false, tabAudio: false, mic: true };
+const RIGHTS = Object.assign({}, RIGHTS_DEF, (() => {
+  const o = store.get("zk_rights", null), r = {};
+  if (o && typeof o === "object") {
+    for (const k in RIGHTS_DEF) if (typeof o[k] === "boolean") r[k] = o[k];
+  }
+  return r;
+})());
+function rightsLoad() {
+  return __async(this, null, function* () {
+    try {
+      const o = yield fbGet("cfg/rights");
+      const r = {};
+      for (const k in RIGHTS_DEF) r[k] = o && typeof o[k] === "boolean" ? o[k] : RIGHTS_DEF[k];
+      Object.assign(RIGHTS, r);
+      store.set("zk_rights", r);
+    } catch (e) {
+    }
+    return RIGHTS;
+  });
+}
+setTimeout(rightsLoad, 800);
 function fbPost(path, body) {
   return __async(this, null, function* () {
     const u = fbUrl();
@@ -12077,7 +12100,7 @@ function initTV() {
         analysis2 = { bpm: s.bpm || 0, bpmGuess: !s.bpm, t0: (_a2 = s.t0) != null ? _a2 : null, energy: s.energy || 2, p: 60 / (s.bpm || 120), conf: 1, src, bpmSrc: s.bpmSrc, chz: (lib.get(curVid2) || {}).chz || s.chz };
         {
           const an = analysis2;
-          songMeta(vidTitle).then((m) => m && m.previews.length ? analyzePreview(m.previews, actx) : null).then((a) => {
+          songMeta(vidTitle).then((m) => m && m.previews.length && RIGHTS.preview ? analyzePreview(m.previews, actx) : null).then((a) => {
             if (a && a.cref && analysis2 === an) an.cref = a.cref;
           }).catch(() => {
           });
@@ -12090,7 +12113,7 @@ function initTV() {
         showReady();
         sendLib();
         mapSync();
-        if (analysis2.t0 == null && conn && conn.open && caps.mic) {
+        if (analysis2.t0 == null && conn && conn.open && caps.mic && RIGHTS.mic) {
           autoMic = true;
         }
       } catch (e) {
@@ -12221,7 +12244,7 @@ function initTV() {
           console.warn(e);
         }
         let audio = null;
-        if (meta && meta.previews.length) {
+        if (meta && meta.previews.length && RIGHTS.preview) {
           anStep("A 30 mp-es előzene elemzése: tempó, ritmus, hangzás…", 55);
           try {
             audio = yield analyzePreview(meta.previews, actx);
@@ -12266,12 +12289,12 @@ function initTV() {
         yield sleep(300);
         cueStart();
         {
-          const willMic = analysis2.t0 == null && conn && conn.open && caps.mic, fs0 = freshSong;
+          const willMic = analysis2.t0 == null && conn && conn.open && caps.mic && RIGHTS.mic, fs0 = freshSong;
           if (willMic) freshSong = false;
           showReady();
           if (willMic) freshSong = fs0;
         }
-        if (analysis2.t0 == null && conn && conn.open && caps.mic) {
+        if (analysis2.t0 == null && conn && conn.open && caps.mic && RIGHTS.mic) {
           autoMic = true;
           autoResume = resumeFrom;
           toast(!meta || !meta.src.length ? "Ez a dal nincs a zene-adatbázisokban – a telefon mikrofonjával mérem meg az ütemet, nem kell tapsolni." : "Az ütemet a telefon mikrofonjával mérem – nem kell tapsolni.");
@@ -12316,7 +12339,7 @@ function initTV() {
       try {
         const meta = yield songMeta(q.title);
         let audio = null;
-        if (meta && meta.previews.length) {
+        if (meta && meta.previews.length && RIGHTS.preview) {
           ac = new (window.AudioContext || window.webkitAudioContext)();
           try {
             audio = yield analyzePreview(meta.previews, ac);
@@ -12371,6 +12394,7 @@ function initTV() {
   function analyzeMic(auto) {
     return __async(this, null, function* () {
       if (analyzing) return;
+      if (!RIGHTS.mic) return toast("A mikrofonos ütemmérés ki van kapcsolva (Admin → Jogi kapcsolók) – az ütemet tapssal lehet beállítani.");
       if (!player || !curVid2) return toast("Előbb válassz dalt.");
       if (!conn || !conn.open) return toast("Csatlakoztasd a telefont a QR-kóddal.");
       if (!caps.mic) return toast("A telefonon nyomd meg az „Indítás” gombot (kamera + mikrofon).");
@@ -12551,7 +12575,7 @@ function initTV() {
       bpmTxt,
       syncTxt
     ].filter(Boolean).join(" · ");
-    $("#b-micsync").hidden = !(conn && conn.open && caps.mic);
+    $("#b-micsync").hidden = !(conn && conn.open && caps.mic && RIGHTS.mic);
     renderSkinPreview();
     renderQueue();
     sendQueue();
@@ -15296,6 +15320,7 @@ function initTV() {
   function mapStation(jobs, onRow, opt) {
     return __async(this, null, function* () {
       opt = opt || {};
+      if (!RIGHTS.tabAudio) throw new Error("A lap hangjának elemzése jogi okból ki van kapcsolva (Admin → Jogi kapcsolók). A dalok ütemét a telefon mikrofonja méri játék közben.");
       if (MAPST.busy) throw new Error("Már fut a feltérképezés.");
       const stream = yield capStream(), at = stream.getAudioTracks();
       if (!at.length) {
@@ -31176,6 +31201,49 @@ function initAdmin() {
     hubL("Automata feladatok (GitHub)", "Elemzések és építések futtatása: válassz feladatot → Run workflow", "https://github.com/zorits1/zk-dance-party/actions");
     const hubAcc = hubL("Fiókok és előfizetések", "Játékos-fiókok, e-mailek, csomagok kiadása, előfizetés-kapcsoló", null, () => {
     });
+    {
+      const box = el("div", "card");
+      box.style.marginBottom = "14px";
+      root.appendChild(box);
+      const ROWS = [
+        ["preview", "Előzene-elemzés (iTunes / Deezer 30 mp)", "Tempó, stílus, refrén-minta a dal hivatalos előzenéjéből. A promóciós előzene feltételei nem engedik egyértelműen az elemzést – jogászi döntésig KI."],
+        ["tabAudio", "Zenetérkép a lap hangjából (Tanulás Manager)", "A böngészőlapon lejátszott YouTube-klip hangját elemzi. A YouTube feltételei szerint kockázatos – jogászi döntésig KI."],
+        ["mic", "Ütemmérés a telefon mikrofonjával", "A szobában szóló zenéből méri az ütemet; nem rögzít, nem tölt fel semmit. Ha KI: az ütem tapssal állítható be."]
+      ];
+      const draw = () => __async(this, null, function* () {
+        box.innerHTML = "";
+        box.appendChild(el("h3", null, "Jogi kapcsolók"));
+        box.appendChild(el("div", "phint", "Betöltés…"));
+        yield rightsLoad();
+        box.lastChild.remove();
+        for (const [k, t, d] of ROWS) {
+          const r = el("div");
+          r.style.cssText = "display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)";
+          const tx = el("div");
+          tx.style.flex = "1";
+          tx.appendChild(el("b", null, t + ": " + (RIGHTS[k] ? "BE" : "KI")));
+          tx.appendChild(el("div", "phint", d));
+          const b = el("button", "btn alt", RIGHTS[k] ? "Letiltás" : "Engedélyezés");
+          b.onclick = () => __async(this, null, function* () {
+            b.disabled = true;
+            try {
+              const r2 = yield fetch(`${fbUrl()}/cfg/rights/${k}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(!RIGHTS[k]) });
+              if (!r2.ok) throw new Error(fbDenied(r2.status));
+              RIGHTS[k] = !RIGHTS[k];
+              store.set("zk_rights", Object.assign({}, RIGHTS));
+              draw();
+            } catch (e) {
+              alert("Nem sikerült: " + (e.message || e));
+              b.disabled = false;
+            }
+          });
+          r.append(tx, b);
+          box.appendChild(r);
+        }
+        box.appendChild(el("div", "phint", "A már elemzett dalok adatai (tempó, első ütem, refrén) megmaradnak; a kapcsoló csak az új elemzésekre hat."));
+      });
+      draw();
+    }
     {
       const box = el("div", "card");
       box.style.marginBottom = "14px";
