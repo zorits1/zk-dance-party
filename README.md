@@ -976,3 +976,15 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
   - *Rántás a váltásnál:* −10…−19%.
   - *Változatlan:* a mozdulaton belüli sebesség-csúcs és a talpcsúszás (±3%).
 - **Minőségkapu (CI):** a `.github/workflows/choreo-qa.yml` minden koreográfia-változásnál lefut. Ha bármelyik mutató 10%-nál többet romlik az alapértékhez (`tests/choreo_qa_baseline.json`) képest, a változás piros lesz. Szándékos változás után az alapérték frissítése: `python3 tests/browser/choreo_qa.py --save`.
+
+## Mozgásmotor visszaállítva a 12-08-i állapotra (2026-12-11 reggel, `fix/motion-restore-1208`)
+- **Miért:** Zori a TV-n azt látta, hogy a 12-08 óta a mozgásra rakott rétegek együtt darabos mozgást és kicsavart törzseket adnak – rosszabbat, mint a 12-08 reggeli (#24 utáni) motor. A gépi mérőszámaink (choreo_qa) ezt nem mutatták, tehát nem azt mérték, amit a szem lát.
+- **Visszaállítva pontosan (betűre egyezik a 12-08-i kóddal):**
+  - a pont- és a forgás-út átvezetése (1 ütemes, szimmetrikus átúszás);
+  - a forgás-simítás (a karokon nincs „élesített”, alig simított követés);
+  - a csontozat-előkészítés és a kéz.
+- **Kivéve:** inertialization; kompatibilitási gráf és Viterbi-kezdőütem-eltolás (eddig a profi szinten a nyolcasok ~75%-a eltolt ütemmel indult); a 12-09-i váltásonkénti kezdőütem-illesztés és 3D-s elemválasztás; a 12-08 esti mellkas/nyak/fej-utánmozgás, csuklóütés, VRM-ujjak és lábujjak; a 12-10-i ízülethatár-réteg; a TV-n a háttértáncosok minden második képkockás frissítése.
+- **Javítva:** az „oct23” koreó-módban a Profi szint hibával leállt (`bestPhase` hiányzott).
+- **Megmaradt (tartalom, nem mozgás):** energia-illesztés, fokozatos energia, gyerek-mozdulatok, több stílus.
+- **Minden dal új tervet kap** (terv-kulcs `t6`).
+- **A minőségkapu alapértéke** most a visszaállított motor: bármilyen jövőbeli mozgásváltozás csak akkor kerül be, ha a TV-n is jobb.
