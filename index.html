@@ -2086,7 +2086,7 @@ async function cloudUpload(file,style,title,prog,fixedId){if(!file)throw new Err
   const u=fbUrl();if(!u)throw new Error('Nincs beállítva a Firebase.');const id=fixedId||('f'+Date.now().toString(36).slice(-6)+Math.random().toString(36).slice(2,6)).padEnd(11,'0').slice(0,11);
   const CS=600000,n=Math.ceil(file.size/CS);
   for(let i=0;i<n;i++){const buf=new Uint8Array(await file.slice(i*CS,(i+1)*CS).arrayBuffer());let bin='';for(let j=0;j<buf.length;j+=0x8000)bin+=String.fromCharCode.apply(null,buf.subarray(j,j+0x8000));
-    let ok=false;for(let t=0;t<3&&!ok;t++){try{const r=await fetch(`${u}/mocap/c_${id}_${i}.json`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(btoa(bin))});ok=r.ok}catch(e){}if(!ok)await new Promise(r=>setTimeout(r,1500))}
+    let ok=false;for(let t=0;t<3&&!ok;t++){let st=0;try{const r=await fetch(`${u}/mocap/c_${id}_${i}.json`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(btoa(bin))});ok=r.ok;st=r.status}catch(e){}if(st===401||st===403)throw new Error('A feltöltéshez admin-belépés kell (Tanulás Manager teteje).');if(!ok)await new Promise(r=>setTimeout(r,1500))}   /* 2026-12-11 (P0-02): a tanulási sorba csak admin tölthet fel */
     if(!ok)throw new Error('A feltöltés megszakadt – próbáld újra (jó Wi-Fin).');if(prog)prog((i+1)/n)}
   const r=await fetch(`${u}/mocap_idx/q_${id}.json`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:String(title||'Saját videó').slice(0,150),style:String(style||'').slice(0,30),n:0,bpm:-1,ts:Date.now()})});
   if(!r.ok)throw new Error('A Firebase nem fogadta el ('+r.status+')');return id}

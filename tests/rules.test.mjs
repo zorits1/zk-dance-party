@@ -11,6 +11,8 @@ const u1 = env.authenticatedContext('u1').database();
 const u2 = env.authenticatedContext('u2').database();
 const adm = env.authenticatedContext(ADMIN).database();
 const adm2 = env.authenticatedContext('adm2').database();
+await env.withSecurityRulesDisabled(async c => { await c.database().ref('invites/ed@x,hu').set({ n: 'Ed' }) });
+const ed = env.authenticatedContext('ed1', { email: 'ed@x.hu', email_verified: true }).database();   // meghívott koreográfus (nem admin)
 let fail = 0;
 const t = async (name, p) => { try { await p; console.log('✔', name) } catch (e) { fail++; console.error('✘', name, '-', String(e.message || e).split('\n')[0]) } };
 const MV = n => ({ n, lv: 'hsp', st: 'pop', e: 2, k: { a: 1 } });
@@ -22,11 +24,26 @@ await t('users: névtelen nem ír', assertFails(anon.ref('users/' + UID).set('{}
 await t('users: belépett ír + olvas', assertSucceeds(u1.ref('users/' + UID).set('{"a":1}').then(() => u1.ref('users/' + UID).get())));
 await t('users: rossz hosszúságú kulcs tiltva', assertFails(u1.ref('users/short').set('{}')));
 await t('users: gyökér listázás tiltva', assertFails(u1.ref('users').get()));
-// --- mocap
+// --- mocap (P0-02, 2026-12-11): a tanulási videódarabok csak adminnak / a felhős tanítónak (admin-fiók)
 await t('mocap: névtelen nem olvas', assertFails(anon.ref('mocap/c_abc_0').get()));
-await t('mocap: belépett ír + olvas', assertSucceeds(u1.ref('mocap/c_abc_0').set('QUJD').then(() => u1.ref('mocap/c_abc_0').get())));
+await t('mocap: belépett nem-admin nem ír', assertFails(u1.ref('mocap/c_abc_0').set('QUJD')));
+await t('mocap: belépett nem-admin nem olvas', assertFails(u1.ref('mocap/c_abc_0').get()));
+await t('mocap: szerkesztő nem ír', assertFails(ed.ref('mocap/c_abc_0').set('QUJD')));
+await t('mocap: admin ír + olvas', assertSucceeds(adm.ref('mocap/c_abc_0').set('QUJD').then(() => adm.ref('mocap/c_abc_0').get())));
+await t('mocap: szerepkörös admin ír', assertSucceeds(adm2.ref('mocap/c_abc_1').set('QUJD')));
+await t('mocap: nem-admin nem töröl', assertFails(u1.ref('mocap/c_abc_0').remove()));
+await t('mocap: admin töröl (feldolgozás után)', assertSucceeds(adm.ref('mocap/c_abc_1').remove()));
 await t('mocap: névtelen nem ír', assertFails(anon.ref('mocap/c_abc_1').set('QUJD')));
-await t('mocap: gyökér listázás tiltva', assertFails(u1.ref('mocap').get()));
+await t('mocap: gyökér listázás tiltva', assertFails(adm.ref('mocap').get()));
+// --- mocap_idx: a tanulási sor – olvasás nyilvános (állapotjelző), írás csak adminnak
+const JOB = { title: 't', style: 'pop', n: 0, bpm: -1, ts: 1 };
+await t('mocap_idx: belépett nem-admin nem ír', assertFails(u1.ref('mocap_idx/q_abc').set(JOB)));
+await t('mocap_idx: névtelen nem ír', assertFails(anon.ref('mocap_idx/q_abc').set(JOB)));
+await t('mocap_idx: nem-admin nem töröl', assertFails(u1.ref('mocap_idx/q_abc').remove()));
+await t('mocap_idx: admin ír', assertSucceeds(adm.ref('mocap_idx/q_abc').set(JOB)));
+await t('mocap_idx: admin részleges frissítés', assertSucceeds(adm.ref('mocap_idx/q_abc').update({ n: 3, ts: 2 })));
+await t('mocap_idx: idegen mező tiltva', assertFails(adm.ref('mocap_idx/q_abd').set({ ...JOB, x: 1 })));
+await t('mocap_idx: olvasható', assertSucceeds(anon.ref('mocap_idx').get()));
 // --- relay: 4 karakteres szobán csak a „tv” jelző, a 21 karakteresen az üzenetek
 await t('relay: 4 karakteres szoba – tv jelző mehet', assertSucceeds(anon.ref('relay/ABCD/tv').set({ at: 1 })));
 await t('relay: 4 karakteres szoba – üzenet tiltva', assertFails(anon.ref('relay/ABCD/toTV/m1').set({ m: 'x' })));
@@ -35,14 +52,24 @@ await t('relay: más hosszúságú szoba tiltva', assertFails(anon.ref('relay/AB
 await t('relay: idegen mező tiltva', assertFails(anon.ref('relay/' + ROOM21 + '/x').set(1)));
 await t('relay: óriás üzenet tiltva', assertFails(anon.ref('relay/' + ROOM21 + '/toTV/m2').set({ m: 'x'.repeat(1500001) })));
 await t('relay: gyökér listázás tiltva', assertFails(anon.ref('relay').get()));
-// --- mozdulatkönyvtár: új bejegyzés bárkinek (belépve), meglévő felülírása csak adminnak
-await t('moves: belépett új lépést hozhat létre', assertSucceeds(u1.ref('moves/' + MID).set(MV('x'))));
-await t('moves: más nem írhatja felül', assertFails(u2.ref('moves/' + MID).set(MV('y'))));
+// --- mozdulatkönyvtár (P0-02): új bejegyzés és felülírás csak adminnak / felhős tanítónak; törölni senki nem tud
+await t('moves: belépett nem-admin nem hozhat létre', assertFails(u1.ref('moves/' + MID).set(MV('x'))));
+await t('moves: szerkesztő nem hozhat létre', assertFails(ed.ref('moves/' + MID).set(MV('x'))));
 await t('moves: névtelen nem ír', assertFails(anon.ref('moves/vzzzzzzzzzzz').set(MV('x'))));
-await t('moves: fő admin felülírhat', assertSucceeds(adm.ref('moves/' + MID).set(MV('z'))));
+await t('moves: fő admin létrehoz', assertSucceeds(adm.ref('moves/' + MID).set(MV('z'))));
+await t('moves: más nem írhatja felül', assertFails(u2.ref('moves/' + MID).set(MV('y'))));
+await t('moves: nem-admin részleges frissítés tiltva', assertFails(u1.ref('moves/' + MID).update({ n: 'q' })));
 await t('moves: a fő tárból senki nem törölhet (admin sem)', assertFails(adm.ref('moves/' + MID).remove()));
-await t('moves: a szerző sem törölheti a sajátját', assertFails(u1.ref('moves/' + MID).remove()));
+await t('moves: nem-admin sem törölhet', assertFails(u1.ref('moves/' + MID).remove()));
 await t('moves: szerepkörös admin felülírhat', assertSucceeds(adm2.ref('moves/' + MID).set(MV('w'))));
+await t('moves: érvénytelen mező tiltva (admin is)', assertFails(adm.ref('moves/' + MID).set({ ...MV('w'), x: 1 })));
+await t('moves: gyökérszintű tömeges írás tiltva', assertFails(adm.ref('moves').set({ [MID]: MV('v') })));
+// --- mozdulat-metaadat: csak admin
+await t('movemeta: belépett nem-admin nem hozhat létre', assertFails(u1.ref('movemeta/' + MID).set({ n: 'x' })));
+await t('movemeta: névtelen nem ír', assertFails(anon.ref('movemeta/' + MID).set({ n: 'x' })));
+await t('movemeta: admin ír', assertSucceeds(adm.ref('movemeta/' + MID).set({ n: 'x', q: 4, st: 'pop' })));
+await t('movemeta: nem-admin nem írja felül', assertFails(u2.ref('movemeta/' + MID).set({ n: 'y' })));
+await t('movemeta: érvénytelen osztályzat tiltva', assertFails(adm.ref('movemeta/' + MID).set({ n: 'x', q: 9 })));
 // --- admin-only ágak
 for (const p of ['moveban/' + MID, 'learnmix/pop', 'custom/' + 'a'.repeat(11)]) {
   await t(p.split('/')[0] + ': belépett nem-admin nem ír', assertFails(u1.ref(p).set({ all: true })));
