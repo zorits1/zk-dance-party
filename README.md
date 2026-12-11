@@ -988,3 +988,28 @@ A `legacy.html` generált fájl – ne szerkeszd; az `index.html` minden módos�
 - **Megmaradt (tartalom, nem mozgás):** energia-illesztés, fokozatos energia, gyerek-mozdulatok, több stílus.
 - **Minden dal új tervet kap** (terv-kulcs `t6`).
 - **A minőségkapu alapértéke** most a visszaállított motor: bármilyen jövőbeli mozgásváltozás csak akkor kerül be, ha a TV-n is jobb.
+
+## TV-teljesítmény: gyenge grafikus egységre szabva, az élmény megtartásával (2026-12-11, `perf/tv-gpu`)
+A mérés szerint Zori TV-jében Mali-G52 grafikus egység van, ami a TV-k tipikus, belépő szintű chipje. A cél: a mozgó háttér, a parkett és a háttértáncosok maradjanak meg.
+
+- **Kártyák gyorsítótárban:** a mozdulatkártya állandó része (név, panel, a két póz, nyíl) egyszer rajzolódik, utána csak bemásoljuk. Élőben csak a ritmusra izzó keret, az ütem-pöttyök, a „×N” és a találat-villanás rajzolódik. Mérve: a kártyák képkockánkénti költsége −84%.
+- **Nincs megakadás tánc közben a kártya-sziluettek miatt:** egy sziluett = külön 3D-s rajzolás + visszaolvasás a grafikus egységből. Ez eddig tánc közben ~3/mp megakasztotta a TV-t.
+  - Most a dal összes kártyaképe a kész-képernyőn és a visszaszámlálás alatt elkészül.
+  - Az azonos pózok (pl. a visszatérő refrén) ugyanazt a képet kapják.
+  - Tánc közben a TV-n gyakorlatilag nincs új sziluett-rajzolás (mérve: 0).
+- **Játékos-doboz:** a név és a pontszám izzása (shadowBlur) gyorsítótárból jön; a számformázó egyszer készül el. Mérve: −33%.
+- **Két teljes képernyős réteggel kevesebb a TV-n:** a mozgó háttér (640×360) és a sötétítés (#dim) a 3D-s jelenet hátterébe került. A 3D-s vászon átlátszatlan (saját WebGL2-környezet `alpha:false`-szal, mert a three.js mindig átlátszót kér). Így a TV böngészőjének nem kell négy réteget egymásra keverni. A kép képpontra ugyanaz (mérve).
+- **3D-felbontás a TV-n legfeljebb ~1690×950** (eddig ~1920×1080). A felskálázás alig látszik, a grafikus egység munkája ~24%-kal kevesebb.
+- **Új könnyítési sorrend** (`zk_perf4`, mindenki tiszta lappal indul):
+  1. kisebb felbontás;
+  2. álló háttér;
+  3. álló parkett;
+  4. háttértáncosok nélkül.
+
+  Eddig a mozgó háttér és a parkett állt meg elsőnek – pont az, ami az élményt adja.
+- **Mérés a valódi TV-ről:** a névtelen statisztika 8 mp-enként a képkocka JS-idejét is írja (`perf_tv_js…`, ebből a 3D: `perf_tv_v3…`). A „TV-teljesítmény jelentés” munkafolyamat kiírja. Ebből derül ki, hogy a TV processzora vagy grafikus egysége a szűk keresztmetszet.
+- **Telefonra átadható munka – megvizsgálva:**
+  - A TV munkájának nagy része a kép kirajzolása (3D, kártyák, háttér), ezt nem lehet a telefonra tenni. A telefon kép-közvetítése (videó a TV-re) késést és még egy videó-dekódolást jelentene a TV-nek.
+  - A számításigényes részt (kamera-alapú mozgásfelismerés, pontozás, mikrofonos ütemkövetés) már most a telefon végzi.
+  - A táncos-pózok számítása a TV-n kicsi (mérve <0,1 ms/képkocka).
+  - Ha a telemetria processzor-korlátot mutat, a következő lépés a pózszámítás memóriafoglalásainak csökkentése a TV-n – a mozgás eredményének változtatása nélkül.

@@ -114,6 +114,7 @@ button{font:inherit;cursor:pointer}
 #ytwrap iframe{width:100%;height:100%;border:0}
 #dim{position:absolute;top:0;right:0;bottom:0;left:0;pointer-events:none;background:radial-gradient(ellipse at 50% 55%,rgba(5,5,5,.22),rgba(5,5,5,.88));transition:opacity .6s}
 #bgfx{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;pointer-events:none;background:#050508}
+.v3bg #bgfx,.v3bg #dim{visibility:hidden}   /* TV: a háttér (a sötétítéssel együtt) a 3D-s vásznon belül rajzolódik – két teljes képernyős réteggel kevesebb */
 .tv.split #dim{background:radial-gradient(ellipse at 53% 50%,rgba(5,5,5,0) 34%,rgba(5,5,5,.42))}
 .tv.learnmode #dim{background:rgba(5,5,5,.08)}
 .tv.idle #dim{background:radial-gradient(ellipse at 50% 50%,rgba(5,5,5,.35),rgba(5,5,5,.8))}
@@ -8156,7 +8157,7 @@ function fbkLoadLocal() {
 fbkLoadLocal();
 let PRO2 = [], PRO2RAW = [];
 const PERF = { cur: 0, up: 0, failT: [], probe: null, saved() {
-  const v = +store.get("zk_perf3", 0);
+  const v = +store.get("zk_perf4", 0);
   return v >= 0 && v <= 4 ? v | 0 : 0;
 } };
 let BACKD = (() => {
@@ -12550,10 +12551,6 @@ function initTV() {
       readyVid = curVid2;
       newTeam();
     } else renderTeam();
-    try {
-      silPrewarm(choreo);
-    } catch (e) {
-    }
     const seg = $("#seg-style");
     seg.innerHTML = "";
     const cur = normStyle(s && s.style);
@@ -16072,14 +16069,15 @@ function initTV() {
     tv.style.setProperty("--vr", vx + vw + W2 * 0.01 + "px");
   }
   let LRN = null;
-  function rr(x, y, w, h, r) {
-    cx.beginPath();
-    cx.moveTo(x + r, y);
-    cx.arcTo(x + w, y, x + w, y + h, r);
-    cx.arcTo(x + w, y + h, x, y + h, r);
-    cx.arcTo(x, y + h, x, y, r);
-    cx.arcTo(x, y, x + w, y, r);
-    cx.closePath();
+  function rr(x, y, w, h, r, g) {
+    g = g || cx;
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r);
+    g.arcTo(x, y, x + w, y, r);
+    g.closePath();
   }
   function joints(p, X, GY, u) {
     const R = Math.PI / 180, L = { to: 1.55, nk: 0.2, hd: 0.36, sh: 0.52, hp: 0.28, ua: 0.95, fa: 0.88, th: 1.15, sn: 1.12 };
@@ -18120,44 +18118,61 @@ function initTV() {
   }
   const PTH = [{ col: "#22e4ff", f0: "rgba(18,78,160,.9)", f1: "rgba(6,24,66,.9)" }, { col: "#ff3ea5", f0: "rgba(120,22,140,.9)", f1: "rgba(48,6,62,.9)" }];
   const SILW = 200, SILH = 260;
-  function silPrewarm(ch) {
-    if (!ch || !(USEVRM && V3D.ready())) return;
-    const G = cardGroups(ch);
-    let k = 0;
-    const step = () => {
-      if (run && run.ch !== ch) return;
-      if (choreo !== ch) return;
-      while (k < Math.min(G.length, 6) && (G[k].sil || G[k].silFail)) k++;
-      if (k >= Math.min(G.length, 6)) return;
-      const g = G[k], geo = pictoGeo(ch, g.pc), Jr = (t) => g.pc.s ? segCyc3(ch, g.pc.s, t) : pos3dRaw(ch, t), two = geo.mv2 > 0.55;
-      const r = V3D.cardSil(two ? [Jr(geo.tA), Jr(geo.tB)] : [Jr(geo.tk)], SILW, SILH);
-      if (r) {
-        r.two = two;
-        g.sil = r;
-      } else g.silFail = 1;
-      k++;
-      setTimeout(step, 180);
-    };
-    setTimeout(step, 400);
-  }
   let silLast = 0;
+  const SILC = /* @__PURE__ */ new Map();
+  function silKey(ch, g, geo, two) {
+    const s = g.pc && g.pc.s, ts = two ? [geo.tA, geo.tB] : [geo.tk];
+    return ts.map((t) => s ? s.m.id + ":" + (s.off || 0) + ":" + (s.mir ? 1 : 0) + ":" + Math.round((t - s.start) / s.bd * 20) : "t" + Math.round(t * 20)).join("|") + "|" + (V3D.dancers[0] && V3D.dancers[0].url || "");
+  }
+  function silMake(ch, g) {
+    const geo = pictoGeo(ch, g.pc), two = geo.mv2 > 0.55, k = silKey(ch, g, geo, two);
+    let r = SILC.get(k);
+    if (r) {
+      SILC.delete(k);
+      SILC.set(k, r);
+      g.sil = r;
+      return false;
+    }
+    const Jr = (t) => g.pc.s ? segCyc3(ch, g.pc.s, t) : pos3dRaw(ch, t);
+    r = V3D.cardSil(two ? [Jr(geo.tA), Jr(geo.tB)] : [Jr(geo.tk)], SILW, SILH);
+    if (r) {
+      r.two = two;
+      g.sil = r;
+      SILC.set(k, r);
+      while (SILC.size > 60) SILC.delete(SILC.keys().next().value);
+    } else g.silFail = 1;
+    return true;
+  }
+  let silPW = 0;
+  function silPrewarm(ch) {
+    if (!(USEVRM && V3D.ready()) || !ch) return;
+    const now = performance.now();
+    if (now - silPW < 150) return;
+    silPW = now;
+    const G = cardGroups(ch);
+    if (!G.length) return;
+    for (const g of G) {
+      if (g.sil || g.silFail) continue;
+      if (silMake(ch, g)) return;
+    }
+  }
   function silTick(ch, G, gi) {
     if (!(USEVRM && V3D.ready())) return;
     const now = performance.now();
-    if (now - silLast < 320) return;
     for (let k = 0; k < G.length; k++) if ((k < gi - 1 || k > gi + 4) && G[k].sil) {
       G[k].sil = null;
     }
     for (let k = gi; k < Math.min(G.length, gi + 4); k++) {
       const g = G[k];
       if (g.sil || g.silFail) continue;
-      const geo = pictoGeo(ch, g.pc), Jr = (t) => g.pc.s ? segCyc3(ch, g.pc.s, t) : pos3dRaw(ch, t), two = geo.mv2 > 0.55;
-      silLast = now;
-      const r = V3D.cardSil(two ? [Jr(geo.tA), Jr(geo.tB)] : [Jr(geo.tk)], SILW, SILH);
+      const geo = pictoGeo(ch, g.pc), two = geo.mv2 > 0.55, r = SILC.get(silKey(ch, g, geo, two));
       if (r) {
-        r.two = two;
         g.sil = r;
-      } else g.silFail = 1;
+        continue;
+      }
+      if (now - silLast < (V3D.tvLike() ? 1500 : 320)) continue;
+      silLast = now;
+      silMake(ch, g);
       return;
     }
   }
@@ -18202,94 +18217,153 @@ function initTV() {
     g.restore();
   }
   const CARDNAME = false;
-  function drawCard(ch, g, x, y, w, h, cur, tc, a, now, ghost, th) {
-    th = th || PTH[0];
-    cx.save();
-    cx.globalAlpha = a;
-    const per = g.U * g.bd, done = cur ? clamp(Math.floor((tc - g.start) / per), 0, g.n - 1) : 0, left = g.n - done, tag = g.parts ? g.part + "/" + g.parts : g.n > 1 ? "×" + left : "";
-    if (!ghost && CARDNAME) {
-      const nm = String(g.nm || ""), fs = Math.min(h * (cur ? 0.15 : 0.17), w * 0.11);
-      cx.font = `700 ${fs}px Inter,sans-serif`;
-      let f2 = fs;
-      const mw = cx.measureText(nm).width;
-      if (mw > w) f2 = fs * w / mw;
-      cx.font = `700 ${f2}px Inter,sans-serif`;
-      cx.textAlign = "left";
-      cx.textBaseline = "alphabetic";
-      cx.lineJoin = "round";
-      cx.lineWidth = f2 * 0.22;
-      cx.strokeStyle = "rgba(0,0,0,.85)";
-      cx.strokeText(nm, x + 2, y - f2 * 0.28);
-      cx.fillStyle = "#ffffff";
-      cx.fillText(nm, x + 2, y - f2 * 0.28);
+  const CARDC = /* @__PURE__ */ new Set(), TXC = /* @__PURE__ */ new Map();
+  let NFMT = null, NFL = "";
+  const numFmt = (v) => {
+    const l = window.ZK_LANG === "en" ? "en-GB" : "hu-HU";
+    if (!NFMT || NFL !== l) {
+      NFMT = new Intl.NumberFormat(l);
+      NFL = l;
     }
-    const gr = cx.createLinearGradient(x, y, x + w, y + h);
+    return NFMT.format(v);
+  };
+  function txCache(key, cw, chh, fn) {
+    let c = TXC.get(key);
+    if (c) {
+      TXC.delete(key);
+      TXC.set(key, c);
+      return c;
+    }
+    c = document.createElement("canvas");
+    c.width = Math.max(1, Math.ceil(cw * dpr));
+    c.height = Math.max(1, Math.ceil(chh * dpr));
+    const q = c.getContext("2d");
+    q.setTransform(dpr, 0, 0, dpr, 0, 0);
+    fn(q);
+    TXC.set(key, c);
+    while (TXC.size > 16) {
+      const k = TXC.keys().next().value, o = TXC.get(k);
+      TXC.delete(k);
+      o.width = o.height = 0;
+    }
+    return c;
+  }
+  function cardBase(ch, g, w, h, cur, ghost, th) {
+    const nameOn = !ghost && CARDNAME, fs = Math.min(h * (cur ? 0.15 : 0.17), w * 0.11), NH = nameOn ? Math.ceil(fs * 1.3) : 0, P2 = 3, sil = g.sil;
+    const key = [Math.round(w), Math.round(h), cur ? 1 : 0, ghost ? 1 : 0, th.col, th.f0, th.f1, dpr.toFixed(3), nameOn ? 1 : 0, sil ? sil.c.width + "x" + sil.c.height : "p", String(g.nm || "")].join("|");
+    let E = g._cb;
+    if (E && E.k === key && !E.dead) {
+      CARDC.delete(E);
+      CARDC.add(E);
+      return E;
+    }
+    const cw = w + 2 * P2, chh = h + NH + 2 * P2, c = document.createElement("canvas");
+    c.width = Math.max(1, Math.ceil(cw * dpr));
+    c.height = Math.max(1, Math.ceil(chh * dpr));
+    const q = c.getContext("2d");
+    q.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const x = P2, y = P2 + NH;
+    if (nameOn) {
+      const nm = String(g.nm || "");
+      q.font = `700 ${fs}px Inter,sans-serif`;
+      let f2 = fs;
+      const mw = q.measureText(nm).width;
+      if (mw > w) f2 = fs * w / mw;
+      q.font = `700 ${f2}px Inter,sans-serif`;
+      q.textAlign = "left";
+      q.textBaseline = "alphabetic";
+      q.lineJoin = "round";
+      q.lineWidth = f2 * 0.22;
+      q.strokeStyle = "rgba(0,0,0,.85)";
+      q.strokeText(nm, x + 2, y - f2 * 0.28);
+      q.fillStyle = "#ffffff";
+      q.fillText(nm, x + 2, y - f2 * 0.28);
+    }
+    const gr = q.createLinearGradient(x, y, x + w, y + h);
     gr.addColorStop(0, th.f0);
     gr.addColorStop(1, th.f1);
-    rr(x, y, w, h, 6);
-    cx.fillStyle = gr;
-    cx.fill();
-    cx.save();
-    rr(x, y, w, h, 6);
-    cx.clip();
-    cx.globalAlpha *= 0.1;
-    cx.fillStyle = "#fff";
-    cx.beginPath();
-    cx.moveTo(x, y);
-    cx.lineTo(x + w * 0.6, y);
-    cx.lineTo(x + w * 0.3, y + h);
-    cx.lineTo(x, y + h);
-    cx.closePath();
-    cx.fill();
-    cx.restore();
-    neonRect(x, y, w, h, 6, th.col, cur ? 2.4 : 1.4, cur && !ghost ? 0.12 + 0.14 * BEATP : 0.05);
-    const geo = pictoGeo(ch, g.pc), sil = g.sil, fh = h * 0.86, fy = y + h * 0.05;
-    cx.save();
-    rr(x, y, w, h, 6);
-    cx.clip();
+    rr(x, y, w, h, 6, q);
+    q.fillStyle = gr;
+    q.fill();
+    q.save();
+    rr(x, y, w, h, 6, q);
+    q.clip();
+    q.globalAlpha = 0.1;
+    q.fillStyle = "#fff";
+    q.beginPath();
+    q.moveTo(x, y);
+    q.lineTo(x + w * 0.6, y);
+    q.lineTo(x + w * 0.3, y + h);
+    q.lineTo(x, y + h);
+    q.closePath();
+    q.fill();
+    q.restore();
+    const geo = pictoGeo(ch, g.pc), fh = h * 0.86, fy = y + h * 0.05;
+    q.save();
+    rr(x, y, w, h, 6, q);
+    q.clip();
     if (sil) {
-      const n = sil.crop.length, gapX = w * 0.06, mh = Math.max(...sil.crop.map((c) => c[3])), tw0 = sil.crop.reduce((q, c) => q + c[2], 0);
+      const n = sil.crop.length, gapX = w * 0.06, mh = Math.max(...sil.crop.map((c2) => c2[3])), tw0 = sil.crop.reduce((a, c2) => a + c2[2], 0);
       const sc = Math.min(fh * 0.94 / mh, (w * 0.92 - gapX * (n - 1)) / tw0);
       let dx = x + (w - (tw0 * sc + gapX * (n - 1))) / 2;
       const base = fy + fh * 0.97;
       const Ms = [];
       for (let k = 0; k < n; k++) {
-        const c = sil.crop[k], dw = c[2] * sc, dh = c[3] * sc, dy = base - dh;
-        cx.drawImage(sil.c, c[0], c[1], c[2], c[3], dx, dy, dw, dh);
-        Ms.push({ c, dx, dy });
+        const c2 = sil.crop[k], dw = c2[2] * sc, dh = c2[3] * sc, dy = base - dh;
+        q.drawImage(sil.c, c2[0], c2[1], c2[2], c2[3], dx, dy, dw, dh);
+        Ms.push({ c: c2, dx, dy });
         dx += dw + gapX;
       }
       if (n === 2) {
         const m2 = Ms[1], ax = m2.dx - gapX / 2, ay = base - mh * sc * 0.55, s2 = Math.max(4, mh * sc * 0.04);
-        cx.globalAlpha *= 0.8;
-        cx.fillStyle = "#ffffff";
-        cx.beginPath();
-        cx.moveTo(ax - s2 * 0.55, ay - s2);
-        cx.lineTo(ax + s2 * 0.55, ay);
-        cx.lineTo(ax - s2 * 0.55, ay + s2);
-        cx.closePath();
-        cx.fill();
-        cx.globalAlpha = a;
+        q.globalAlpha = 0.8;
+        q.fillStyle = "#ffffff";
+        q.beginPath();
+        q.moveTo(ax - s2 * 0.55, ay - s2);
+        q.lineTo(ax + s2 * 0.55, ay);
+        q.lineTo(ax - s2 * 0.55, ay + s2);
+        q.closePath();
+        q.fill();
+        q.globalAlpha = 1;
       }
       const m = Ms[n - 1], MAP = (px, py) => ({ x: m.dx + (px - m.c[0]) * sc, y: m.dy + (py - m.c[1]) * sc });
       MAP.lw = mh * sc * 0.034;
-      cardArrow(cx, geo, sil, MAP);
+      cardArrow(q, geo, sil, MAP);
     } else if (geo.mv2 > 0.55) {
       const pa = g.pcA || (g.pcA = { geo: __spreadProps(__spreadValues({}, geo), { J: geo.JA, paths: [], travel: 0, showStart: false, sil: null }) }), pb = g.pcB || (g.pcB = { geo: __spreadProps(__spreadValues({}, geo), { J: geo.JB, showStart: false, sil: null }) });
-      drawPicto(cx, ch, pa, x + w * 0.27, fy, fh, cur ? "cur" : "next", th.col, w * 0.5, { w: w * 0.44, h: fh, plain: 1 });
-      drawPicto(cx, ch, pb, x + w * 0.73, fy, fh, cur ? "cur" : "next", th.col, w * 0.5, { w: w * 0.44, h: fh, plain: 1 });
-      cx.globalAlpha *= 0.8;
-      cx.fillStyle = "#ffffff";
+      drawPicto(q, ch, pa, x + w * 0.27, fy, fh, cur ? "cur" : "next", th.col, w * 0.5, { w: w * 0.44, h: fh, plain: 1 });
+      drawPicto(q, ch, pb, x + w * 0.73, fy, fh, cur ? "cur" : "next", th.col, w * 0.5, { w: w * 0.44, h: fh, plain: 1 });
+      q.globalAlpha = 0.8;
+      q.fillStyle = "#ffffff";
       const ax = x + w * 0.5, ay = fy + fh * 0.5, s2 = Math.max(4, fh * 0.04);
-      cx.beginPath();
-      cx.moveTo(ax - s2 * 0.55, ay - s2);
-      cx.lineTo(ax + s2 * 0.55, ay);
-      cx.lineTo(ax - s2 * 0.55, ay + s2);
-      cx.closePath();
-      cx.fill();
-      cx.globalAlpha = a;
-    } else drawPicto(cx, ch, g.pc, x + w / 2, fy, fh, cur ? "cur" : "next", th.col, w, { w: w * 0.9, h: fh, plain: 1 });
-    cx.restore();
+      q.beginPath();
+      q.moveTo(ax - s2 * 0.55, ay - s2);
+      q.lineTo(ax + s2 * 0.55, ay);
+      q.lineTo(ax - s2 * 0.55, ay + s2);
+      q.closePath();
+      q.fill();
+      q.globalAlpha = 1;
+    } else drawPicto(q, ch, g.pc, x + w / 2, fy, fh, cur ? "cur" : "next", th.col, w, { w: w * 0.9, h: fh, plain: 1 });
+    q.restore();
+    E = { k: key, c, ox: -P2, oy: -P2 - NH, w: cw, h: chh };
+    g._cb = E;
+    CARDC.add(E);
+    while (CARDC.size > 10) {
+      const o = CARDC.values().next().value;
+      CARDC.delete(o);
+      o.dead = 1;
+      o.c.width = o.c.height = 0;
+    }
+    return E;
+  }
+  function drawCard(ch, g, x, y, w, h, cur, tc, a, now, ghost, th) {
+    th = th || PTH[0];
+    cx.save();
+    cx.globalAlpha = a;
+    const per = g.U * g.bd, done = cur ? clamp(Math.floor((tc - g.start) / per), 0, g.n - 1) : 0, left = g.n - done, tag = g.parts ? g.part + "/" + g.parts : g.n > 1 ? "×" + left : "";
+    const E = cardBase(ch, g, w, h, cur, ghost, th);
+    cx.drawImage(E.c, x + E.ox, y + E.oy, E.w, E.h);
+    neonRect(x, y, w, h, 6, th.col, cur ? 2.4 : 1.4, cur && !ghost ? 0.12 + 0.14 * BEATP : 0.05);
     {
       const U = g.U, bi = cur && !ghost && tc >= g.start ? Math.floor((tc - g.start) / g.bd) % U : -1, r = Math.min(h * 0.022, w * 0.5 / (U * 3)), gx = w * 0.5 / U;
       if (cur) for (let i = 0; i < U; i++) {
@@ -18328,6 +18402,31 @@ function initTV() {
   const BGFX = (() => {
     const cv2 = $("#bgfx");
     if (!cv2) return {};
+    let VER = 0;
+    const dimBake = () => {
+      const tv2 = document.querySelector(".tv");
+      if (!tv2) return;
+      const W02 = cv2.width, H02 = cv2.height, cl = tv2.classList;
+      g.globalCompositeOperation = "source-over";
+      g.globalAlpha = 1;
+      if (cl.contains("learnmode")) {
+        g.fillStyle = "rgba(5,5,5,.08)";
+        g.fillRect(0, 0, W02, H02);
+        return;
+      }
+      const [fx, fy, a0, s0, a1] = cl.contains("idle") ? [0.5, 0.5, 0.35, 0, 0.8] : cl.contains("split") ? [0.53, 0.5, 0, 0.34, 0.42] : [0.5, 0.55, 0.22, 0, 0.88];
+      const cx0 = fx * W02, cy0 = fy * H02, rx = Math.max(cx0, W02 - cx0) * Math.SQRT2, ry = Math.max(cy0, H02 - cy0) * Math.SQRT2;
+      g.save();
+      g.translate(cx0, cy0);
+      g.scale(rx / ry, 1);
+      const gr = g.createRadialGradient(0, 0, 0, 0, 0, ry);
+      gr.addColorStop(0, `rgba(5,5,5,${a0})`);
+      if (s0) gr.addColorStop(s0, `rgba(5,5,5,${a0})`);
+      gr.addColorStop(1, `rgba(5,5,5,${a1})`);
+      g.fillStyle = gr;
+      g.fillRect(-rx, -ry, 2 * rx, 2 * ry);
+      g.restore();
+    };
     const g = cv2.getContext("2d"), W0 = cv2.width, H0 = cv2.height, TAU = Math.PI * 2;
     const PAL = [["#EC4899", "#06B6D4", "#7c3aed"], ["#f97316", "#ec4899", "#facc15"], ["#22d3ee", "#a855f7", "#3b82f6"], ["#10b981", "#06b6d4", "#e11d48"], ["#f43f5e", "#8b5cf6", "#f59e0b"], ["#e879f9", "#38bdf8", "#fde047"]].map((p) => p.map((h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]));
     const NT = 8;
@@ -18665,7 +18764,8 @@ function initTV() {
     function frame2(now) {
       requestAnimationFrame(frame2);
       if (document.hidden || now - last < (BGFPS || 41)) return;
-      if (still && stillK === (curVid2 || "lobby") + "|" + (W2 | 0) + "|" + th) {
+      const v3b = document.body.classList.contains("v3bg");
+      if (still && stillK === (curVid2 || "lobby") + "|" + (W2 | 0) + "|" + th + "|" + v3b) {
         last = now;
         return;
       }
@@ -18792,17 +18892,19 @@ function initTV() {
         g.fillStyle = C(0, 1);
         g.fillRect(0, 0, W0, H0);
       }
+      if (v3b) dimBake();
       g.globalAlpha = 1;
       g.globalCompositeOperation = "source-over";
-      if (still) stillK = (curVid2 || "lobby") + "|" + (W2 | 0) + "|" + th;
+      if (still) stillK = (curVid2 || "lobby") + "|" + (W2 | 0) + "|" + th + "|" + v3b;
       {
         const c = performance.now() - tB0;
         COST[th] = COST[th] == null ? c : COST[th] * 0.9 + c * 0.1;
         CN[th] = (CN[th] || 0) + 1;
       }
+      VER++;
     }
     requestAnimationFrame(frame2);
-    return { still: (v) => {
+    return { ver: () => VER, still: (v) => {
       v = !!v;
       if (v !== still) {
         still = v;
@@ -18894,23 +18996,27 @@ function initTV() {
     if (pl.hudS - pl.hudD < 0.5) pl.hudD = pl.hudS;
     const gk = pl.hudG ? (now - pl.hudG.t) / 1500 : 9, pulse = gk < 1 ? Math.max(0, 1 - gk * 3.2) : 0, sc = 1 + 0.045 * pulse;
     cx.save();
-    const nm = plName(pl.i) || pl.i + 1 + ". játékos", nf = H * 0.056;
-    cx.textAlign = "center";
-    cx.textBaseline = "alphabetic";
-    cx.font = `400 ${nf}px ${FG}`;
-    cx.lineJoin = "round";
-    const ny = by - H * 0.026;
-    cx.lineWidth = nf * 0.34;
-    cx.strokeStyle = "#050505";
-    cx.strokeText(nm, mx, ny, w * 1.1);
-    cx.lineWidth = nf * 0.12;
-    cx.strokeStyle = "rgba(255,255,255,.85)";
-    cx.strokeText(nm, mx, ny, w * 1.1);
-    cx.shadowColor = col;
-    cx.shadowBlur = H * 0.022;
-    cx.fillStyle = col;
-    cx.fillText(nm, mx, ny, w * 1.1);
-    cx.shadowBlur = 0;
+    const nm = plName(pl.i) || pl.i + 1 + ". játékos", nf = H * 0.056, ny = by - H * 0.026;
+    {
+      const pad = nf * 0.6 + H * 0.044, cw = w * 1.1 + 2 * pad, chh = nf * 1.4 + 2 * pad, bl = pad + nf * 1.05;
+      const c = txCache(["nm", nm, col, Math.round(nf), Math.round(w), dpr.toFixed(3)].join("|"), cw, chh, (q) => {
+        q.textAlign = "center";
+        q.textBaseline = "alphabetic";
+        q.font = `400 ${nf}px ${FG}`;
+        q.lineJoin = "round";
+        q.lineWidth = nf * 0.34;
+        q.strokeStyle = "#050505";
+        q.strokeText(nm, cw / 2, bl, w * 1.1);
+        q.lineWidth = nf * 0.12;
+        q.strokeStyle = "rgba(255,255,255,.85)";
+        q.strokeText(nm, cw / 2, bl, w * 1.1);
+        q.shadowColor = col;
+        q.shadowBlur = H * 0.022;
+        q.fillStyle = col;
+        q.fillText(nm, cw / 2, bl, w * 1.1);
+      });
+      cx.drawImage(c, mx - cw / 2, ny - bl, cw, chh);
+    }
     cx.translate(mx, my);
     cx.scale(sc, sc);
     cx.translate(-mx, -my);
@@ -18954,7 +19060,7 @@ function initTV() {
       cx.globalAlpha = 1;
     }
     cx.restore();
-    const sTxt = Math.round(pl.hudD).toLocaleString(window.ZK_LANG === "en" ? "en-GB" : "hu-HU");
+    const sTxt = numFmt(Math.round(pl.hudD));
     cx.textAlign = "right";
     cx.textBaseline = "top";
     let fs = Math.min(H * 0.026, w * 0.145);
@@ -18964,18 +19070,27 @@ function initTV() {
       fs *= mw / tw;
       cx.font = `italic 800 ${fs}px ${FD}`;
     }
-    const tx = x + w - w * 0.07, ty = by + H * 0.012, gy = cx.createLinearGradient(0, ty, 0, ty + fs);
-    gy.addColorStop(0, "#fff3b0");
-    gy.addColorStop(0.45, "#ffd23f");
-    gy.addColorStop(1, "#ff8a1f");
-    cx.lineWidth = fs * 0.14;
-    cx.strokeStyle = "#1a0a00";
-    cx.strokeText(sTxt, tx, ty);
-    cx.shadowColor = "rgba(255,170,40,.6)";
-    cx.shadowBlur = H * 0.01 * (1 + pulse);
-    cx.fillStyle = gy;
-    cx.fillText(sTxt, tx, ty);
-    cx.shadowBlur = 0;
+    const tx = x + w - w * 0.07, ty = by + H * 0.012;
+    {
+      const pk = Math.round(pulse * 4) / 4, pad = fs * 0.4 + H * 0.02, tw2 = Math.min(tw, mw) + 2 * pad, th2 = fs * 1.25 + 2 * pad, f2 = fs;
+      const c = txCache(["sc", sTxt, Math.round(f2 * 10), pk, dpr.toFixed(3)].join("|"), tw2, th2, (q) => {
+        q.textAlign = "right";
+        q.textBaseline = "top";
+        q.font = `italic 800 ${f2}px ${FD}`;
+        const X = tw2 - pad, Y = pad, gy = q.createLinearGradient(0, Y, 0, Y + f2);
+        gy.addColorStop(0, "#fff3b0");
+        gy.addColorStop(0.45, "#ffd23f");
+        gy.addColorStop(1, "#ff8a1f");
+        q.lineWidth = f2 * 0.14;
+        q.strokeStyle = "#1a0a00";
+        q.strokeText(sTxt, X, Y);
+        q.shadowColor = "rgba(255,170,40,.6)";
+        q.shadowBlur = H * 0.01 * (1 + pk);
+        q.fillStyle = gy;
+        q.fillText(sTxt, X, Y);
+      });
+      cx.drawImage(c, tx - (tw2 - pad), ty - pad, tw2, th2);
+    }
     cx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (pl.combo > 1) {
       cx.textAlign = "left";
@@ -19408,8 +19523,16 @@ function initTV() {
           const T2 = yield __zkImport("three"), { GLTFLoader } = yield __zkImport("three/addons/loaders/GLTFLoader.js"), VR = yield __zkImport("@pixiv/three-vrm");
           this.T = T2;
           this.VR = VR;
-          const cv3 = $("#stage3d"), rd = new T2.WebGLRenderer({ canvas: cv3, alpha: true, antialias: !this.tvLike(), powerPreference: "high-performance" });
-          rd.setClearColor(0, 0);
+          const cv3 = $("#stage3d"), tv2 = this.tvLike();
+          let ctx = null;
+          if (tv2) try {
+            ctx = cv3.getContext("webgl2", { alpha: false, depth: true, stencil: true, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: "high-performance" });
+          } catch (e) {
+            ctx = null;
+          }
+          const rd = new T2.WebGLRenderer(Object.assign({ canvas: cv3, alpha: !tv2, antialias: !tv2, powerPreference: "high-performance" }, ctx ? { context: ctx } : {}));
+          rd.setClearColor(0, tv2 ? 1 : 0);
+          this.bgIn = tv2;
           rd.outputColorSpace = T2.SRGBColorSpace;
           this.rd = rd;
           try {
@@ -19931,8 +20054,9 @@ function initTV() {
     },
     /* csak a tényleg régi böngészők (pl. 2019-es webOS 4.x) – egy új TV NEM gyenge */
     pxCap() {
-      return this.soft ? 9e5 : 21e5;
+      return this.soft ? 9e5 : this.tvLike() ? 16e5 : 21e5;
     },
+    /* 2026-12-11: TV-n ~1690×950 (a felskálázás alig látszik, a grafikus egység munkája ~24%-kal kevesebb) */
     tvLike() {
       if (this._tv != null) return this._tv;
       const ua = navigator.userAgent;
@@ -20349,8 +20473,31 @@ function initTV() {
     },
     /* ha egy karakter sem töltött be, újrapróbálja */
     show(on) {
-      const c = $("#stage3d");
-      if (c) c.style.visibility = on && this.ok && this.dancers.length ? "visible" : "hidden";
+      const c = $("#stage3d"), v = on && this.ok && this.dancers.length;
+      if (c) c.style.visibility = v ? "visible" : "hidden";
+      this.bgFull = !!c && (!c.style.width || c.style.width === "100%");
+      if (this.bgIn) document.body.classList.toggle("v3bg", !!v && this.bgFull);
+    },
+    /* TV: a háttér-vászon (640×360) a 3D-s jelenet háttere; csak akkor töltjük fel újra, ha a háttér valóban újrarajzolódott (álló háttérnél dalonként egyszer) */
+    bgSync() {
+      if (!this.bgIn) return;
+      const T2 = this.T;
+      if (!this.bgTex) {
+        const c = $("#bgfx");
+        if (!c) return;
+        const t = new T2.CanvasTexture(c);
+        t.colorSpace = T2.SRGBColorSpace;
+        t.generateMipmaps = false;
+        t.minFilter = T2.LinearFilter;
+        this.bgTex = t;
+        this.bgV = -1;
+      }
+      if (this.sc.background !== this.bgTex) this.sc.background = this.bgTex;
+      const v = BGFX.ver ? BGFX.ver() : 0;
+      if (v !== this.bgV) {
+        this.bgV = v;
+        this.bgTex.needsUpdate = true;
+      }
     },
     ready() {
       return this.ok && this.dancers.length > 0 && !this.lost && !this.blank2d;
@@ -21738,6 +21885,7 @@ function initTV() {
         }
       }
       this.fxStep(dt, now);
+      this.bgSync();
       this.rd.render(this.sc, this.cam);
       try {
         this.pxPoll();
@@ -21792,7 +21940,8 @@ function initTV() {
       tmp.width = W22;
       tmp.height = H22;
       const tg = tmp.getContext("2d"), id = tg.createImageData(W22, H22), buf = new Uint8Array(W22 * H22 * 4), pts = [];
-      const prevRT = this.rd.getRenderTarget();
+      const prevRT = this.rd.getRenderTarget(), ca = this.rd.getClearAlpha();
+      this.rd.setClearAlpha(0);
       try {
         for (const [o] of vis) o.visible = o === R.grp;
         if (R.shadow) R.shadow.visible = false;
@@ -21845,6 +21994,7 @@ function initTV() {
         return null;
       } finally {
         this.rd.setRenderTarget(prevRT);
+        this.rd.setClearAlpha(ca);
         for (const [o, v] of vis) o.visible = v;
         if (R.shadow) R.shadow.visible = shv;
         this.sc.background = bg;
@@ -22629,7 +22779,6 @@ function initTV() {
         {
           const si2 = segIndexAt(ch, t);
           V3D.trav = !!(si2 >= 0 && ch.segs[si2].m.travel);
-          V3D.popK = si2 >= 0 && ch.segs[si2].m.g === "gPO" ? 1 : 0;
         }
         V3D.rotL = ROT ? rot3dRaw(ch, t + 0.03) : null;
         V3D.rotB = null;
@@ -22729,21 +22878,21 @@ function initTV() {
     }).filter(Boolean)).then(renderTeam)
   };
   let fpsL = 0, fpsA = [], fpsT = 0;
-  const PSTEP = ["teljes minőség", "álló háttér", "álló parkett", "kisebb felbontás", "háttértáncosok nélkül"];
+  const PSTEP = ["teljes minőség", "kisebb felbontás", "álló háttér", "álló parkett", "háttértáncosok nélkül"];
   function perfApply() {
     const l = PERF.cur;
     V3D.noBack = l >= 4;
-    V3D.still = l >= 2;
+    V3D.still = l >= 3;
     try {
-      if (BGFX.still) BGFX.still(l >= 1);
+      if (BGFX.still) BGFX.still(l >= 2);
     } catch (e) {
     }
     try {
-      for (const b of V3D.beams || []) b.visible = l < 2;
+      for (const b of V3D.beams || []) b.visible = l < 3;
     } catch (e) {
     }
-    V3D.qLock = l >= 3;
-    if (l >= 3) {
+    V3D.qLock = l >= 1;
+    if (l >= 1) {
       V3D.q = 2;
       V3D.cw = 0;
     }
@@ -22777,11 +22926,17 @@ function initTV() {
       ZS.ev("perf_" + tv2 + "_lvl" + PERF.cur);
       ZS.ev("perf_" + tv2 + "_dn" + (V3D.dancers || []).length);
       ZS.once("perf_gpu_" + String(V3D.gpu || "x").replace(/^ANGLE \(/, "").slice(0, 30));
+      if (FT2.n > 20) {
+        const B = (x) => x >= 33 ? 33 : x >= 24 ? 24 : x >= 16 ? 16 : x >= 12 ? 12 : x >= 8 ? 8 : x >= 4 ? 4 : 0;
+        ZS.ev("perf_" + tv2 + "_js" + B(FT2.js / FT2.n));
+        ZS.ev("perf_" + tv2 + "_v3" + B(FT2.v3 / FT2.n));
+      }
+      FT2.js = FT2.v3 = FT2.n = 0;
     } catch (e) {
     }
     if (run && run.t0w == null) run.t0w = t;
     if (run && t - run.t0w < 1e4) return;
-    if (PERF.probe && PERF.cur === 1) {
+    if (PERF.probe && PERF.cur === 2) {
       const pr = PERF.probe;
       PERF.probe = null;
       if (pr.th === (BGFX.cur ? BGFX.cur() : -1) && pr.fps < 26 && fps >= pr.fps * 1.35) {
@@ -22802,11 +22957,11 @@ function initTV() {
     } else if (fps < 26 && PERF.cur < 4 && !(run && run.cd)) {
       PERF.slow = 0;
       (PERF.bad = PERF.bad || {})[PERF.cur] = 1;
-      if (PERF.cur === 0) PERF.probe = { th: BGFX.cur ? BGFX.cur() : -1, fps };
+      if (PERF.cur === 1) PERF.probe = { th: BGFX.cur ? BGFX.cur() : -1, fps };
       PERF.failT[PERF.cur] = t;
       PERF.cur++;
       perfApply();
-      store.set("zk_perf3", PERF.cur);
+      store.set("zk_perf4", PERF.cur);
       PERF.good = 0;
       PERF.up = 0;
       diag("Lassú kép (~" + fps + " kép/mp, háttér #" + (BGFX.cur ? BGFX.cur() : "?") + ") → könnyítés: " + PSTEP[PERF.cur]);
@@ -22820,8 +22975,8 @@ function initTV() {
       const tgt = PERF.saved() - 1;
       if (++PERF.good >= 2 && !(PERF.bad && PERF.bad[tgt])) {
         PERF.good = 0;
-        store.set("zk_perf3", tgt);
-        diag("Tartósan gyors kép (~" + fps + " kép/mp) → a következő tánc jobb minőségben: " + (tgt === 0 ? "animált háttér" : tgt === 1 ? "animált parkett" : PSTEP[tgt]));
+        store.set("zk_perf4", tgt);
+        diag("Tartósan gyors kép (~" + fps + " kép/mp) → a következő tánc jobb minőségben: " + ["teljes felbontás", "mozgó háttér", "mozgó parkett", "háttértáncosok"][tgt]);
       }
     } else {
       PERF.good = 0;
@@ -22838,8 +22993,20 @@ function initTV() {
       }
     }
   }
+  const FT2 = { js: 0, v3: 0, n: 0 };
   function frame() {
     requestAnimationFrame(frame);
+    const f0 = performance.now();
+    try {
+      frameBody();
+    } finally {
+      if (run) {
+        FT2.js += performance.now() - f0;
+        FT2.n++;
+      }
+    }
+  }
+  function frameBody() {
     if (labTick() || edpTick() || GHOLD) return;
     resize();
     cx.clearRect(0, 0, W2, H);
@@ -22847,6 +23014,10 @@ function initTV() {
       R3.show(false);
       V3D.show(false);
       if (state === "lobby") drawLobCam();
+      else if (state === "ready" && choreo) try {
+        silPrewarm(choreo);
+      } catch (e) {
+      }
       return;
     }
     fpsTick(performance.now());
@@ -22869,6 +23040,10 @@ function initTV() {
     if (r.cd) {
       const left = (r.cd - now) / 1e3;
       tc = ch.t0 - 0.5;
+      try {
+        silPrewarm(ch);
+      } catch (e) {
+      }
       const n = Math.ceil(left);
       if (n < r.lastCd && n > 0) {
         r.lastCd = n;
@@ -22991,7 +23166,11 @@ function initTV() {
         V3D.offX = (V3D.offX || 0) + (tgt - (V3D.offX || 0)) * 0.08;
         if (Math.abs(V3D.offX) < 0.5) V3D.offX = 0;
       }
-      V3D.draw(raw, pulse, !SPL.port && SPL.sw ? W2 : SPL.sw || W2, !SPL.port && SPL.sw ? H : SPL.sh || H, dpr, now, rawB, hypeS, idle ? null : ext3At(ch, tP + SMT));
+      {
+        const v0 = performance.now();
+        V3D.draw(raw, pulse, !SPL.port && SPL.sw ? W2 : SPL.sw || W2, !SPL.port && SPL.sw ? H : SPL.sh || H, dpr, now, rawB, hypeS, idle ? null : ext3At(ch, tP + SMT));
+        FT2.v3 += performance.now() - v0;
+      }
       V3D.rotL = V3D.rotB = null;
     } else if (USE3D && R3.ok) {
       V3D.show(false);
