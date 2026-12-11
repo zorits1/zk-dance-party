@@ -28,9 +28,9 @@ Zori teendője: nincs | konkrét döntés vagy próba
 
 | PR | Téma | Függ | Állapot | Zori kell? |
 | --- | --- | --- | --- | --- |
-| 01 | Alapállapot: `docs/baseline.md`, kapcsoló-regiszter, tervhash-paritás (6 szint) | – | folyamatban | nem |
-| 02 | Adatbázis-jogosultságok: `mocap*`, `moves`, `movemeta` lezárása, relé-korlátok, emulátoros mátrix | 01 | tervezve | közzététel: amíg nincs szolgáltatásfiók, a szabályt be kell másolni |
-| 03 | Licencszűrés: asset-jegyzék + CI-kapu, YouTube-letöltős utak ki, előzene-elemzés kapcsoló | 01 | tervezve | jogi döntés az alapértékről |
+| 01 | Alapállapot: `docs/baseline.md`, kapcsoló-regiszter, tervhash-paritás (6 szint) | – | ✅ #67 | nem |
+| 02 | Adatbázis-jogosultságok: `mocap*`, `moves`, `movemeta` lezárása, emulátoros mátrix (relé: későbbi kör) | 01 | ✅ #68 | közzététel: amíg nincs szolgáltatásfiók, a szabályt be kell másolni |
+| 03 | Licencszűrés: asset-jegyzék + CI-kapu (#69), jogi kapcsolók (#70), YouTube-alapú tanítás eltávolítása (03c) | 01 | ✅ #69, #70, 03c | jogi döntés a review-tételekről és a kapcsolókról |
 | 04 | YouTube-lejátszó: takaratlan panel, vezérlők, videó belépés nélkül | 03 | tervezve | elrendezés jóváhagyása |
 | 05 | CMF: kanonikus csontváz, importer, oda-vissza tesztek | 01 | tervezve | nem |
 | 06 | Kontaktus: FK, kontaktus-megbízhatóság, 3 avatar QA (offline) | 05 | tervezve | nem |
