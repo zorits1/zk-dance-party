@@ -2600,6 +2600,18 @@ const LV = {
   torna: { name: "Torna", tol: 1.15, groove: 0, ht: 135, tag: "t", hold: 0, desc: "Fitnesz edzés: bemelegítés, gyakorlatok, levezetés" }
 };
 const LV_KEYS = Object.keys(LV);
+const FLAG_DEFS = { motionGraph: false, cmfPlayback: false, grammarV2: false, beatMapV2: false, scoringV2: false, avatarLod: false };
+const FLAGS = (() => {
+  const f = Object.assign({}, FLAG_DEFS);
+  try {
+    if (localStorage.getItem("zk_qa") === "1") {
+      const o = JSON.parse(localStorage.getItem("zk_flags") || "{}");
+      for (const k in o) if (Object.prototype.hasOwnProperty.call(FLAG_DEFS, k)) f[k] = o[k] === true;
+    }
+  } catch (e) {
+  }
+  return Object.freeze(f);
+})();
 const FIREBASE_URL = "https://zk-dance-party-default-rtdb.europe-west1.firebasedatabase.app";
 const STYLES = ["House", "Deep House", "Techno", "EDM", "Drum & Bass", "Hip-hop / Rap", "Trap", "R&B", "Pop", "Rock", "Metal", "Latin / Reggaeton", "Disco / Funk", "Retro", "Country", "Magyar", "Gyerekdal"];
 const prettyTitle = (t) => {
@@ -22719,6 +22731,7 @@ function initTV() {
     return true;
   }
   window.__zk = {
+    flags: () => FLAGS,
     v3d: () => V3D,
     practice: (ids) => startPractice(new Set(ids)),
     newTeam: (k) => newTeam(k),
