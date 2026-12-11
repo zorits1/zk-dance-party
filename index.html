@@ -1644,7 +1644,7 @@ async function songMeta(title){
       if(tr.status==='fulfilled'&&tr.value){if(tr.value.bpm>0)out.bpm=tr.value.bpm;if(!out.year)out.year=+(tr.value.release_date||'').slice(0,4)||0}
       if(al.status==='fulfilled'&&al.value&&al.value.genres&&al.value.genres.data)for(const g of al.value.genres.data)if(g.name&&!out.genres.includes(g.name))out.genres.push(g.name)}}
   return out}
-async function analyzePreview(urls,ac){
+async function analyzePreview(urls,ac){if(!RIGHTS.preview)return null;   // jogi kapcsoló (P0-03)
   for(const u of urls||[]){try{
     const ctl=window.AbortController?new AbortController():null,tm=setTimeout(()=>ctl&&ctl.abort(),10000);
     const r=await fetch(u,{mode:'cors',signal:ctl?ctl.signal:undefined});clearTimeout(tm);if(!r.ok)continue;
@@ -2068,6 +2068,14 @@ window.fetch=async function(input,init){
   if(r.status===401&&t){FBA.tok='';FBA.exp=0;t=await fbToken(true);r=await go(t)}   // lejárt / visszavont token: egyszer újrapróbáljuk frissel
   return r};
 async function fbGet(path,query){const u=fbUrl();if(!u)throw new Error('nofb');const r=await fetch(`${u}/${path}.json${query?'?'+query:''}`);if(!r.ok)throw new Error('fb '+r.status);return r.json()}
+/* JOGI KAPCSOLÓK (P0-03, 2026-12-11): a hanganyag-elemzés útjai jogi döntéshez kötöttek. Alapértékek, amíg az admin másként nem dönt
+   (Admin → Jogi kapcsolók, Firebase cfg/rights): preview = az iTunes/Deezer 30 mp-es előzenéjének elemzése – KI (a promóciós előzene
+   feltételei nem engedik egyértelműen); tabAudio = a Zenetérkép a böngészőlap (YouTube-lejátszás) hangját elemzi – KI;
+   mic = a telefon mikrofonja a szobában szóló zenéből méri az ütemet (nem rögzít, nem tölt fel) – BE. A már elemzett dalok adatai megmaradnak. */
+const RIGHTS_DEF={preview:false,tabAudio:false,mic:true};
+const RIGHTS=Object.assign({},RIGHTS_DEF,(()=>{const o=store.get('zk_rights',null),r={};if(o&&typeof o==='object')for(const k in RIGHTS_DEF)if(typeof o[k]==='boolean')r[k]=o[k];return r})());
+async function rightsLoad(){try{const o=await fbGet('cfg/rights');const r={};for(const k in RIGHTS_DEF)r[k]=o&&typeof o[k]==='boolean'?o[k]:RIGHTS_DEF[k];Object.assign(RIGHTS,r);store.set('zk_rights',r)}catch(e){}return RIGHTS}
+setTimeout(rightsLoad,800);
 async function fbPost(path,body){const u=fbUrl();if(!u)return;const r=await fetch(`${u}/${path}.json`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw new Error('fb '+r.status);return r.json()}
 async function fbkLoadRemote(){if(!fbUrl())return;try{const g=await fbGet('ratings','orderBy=%22ts%22&limitToLast=800')||{};fbkLoadLocal();const own=new Set(JSON.parse(localStorage.getItem('zk_ratings')||'[]').map(r=>r.id));
   for(const k in g){const r=g[k];if(r&&!own.has(r.id))fbkAdd({code:r.code,ts:r.ts,stars:r.stars,why:String(r.why||'').split(',').filter(Boolean),moves:String(r.moves||'').split(',').filter(Boolean),gen:String(r.gen||'').split(',').filter(Boolean)})}}catch(e){console.warn('visszajelzések',e)}}
@@ -4123,13 +4131,13 @@ function initTV(){
       if(!(s.dur>0)&&!await preload())throw new Error('A videó nem indult el (lehet, hogy nem beágyazható).');   /* ismert hossznál nincs előlejátszás: nem kell koppintani, nem akad el */
       vidDur=s.dur||player.getDuration()||0;vidTitle=s.title||((player.getVideoData()||{}).title)||curVid;
       analysis={bpm:s.bpm||0,bpmGuess:!s.bpm,t0:s.t0??null,energy:s.energy||2,p:60/(s.bpm||120),conf:1,src,bpmSrc:s.bpmSrc,chz:(lib.get(curVid)||{}).chz||s.chz};
-      {const an=analysis;songMeta(vidTitle).then(m=>m&&m.previews.length?analyzePreview(m.previews,actx):null).then(a=>{if(a&&a.cref&&analysis===an)an.cref=a.cref}).catch(()=>{})}   // refrén-minta a háttérben
+      {const an=analysis;songMeta(vidTitle).then(m=>m&&m.previews.length&&RIGHTS.preview?analyzePreview(m.previews,actx):null).then(a=>{if(a&&a.cref&&analysis===an)an.cref=a.cref}).catch(()=>{})}   // refrén-minta a háttérben
       if(!lib.get(curVid))lib.put({id:curVid,title:vidTitle,bpm:s.bpm,t0:s.t0,energy:analysis.energy,dur:vidDur,style:s.style||guessStyle(vidTitle),analyzedAt:Date.now()});
       if(s.map&&s.map.e&&(s.map.n||0)>((((lib.get(curVid)||{}).map)||{}).n||0))lib.put({id:curVid,map:{n:s.map.n||1,e:[].concat(s.map.e),p:[].concat(s.map.p||[]),cs:[].concat(s.map.cs||[])}});
       if(s.plans&&typeof s.plans==='object')lib.put({id:curVid,plans:Object.assign({},s.plans,(lib.get(curVid)||{}).plans||{})});
       rebuild();
       anStep('Kész!',100);showReady();sendLib();mapSync();
-      if(analysis.t0==null&&conn&&conn.open&&caps.mic){autoMic=true}
+      if(analysis.t0==null&&conn&&conn.open&&caps.mic&&RIGHTS.mic){autoMic=true}
     }catch(e){toast(e.message||String(e));setState('lobby')}finally{analyzing=false;if(autoMic){autoMic=false;setTimeout(()=>analyzeMic(true),700)}}}
   function ytErr(c){const m={2:'Hibás videóazonosító.',5:'A videó nem játszható le ebben a böngészőben.',100:'A videó nem található vagy privát.',101:'A feltöltő letiltotta a beágyazást – próbáld egy másik feltöltéssel (pl. lyric video).',150:'A feltöltő letiltotta a beágyazást – próbáld egy másik feltöltéssel (pl. lyric video).'};
     toast(m[c]||('YouTube hiba: '+c));analyzing=false;stopRun(true);setState('lobby')}
@@ -4169,7 +4177,7 @@ function initTV(){
       anStep('Keresés a zene-adatbázisokban (iTunes, Deezer)…',25);
       let meta=null;try{meta=await songMeta(vidTitle)}catch(e){console.warn(e)}
       let audio=null;
-      if(meta&&meta.previews.length){anStep('A 30 mp-es előzene elemzése: tempó, ritmus, hangzás…',55);try{audio=await analyzePreview(meta.previews,actx)}catch(e){console.warn(e)}}
+      if(meta&&meta.previews.length&&RIGHTS.preview){anStep('A 30 mp-es előzene elemzése: tempó, ritmus, hangzás…',55);try{audio=await analyzePreview(meta.previews,actx)}catch(e){console.warn(e)}}
       anStep('Stílus és koreográfia…',85);
       const prev=lib.get(curVid),fs=fineStyle({title:vidTitle,meta,audio});
       let bpm=audio?audio.bpm:normBpm(meta&&meta.bpm),bpmSrc=audio?'előzene':bpm?'Deezer':'';
@@ -4180,8 +4188,8 @@ function initTV(){
       analysis={bpm:bpm||0,bpmGuess:!bpm,conf:audio?audio.conf:0,energy,t0:keepT0?prev.t0:null,p:60/(bpm||120),src:'new',bpmSrc,style,styleSrc,
         genre:meta&&meta.genres.join(', '),meta:meta&&{artist:meta.artist,track:meta.track,year:meta.year,src:meta.src.join(' + ')},feat:audio&&audio.feat,cref:audio&&audio.cref,chz:prev&&prev.chz};
       lib.put({id:curVid,title:vidTitle,bpm:bpm||0,bpmSrc,t0:analysis.t0,energy,dur:vidDur,style,styleSrc,genre:analysis.genre||'',analyzedAt:Date.now()});
-      sendLib();rebuild();await sleep(300);cueStart();{const willMic=analysis.t0==null&&conn&&conn.open&&caps.mic,fs0=freshSong;if(willMic)freshSong=false;showReady();if(willMic)freshSong=fs0}
-      if(analysis.t0==null&&conn&&conn.open&&caps.mic){autoMic=true;autoResume=resumeFrom;toast((!meta||!meta.src.length)?'Ez a dal nincs a zene-adatbázisokban – a telefon mikrofonjával mérem meg az ütemet, nem kell tapsolni.':'Az ütemet a telefon mikrofonjával mérem – nem kell tapsolni.')}
+      sendLib();rebuild();await sleep(300);cueStart();{const willMic=analysis.t0==null&&conn&&conn.open&&caps.mic&&RIGHTS.mic,fs0=freshSong;if(willMic)freshSong=false;showReady();if(willMic)freshSong=fs0}
+      if(analysis.t0==null&&conn&&conn.open&&caps.mic&&RIGHTS.mic){autoMic=true;autoResume=resumeFrom;toast((!meta||!meta.src.length)?'Ez a dal nincs a zene-adatbázisokban – a telefon mikrofonjával mérem meg az ütemet, nem kell tapsolni.':'Az ütemet a telefon mikrofonjával mérem – nem kell tapsolni.')}
       else if(!meta||!meta.src.length)toast('A zene-adatbázisokban nincs meg a dal – csatlakoztasd a telefont (Indítás: kamera + mikrofon), és a zenéből méri az ütemet; addig tapssal áll be.');
       else if(resumeFrom)setTimeout(()=>{if(state==='ready'&&!run)startGame(null,resumeFrom)},900);
     }catch(e){console.error(e);toast(e.message||String(e));backAfterFail()}
@@ -4196,7 +4204,7 @@ function initTV(){
   async function bgNext(){if(bgBusy||!bgQ.length)return;if(analyzing||run||state==='analyzing'||document.hidden){setTimeout(bgNext,6000);return}
     bgBusy=true;const q=bgQ.shift();let ac=null;
     try{const meta=await songMeta(q.title);let audio=null;
-      if(meta&&meta.previews.length){ac=new(window.AudioContext||window.webkitAudioContext)();try{audio=await analyzePreview(meta.previews,ac)}catch(e){}}
+      if(meta&&meta.previews.length&&RIGHTS.preview){ac=new(window.AudioContext||window.webkitAudioContext)();try{audio=await analyzePreview(meta.previews,ac)}catch(e){}}
       const fs=fineStyle({title:q.title,meta,audio});let bpm=audio?audio.bpm:normBpm(meta&&meta.bpm);
       if(audio&&meta&&meta.bpm>0){const r=normBpm(meta.bpm)/audio.bpm;if(Math.abs(r-1)<.03)bpm=normBpm(meta.bpm)}
       if(bpm){const prev=lib.get(q.id)||{};lib.put({id:q.id,title:q.title,bpm,bpmSrc:audio?'előzene':'Deezer',energy:audio?audio.energy:(bpm<95?1:bpm<118?2:3),style:prev.styleSrc==='user'?prev.style:fs.style,styleSrc:prev.styleSrc==='user'?'user':fs.src,genre:(meta&&meta.genres||[]).join(', '),pre:1,analyzedAt:Date.now()});sendLib()}
@@ -4211,6 +4219,7 @@ function initTV(){
   /* Pontos ütem a telefon mikrofonjával (jelhang + részlet) – magától indul, ha az ütem máshonnan nem ismert */
   async function analyzeMic(auto){
     if(analyzing)return;
+    if(!RIGHTS.mic)return toast('A mikrofonos ütemmérés ki van kapcsolva (Admin → Jogi kapcsolók) – az ütemet tapssal lehet beállítani.');
     if(!player||!curVid)return toast('Előbb válassz dalt.');
     if(!conn||!conn.open)return toast('Csatlakoztasd a telefont a QR-kóddal.');
     if(!caps.mic)return toast('A telefonon nyomd meg az „Indítás” gombot (kamera + mikrofon).');
@@ -4285,7 +4294,7 @@ function initTV(){
     const syncTxt=analysis.t0==null?'Ütem: indításkor 8 tapssal áll be (a telefon kamerája látja), és elmentjük.':'';
     $('#rd-src').textContent=[analysis.src==='saved'?'Mentett elemzés.':analysis.src==='global'?'Más játékosok elemzése a globális adatbázisból.':'Most felismerve és elmentve.',
       s&&s.style?`Stílus: ${normStyle(s.style)}${srcTxt?' ('+srcTxt+')':''}`:'',bpmTxt,syncTxt].filter(Boolean).join(' · ');
-    $('#b-micsync').hidden=!(conn&&conn.open&&caps.mic);renderSkinPreview();renderQueue();sendQueue();
+    $('#b-micsync').hidden=!(conn&&conn.open&&caps.mic&&RIGHTS.mic);renderSkinPreview();renderQueue();sendQueue();
     if(autoNext){autoNext=false;autoStartCountdown()}
     else if(freshSong&&!pendingLearn&&!qs.has('noauto')){freshSong=false;autoStartCountdown(conn&&conn.open?10:3)}   /* 2026-12-06: telefon mellett 10 mp – a nehézség a dal kiválasztása után állítható; szintváltás megállítja az automatikus indítást */   /* 2026-11-26: kamera / telefon nélkül is – a dal kiválasztása = indítás */   /* 4 lépéses indulás: dalválasztás után 3 mp és indul (bármely gomb megállítja) */
     /* 2026-12-04: dalonként NEM cserélünk csapatot a „kész” képernyőn – az új figurák betöltése, átszínezése és a shaderek fordítása pont a tánc
@@ -4965,6 +4974,7 @@ function initTV(){
     }finally{J.done=true;MAPST.cur=null;try{J.pl&&J.pl.destroy()}catch(e){}box.remove()}}
   /* jobs: [{id,title,d}] ; onRow(job,{k:'run'|'ok'|'skip'|'err',msg,pc}) */
   async function mapStation(jobs,onRow,opt){opt=opt||{};
+    if(!RIGHTS.tabAudio)throw new Error('A lap hangjának elemzése jogi okból ki van kapcsolva (Admin → Jogi kapcsolók). A dalok ütemét a telefon mikrofonja méri játék közben.');
     if(MAPST.busy)throw new Error('Már fut a feltérképezés.');
     const stream=await capStream(),at=stream.getAudioTracks();
     if(!at.length){stream.getTracks().forEach(t=>{try{t.stop()}catch(e){}});throw new Error('A böngésző nem adta át a lap hangját – a megosztási ablakban az „Ez a lap” legyen kiválasztva, és pipáld be a „Lap hangja” opciót.')}
@@ -8928,6 +8938,20 @@ async function initAdmin(){
   hubL('Statisztika','Használat: országok, belépések, idő, funkciók',location.pathname+'?stats');
   hubL('Automata feladatok (GitHub)','Elemzések és építések futtatása: válassz feladatot → Run workflow','https://github.com/zorits1/zk-dance-party/actions');
   const hubAcc=hubL('Fiókok és előfizetések','Játékos-fiókok, e-mailek, csomagok kiadása, előfizetés-kapcsoló',null,()=>{});
+  /* Jogi kapcsolók (P0-03, 2026-12-11): melyik hanganyag-elemzési út engedélyezett. Firebase cfg/rights (csak admin írhatja); a TV-k induláskor olvassák. */
+  {const box=el('div','card');box.style.marginBottom='14px';root.appendChild(box);
+    const ROWS=[['preview','Előzene-elemzés (iTunes / Deezer 30 mp)','Tempó, stílus, refrén-minta a dal hivatalos előzenéjéből. A promóciós előzene feltételei nem engedik egyértelműen az elemzést – jogászi döntésig KI.'],
+      ['tabAudio','Zenetérkép a lap hangjából (Tanulás Manager)','A böngészőlapon lejátszott YouTube-klip hangját elemzi. A YouTube feltételei szerint kockázatos – jogászi döntésig KI.'],
+      ['mic','Ütemmérés a telefon mikrofonjával','A szobában szóló zenéből méri az ütemet; nem rögzít, nem tölt fel semmit. Ha KI: az ütem tapssal állítható be.']];
+    const draw=async()=>{box.innerHTML='';box.appendChild(el('h3',null,'Jogi kapcsolók'));box.appendChild(el('div','phint','Betöltés…'));await rightsLoad();box.lastChild.remove();
+      for(const[k,t,d]of ROWS){const r=el('div');r.style.cssText='display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)';
+        const tx=el('div');tx.style.flex='1';tx.appendChild(el('b',null,t+': '+(RIGHTS[k]?'BE':'KI')));tx.appendChild(el('div','phint',d));
+        const b=el('button','btn alt',RIGHTS[k]?'Letiltás':'Engedélyezés');b.onclick=async()=>{b.disabled=true;
+          try{const r2=await fetch(`${fbUrl()}/cfg/rights/${k}.json`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(!RIGHTS[k])});if(!r2.ok)throw new Error(fbDenied(r2.status));RIGHTS[k]=!RIGHTS[k];store.set('zk_rights',Object.assign({},RIGHTS));draw()}
+          catch(e){alert('Nem sikerült: '+(e.message||e));b.disabled=false}};
+        r.append(tx,b);box.appendChild(r)}
+      box.appendChild(el('div','phint','A már elemzett dalok adatai (tempó, első ütem, refrén) megmaradnak; a kapcsoló csak az új elemzésekre hat.'))};
+    draw()}
   /* Firebase admin-belépés: e-mail + jelszó (a Firebase-konzolban létrehozott admin fiók). Ezen az eszközön a stúdió is ezzel ír. */
   {const box=el('div','card');box.style.marginBottom='14px';root.appendChild(box);
     const draw=()=>{const s=store.get('zk_fba',{});box.innerHTML='';
