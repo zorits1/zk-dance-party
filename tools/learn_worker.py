@@ -605,7 +605,7 @@ def run_job(key, v):
     t0 = v.get('title') or yt
     set_status(key, n=-1, ts=int(time.time() * 1000))
     nch = 0
-    link = 'https://zorits1.github.io/zk-dance-party/?studio&job=' + yt
+    link = 'https://cutrug.pages.dev/?studio&job=' + yt
     try:
         work = tempfile.mkdtemp(); raw = os.path.join(work, yt + '.bin'); path = os.path.join(work, yt + '.mp4')
         prov = get_prov(yt) or {}
