@@ -1128,7 +1128,7 @@ body.ytl-on{overflow:hidden}
       <div class="phint">A YouTube-on belüli kereséshez ingyenes YouTube Data API-kulcs kell (console.cloud.google.com → YouTube Data API v3 → Kulcs). Csak ezen a telefonon tárolódik.</div>
       <div class="row"><input id="p-ytkey" type="text" placeholder="API-kulcs"><button class="btn alt" id="b-ytkey">Mentés</button></div></div>
     <div><h3>Koreó-motor (A/B próba)</h3>
-      <div class="phint">Az „Új” motor a TV-n azonnal életbe lép; bármikor visszaváltható a „Régi”-re.</div>
+      <div class="phint">Régi = a jóváhagyott motor (alapértelmezett). Új = próba: versszak A–A′–B–A, felvezetés tükrözve. A TV-n azonnal életbe lép.</div>
       <div class="row"><button class="btn alt" id="b-koreo-a">Régi</button><button class="btn alt" id="b-koreo-b">Új</button></div></div>
     <div><h3>Globális toplista (Firebase)</h3>
       <div class="phint">Realtime Database címe (pl. https://valami-default-rtdb.europe-west1.firebasedatabase.app)</div>
@@ -3074,10 +3074,11 @@ function planPv(vid){const r=(typeof lib!=='undefined'&&lib.get(vid))||{};let v=
    KID_MX_IDS = a verszakok közbeiktatott mozdulatai és a szerkesztő gyerek-készlete; KID_MX_CH = ezekből kerül egy-egy a refrénbe (dalonként más). */
 const KID_MX_IDS=['MXe0f4c600','MX343eaf00','MX852afa00','MX343eaf00v3','MX766a4702','MX6f58fd01','MXda6f9900','MX459cdf01','MXde14f100','MX57d1ea01','MXd2633800','MX35794001','MXd9b5a602','MX4e100904v2','MX1d8ed703v2'],
   KID_MX_CH=['MXda6f9900','MXde14f100','MXd2633800','MX6f58fd01','MXd9b5a602'];
-/* Koreó: régi / új – az új motor csak a telefonos kapcsolóval (localStorage zk_koreo='b'), Zori TV-s A/B jóváhagyásáig */
-let KOREO=(()=>{try{return localStorage.getItem('zk_koreo')||'a'}catch(e){return'a'}})();
-function koreoUj(){return KOREO==='b'}
-function koreoSet(v){KOREO=v==='b'?'b':'a';try{localStorage.setItem('zk_koreo',KOREO)}catch(e){}}
+/* Koreó-motor – telefonos kapcsoló (localStorage zk_koreo): 'a' = 12-11-i motor, 'b' = jóváhagyott új (alap), 'c' = új + nyelvtan (próba) */
+let KOREO=(()=>{try{return localStorage.getItem('zk_koreo')||'b'}catch(e){return'b'}})();   // 2026-12-12: Zori TV-s A/B után az „új” az alapértelmezett; a telefonon a „Régi” visszaállítja
+function koreoUj(){return KOREO!=='a'}
+function koreoNyelvtan(){return KOREO==='c'}   // 'c' = új motor + koreográfiai nyelvtan (versszak A–A′–B–A, felvezetés B–B′) – TV-s A/B próbán
+function koreoSet(v){KOREO=v==='a'||v==='c'?v:'b';try{localStorage.setItem('zk_koreo',KOREO)}catch(e){}}
 function buildPro0({vid,bpm,t0,duration,energy,level,style,chz},RAW,DC){
   const L=LV[level]||LV.halado,tag=L.tag,p=60/bpm;let code=STY2[normStyle(style)]||'pop';for(const m of PRO2)delete m._nm2;
   const weak=typeof analysis!=='undefined'&&!!analysis&&typeof curVid!=='undefined'&&curVid===vid&&analysis.styleSrc==='alap';
@@ -3210,7 +3211,7 @@ function buildPro0({vid,bpm,t0,duration,energy,level,style,chz},RAW,DC){
   const VX=[],vPool=k=>VX[k]||(VX[k]=Array.from({length:nV},()=>pickFrom(teach,k>=3?Math.min(3,eS+1):eS,.4)));   // KB: a 3. (és további) versszak saját, új mozdulatai
   const LIVE=tag==='k'?(()=>{const d=['kidknee','kidbunny','kidhop','kidelephant','chicken','kidmonkey','kidsquat','kidcar','kidflick','kidrow','swim','kiddrum','frog','kidclimb','airplane','kidtrain','kidwind','kidpenguin','kidkangaroo','kidbear','kidrain','kidsnake','kidjackbox','kidwave','kidbutterfly'].map(DM).filter(Boolean),o=[];
     for(let i=0;i<Math.max(d.length,SL.length);i++){if(d[i])o.push(d[i]);if(SL[i])o.push(SL[i])}return o})():[];
-  const push=(m,eights,free2,back)=>{for(let e=0;e<eights;e++){if(t+8*bd>duration-.3)return;const sg={start:t,m,mir:false,bd,sec:cur,free:!!free2,nm:m._nm2};segs.push(sg);
+  let mirNext=false;const push=(m,eights,free2,back)=>{for(let e=0;e<eights;e++){if(t+8*bd>duration-.3)return;const sg={start:t,m,mir:!!mirNext,bd,sec:cur,free:!!free2,nm:m._nm2};segs.push(sg);
       const bm=back==='same'?m:(backPh&&backPh())||FR[(bi++)%FR.length];bsegs.push({start:t,m:bm,mir:false,bd,sec:cur});t+=8*bd}};
   let chainNx=null;   // egy animáció következő nyolcasa: ha a lista elemének van folytatása, az következik (nem ugrunk egy másik mozdulatra)
   const fill=(list,n,pairs,back)=>{if(pro)pairs=true;let k=0;chainNx=null;while(n>0){const m=chainNx||list[k%list.length],c=Math.min(n,pairs&&!(m.nx||m.pv)?2:1);const cn=m.nx&&!m.role&&!adminBanned(m.nx.id,code)&&n-c>0&&(teach.includes(m.nx)||free.includes(m.nx))?m.nx:null;
@@ -3232,8 +3233,12 @@ function buildPro0({vid,bpm,t0,duration,energy,level,style,chz},RAW,DC){
     else if((sec==='verse'||sec==='verse2')&&ST.length>=2){for(let e=0;e<n;e++){   // mese: a kellékes jelenetek egyenletesen szétosztva az egész dalban, közöttük mozgalmas mozdulatok (2×)
         const gi=vIdx++,isP=PI.has(gi);if(isP){kfN=0;push(ST[(stK++)%ST.length],1,false,'free')}
         else{if(kfN<=0){kfM=LIVE[(kfK++)%LIVE.length];kfN=kfK<=2?2:1}   /* az első két mozdulat kétszer (megtanulható), utána minden nyolcas új */kfN--;push(kfM,1,false,'free')}}}
-    else if(sec==='verse'||sec==='verse2'){const vk=vSec++,lst=KB&&vk>=1?(vk===1?V2:vPool(vk)):sec==='verse'&&own.length?own.concat(V).slice(0,2):sec==='verse'?V:V2;fill(lst,n,true,'free')}
-    else if(sec==='pre')fill([Pm],n,true,'same');
+    else if(sec==='verse'||sec==='verse2'){const vk=vSec++,lst=KB&&vk>=1?(vk===1?V2:vPool(vk)):sec==='verse'&&own.length?own.concat(V).slice(0,2):sec==='verse'?V:V2;
+      if(KB&&koreoNyelvtan()&&!pro&&lst.length>=2&&lst.every(m=>!m.nx&&!m.pv&&!m.phrase)){   /* KB nyelvtan (P0 spec): versszak = A – A′ – B – A (alaplépés, ugyanaz tükrözve, új lépés, visszatérés); Junior/Senior: A – A′ – B – B′ */
+        for(let e=0;e<n;e++){const blk=Math.floor(e/4),L=lst.length,X=lst[(2*blk)%L],Y=lst[(2*blk+1)%L],pat=easy?[[X,0],[X,1],[Y,0],[Y,1]]:[[X,0],[X,1],[Y,0],[X,0]],[m,mr]=pat[e%4];
+          mirNext=!!mr;fill([m],1,false,'free');mirNext=false}}
+      else fill(lst,n,true,'free')}
+    else if(sec==='pre'){if(KB&&koreoNyelvtan()&&!pro&&!Pm.nx&&!Pm.pv){for(let e=0;e<n;e++){mirNext=e%2===1;fill([Pm],1,false,'same');mirNext=false}}else fill([Pm],n,true,'same')}   // KB: felvezetés = B – B′ (a második nyolcas tükrözve)
     else if(sec==='chorus'){let CC=C;
       if(tag==='k'&&C.length>=4&&EXK.length){const o=(nCh-1)*3,g=i=>EXK[(o+i)%EXK.length];CC=nCh===1?C.slice(0,4):nCh%2?[C[0],g(0),C[2],g(1)]:[g(0),g(1),g(2),g(3)]}   /* a pörgés végig horgony; a kutyus-kergetés minden második refrénben, a többi helyen új mozdulatok */   // gyerek: a kutyus + pörgés marad (megtanulható), a két közbülső mozdulat minden refrénben más
       if(KB&&!pro&&!easy&&C.length>=3)CC=[C[0],C[1],C[0],C[2]];   // KB: refrén-horog – az első mozdulat a refrénen belül is visszatér
@@ -3715,9 +3720,8 @@ function initTV(){
   /* ÁLLANDÓ KOREOGRÁFIA (2026-12-05): a dal terve az első összeállításkor elmentődik (lib + Firebase songs/<id>/plans), és onnantól MINDEN lejátszásnál
      ugyanaz marad – nem változik, ha új mozdulat kerül a könyvtárba (korábban a tervező magja a mozdulatkészlet méretétől függött). A kulcs: szint, stílus,
      tempó, első ütem, hossz; ha ezek változnak (pl. újramért ütem), új terv készül. Ha egy mentett mozdulat már nem létezik, friss terv készül. */
-  function planKey(st){return [level,st||'',Math.round((analysis&&analysis.bpm)||0),Math.round(((analysis&&analysis.t0)||0)*50),Math.round(vidDur),'m'+Math.min(3,(((lib.get(curVid)||{}).map)||{}).n||0),'t6',mapFp((lib.get(curVid)||{}).map,analysis&&analysis.t0,analysis&&analysis.bpm,vidDur)].join('_').replace(/[^\w]/g,'_')+(planPv(curVid)?'_p'+planPv(curVid):'')}
-  function lockPlan(ch,st){if(koreoUj())return;   // a „Koreó: új” próbaterve nem zárolódik és nem írja felül a mentett terveket
-    if(!ch||ch.custom||ch.torna||!curVid||!analysis||!ch.segs||!ch.segs.length||!(vidDur>0)||analysis.t0==null)return;
+  function planKey(st){return [level,st||'',Math.round((analysis&&analysis.bpm)||0),Math.round(((analysis&&analysis.t0)||0)*50),Math.round(vidDur),'m'+Math.min(3,(((lib.get(curVid)||{}).map)||{}).n||0),koreoNyelvtan()?'t7h':koreoUj()?'t7g':'t6',mapFp((lib.get(curVid)||{}).map,analysis&&analysis.t0,analysis&&analysis.bpm,vidDur)].join('_').replace(/[^\w]/g,'_')+(planPv(curVid)?'_p'+planPv(curVid):'')}
+  function lockPlan(ch,st){if(!ch||ch.custom||ch.torna||!curVid||!analysis||!ch.segs||!ch.segs.length||!(vidDur>0)||analysis.t0==null)return;
     const k=planKey(st),rec=lib.get(curVid)||{},pl=(rec.plans||{})[k],code=STY2[normStyle(st)]||'pop',tag=(LV[level]||LV.halado).tag;
     if(pl&&pl.v===1&&Array.isArray(pl.s)&&pl.s.length){
       const R=pl.s.map(a=>{const m=moveById(a[1],code,tag);return m&&m.k&&m.k.length?{start:a[0],m,mir:!!a[2],bd:a[3],sec:a[4]||'',off:a[5]||0,nm:a[6]||undefined,free:!!a[7]}:null});
@@ -3926,7 +3930,7 @@ function initTV(){
       case'aud':{if(run&&run.kind==='song'&&!run.cd&&Array.isArray(d.c)&&d.c.length===12){run.audAt=performance.now();const a=run.aud||(run.aud=[]);a.push({t:run.clock()-AUD_LAT,c:d.c.map(v=>v/100),r:+d.r||0,p:+d.p||0});if(a.length>2400)a.splice(0,400)}break}
       case'mic':{const v=clamp(d.v*400,0,100);micPeak=Math.max(micPeak,d.v);$('#an-mic').style.width=v+'%';
         $('#an-mic-t').textContent=d.v<.004?'Szinte semmit nem hall – hangosítsd fel a TV-t, vagy tedd közelebb a telefont.':d.v<.02?'Halkan hallja – hangosabban jobb lenne.':'Jól hallja a zenét ✓';break}
-      case'cfg':if(d.koreo==='a'||d.koreo==='b'){koreoSet(d.koreo);toast(d.koreo==='b'?'Koreó: új motor':'Koreó: régi motor')}
+      case'cfg':if(d.koreo==='a'||d.koreo==='b'||d.koreo==='c'){koreoSet(d.koreo);toast(d.koreo==='c'?'Koreó: új (nyelvtannal)':d.koreo==='b'?'Koreó: jóváhagyott':'Koreó: 12-11-i motor')}
         if(typeof d.fb==='string'&&(d.fb.trim()===''||fbOk(d.fb))){store.set('zk_fb',d.fb.trim());toast(d.fb.trim()?'Globális toplista bekapcsolva.':'Globális toplista kikapcsolva.')}break;
       case'cmd':
         if(d.c==='cmode'&&['dc','cur','raw','oct23'].includes(d.v)){CMODE=d.v;store.set('zk_cmode4',CMODE);if(analysis&&curVid&&!run){rebuild();if(state==='ready')showReady()}toast({dc:'Koreográfia: Dance Central (alaplépések, taps, forgás)',cur:'Koreográfia: jelenlegi',raw:'Koreográfia: eredeti profi felvétel (változtatás nélkül)',oct23:'Koreográfia: október 23-i motor'}[CMODE]);sendState()}
@@ -7661,7 +7665,7 @@ function initPhone(){
   renderSetup();renderAvGrids();
   document.querySelectorAll('[data-cmd]').forEach(b=>b.onclick=()=>psend({t:'cmd',c:b.dataset.cmd}));
   $('#p-fb').value=store.get('zk_fb_phone','');
-  $('#b-koreo-a').onclick=()=>{psend({t:'cfg',koreo:'a'});camstat('Koreó: régi – elküldve a TV-nek.')};$('#b-koreo-b').onclick=()=>{psend({t:'cfg',koreo:'b'});camstat('Koreó: új – elküldve a TV-nek.')};
+  $('#b-koreo-a').onclick=()=>{psend({t:'cfg',koreo:'b'});camstat('Koreó: régi (jóváhagyott) – elküldve a TV-nek.')};$('#b-koreo-b').onclick=()=>{psend({t:'cfg',koreo:'c'});camstat('Koreó: új (nyelvtannal) – elküldve a TV-nek.')};
   $('#b-fb').onclick=()=>{const u=$('#p-fb').value.trim();if(u&&!/^https:\/\/[\w.-]+\.(firebasedatabase\.app|firebaseio\.com)\/?$/.test(u)){camstat('Ez nem Firebase Realtime Database cím.');return}store.set('zk_fb_phone',u);psend({t:'cfg',fb:u});camstat(u?'Elküldve a TV-nek.':'Globális toplista kikapcsolva.')};
   $('#b-join').onclick=()=>{room=$('#i-code').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(room.length!==4)return;rkey=store.get('zk_rk_'+room,'');history.replaceState(null,'','?phone='+room);connectTV()};
   if(room.length===4)connectTV();else{$('#c-code').hidden=false;pstat('Add meg a TV-kódot',false)}
