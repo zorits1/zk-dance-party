@@ -1,23 +1,17 @@
 import asyncio,json,sys
 from playwright.async_api import async_playwright
-URL=sys.argv[1]
+async def run(p,name,url,dev):
+    b=await (p.webkit if name=='webkit' else p.chromium).launch()
+    ctx=await b.new_context(**p.devices[dev]) if dev else await b.new_context(viewport={'width':1280,'height':720})
+    pg=await ctx.new_page();errs=[]
+    pg.on('pageerror',lambda e:errs.append('PE:'+str(e)[:300]))
+    pg.on('console',lambda m: errs.append('C:'+m.text[:200]) if m.type in('error','warning') else None)
+    await pg.goto(url);await pg.wait_for_timeout(15000)
+    r=await pg.evaluate("()=>{try{const V=__zk.v3d();return {ready:V.ready&&V.ready(),failed:V.failed,ok:V.ok,dancers:(V.dancers||[]).length,gl:!!document.createElement('canvas').getContext('webgl2')}}catch(e){return 'ERR '+e.message}}")
+    print(name,dev,url,'=>',json.dumps(r));[print('   ',e) for e in errs[:12]]
+    await b.close()
 async def m():
     async with async_playwright() as p:
-        b=await p.webkit.launch()
-        ctx=await b.new_context(**p.devices['iPhone 14'])
-        await ctx.add_init_script("localStorage.setItem('zk_stat_ok','1')")
-        pg=await ctx.new_page();errs=[]
-        pg.on('pageerror',lambda e:errs.append('PE:'+(getattr(e,'stack',None) or str(e))[:600]))
-        pg.on('console',lambda m: errs.append('C:'+m.text[:300]) if m.type=='error' else None)
-        await pg.goto(URL);await pg.wait_for_timeout(8000)
-        await pg.evaluate("()=>{const g=document.getElementById('acct-gate');if(g)g.remove();try{__zkp.fake()}catch(e){};document.getElementById('b-prof').click()}")
-        await pg.wait_for_timeout(1000)
-        print('elemAt:',await pg.evaluate("()=>{const b=document.getElementById('su-review');b.scrollIntoView();const r=b.getBoundingClientRect();const e=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return [Math.round(r.y),e&&(e.tagName+'#'+e.id+'.'+e.className)]}"))
-        try: await pg.tap('#su-review',timeout=4000)
-        except Exception as e: print('tap err',str(e)[:600])
-        await pg.wait_for_timeout(1000)
-        print('confirm shown:',await pg.evaluate("()=>!document.getElementById('su-confirm').hidden"))
-        await pg.screenshot(path='/tmp/wk.png')
-        for e in errs[:15]: print(e)
-        await b.close()
+        for url in ['https://zorits1.github.io/zk-dance-party/index.html?edprev&lang=hu','https://cutrug.pages.dev/?edprev&lang=hu','https://cutrug.pages.dev/?lang=hu']:
+            await run(p,'webkit',url,'iPhone 14 landscape')
 asyncio.run(m())
