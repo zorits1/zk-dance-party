@@ -17,11 +17,15 @@ async def main():
         ph=await pc.new_page();errs=[]
         ph.on('pageerror',lambda e:errs.append('PE:'+str(e)[:300]))
         ph.on('console',lambda m:errs.append('C:'+m.text[:200]) if m.type=='error' else None)
+        await pc.add_init_script("localStorage.setItem('zk_profile',JSON.stringify({nick:'ZoriK',me:'m',ok:1,at:1,lv:'halado',skin:'',photo:{img:'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=',lm:[],w:1,h:1},look:{skin:'#c68642'}}));localStorage.setItem('zk_wiz_done','1')")
         await pc.add_init_script("localStorage.setItem('zk_acct',JSON.stringify({rt:'r',uid:'u1',email:'a@b.hu'}))")
         await pc.route('**/securetoken.googleapis.com/**',lambda r:r.fulfill(json={'id_token':'a.b.c','refresh_token':'r','user_id':'u1','expires_in':'3600'}))
         await pc.route('**/accounts/u1.json*',lambda r:r.fulfill(json={'nick':'Probe','name':'Teszt Elek','cc':'HU','by':1985,'svc':1,'em':'a@b.hu','ts':1,'v':20261206}))
         await ph.goto(BASE+'?phone='+code+'&lang=hu');await ph.wait_for_timeout(12000)
         await ph.screenshot(path='/tmp/shots/a_setup.png')
+        async def hnd():
+            r=await ph.evaluate("()=>{const o={};for(const id of ['su-join','su-cam-b','su-ph-clr','su-review','su-edit','su-save','b-prof','b-wiz','b-gear','b-gear-x']){const e=document.getElementById(id);o[id]=e?(e.onclick?'bound':'UNBOUND'):'missing'}const t=document.elementFromPoint(innerWidth-40,40);o.burger=t?(t.closest('button')||t).id:null;const bb=t&&t.closest('button');o.burgerBound=bb?(bb.onclick?'onclick':'noonclick'):'nobtn';return o}")
+            print('HANDLERS',json.dumps(r))
         async def probe(tag):
             r=await ph.evaluate("""()=>{const out={};const pts={menu:[innerWidth-40,40],mid:[innerWidth/2,innerHeight/2]};
               const k=document.getElementById('su-review');if(k){const b=k.getBoundingClientRect();pts.kesz=[b.x+b.width/2,b.y+b.height/2];out.keszRect=[b.x|0,b.y|0,b.width|0,b.height|0,k.hidden]}
@@ -29,7 +33,7 @@ async def main():
               const big=[...document.querySelectorAll('body *')].filter(e=>{const s=getComputedStyle(e);if(s.position!=='fixed')return false;const r=e.getBoundingClientRect();return r.width>innerWidth*.9&&r.height>innerHeight*.9&&s.display!=='none'&&s.visibility!=='hidden'}).map(e=>e.tagName+'#'+e.id+'.'+String(e.className).slice(0,30)+' bg='+getComputedStyle(e).backgroundColor+' z='+getComputedStyle(e).zIndex+' pe='+getComputedStyle(e).pointerEvents);
               out.fixedBig=big;return out}""")
             print(tag,json.dumps(r,ensure_ascii=False))
-        await probe('setup')
+        await hnd();await probe('setup')
         cdp=await pc.new_cdp_session(ph)
         await cdp.send('Emulation.setCPUThrottlingRate',{'rate':4})
         await cdp.send('Profiler.enable');await cdp.send('Profiler.start')
