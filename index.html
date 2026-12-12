@@ -3838,7 +3838,7 @@ function initTV(){
     setInterval(()=>{const v=pv();if(!v)return;if(lobbyOn()){if(!tried){tried=true;if(!off)loud();else{v.muted=true;v.play().catch(()=>{})}}else{if(v.paused)v.play().catch(()=>{});if(snd&&!off&&v.muted)loud()}}else if(!v.paused||!v.muted)stop();draw()},400)}   /* 2026-12-06: ha már szólt, lapváltás / visszatérés után is hanggal folytatja (a némítás gomb óta ez hiányzott) */
   {const go=()=>{const c=($('#mj-code')&&$('#mj-code').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length!==4){toast('A kód 4 karakter (a TV-n látod).');return}ZS.ev('kod_beiras');ZS.flush(true);location.href=location.pathname+'?phone='+c};
     setTimeout(()=>{const b=$('#mj-go'),i=$('#mj-code');if(b)b.onclick=go;if(i)i.onkeydown=e=>{if(e.key==='Enter')go()}},0)}
-  setTimeout(()=>{const b=document.getElementById('b-bug');if(b)b.onclick=e=>{e.preventDefault();location.href='mailto:'+['info','cutrug.com'].join('@')+'?subject='+encodeURIComponent('Cut The Rug – hibajelentés')+'&body='+encodeURIComponent('\n\n---\nEszköz: '+navigator.userAgent+'\nVerzió: '+(document.lastModified||''))}},0);   /* a cím csak kattintáskor áll össze (levélgyűjtő botok ellen) */
+  setTimeout(()=>{const b=document.getElementById('b-bug');if(b)b.onclick=e=>{e.preventDefault();location.href='mailto:'+['info','cutrug.com'].join('@')+'?subject='+encodeURIComponent('Cut The Rug – hibajelentés')+'&body='+encodeURIComponent('\n\n---\nEszköz: '+navigator.userAgent+'\nVerzió: '+(document.lastModified||'')+'\nHibák: '+(localStorage.getItem('zk_errlog')||'–'))}},0);   /* a cím csak kattintáskor áll össze (levélgyűjtő botok ellen) */
   function unlockAudio(){if(actx)return;try{actx=new(window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}tv.classList.add('unlocked');try{$('#b-load').focus()}catch(e){}}
   let coreDone=false;
   $('#b-enter').onclick=()=>{unlockAudio();enterCore()};$('#b-enter2').onclick=()=>{unlockAudio();enterCore()};
@@ -7636,12 +7636,21 @@ function initPhone(){
   document.querySelectorAll('#su-me-seg button').forEach(b=>b.onclick=()=>{prof.me=b.dataset.v;prof.meMan=1;store.set('zk_me',prof.me);whoSend(lastWho);renderSetup()});
   $('#su-file').onchange=async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(f)await profilePhoto(f)};
   $('#su-ph-clr').onclick=()=>{prof.photo=null;prof.look=null;photoSentConn=null;if(prof.ok)profSave();cmd('photoclr');renderSetup();renderAvGrids()};
-  $('#su-review').onclick=()=>{suConfirm=true;renderSetup();setTimeout(()=>$('#su-confirm').scrollIntoView({behavior:'smooth',block:'center'}),60)};
+  /* 2026-12-12: hibatűrő – ha a beállító oldal frissítése közben bármi hibát dob (Zori iPhone-ján a gomb „nem csinált semmit”), az áttekintés akkor is megjelenik, és a hiba kiírva */
+  $('#su-review').onclick=()=>{suConfirm=true;try{renderSetup()}catch(e){phErr('Kész – áttekintés',e)}
+    try{$('#su-confirm').hidden=false;$('#su-review').hidden=true;renderSummary()}catch(e){phErr('Áttekintés',e)}
+    setTimeout(()=>{try{$('#su-confirm').scrollIntoView({behavior:'smooth',block:'center'})}catch(e){}},60)};
   $('#su-edit').onclick=()=>{suConfirm=false;renderSetup();window.scrollTo({top:0,behavior:'smooth'})};
   $('#su-save').onclick=()=>{prof.ok=1;prof.at=Date.now();if(!prof.lv&&tvInfo.level)prof.lv=tvInfo.level;const ok=profSave();setupOpen=false;suConfirm=false;store.set('zk_wiz_done',1);
     syncedConn=pconn;profSync(true);renderSetup();renderAvGrids();window.scrollTo({top:0,behavior:'smooth'});
     camstat(ok?'✓ Elmentve – legközelebb csak dalt kell választanod.':'Elmentve (a fotó nélkül).');toastP('✓ Beállítások elmentve')};
   $('#b-prof').onclick=openSetup;$('#b-wiz').onclick=openSetup;
+  /* 2026-12-12: telefonos hibanapló – a JS-hiba kiírva (képernyőképpel jelezhető), az utolsó 10 a hibajelentő levélbe is bekerül */
+  function phErr(where,e){const m=(where?where+': ':'')+String((e&&(e.message||e))||'ismeretlen hiba').slice(0,160);
+    try{const L=JSON.parse(localStorage.getItem('zk_errlog')||'[]');L.push(new Date().toISOString().slice(11,19)+' '+m+(e&&e.stack?' | '+String(e.stack).split('\n').slice(0,3).join(' / ').slice(0,300):''));localStorage.setItem('zk_errlog',JSON.stringify(L.slice(-10)))}catch(_){}
+    try{toastP('Hiba: '+m)}catch(_){}}
+  window.addEventListener('error',ev=>{if(ev&&ev.error)phErr('',ev.error)});
+  window.addEventListener('unhandledrejection',ev=>{const r=ev&&ev.reason;if(r&&!/abort|nofb|fb 40|Failed to fetch|Load failed|NetworkError/i.test(String(r.message||r)))phErr('',r)});
   function toastP(t){let el=$('#ptoast');if(!el){el=document.createElement('div');el.id='ptoast';el.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#050505;border:1.5px solid var(--grn);color:#fff;padding:10px 16px;border-radius:12px;z-index:90;font-weight:700;transition:opacity .3s';document.body.appendChild(el)}
     el.textContent=t;el.style.opacity=1;clearTimeout(el._t);el._t=setTimeout(()=>{el.style.opacity=0},2600)}
   // ---- profilfotó: kép a galériából vagy a kamerával – kivágás, bőrtónus és ruhaszín a telefonon ----
