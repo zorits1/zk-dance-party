@@ -17,11 +17,9 @@ async def main():
         ph=await pc.new_page();errs=[]
         ph.on('pageerror',lambda e:errs.append('PE:'+str(e)[:300]))
         ph.on('console',lambda m:errs.append('C:'+m.text[:200]) if m.type=='error' else None)
-        async def fix(route):
-            r=await route.fetch();body=await r.text()
-            body=body.replace("setTimeout(()=>{acctGateCheck().catch(()=>{})},700);","")
-            await route.fulfill(response=r,body=body)
-        await pc.route(re.compile(r'https://cutrug\.pages\.dev/(\?.*)?$'),fix)
+        await pc.add_init_script("localStorage.setItem('zk_acct',JSON.stringify({rt:'r',uid:'u1',email:'a@b.hu'}))")
+        await pc.route('**/securetoken.googleapis.com/**',lambda r:r.fulfill(json={'id_token':'a.b.c','refresh_token':'r','user_id':'u1','expires_in':'3600'}))
+        await pc.route('**/accounts/u1.json*',lambda r:r.fulfill(json={'nick':'Probe','name':'Teszt Elek','cc':'HU','by':1985,'svc':1,'em':'a@b.hu','ts':1,'v':20261206}))
         await ph.goto(BASE+'?phone='+code+'&lang=hu');await ph.wait_for_timeout(12000)
         await ph.screenshot(path='/tmp/shots/a_setup.png')
         async def probe(tag):
