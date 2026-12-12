@@ -62,8 +62,8 @@ def main():
         hf_hub_download(REPO, 'model_config.yaml', token=tok)
         note('SAM 3D Body licenc-hozzáférés: OK')
     except Exception as e:
-        # nem hiba: a Meta kézzel hagyja jóvá a kérelmet – addig figyelmeztetés, és az óránkénti futás magától telepít, amint megjön
-        print('::warning::A SAM 3D Body licenc-kérelme még elbírálás alatt (a Meta kézzel hagyja jóvá). Óránként újra megnézem, és magától telepítek. ' + str(e)[:160], flush=True)
+        # nem hiba: a Meta kézzel hagyja jóvá a kérelmet – addig figyelmeztetés, és az napi futás magától telepít, amint megjön
+        print('::warning::A SAM 3D Body licenc-kérelme még elbírálás alatt (a Meta kézzel hagyja jóvá). Naponta egyszer újra megnézem, és magától telepítek. ' + str(e)[:160], flush=True)
         return
     sid = f'{user}/{NAME}'
     sha = os.environ.get('GITHUB_SHA', 'helyi')[:12]
