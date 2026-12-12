@@ -4,7 +4,10 @@ BASE='http://localhost:8123/index.html'
 os.makedirs('/tmp/shots',exist_ok=True)
 async def main():
     async with async_playwright() as p:
-        b=await p.chromium.launch(args=['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--no-sandbox'])
+        import sys
+        WK=os.environ.get('PROBE_WK')=='1'
+        b=await (p.webkit.launch() if WK else p.chromium.launch(args=['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--no-sandbox']))
+        print('ENGINE','webkit' if WK else 'chromium')
         tvc=await b.new_context(viewport={'width':1280,'height':720});tv=await tvc.new_page()
         await tv.goto(BASE+'?lang=hu');code=''
         for i in range(30):
@@ -13,7 +16,7 @@ async def main():
             await tv.wait_for_timeout(1000)
         print('KOD',code)
         dev=p.devices['iPhone 14']
-        pc=await b.new_context(**dev,permissions=['camera','microphone'])
+        pc=await b.new_context(**dev) if WK else await b.new_context(**dev,permissions=['camera','microphone'])
         ph=await pc.new_page();errs=[]
         ph.on('pageerror',lambda e:errs.append('PE:'+str(e)[:300]))
         ph.on('console',lambda m:errs.append('C:'+m.text[:200]) if m.type=='error' else None)
@@ -34,6 +37,8 @@ async def main():
               out.fixedBig=big;return out}""")
             print(tag,json.dumps(r,ensure_ascii=False))
         await hnd();await probe('setup')
+        if WK:
+            print('ERR',errs[:10]);await hnd();await b.close();return
         cdp=await pc.new_cdp_session(ph)
         await cdp.send('Emulation.setCPUThrottlingRate',{'rate':4})
         await cdp.send('Profiler.enable');await cdp.send('Profiler.start')
