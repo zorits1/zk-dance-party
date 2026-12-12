@@ -1010,7 +1010,7 @@ body.ytl-on{overflow:hidden}
   <button class="btn pastebar" id="b-pastebar" hidden style="width:100%;min-height:60px;font-size:17px">Beillesztés és lejátszás a TV-n</button>
   <!-- BEÁLLÍTÁS EGY OLDALON: első indításkor (és a ✎ Profil gombbal) – a végén megerősítés, utána elmentjük -->
   <section class="setup" id="setup" hidden>
-    <div class="su-head"><h2>Beállítás</h2><p>Minden egy oldalon – nem kell ablakok között lépkedni. A végén megerősíted, és elmentjük: legközelebb csak dalt (és ha kell, nehézséget vagy figurát) választasz.</p></div>
+    <div class="su-head"><button class="btn alt" id="su-close" type="button" style="float:right;min-height:40px;padding:6px 14px">✕ Bezár</button><h2>Beállítás</h2><p>Minden egy oldalon – nem kell ablakok között lépkedni. A végén megerősíted, és elmentjük: legközelebb csak dalt (és ha kell, nehézséget vagy figurát) választasz.</p></div>
     <div class="su" id="su-tv"><div class="sn">1</div><div class="sb"><div class="st">TV</div><div class="sd" id="su-tv-d"></div>
       <div class="sa" id="su-tv-a"><input id="su-code" type="text" maxlength="4" placeholder="TV-kód, pl. K7QM" style="text-transform:uppercase"><button class="btn" id="su-join">Csatlakozás</button></div></div></div>
     <div class="su" id="su-cam"><div class="sn">2</div><div class="sb"><div class="st">Kamera + mikrofon</div><div class="sd" id="su-cam-d"></div>
@@ -2207,7 +2207,7 @@ const ZS=(()=>{
     Object.assign(S.rec,{v,n,fs:lsG('zk_vfs')||S.day,dl:last?Math.max(0,Math.round((Date.parse(S.day)-Date.parse(last))/864e5)):-1});dirty=true}
   function setConsent(yes){lsS('zk_stat_ok',yes?'1':'0');if(!yes){lsS('zk_vid',null);lsS('zk_vfs',null);lsS('zk_vn',null);lsS('zk_vlast',null);if(S){delete S.rec.v;delete S.rec.n;delete S.rec.fs;delete S.rec.dl}}
     if(S){S.rec.ok=yes?1:0;dirty=true;visitor();flush(false)}const b=document.getElementById('zk-consent');if(b)b.remove()}
-  function askConsent(force){if(document.getElementById('zk-consent'))return;if(!force){if(consent()!=null)return;
+  function askConsent(force){if(document.getElementById('zk-consent'))return;if(window.zkSetupOpen&&window.zkSetupOpen()){setTimeout(askConsent,8000);return}if(!force){if(consent()!=null)return;
       if(S&&S.rec.r==='tv'){const l=document.getElementById('p-lobby');if(!l||!l.classList.contains('on')||l.hidden){setTimeout(askConsent,30000);return}}}
     const d=document.createElement('div');d.id='zk-consent';d.setAttribute('role','dialog');
     const tv=S&&S.rec.r==='tv'&&innerWidth>760;
@@ -7517,7 +7517,8 @@ function initPhone(){
   $('#b-paste').onclick=async()=>{try{const t=await navigator.clipboard.readText();urlIn.value=t.trim();urlIn.dispatchEvent(new Event('input'));if(!parseYT(t))camstat('A vágólapon nincs YouTube-link.')}catch(e){urlIn.focus();camstat('Hosszan nyomj a mezőre → Beillesztés.')}};
   $('#b-qnext').onclick=()=>psend({t:'q',op:'next'});$('#b-qclear').onclick=()=>psend({t:'q',op:'clear'});
   $('#p-ytkey').value=store.get('zk_ytkey','');$('#b-ytkey').onclick=()=>{store.set('zk_ytkey',$('#p-ytkey').value.trim());camstat($('#p-ytkey').value.trim()?'YouTube-keresés bekapcsolva.':'YouTube-keresés kikapcsolva.')};
-  const sheetOpen=o=>{if(o)ZS.ev('t_beallitasok');$('#psheet').hidden=!o;document.body.classList.toggle('sheet-open',o);if(o){$('#psheet').scrollTop=0;renderAvGrids();renderMine();uPull()}};
+  const sheetOpen=o=>{if(o&&setupOpen){setupOpen=false;suConfirm=false;try{renderSetup()}catch(e){}}   /* a beállítóból a menü a főképernyőre lép vissza (a lap a rejtett főképernyőben van) */
+    if(o)ZS.ev('t_beallitasok');$('#psheet').hidden=!o;document.body.classList.toggle('sheet-open',o);if(o){$('#psheet').scrollTop=0;renderAvGrids();renderMine();uPull()}};
   $('#b-gear').onclick=()=>sheetOpen($('#psheet').hidden);$('#b-gear-x').onclick=()=>sheetOpen(false);
   const devShow=()=>{let ok=false;try{ok=localStorage.getItem('zk_admin_ok')===ADMIN_PIN_H}catch(e){}document.body.classList.toggle('isadmin',ok);if(/[?&](dev|admin)\b/.test(location.search))document.body.classList.add('devgate');$('#devtools').hidden=!ok;$('#c-devlock').hidden=ok;$('#p-studiohint').hidden=!ok};devShow();
   /* ---- Tanító mód (egy képernyő) ---- */
@@ -7573,7 +7574,7 @@ function initPhone(){
     if(prof.photo&&(force||photoSentConn!==pconn)){photoSentConn=pconn;psend({t:'photo',id:0,img:prof.photo.img,lm:prof.photo.lm,w:prof.photo.w,h:prof.photo.h,look:lookEff(),prof:1})}
     else if(!prof.photo&&prof.skin&&(force||photoSentConn!==pconn)){photoSentConn=pconn;psend({t:'look',id:0,look:{skin:prof.skin}})}}
   // ---- a beállító oldal ----
-  function renderSetup(){const box=$('#setup');if(!box)return;box.hidden=!setupOpen;$('#mainui').hidden=setupOpen;
+  function renderSetup(){const box=$('#setup');if(!box)return;box.hidden=!setupOpen;$('#mainui').hidden=setupOpen;{const cb=document.getElementById('zk-consent');if(cb)cb.style.display=setupOpen?'none':''}
     renderProfRow();if(!setupOpen)return;
     const on=!!(pconn&&pconn.open),cam=!!(stream&&micStream),okc=(id,v)=>$(id).classList.toggle('ok',!!v);
     okc('#su-tv',on);$('#su-tv-d').textContent=on?'Kapcsolódva: '+room+' ✓':'Olvasd be a TV-n látható QR-kódot, vagy írd be a 4 betűs kódot.';$('#su-tv-a').hidden=on;
@@ -7658,6 +7659,8 @@ function initPhone(){
     syncedConn=pconn;profSync(true);renderSetup();renderAvGrids();window.scrollTo({top:0,behavior:'smooth'});
     camstat(ok?'✓ Elmentve – legközelebb csak dalt kell választanod.':'Elmentve (a fotó nélkül).');toastP('✓ Beállítások elmentve')};
   $('#b-prof').onclick=openSetup;$('#b-wiz').onclick=openSetup;
+  $('#su-close').onclick=()=>{setupOpen=false;suConfirm=false;renderSetup();try{$('#phone').scrollTop=0}catch(e){}window.scrollTo(0,0)};   /* bezárás mentés nélkül */
+  window.zkSetupOpen=()=>setupOpen;
   /* 2026-12-12: telefonos hibanapló – a JS-hiba kiírva (képernyőképpel jelezhető), az utolsó 10 a hibajelentő levélbe is bekerül */
   function phErr(where,e){const m=(where?where+': ':'')+String((e&&(e.message||e))||'ismeretlen hiba').slice(0,160);
     try{const L=JSON.parse(localStorage.getItem('zk_errlog')||'[]');L.push(new Date().toISOString().slice(11,19)+' '+m+(e&&e.stack?' | '+String(e.stack).split('\n').slice(0,3).join(' / ').slice(0,300):''));localStorage.setItem('zk_errlog',JSON.stringify(L.slice(-10)))}catch(_){}
