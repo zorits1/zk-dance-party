@@ -1,6 +1,6 @@
 import asyncio,json,re,os
 from playwright.async_api import async_playwright
-BASE='https://cutrug.pages.dev/'
+BASE='http://localhost:8123/index.html'
 os.makedirs('/tmp/shots',exist_ok=True)
 async def main():
     async with async_playwright() as p:
@@ -30,6 +30,23 @@ async def main():
               out.fixedBig=big;return out}""")
             print(tag,json.dumps(r,ensure_ascii=False))
         await probe('setup')
+        cdp=await pc.new_cdp_session(ph)
+        await cdp.send('Emulation.setCPUThrottlingRate',{'rate':4})
+        await cdp.send('Profiler.enable');await cdp.send('Profiler.start')
+        await ph.evaluate("()=>{window.__lt=[];new PerformanceObserver(l=>l.getEntries().forEach(e=>window.__lt.push(Math.round(e.duration)))).observe({entryTypes:['longtask']})}")
+        await ph.wait_for_timeout(8000)
+        prof=(await cdp.send('Profiler.stop'))['profile']
+        self={};dt=prof['timeDeltas'];nodes={n['id']:n for n in prof['nodes']}
+        for i,sid in enumerate(prof['samples']):
+            n=nodes[sid];cf=n['callFrame'];k=f"{cf['functionName'] or '(anon)'}@{cf['url'].split('/')[-1]}:{cf['lineNumber']+1}";self[k]=self.get(k,0)+dt[i]/1000
+        tot=sum(self.values())
+        print('TOP',json.dumps(sorted(self.items(),key=lambda x:-x[1])[:14]),'total_ms',round(tot))
+        print('LONGTASKS',await ph.evaluate('window.__lt.slice(-40)'))
+        import time
+        t0=time.time();await ph.mouse.click(dev['viewport']['width']-40,40)
+        try:
+            await ph.wait_for_selector('#psheet:not([hidden])',timeout=8000);print('MENU_OPENED_MS',round((time.time()-t0)*1000))
+        except Exception as e: print('MENU_NOT_OPENED',str(e)[:80])
         await ph.mouse.click(dev['viewport']['width']-40,40);await ph.wait_for_timeout(1500)
         await ph.screenshot(path='/tmp/shots/b_afterburger.png');await probe('after-burger')
         print('ERR',errs[:10])
