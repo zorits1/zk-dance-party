@@ -1,0 +1,35 @@
+name: Mozgáskövető Space (Hugging Face) telepítése
+
+# A tools/hf_space változásakor magától telepíti / frissíti a privát ZeroGPU Space-t (SAM 3D Body), majd egy rövid,
+# szabad licencű táncvideóval kipróbálja. Kell hozzá: HF_TOKEN titok (Write), PRO-előfizetés, elfogadott SAM 3D Body licenc.
+on:
+  push:
+    paths:
+      - 'tools/hf_space/**'
+      - 'tools/hf_space_deploy.py'
+      - '.github/workflows/hf-space.yml'
+
+concurrency:
+  group: hf-space
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Függőségek
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          pip install -q "huggingface_hub>=0.30" gradio_client requests numpy
+      - name: Telepítés és próba
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: python tools/hf_space_deploy.py --test
