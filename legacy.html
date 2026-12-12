@@ -1115,7 +1115,7 @@ body.ytl-on{overflow:hidden}
   <button class="btn pastebar" id="b-pastebar" hidden style="width:100%;min-height:60px;font-size:17px">Beillesztés és lejátszás a TV-n</button>
   <!-- BEÁLLÍTÁS EGY OLDALON: első indításkor (és a ✎ Profil gombbal) – a végén megerősítés, utána elmentjük -->
   <section class="setup" id="setup" hidden>
-    <div class="su-head"><h2>Beállítás</h2><p>Minden egy oldalon – nem kell ablakok között lépkedni. A végén megerősíted, és elmentjük: legközelebb csak dalt (és ha kell, nehézséget vagy figurát) választasz.</p></div>
+    <div class="su-head"><button class="btn alt" id="su-close" type="button" style="float:right;min-height:40px;padding:6px 14px">✕ Bezár</button><h2>Beállítás</h2><p>Minden egy oldalon – nem kell ablakok között lépkedni. A végén megerősíted, és elmentjük: legközelebb csak dalt (és ha kell, nehézséget vagy figurát) választasz.</p></div>
     <div class="su" id="su-tv"><div class="sn">1</div><div class="sb"><div class="st">TV</div><div class="sd" id="su-tv-d"></div>
       <div class="sa" id="su-tv-a"><input id="su-code" type="text" maxlength="4" placeholder="TV-kód, pl. K7QM" style="text-transform:uppercase"><button class="btn" id="su-join">Csatlakozás</button></div></div></div>
     <div class="su" id="su-cam"><div class="sn">2</div><div class="sb"><div class="st">Kamera + mikrofon</div><div class="sd" id="su-cam-d"></div>
@@ -5287,6 +5287,10 @@ const ZS = /* @__PURE__ */ (() => {
   }
   function askConsent(force) {
     if (document.getElementById("zk-consent")) return;
+    if (window.zkSetupOpen && window.zkSetupOpen()) {
+      setTimeout(askConsent, 8e3);
+      return;
+    }
     if (!force) {
       if (consent() != null) return;
       if (S && S.rec.r === "tv") {
@@ -25131,6 +25135,14 @@ function initPhone() {
     camstat($("#p-ytkey").value.trim() ? "YouTube-keresés bekapcsolva." : "YouTube-keresés kikapcsolva.");
   };
   const sheetOpen = (o) => {
+    if (o && setupOpen) {
+      setupOpen = false;
+      suConfirm = false;
+      try {
+        renderSetup();
+      } catch (e) {
+      }
+    }
     if (o) ZS.ev("t_beallitasok");
     $("#psheet").hidden = !o;
     document.body.classList.toggle("sheet-open", o);
@@ -25327,6 +25339,10 @@ function initPhone() {
     if (!box) return;
     box.hidden = !setupOpen;
     $("#mainui").hidden = setupOpen;
+    {
+      const cb = document.getElementById("zk-consent");
+      if (cb) cb.style.display = setupOpen ? "none" : "";
+    }
     renderProfRow();
     if (!setupOpen) return;
     const on = !!(pconn && pconn.open), cam = !!(stream && micStream), okc = (id, v) => $(id).classList.toggle("ok", !!v);
@@ -25755,6 +25771,17 @@ function initPhone() {
   };
   $("#b-prof").onclick = openSetup;
   $("#b-wiz").onclick = openSetup;
+  $("#su-close").onclick = () => {
+    setupOpen = false;
+    suConfirm = false;
+    renderSetup();
+    try {
+      $("#phone").scrollTop = 0;
+    } catch (e) {
+    }
+    window.scrollTo(0, 0);
+  };
+  window.zkSetupOpen = () => setupOpen;
   function phErr(where, e) {
     const m = (where ? where + ": " : "") + String(e && (e.message || e) || "ismeretlen hiba").slice(0, 160);
     try {
