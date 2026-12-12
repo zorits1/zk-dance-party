@@ -60,6 +60,16 @@ jobs:
           SUB=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$PROJECT" | python3 -c "import sys,json;print((json.load(sys.stdin).get('result') or {}).get('subdomain',''))")
           echo "::notice::Élő oldal: https://$SUB"
           echo "sub=$SUB" >> $GITHUB_OUTPUT
+      - name: Élő ellenőrzés
+        if: steps.k.outputs.go == '1' && steps.d.outputs.sub != ''
+        env: { SUB: '${{ steps.d.outputs.sub }}' }
+        run: |
+          sleep 20
+          for f in index.html legacy.html data/pro_moves.json; do
+            c=$(curl -s -o /tmp/f -w "%{http_code}" "https://$SUB/$f"); echo "$f: HTTP $c, $(wc -c < /tmp/f) bájt"
+            [ "$c" = "200" ] || { echo "::error::$f nem érhető el ($c)"; exit 1; }
+          done
+          curl -s "https://$SUB/" | grep -q "Minden jog fenntartva" && echo "::notice::A védett (obfuszkált) kód él: https://$SUB" || echo "::warning::A főoldalon nem látszik a védett kód jelzése"
       - name: Firebase-belépés – az új cím engedélyezése
         if: steps.k.outputs.go == '1' && steps.d.outputs.sub != ''
         env:
