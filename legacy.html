@@ -2315,7 +2315,7 @@ const x3FromK = (k) => {
   for (let i = 0; i < n; i++) for (let c = 0; c < 12; c++) o[i * 12 + c] = (+(k[i] || [])[10 + c] || 0) / 100;
   return { x3: o, x3n: n };
 };
-const unpackMove = (id, o) => smoothLearned(Object.assign(__spreadProps(__spreadValues({ id, name: o.n, tip: "Más játékosok által videóból tanított mozdulat.", lv: o.lv, st: o.st, e: o.e, len: 8, learned: true, src: o.src }, o.b ? { srcBpm: +o.b } : {}), { k: (o.k || []).map((a) => [a[0], P(Object.fromEntries(LKEYS.map((f, i) => [f, a[i + 1]])))]) }), o.j3 ? Object.assign({ j3b: o.j3 }, decodeJ3(o.j3), x3FromK(o.k)) : {}));
+const unpackMove = (id, o) => smoothLearned(Object.assign(__spreadProps(__spreadValues({ id, name: o.n, tip: "Más játékosok által videóból tanított mozdulat.", lv: o.lv, st: o.st, e: o.e, len: 8, learned: true, src: o.src, aq: o.aq || 0 }, o.b ? { srcBpm: +o.b } : {}), { k: (o.k || []).map((a) => [a[0], P(Object.fromEntries(LKEYS.map((f, i) => [f, a[i + 1]])))]) }), o.j3 ? Object.assign({ j3b: o.j3 }, decodeJ3(o.j3), x3FromK(o.k)) : {}));
 const __GT0 = performance.now(), __gateW = [];
 let __gateOpen = false;
 function zkGateOpen() {
@@ -7887,6 +7887,8 @@ function suggestMoveName(m, style) {
   const st = normStyle(style || "").split(" / ")[0];
   return ((st && st !== "Egyéb" ? st + " " : "") + legs.join(" + ") + (arms.length ? " · " + arms.join(", ") : "")).slice(0, 60);
 }
+const isCloudMove = (m) => /^v[\w]{11}\d\d/.test(String(m && m.id || ""));
+const learnApproved = (m) => !isCloudMove(m) || !!(MOVEMETA[String(m.id)] && MOVEMETA[String(m.id)].ok === true);
 const learnQ = (m) => {
   const o = MOVEMETA[String(m.id)];
   return o && o.q >= 1 && o.q <= 5 ? o.q : /^v[\w]{11}\d\d/.test(String(m.id)) && !m.x3 ? 2 : 3;
@@ -8634,8 +8636,8 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
   }
   const own = LEARNED.filter((m) => m.src === vid && m.lv.includes(tag) && j3Stand(m) === 1).slice(0, 2);
   {
-    const mc = mixCode(style), mx = LEARNMIX[mc], autoQ = RAW && mx == null, pct = mx == null ? 0 : clamp(mx, 0, 100) / 100;
-    const okL = (m) => m.j3 && m.k && m.k.length >= 4 && m.src !== vid && String(m.st || "").split(",")[0] === mc && !adminBanned(m.id, code) && learnQ(m) > (autoQ ? 3 : 2) && j3Stand(m) === 1;
+    const mc = mixCode(style), mx = LEARNMIX[mc], autoQ = RAW && mx == null && !KB, pct = mx == null ? KB ? 0.25 : 0 : clamp(mx, 0, 100) / 100;
+    const okL = (m) => m.j3 && m.k && m.k.length >= 4 && m.src !== vid && String(m.st || "").split(",")[0] === mc && !adminBanned(m.id, code) && learnQ(m) > (autoQ ? 3 : 2) && learnApproved(m) && j3Stand(m) === 1;
     let LP = LEARNED.filter((m) => okL(m) && String(m.lv || "").includes(tag));
     if (!LP.length && tag !== "k") LP = LEARNED.filter(okL);
     if (pct > 0 && LP.length) {
@@ -12889,6 +12891,29 @@ function initTV() {
             toast("✓ Átnevezve: " + v);
           }
         }));
+        {
+          const ap = !!(MOVEMETA[m.id] && MOVEMETA[m.id].ok === true);
+          if (!m._drop) mk(ap ? "✓ Jóváhagyva" : "✓ Jóváhagyom – mehet a táncba", ap ? "alt" : "", () => __async(this, null, function* () {
+            const q02 = MOVEMETA[m.id] && MOVEMETA[m.id].q || 0;
+            if (yield metaPatch(m.id, { ok: !ap, q: ap ? q02 || 3 : Math.max(q02, 4) })) {
+              MOVEMETA[m.id] = Object.assign({}, MOVEMETA[m.id], { ok: !ap, q: ap ? q02 || 3 : Math.max(q02, 4) });
+              m._ok = !ap;
+              toast(ap ? "Visszavonva – nem kerül a táncba" : "✓ Jóváhagyva – bekerül a táncokba");
+              if (!ap) {
+                LPEND = SPEND.filter((x) => !x._drop && !(MOVEMETA[x.id] && MOVEMETA[x.id].ok));
+                if (LPEND.length) startReview();
+                else endReview();
+              }
+              studioRender();
+            }
+          }));
+        }
+        if (m.aq) {
+          const g = document.createElement("span");
+          g.className = "phint";
+          g.textContent = " gép: " + "★".repeat(m.aq) + (MOVEMETA[m.id] && MOVEMETA[m.id].ok ? " · jóváhagyva" : " · jóváhagyásra vár");
+          bb.appendChild(g);
+        }
         if (!m._drop) mk("Kizárom a játékból", "alt", () => __async(this, null, function* () {
           if (yield banSet(m.id, { all: true })) {
             m._drop = 1;
@@ -12915,7 +12940,7 @@ function initTV() {
           sb.title = i + " csillag" + (i <= 2 ? " – nem kerül a táncba" : i >= 4 ? " – gyakrabban jön" : "");
           sb.onclick = () => __async(this, null, function* () {
             if (yield metaPatch(m.id, { q: i })) {
-              m._ok = i >= 3;
+              MOVEMETA[m.id] = Object.assign({}, MOVEMETA[m.id], { q: i });
               studioRender();
             }
           });
@@ -13445,7 +13470,7 @@ function initTV() {
         const mm = MOVEMETA[m.id];
         if (mm && mm.n) m.name = mm.n;
         m._cloud = 1;
-        m._ok = !!(mm && mm.q >= 3);
+        m._ok = !!(mm && mm.ok === true);
         if (MOVEBAN[m.id]) m._drop = 1;
         m.trav = m.trav || 0;
         m.sc = m.sc || 0;
@@ -13455,7 +13480,8 @@ function initTV() {
       stJobC = id;
       SPEND = L;
       $("#st-src").textContent = `„${String(title || id).slice(0, 60)}” · ${L.length} lépés`;
-      LPEND = L.filter((m) => !m._drop);
+      L.sort((a, b) => (b.aq || 0) - (a.aq || 0));
+      LPEND = L.filter((m) => !m._drop && !m._ok);
       if (LPEND.length) startReview();
       studioRender();
       studioCloud();
