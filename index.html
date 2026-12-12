@@ -7489,12 +7489,16 @@ function initPhone(){
     g.restore();
   }
   function ploop(){requestAnimationFrame(ploop);{const w=Math.min(100,micRms*400)+'%';$('#micm').style.width=w;if(setupOpen)$('#su-micm').style.width=w}micWatch();
-    const v=$('#vid');if(!lm||v.readyState<2||!v.videoWidth)return;const now=performance.now();if(now-lastDet<50)return;lastDet=now;
+    const v=$('#vid');if(!lm||v.readyState<2||!v.videoWidth)return;const now=performance.now();if(now<lastDet+detGap())return;lastDet=now;const t0=now;
     // őrszem: ha a kamera megállt (iOS), újraindítjuk; ha a mozgásfelismerő hibázik (pl. a GPU-t elvette az arcfelismerés), újra betöltjük
     if(v.paused){v.play().catch(()=>{})}
     {const tr=stream&&stream.getVideoTracks()[0];if(tr&&tr.readyState==='ended'&&!busy){busy=true;openCam().catch(()=>{}).finally(()=>{busy=false})}}
     let res;try{res=lm.detectForVideo(v,now);lmErr=0}catch(e){if(++lmErr>=6&&!lmFix){lmFix=true;reloadLM().finally(()=>{lmFix=false;lmErr=0})}return}
-    const list=res.landmarks||[];handle(list,v.videoWidth,v.videoHeight);preview(v,list)}
+    const list=res.landmarks||[];handle(list,v.videoWidth,v.videoHeight);preview(v,list);detDur=detDur*.7+(performance.now()-t0)*.3}
+  /* 2026-12-12: a felismerés a fő szálon fut – iPhone-on (főleg CPU-n) ez annyira lefoglalta, hogy a koppintások (menü, „Kész”) nem jutottak el az oldalig, a görgetés viszont működött.
+     Most a felismerés csak a mért idejének töredékét használja: beállítás/menü közben ritkább (kb. 6/s), tánc közben sűrűbb; koppintás után fél másodpercig szünetel. */
+  let detDur=0;const detGap=()=>{const dancing=['song','practice','demo'].includes(tvS);return dancing?Math.max(50,detDur*.8):Math.max(170,detDur*3)};
+  document.addEventListener('pointerdown',()=>{lastDet=performance.now()+450},true);document.addEventListener('touchstart',()=>{lastDet=performance.now()+450},{capture:true,passive:true});
   let lmErr=0,lmFix=false,lmCPU=false;
   async function reloadLM(){camstat('A mozgásfelismerő újraindul…');try{lm&&lm.close&&lm.close()}catch(e){}lm=null;lmCPU=true;   // második próbálkozásra már CPU-n (nem ütközik a GPU-val)
     try{lm=await VIS.PoseLandmarker.createFromOptions(FSR,{baseOptions:{modelAssetPath:MODEL_URL,delegate:'CPU'},runningMode:'VIDEO',numPoses:2,minPoseDetectionConfidence:.5,minPosePresenceConfidence:.5,minTrackingConfidence:.5});camstat('Kész – a kamera újra figyel.')}
