@@ -62,13 +62,22 @@ def main():
         hf_hub_download(REPO, 'model_config.yaml', token=tok)
         note('SAM 3D Body licenc-hozzáférés: OK')
     except Exception as e:
+        if os.environ.get('GITHUB_EVENT_NAME') == 'schedule':
+            note('A SAM 3D Body licenc-kérelme még elbírálás alatt – óránként újra megnézem.'); return
         fail(f'A SAM 3D Body modellhez még nincs hozzáférés (a licenc-kérelmet a Meta jóváhagyja – ez percek-órák): {str(e)[:200]}')
     sid = f'{user}/{NAME}'
+    sha = os.environ.get('GITHUB_SHA', 'helyi')[:12]
+    if os.environ.get('GITHUB_EVENT_NAME') == 'schedule':
+        try:
+            cm = api.list_repo_commits(sid, repo_type='space')[0]
+            if sha in (cm.title or '') and api.get_space_runtime(sid).stage == 'RUNNING':
+                note(f'A Space már ezzel a kóddal fut ({sha}) – nincs teendő.'); return
+        except Exception: pass
     api.create_repo(sid, repo_type='space', space_sdk='gradio', private=True, exist_ok=True)
     api.add_space_secret(sid, 'HF_TOKEN', tok)
     here = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'hf_space')
     api.upload_folder(folder_path=here, repo_id=sid, repo_type='space', ignore_patterns=['__pycache__/*', 'sam3db_src/*'],
-                      commit_message='Cut The Rug – frissítés a GitHubról')
+                      commit_message=f'Cut The Rug – frissítés a GitHubról ({sha})')
     try:
         api.request_space_hardware(sid, 'zero-a10g'); note('Hardver: ZeroGPU')
     except Exception as e:

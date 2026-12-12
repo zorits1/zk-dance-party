@@ -304,6 +304,44 @@ def select_person(cands, cut, W, H):
     return world, img, brk
 
 
+# ---------------- póz 2026-12-12: SAM 3D Body a Hugging Face Space-en (ZeroGPU) ----------------
+# Ha van HF_TOKEN, a követés a <felhasználó>/cutrug-mocap Space-en fut (Meta SAM 3D Body – egy kamerás videón is pontos 3D,
+# kereskedelmi licenccel); a MediaPipe-út csak tartalék, ha nincs token. A Space kimenete MHR-70 pont, ezt alakítjuk a megszokott 23 pontra.
+HF_TOKEN = os.environ.get('HF_TOKEN', '').strip()
+MHR2COCO = [0, 1, 2, 3, 4, 5, 6, 7, 8, 62, 41, 9, 10, 11, 12, 13, 14]   # orr, szemek, fülek, vállak, könyökök, csuklók (bal 62, jobb 41), csípők, térdek, bokák
+
+
+def mhr_to23(a):
+    """(…,70,k) → (…,23,k): COCO-17 + sarok (17, 20), lábujj (a nagy- és kislábujj hegye közepe), kézfej (mutató- és kisujj töve közepe)."""
+    o = np.empty(a.shape[:-2] + (NJ, a.shape[-1]), dtype=np.float32)
+    o[..., :17, :] = a[..., MHR2COCO, :]
+    o[..., 17, :] = a[..., 17, :]; o[..., 18, :] = a[..., 20, :]
+    o[..., 19, :] = (a[..., 15, :] + a[..., 16, :]) / 2; o[..., 20, :] = (a[..., 18, :] + a[..., 19, :]) / 2
+    o[..., 21, :] = (a[..., 49, :] + a[..., 61, :]) / 2; o[..., 22, :] = (a[..., 28, :] + a[..., 40, :]) / 2
+    return o
+
+
+def space_track(path):
+    """Videó → (world, img, cut, fps, W, H) a SAM 3D Body Space-szel – ugyanabban a formában, mint a MediaPipe-út (select_person kimenete)."""
+    from huggingface_hub import HfApi
+    from gradio_client import Client, handle_file
+    sid = HfApi(token=HF_TOKEN).whoami()['name'] + '/cutrug-mocap'
+    t = time.time()
+    out = Client(sid, hf_token=HF_TOKEN, verbose=False).predict(handle_file(path), api_name='/analyze')
+    z = np.load(out if isinstance(out, str) else out['path'])
+    ok = z['ok'].astype(bool); L = len(ok)
+    k3 = mhr_to23(z['kp3d']); k2 = mhr_to23(z['kp2d'])
+    hip = (k3[:, 11] + k3[:, 12]) / 2
+    world = k3 - hip[:, None, :]                                   # csípő-középpont az origó, kamera-tengelyek (x jobbra, y le, z befelé) – mint a MediaPipe
+    torso = np.nanmedian(np.linalg.norm((world[:, 5] + world[:, 6]) / 2, axis=-1)[ok]) if ok.any() else .5
+    if torso > 30: world = world / 1000.0                          # mm → m
+    elif torso > 3: world = world / 100.0                          # cm → m
+    img = np.concatenate([k2, np.full(k2.shape[:-1] + (1,), .95, np.float32)], -1)
+    world[~ok] = np.nan; img[~ok] = np.nan
+    note(f'SAM 3D Body: {L} kép, a táncos látszik: {ok.mean()*100:.0f}%, GPU {float(z["secs"]):.0f} mp, összesen {time.time()-t:.0f} mp')
+    return world.astype(np.float32), img.astype(np.float32), z['cut'].astype(bool), float(z['fps']), int(z['W']), int(z['H'])
+
+
 def track(path, model):
     cands, cut, fps, W, H = track_raw(path, model)
     world, img, brk = select_person(cands, cut, W, H)
@@ -492,7 +530,11 @@ def process(yt, style, title, dry=False, work=None, path=None, src=None):
     bpm, t0 = music_grid(vid)
     note(f'{yt}: zene: ' + (f'{bpm:.1f} BPM, első ütem {t0 if t0 is None else round(t0, 2)} mp' if bpm else 'nincs használható hang – a tempót a mozgásból mérem'))
     t = time.time()
-    world, img, cut, fps, W, H = track(vid, get_model(work))
+    if HF_TOKEN:
+        try: world, img, cut, fps, W, H = space_track(vid)
+        except Exception as e: raise RuntimeError(f'a mozgáskövető (Hugging Face) most nem érhető el – próbáld később újra (↻): {str(e)[:160]}')
+    else:
+        world, img, cut, fps, W, H = track(vid, get_model(work))
     if len(world) < 30: raise RuntimeError('a videó nem olvasható (üres vagy sérült fájl) – töltsd fel / vedd fel újra')
     seen = float((~np.isnan(world[:, :17]).any(axis=(1, 2))).mean())
     note(f'{yt}: követés: {len(world)} kép ({fps:.0f} kép/mp, {W}x{H}), a táncos látszik: {seen*100:.0f}%, vágás: {int(cut.sum())}, {time.time()-t:.0f} mp')
@@ -573,7 +615,7 @@ def run_job(key, v):
         else:
             nch = fetch_chunks(yt, raw)
         # egységesítés: a böngészős lapfelvétel (webm, változó képkocka-szám) és a telefonos videó is 30 kép/mp-es, ≤480p mp4 lesz
-        r0 = subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', raw, '-vf', "scale=-2:'min(480,ih)'", '-r', '30', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22',
+        r0 = subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', raw, '-vf', f"scale=-2:'min({720 if HF_TOKEN else 480},ih)'", '-r', '30', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22',
                              '-c:a', 'aac', '-b:a', '128k', path], capture_output=True, text=True)
         if r0.returncode or not os.path.exists(path): note(f'{yt}: átkódolás nem sikerült ({r0.stderr[-200:]}), az eredetivel próbálom'); path = raw
         r = process(yt, v.get('style') or '', '' if t0 == yt else t0, work=work, path=path)
