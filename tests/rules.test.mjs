@@ -57,6 +57,8 @@ await t('moves: belépett nem-admin nem hozhat létre', assertFails(u1.ref('move
 await t('moves: szerkesztő nem hozhat létre', assertFails(ed.ref('moves/' + MID).set(MV('x'))));
 await t('moves: névtelen nem ír', assertFails(anon.ref('moves/vzzzzzzzzzzz').set(MV('x'))));
 await t('moves: fő admin létrehoz', assertSucceeds(adm.ref('moves/' + MID).set(MV('z'))));
+await t('moves: gépi javaslat (aq) elfogadott', assertSucceeds(adm.ref('moves/' + MID + 'q').set({ ...MV('z'), aq: 4 })));
+await t('moves: aq tartományon kívül tiltva', assertFails(adm.ref('moves/' + MID + 'r').set({ ...MV('z'), aq: 9 })));
 await t('moves: más nem írhatja felül', assertFails(u2.ref('moves/' + MID).set(MV('y'))));
 await t('moves: nem-admin részleges frissítés tiltva', assertFails(u1.ref('moves/' + MID).update({ n: 'q' })));
 await t('moves: a fő tárból senki nem törölhet (admin sem)', assertFails(adm.ref('moves/' + MID).remove()));
@@ -70,6 +72,9 @@ await t('movemeta: névtelen nem ír', assertFails(anon.ref('movemeta/' + MID).s
 await t('movemeta: admin ír', assertSucceeds(adm.ref('movemeta/' + MID).set({ n: 'x', q: 4, st: 'pop' })));
 await t('movemeta: nem-admin nem írja felül', assertFails(u2.ref('movemeta/' + MID).set({ n: 'y' })));
 await t('movemeta: érvénytelen osztályzat tiltva', assertFails(adm.ref('movemeta/' + MID).set({ n: 'x', q: 9 })));
+await t('movemeta: admin jóváhagy (ok)', assertSucceeds(adm.ref('movemeta/' + MID).update({ ok: true, q: 4 })));
+await t('movemeta: nem-admin nem hagy jóvá', assertFails(u1.ref('movemeta/' + MID).update({ ok: true })));
+await t('movemeta: ok csak logikai érték', assertFails(adm.ref('movemeta/' + MID).update({ ok: 'igen' })));
 // --- admin-only ágak
 for (const p of ['moveban/' + MID, 'learnmix/pop', 'custom/' + 'a'.repeat(11)]) {
   await t(p.split('/')[0] + ': belépett nem-admin nem ír', assertFails(u1.ref(p).set({ all: true })));
