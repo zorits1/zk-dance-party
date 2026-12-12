@@ -24,5 +24,6 @@ function copy(src, dst) { fs.mkdirSync(dst, { recursive: true });
     const s = path.join(src, f), d = path.join(dst, f);
     if (fs.statSync(s).isDirectory()) copy(s, d); else fs.copyFileSync(s, d); } }
 fs.rmSync(OUT, { recursive: true, force: true }); copy('.', OUT);
+copy(path.join('tools', 'windows'), path.join(OUT, 'tools', 'windows'));   // a letölthető TV-parancsikon (Admin) – a tools mappa többi része nem kerül ki
 for (const f of ['index.html', 'legacy.html']) { const p = path.join(OUT, f); const t0 = Date.now();
   fs.writeFileSync(p, protect(fs.readFileSync(f, 'utf8'))); console.log(f, '→', fs.statSync(p).size, 'bájt', ((Date.now() - t0) / 1000).toFixed(1) + ' s'); }
