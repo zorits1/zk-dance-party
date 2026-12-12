@@ -6,7 +6,7 @@ const require = createRequire(import.meta.url);
 const JO = require(process.env.JO_PATH || 'javascript-obfuscator');
 const OUT = process.argv[2] || 'dist';
 const NOTICE = '/*! Cut The Rug – Dance Party. (c) 2026 Cut The Rug Team. Minden jog fenntartva / All rights reserved. A kód másolása, módosítása és visszafejtése tilos (legal.html). */';
-const opt = { compact: true, simplify: true, renameGlobals: true, identifierNamesGenerator: 'hexadecimal',
+const opt = { compact: true, simplify: true, renameGlobals: false, identifierNamesGenerator: 'hexadecimal',
   stringArray: true, stringArrayThreshold: 0.6, stringArrayEncoding: ['base64'], stringArrayRotate: true, stringArrayShuffle: true,
   splitStrings: false, controlFlowFlattening: false, deadCodeInjection: false, selfDefending: false, debugProtection: false,
   numbersToExpressions: false, transformObjectKeys: false, unicodeEscapeSequence: false, sourceMap: false };
