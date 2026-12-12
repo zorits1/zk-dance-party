@@ -1,0 +1,16 @@
+name: Telefon-próba
+on:
+  push:
+    paths: ['tools/phone_probe.py', '.github/workflows/phone-probe.yml']
+permissions: { contents: read }
+jobs:
+  m:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q playwright && python -m playwright install --with-deps chromium > /dev/null
+      - run: python tools/phone_probe.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: /tmp/shots }
