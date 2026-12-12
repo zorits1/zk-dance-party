@@ -4466,6 +4466,28 @@ function fbGet(path, query) {
     return r.json();
   });
 }
+function fbGetCached(path, query, ttl) {
+  return __async(this, null, function* () {
+    const k = "zk_fbc_" + path + "?" + (query || "");
+    let c = null;
+    try {
+      c = JSON.parse(localStorage.getItem(k) || "null");
+    } catch (e) {
+    }
+    if (c && Date.now() - c.t < ttl) return c.v;
+    try {
+      const v = yield fbGet(path, query);
+      try {
+        localStorage.setItem(k, JSON.stringify({ t: Date.now(), v }));
+      } catch (e) {
+      }
+      return v;
+    } catch (e) {
+      if (c) return c.v;
+      throw e;
+    }
+  });
+}
 const RIGHTS_DEF = { preview: true, tabAudio: true, mic: true };
 const RIGHTS = Object.assign({}, RIGHTS_DEF, (() => {
   const o = store.get("zk_rights", null), r = {};
@@ -4501,7 +4523,7 @@ function fbkLoadRemote() {
   return __async(this, null, function* () {
     if (!fbUrl()) return;
     try {
-      const g = (yield fbGet("ratings", "orderBy=%22ts%22&limitToLast=800")) || {};
+      const g = (yield fbGetCached("ratings", "orderBy=%22ts%22&limitToLast=800", 6 * 36e5)) || {};
       fbkLoadLocal();
       const own = new Set(JSON.parse(localStorage.getItem("zk_ratings") || "[]").map((r) => r.id));
       for (const k in g) {
@@ -12730,15 +12752,38 @@ function initTV() {
     }
   }
   function loadLearned() {
-    const loc = store.get("zk_moves", {});
+    const loc = store.get("zk_moves", {}), mc = store.get("zk_mvcache", {});
     const list = Object.entries(loc).map(([id, o]) => unpackMove(id, o));
+    for (const [id, o] of Object.entries(mc)) if (!loc[id]) list.push(unpackMove(id, o));
     setLearned(list);
-    if (fbUrl()) fbGet("moves", "orderBy=%22$key%22&limitToLast=300").then((g) => {
-      if (g) {
-        for (const [id, o] of Object.entries(g)) if (!loc[id]) list.push(unpackMove(id, o));
-        setLearned(list);
+    if (!fbUrl()) return;
+    Promise.all([fbGet("moves", "shallow=true"), fbGet("movemeta")]).then((_0) => __async(this, [_0], function* ([ids, mm]) {
+      if (mm) {
+        MOVEMETA = mm;
+        store.set("zk_movemeta", mm);
       }
-    }).catch(() => {
+      const ok = (id) => !isCloudMove({ id }) || !!(mm && mm[id] && mm[id].ok === true);
+      const want = Object.keys(ids || {}).filter((id) => !loc[id] && !mc[id] && ok(id)).slice(0, 80);
+      const got = yield Promise.all(want.map((id) => fbGet("moves/" + encodeURIComponent(id)).then((o) => o ? [id, o] : null).catch(() => null)));
+      let ch = false;
+      for (const x of got) if (x) {
+        mc[x[0]] = x[1];
+        ch = true;
+      }
+      for (const id of Object.keys(mc)) if (!(id in (ids || {})) || !ok(id)) {
+        delete mc[id];
+        ch = true;
+      }
+      if (ch) {
+        try {
+          store.set("zk_mvcache", mc);
+        } catch (e) {
+        }
+        const L2 = Object.entries(loc).map(([id, o]) => unpackMove(id, o));
+        for (const [id, o] of Object.entries(mc)) if (!loc[id]) L2.push(unpackMove(id, o));
+        setLearned(L2);
+      }
+    })).catch(() => {
     });
   }
   let LPEND = [];
@@ -23532,7 +23577,7 @@ function initPhone() {
     return __async(this, null, function* () {
       const box = $("#ppop");
       try {
-        const g = (yield fbGet("songs", "orderBy=%22dancers%22&limitToLast=60")) || {};
+        const g = (yield fbGetCached("songs", "orderBy=%22dancers%22&limitToLast=60", 3 * 36e5)) || {};
         popItems = Object.entries(g).map(([id, v]) => ({ id, title: v.title, style: v.style, bpm: v.bpm, dancers: v.dancers || 0 })).filter((s) => s.dancers >= 2).sort((a, b) => b.dancers - a.dancers);
         box.innerHTML = "";
         renderQuick();
