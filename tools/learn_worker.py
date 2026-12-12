@@ -109,6 +109,60 @@ def fetch_chunks(vid, out):
     return n
 
 
+# ---------------- Videó linkről (2026-12-12) ----------------
+# A Tanulás Managerben a videó linkkel is beküldhető (Google Drive, Dropbox vagy közvetlen videófájl-link). A link és a jogosultság
+# (saját felvétel / engedély / nyílt licenc + jogtulajdonos) a csak adminnak olvasható mocap/p_<id> ágban van (a sor nyilvános, ezért ott nincs link).
+# YouTube-, TikTok-, Instagram-oldalról NEM töltünk le: a feltételeik ezt engedély nélkül tiltják (saját YouTube-videónál a YouTube Studio
+# „Letöltés” gombja a jogszerű út, utána a fájl Drive-linkje jöhet ide).
+BLOCKED_HOSTS = ('youtube.com', 'youtu.be', 'tiktok.com', 'instagram.com', 'facebook.com', 'fb.watch', 'vimeo.com')
+MAX_DL = 400 * 1024 * 1024
+
+
+def direct_link(url):
+    """Megosztási link → letölthető fájl-link. Visszaadja (link, hiba)."""
+    u = urllib.parse.urlparse(url.strip())
+    host = (u.hostname or '').lower()
+    if u.scheme not in ('http', 'https') or not host: return None, 'ez nem webes link'
+    if any(host == h or host.endswith('.' + h) for h in BLOCKED_HOSTS):
+        return None, 'YouTube / közösségi oldal linkjéről nem töltünk le – saját videónál YouTube Studio → Letöltés, majd a fájl Drive-linkje'
+    if host.endswith('drive.google.com') or host.endswith('docs.google.com'):
+        m = re.search(r'/d/([\w-]{20,})', u.path) or re.search(r'(?:^|&)id=([\w-]{20,})', u.query)
+        if not m: return None, 'a Google Drive-linkből nem olvasható ki a fájl azonosítója'
+        return f'https://drive.usercontent.google.com/download?id={m.group(1)}&export=download&confirm=t', None
+    if host.endswith('dropbox.com'):
+        q = urllib.parse.parse_qs(u.query); q['dl'] = ['1']
+        return urllib.parse.urlunparse(u._replace(query=urllib.parse.urlencode({k: v[0] for k, v in q.items()}))), None
+    return url.strip(), None
+
+
+def fetch_link(url, out):
+    link, err = direct_link(url)
+    if err: raise RuntimeError(err)
+    req = urllib.request.Request(link, headers={'User-Agent': 'Mozilla/5.0 (CutTheRug-tanito)'})
+    with urllib.request.urlopen(req, timeout=120) as r, open(out, 'wb') as f:
+        ct = (r.headers.get('Content-Type') or '').lower()
+        if 'text/html' in ct:
+            raise RuntimeError('a link nem videófájlra mutat – Drive-nál: Megosztás → „Bárki, aki rendelkezik a linkkel”, és a fájl linkjét add meg (ne mappáét)')
+        n = 0
+        while True:
+            b = r.read(1 << 20)
+            if not b: break
+            n += len(b)
+            if n > MAX_DL: raise RuntimeError('túl nagy videó (max. 400 MB) – vágd rövidebbre')
+            f.write(b)
+    if n < 50 * 1024: raise RuntimeError('a letöltött fájl túl kicsi – nem videó, vagy a link nem nyilvános')
+    return n
+
+
+def get_prov(vid):
+    """A beküldés jogosultsági adatai (mocap/p_<id>, JSON szöveg) – None, ha régi, adat nélküli feltöltés."""
+    try: d = fb('GET', f'mocap/p_{vid}')
+    except Exception: return None
+    if not d: return None
+    try: return json.loads(d) if isinstance(d, str) else None
+    except Exception: return None
+
+
 def drop_chunks(vid, n):
     for i in range(n + 2):
         try: fb('DELETE', f'mocap/c_{vid}_{i}')
@@ -512,7 +566,12 @@ def run_job(key, v):
     link = 'https://zorits1.github.io/zk-dance-party/?studio&job=' + yt
     try:
         work = tempfile.mkdtemp(); raw = os.path.join(work, yt + '.bin'); path = os.path.join(work, yt + '.mp4')
-        nch = fetch_chunks(yt, raw)
+        prov = get_prov(yt) or {}
+        if prov.get('url'):
+            note(f'{yt}: videó linkről ({prov.get("lic", "?")}, jogtulajdonos: {str(prov.get("who", ""))[:40]})')
+            fetch_link(prov['url'], raw)
+        else:
+            nch = fetch_chunks(yt, raw)
         # egységesítés: a böngészős lapfelvétel (webm, változó képkocka-szám) és a telefonos videó is 30 kép/mp-es, ≤480p mp4 lesz
         r0 = subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', raw, '-vf', "scale=-2:'min(480,ih)'", '-r', '30', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22',
                              '-c:a', 'aac', '-b:a', '128k', path], capture_output=True, text=True)

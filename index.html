@@ -2050,14 +2050,48 @@ const cloudAlive=()=>Date.now()-cloudAliveTs<150000;
 async function cloudJobs(){const g=await fbGet('mocap_idx')||{};cloudAliveTs=(g.h_cloud&&+g.h_cloud.ts)||0;return Object.entries(g).filter(([k,v])=>k.startsWith('q_')&&v&&typeof v==='object').map(([k,v])=>Object.assign({id:k.slice(2)},v)).sort((a,b)=>(b.ts||0)-(a.ts||0))}
 const cloudStyle=t=>{try{const f=fineStyle({title:t||''});return f.src==='alap'?'':f.style}catch(e){return''}};   // ha a címből nem derül ki, a felhő dönt (ott több kulcsszót ismer)
 /* Feltöltés saját videóból (telefon / admin): 600 kB-os darabokban a Firebase-be (mocap/c_<id>_<k>), aztán sorba – a felhő ugyanúgy feldolgozza */
-async function cloudUpload(file,style,title,prog,fixedId){if(!file)throw new Error('Nincs fájl');if(file.size>(fixedId?220e6:90e6))throw new Error('Túl nagy videó (max. 90 MB) – vágd rövidebbre (1–3 perc), vagy vedd fel 720p-ben.');
+async function cloudUpload(file,style,title,prog,fixedId,prov){if(!file)throw new Error('Nincs fájl');if(file.size>(fixedId?220e6:90e6))throw new Error('Túl nagy videó (max. 90 MB) – vágd rövidebbre (1–3 perc), vagy vedd fel 720p-ben.');
   const u=fbUrl();if(!u)throw new Error('Nincs beállítva a Firebase.');const id=fixedId||('f'+Date.now().toString(36).slice(-6)+Math.random().toString(36).slice(2,6)).padEnd(11,'0').slice(0,11);
   const CS=600000,n=Math.ceil(file.size/CS);
   for(let i=0;i<n;i++){const buf=new Uint8Array(await file.slice(i*CS,(i+1)*CS).arrayBuffer());let bin='';for(let j=0;j<buf.length;j+=0x8000)bin+=String.fromCharCode.apply(null,buf.subarray(j,j+0x8000));
     let ok=false;for(let t=0;t<3&&!ok;t++){let st=0;try{const r=await fetch(`${u}/mocap/c_${id}_${i}.json`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(btoa(bin))});ok=r.ok;st=r.status}catch(e){}if(st===401||st===403)throw new Error('A feltöltéshez admin-belépés kell (Tanulás Manager teteje).');if(!ok)await new Promise(r=>setTimeout(r,1500))}   /* 2026-12-11 (P0-02): a tanulási sorba csak admin tölthet fel */
     if(!ok)throw new Error('A feltöltés megszakadt – próbáld újra (jó Wi-Fin).');if(prog)prog((i+1)/n)}
+  if(prov)await cloudProv(u,id,prov);
   const r=await fetch(`${u}/mocap_idx/q_${id}.json`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:String(title||'Saját videó').slice(0,150),style:String(style||'').slice(0,30),n:0,bpm:-1,ts:Date.now()})});
   if(!r.ok)throw new Error('A Firebase nem fogadta el ('+r.status+')');return id}
+/* 2026-12-12: a beküldés jogosultsága (saját felvétel / engedély / nyílt licenc, jogtulajdonos, link) – csak adminnak olvasható ágban (mocap/p_<id>), a nyilvános sorban nincs link */
+async function cloudProv(u,id,prov){const r=await fetch(`${u}/mocap/p_${id}.json`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(JSON.stringify(Object.assign({at:Date.now()},prov)))});
+  if(r.status===401||r.status===403)throw new Error('A beküldéshez admin-belépés kell (Tanulás Manager teteje).');if(!r.ok)throw new Error('A Firebase nem fogadta el ('+r.status+')')}
+/* videó linkről: Google Drive, Dropbox vagy közvetlen videófájl – a felhő tölti le; YouTube / közösségi oldalról nem (a feltételeik tiltják) */
+const LINK_BLOCK=/(^|\.)(youtube\.com|youtu\.be|tiktok\.com|instagram\.com|facebook\.com|fb\.watch|vimeo\.com)$/i;
+function linkProblem(url){let h='';try{const x=new URL(url);if(!/^https?:$/.test(x.protocol))return 'Ez nem webes link.';h=x.hostname}catch(e){return 'Ez nem érvényes link.'}
+  if(LINK_BLOCK.test(h))return 'YouTube- vagy közösségi oldal linkjéről nem tölthetünk le (a feltételeik tiltják, akkor is, ha a videó a tiéd). Saját YouTube-videónál: YouTube Studio → Tartalom → ⋮ → Letöltés, a fájlt tedd a Google Drive-odba, és annak a linkjét másold ide. Engedélyezett videónál kérd el a fájlt a táncostól (Drive / Dropbox link).';
+  return ''}
+async function cloudLink(url,style,title,prov){const p=linkProblem(url);if(p)throw new Error(p);const u=fbUrl();if(!u)throw new Error('Nincs beállítva a Firebase.');
+  const id=('l'+Date.now().toString(36).slice(-6)+Math.random().toString(36).slice(2,6)).padEnd(11,'0').slice(0,11);
+  await cloudProv(u,id,Object.assign({url:String(url).trim().slice(0,600)},prov));
+  const r=await fetch(`${u}/mocap_idx/q_${id}.json`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:String(title||'Videó linkről').slice(0,150),style:String(style||'').slice(0,30),n:0,bpm:-1,ts:Date.now()})});
+  if(!r.ok)throw new Error('A Firebase nem fogadta el ('+r.status+')');return id}
+/* Tanítás videóból – közös űrlap (admin és Tanulás Manager): stílus, kötelező jogosultság, feltöltés vagy link */
+function learnForm(after){const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};const f=el('div');after=after||(()=>{});
+    const ss=el('select');ss.style.cssText='width:100%;margin:8px 0';ss.appendChild(new Option('Stílus: automatikus (a fájlnévből)',''));for(const x of STYLES)ss.appendChild(new Option(x,x));f.appendChild(ss);
+    /* jogosultság – kötelező: minden tanított lépés mellett megmarad, honnan jött és milyen joggal */
+    const lic=el('select');lic.style.cssText='width:100%;margin:0 0 8px';[['','Jogosultság: válassz…'],['sajat','Saját felvétel (én vagyok rajta / én vettem fel)'],['engedely','Engedélyt kaptam a táncostól / jogtulajdonostól'],['cc','Nyílt licenc (CC BY / CC0)']].forEach(([v,t])=>lic.appendChild(new Option(t,v)));
+    const who=el('input');who.placeholder='Jogtulajdonos / táncos neve';who.style.cssText='width:100%;margin:0 0 8px';
+    const ok=el('label');ok.style.cssText='display:flex;gap:8px;align-items:flex-start;margin:0 0 8px;font-size:.92em';const okc=el('input');okc.type='checkbox';ok.append(okc,el('span',null,'Kijelentem, hogy ezt a videót jogom van táncmozdulatok tanítására felhasználni.'));
+    f.append(lic,who,ok);
+    const prov=()=>{if(!lic.value)throw new Error('Válaszd ki a jogosultságot.');if(lic.value!=='sajat'&&!who.value.trim())throw new Error('Add meg a jogtulajdonos / táncos nevét.');if(!okc.checked)throw new Error('Pipáld be a nyilatkozatot.');
+      return{lic:lic.value,who:who.value.trim().slice(0,80)}};
+    const st=el('div','phint');
+    {const fi=el('input');fi.type='file';fi.accept='video/*';fi.hidden=true;const fb=el('button','btn','Videó feltöltése');fb.style.cssText='width:100%;min-height:56px;font-size:1.1em';
+      fb.onclick=()=>{try{prov();fi.click()}catch(e){st.textContent=e.message}};
+      fi.onchange=async()=>{const f=fi.files&&fi.files[0];fi.value='';if(!f)return;fb.disabled=true;try{const t=f.name.replace(/\.[^.]+$/,'').slice(0,60);await cloudUpload(f,ss.value||cloudStyle(t),t,x=>{st.textContent='Feltöltés: '+Math.round(x*100)+'%'},undefined,prov());st.textContent='✓ Feltöltve – a felhő 5–15 percen belül megtanulja.';after()}catch(e){st.textContent=''+(e.message||e)}finally{fb.disabled=false}};f.append(fb,fi)}
+    {const row=el('div','row');row.style.marginTop='8px';const li=el('input');li.type='url';li.placeholder='Videó linkje (Google Drive, Dropbox, …)';li.style.flex='1';const lb=el('button','btn alt','Tanítás linkről');
+      li.oninput=()=>{const p=li.value.trim()&&linkProblem(li.value.trim());st.textContent=p||''};
+      lb.onclick=async()=>{const url=li.value.trim();if(!url){st.textContent='Másold be a videó linkjét.';return}lb.disabled=true;try{const pv=prov();await cloudLink(url,ss.value||'',who.value.trim()?('Videó – '+who.value.trim()):'Videó linkről',pv);li.value='';st.textContent='✓ Beküldve – a felhő letölti és megtanulja (10–30 perc).';after()}catch(e){st.textContent=''+(e.message||e)}finally{lb.disabled=false}};
+      row.append(li,lb);f.appendChild(row)}
+    f.appendChild(st);
+    return f}
 const cloudStatus=j=>j.n===0&&j.bpm===-1?'Feltöltve – a felhő hamarosan nekiáll (a feldolgozás a felvétel hosszának kb. ötszöröse)':j.n===0?'Feltöltésre vár':j.n===-1?'Most dolgozik rajta (pár perc)…':j.n>0?`✓ ${j.n} új lépés a(z) „${j.style||'?'}” könyvtárban – a játék már használja`:'✕ '+(String(j.title||'').replace(/^Hiba: /,'')||'Nem sikerült');
 function ensureYT(){return new Promise((res,rej)=>{if(window.YT&&YT.Player)return res();if(!document.querySelector('script[src*="youtube.com/iframe_api"]')){const sc=document.createElement('script');sc.src='https://www.youtube.com/iframe_api';document.head.appendChild(sc)}
   const t0=Date.now(),iv=setInterval(()=>{if(window.YT&&YT.Player){clearInterval(iv);res()}else if(Date.now()-t0>20000){clearInterval(iv);rej(new Error('A YouTube-lejátszó nem töltött be.'))}},200)})}
@@ -4448,9 +4482,8 @@ function initTV(){
       <div id="st-main" hidden>
       <div class="st-step" id="st-auth"></div>
       <div id="st-tabs"></div>
-      <div class="st-step st-new" data-t="new"><b>1. Új tanítás saját videóból</b><select id="st-sty"></select>
-        <div class="row"><label class="btn" for="st-up" style="flex:1;text-align:center">Saját videó feltöltése</label><input type="file" id="st-up" accept="video/*" hidden></div>
-        <div class="phint" id="st-msg">Csak saját vagy engedélyezett videó (egy táncos, tetőtől talpig, álló kamera). A felhő megtanulja, a jó lépések az átnézés után kerülnek a játékba. YouTube-videóból tanítani nem lehet (a YouTube feltételei nem engedik).</div></div>
+      <div class="st-step st-new" data-t="new"><b>1. Új tanítás videóból (feltöltés vagy link)</b>
+        <div id="st-form"></div></div>
       <div class="st-step st-new" data-t="map"><b>Zene feltérképezése – a gép végighallgatja a dalokat</b>
         <p class="phint">Dalonként elmenti a teljes zenetérképet: tempó, stílus, refrén, kiállás, gyors és lassú részek, energia. A koreográfia ehhez igazodik (egységesebb, folyékonyabb), és a dal „Optimalizált koreó” jelölést kap. A YouTube hangját nem töltjük le és nem tároljuk, csak a kiszámolt térkép marad meg.</p>
         <textarea id="mp-url" rows="2" placeholder="YouTube-linkek soronként, vagy egy lejátszási lista linkje (nem kötelező)"></textarea>
@@ -4473,8 +4506,7 @@ function initTV(){
           <label class="btn alt" for="st-file">Mozgásfájl (.json)</label><input type="file" id="st-file" accept=".json,application/json" hidden>
           <button class="btn alt" id="st-demo">Példa betöltése</button></div></details></div>`;
     tv.appendChild(pn);$('#st-colab').href=COLAB;
-    {const ss=$('#st-sty');ss.appendChild(new Option('Stílus: automatikus (a videó címéből)',''));for(const x of STYLES)ss.appendChild(new Option(x,x))}$('#st-topic').textContent=NTFY;
-    const stMsg=t=>{$('#st-msg').textContent=t};
+    $('#st-form').appendChild(learnForm(()=>studioJobs()));$('#st-topic').textContent=NTFY;
     /* --- Zenetérkép-fül --- */
     {const MQ=[];let mpIdx=null;const mpSum=()=>{const s=MQ.reduce((a,j)=>a+(j.d||210),0),hh=Math.floor(s/3600),mm=Math.round(s%3600/60);
         $('#mp-sum').textContent=MQ.length?`${MQ.length} dal a sorban · kb. ${hh?hh+' óra ':''}${mm} perc hallgatás (valós időben)`:'A sor üres.'};
@@ -4498,7 +4530,6 @@ function initTV(){
         try{const r=await mapStation(jobs,mpRow,{redo:$('#mp-redo').checked});$('#mp-msg').textContent=`Kész: ${r.ok} feltérképezve, ${r.skip} kihagyva (már megvolt), ${r.fail} hibás.`;
           for(const j of jobs){const i=MQ.findIndex(q=>q.id===j.id);if(i>=0&&mpRows[j.id]&&/^✓|^–/.test(mpRows[j.id].children[0].textContent))MQ.splice(i,1)}mpSum()}
         catch(e){$('#mp-msg').textContent=''+(e.message||e)}finally{$('#mp-go').disabled=false;$('#mp-stop').hidden=true}}}
-    $('#st-up').onchange=async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;try{const t=f.name.replace(/\.[^.]+$/,'').slice(0,60);await cloudUpload(f,$('#st-sty').value||cloudStyle(t),t,x=>{$('#st-msg').textContent='Feltöltés: '+Math.round(x*100)+'%'});$('#st-msg').textContent='✓ Feltöltve – a felhő feldolgozza.'}catch(x){$('#st-msg').textContent=''+(x.message||x)}studioCloud()};
     $('#st-ntest').onclick=async()=>{try{await fetch('https://ntfy.sh/'+NTFY,{method:'POST',body:'Próba: így jelez a Cut The Rug, ha kész a tanulás.'});toast('Elküldve – ha feliratkoztál, most jön az értesítés')}catch(e){toast('Nem sikerült: '+e.message)}try{if(window.Notification&&Notification.permission==='default')Notification.requestPermission()}catch(e){}};
     const unlock=()=>{$('#st-lock').hidden=true;$('#st-main').hidden=false;stTabsInit();studioAuth();studioLib();studioRender();studioJobs();studioCloud();setInterval(studioJobs,30000);setInterval(studioCloud,15000);
       const jq=qs.get('job');if(jq&&/^[\w-]{11}$/.test(jq))setTimeout(()=>reviewCloud(jq,''),1500)};
@@ -8921,13 +8952,9 @@ async function initAdmin(){
         m.id=String(m.id).slice(0,24)+'_'+Date.now().toString(36).slice(-5);const n=await saveLearned(Object.assign({},R,{moves:[m],n3:m.j3?1:0}),()=>{});sv.textContent=n?'✓ Elmentve':'Nem sikerült';c.style.opacity=.6};
       dr.onclick=()=>c.remove();g.append(sv,dr);b.append(nm,ss,el('div','phint',`${m.reps}× ismételte a táncos · ${m.j3?'3D mozgás':'csak szögek'}`),g);c.appendChild(b);box.appendChild(c)}
     const fin=el('button','btn alt','Kész – a lista frissítése');fin.style.cssText='width:100%;margin-top:10px';fin.onclick=()=>renderLearned();box.appendChild(fin)}
-  function cloudCard(){const c=el('div','card');c.style.border='2px solid #EC4899';c.appendChild(el('h3',null,'Tanítás saját videóból'));
-    c.appendChild(el('div','phint','Tölts fel egy saját vagy engedélyezett táncvideót (egy táncos, tetőtől talpig, álló kamera). A felhő (ingyenes GitHub-gép) 3D-ben követi a táncost, a zenéből méri az ütemet, nyolcasokra bontja, és a jó lépéseket a stílus-könyvtárba menti (kb. 10–30 perc). YouTube-videóból tanítani nem lehet – a YouTube feltételei nem engedik.'));
-    const ss=el('select');ss.style.cssText='width:100%;margin:8px 0';ss.appendChild(new Option('Stílus: automatikus (a fájlnévből)',''));for(const x of STYLES)ss.appendChild(new Option(x,x));c.appendChild(ss);
-    const st=el('div','phint');
-    {const fi=el('input');fi.type='file';fi.accept='video/*';fi.hidden=true;const fb=el('button','btn','Saját videó feltöltése');fb.style.cssText='width:100%;min-height:56px;font-size:1.1em';fb.onclick=()=>fi.click();
-      fi.onchange=async()=>{const f=fi.files&&fi.files[0];fi.value='';if(!f)return;fb.disabled=true;try{const t=f.name.replace(/\.[^.]+$/,'').slice(0,60);await cloudUpload(f,ss.value||cloudStyle(t),t,x=>{st.textContent='Feltöltés: '+Math.round(x*100)+'%'});st.textContent='✓ Feltöltve – a felhő 5–15 percen belül megtanulja.';jobs()}catch(e){st.textContent=''+(e.message||e)}finally{fb.disabled=false}};c.append(fb,fi)}
-    c.appendChild(st);
+  function cloudCard(){const c=el('div','card');c.style.border='2px solid #EC4899';c.appendChild(el('h3',null,'Tanítás videóból (feltöltés vagy link)'));
+    c.appendChild(el('div','phint','Saját vagy engedélyezett táncvideó (egy táncos, tetőtől talpig, álló kamera) – feltöltve vagy linkkel (Google Drive, Dropbox, közvetlen videófájl). A felhő 3D-ben követi a táncost, a zenéből méri az ütemet, nyolcasokra bontja, és a jó lépéseket a stílus-könyvtárba menti (kb. 10–30 perc).'));
+    c.appendChild(learnForm(()=>jobs()));
     {const mg=el('a','btn','Tanulás Manager – állapot, 3D átnézés, törlés, értesítés');mg.href='./?studio';mg.style.cssText='display:block;text-align:center;text-decoration:none;margin-top:8px;background:#06B6D4;color:#111';c.appendChild(mg)}
     {const dl=el('a','btn alt','⬇ „Cut The Rug TV” parancsikon (Windows) letöltése');dl.href='tools/windows/Cut%20The%20Rug%20TV.bat';dl.download='Cut The Rug TV.bat';dl.style.cssText='display:block;text-align:center;text-decoration:none;margin-top:6px';c.appendChild(dl)}
     const jl=el('div');jl.style.marginTop='10px';c.appendChild(jl);
