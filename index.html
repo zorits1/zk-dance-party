@@ -6786,7 +6786,7 @@ function initTV(){
   const FT={js:0,v3:0,n:0};   /* 2026-12-11: képkocka-idő (JS): a TV-n ebből látszik, hogy a processzor vagy a grafikus egység a szűk keresztmetszet */
   function frame(){
     requestAnimationFrame(frame);const f0=performance.now();try{frameBody()}finally{if(run){FT.js+=performance.now()-f0;FT.n++}}}
-  function frameBody(){if(labTick()||edpTick()||GHOLD)return;resize();cx.clearRect(0,0,W,H);
+  function frameBody(){if(GHOLD||labTick()||edpTick())return;   // GHOLD (mérés/videó): a horog rajzol, semmi másresize();cx.clearRect(0,0,W,H);
     if(!run){R3.show(false);V3D.show(false);if(state==='lobby')drawLobCam();else if(state==='ready'&&choreo)try{silPrewarm(choreo)}catch(e){}return}
     fpsTick(performance.now());
     vclock.update();const now=performance.now(),r=run,ch=r.ch;
