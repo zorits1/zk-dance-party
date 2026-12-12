@@ -8231,7 +8231,171 @@ function planPv(vid) {
   return v;
 }
 const KID_MX_IDS = ["MXe0f4c600", "MX343eaf00", "MX852afa00", "MX343eaf00v3", "MX766a4702", "MX6f58fd01", "MXda6f9900", "MX459cdf01", "MXde14f100", "MX57d1ea01", "MXd2633800", "MX35794001", "MXd9b5a602", "MX4e100904v2", "MX1d8ed703v2"], KID_MX_CH = ["MXda6f9900", "MXde14f100", "MXd2633800", "MX6f58fd01", "MXd9b5a602"];
+function koreoB() {
+  try {
+    return FLAGS.motionGraph || localStorage.getItem("zk_koreo") === "b";
+  } catch (e) {
+    return !!FLAGS.motionGraph;
+  }
+}
+function mgPose(m, lb) {
+  const N = m.j3n, L = m.len, A = m.j3;
+  if (!A || !N || !L) return null;
+  const f = (lb % L + L) % L * N / L, j = Math.floor(f) % N, u = f - Math.floor(f), k = (j + 1) % N, o = new Float32Array(51);
+  for (let c = 0; c < 51; c++) o[c] = A[j * 51 + c] * (1 - u) + A[k * 51 + c] * u;
+  const hx = (o[33] + o[36]) / 2, hy = (o[34] + o[37]) / 2, hz = (o[35] + o[38]) / 2;
+  for (let i = 0; i < 17; i++) {
+    o[i * 3] -= hx;
+    o[i * 3 + 1] -= hy;
+    o[i * 3 + 2] -= hz;
+  }
+  return o;
+}
+function mgRot(m, lb) {
+  const N = m.rqn, L = m.len, A = m.rq;
+  if (!A || !N || !L) return null;
+  const j = Math.round((lb % L + L) % L * N / L) % N;
+  return A.subarray(j * 80, j * 80 + 80);
+}
+const MG_TW = [[0, 2.2], [3, 1.6], [6, 1.4], [9, 1.2], [14, 0.8], [15, 0.8], [16, 0.5], [17, 0.5], [1, 0.5], [2, 0.5]];
+function mgCost(a, b) {
+  if (!a || !b) return 0;
+  const C = mgCost.c || (mgCost.c = /* @__PURE__ */ new Map()), key = a.id + ">" + b.id;
+  if (C.has(key)) return C.get(key);
+  let pos = 0, rot = 0, np = 0, nr = 0;
+  for (const tau of [-0.75, -0.25, 0.25, 0.75]) {
+    const pa = mgPose(a, a.len + tau), pb = mgPose(b, tau);
+    if (pa && pb) {
+      let d = 0;
+      for (let i = 0; i < 17; i++) d += Math.hypot(pa[i * 3] - pb[i * 3], pa[i * 3 + 1] - pb[i * 3 + 1], pa[i * 3 + 2] - pb[i * 3 + 2]);
+      pos += d / 17;
+      np++;
+    }
+    const ra = mgRot(a, a.len + tau), rb = mgRot(b, tau);
+    if (ra && rb) {
+      let d = 0, w = 0;
+      for (const [j, wj] of MG_TW) {
+        const q = j * 4, x = Math.abs(ra[q] * rb[q] + ra[q + 1] * rb[q + 1] + ra[q + 2] * rb[q + 2] + ra[q + 3] * rb[q + 3]);
+        d += wj * 2 * Math.acos(Math.min(1, x));
+        w += wj;
+      }
+      rot += d / w;
+      nr++;
+    }
+  }
+  const c = (np ? pos / np : 0) + (nr ? 1.2 * rot / nr : 0);
+  C.set(key, c);
+  return c;
+}
+function mgOrder(L) {
+  if (!L || L.length < 3 || L.length > 6) return L;
+  const n = L.length, idx = [...Array(n).keys()];
+  let best = null, bc = Infinity;
+  const perm = (k) => {
+    if (k === n) {
+      let c = 0;
+      for (let i = 0; i < n; i++) c += mgCost(L[idx[i]], L[idx[(i + 1) % n]]);
+      if (c < bc - 1e-9) {
+        bc = c;
+        best = idx.slice();
+      }
+      return;
+    }
+    for (let i = k; i < n; i++) {
+      [idx[k], idx[i]] = [idx[i], idx[k]];
+      perm(k + 1);
+      [idx[k], idx[i]] = [idx[i], idx[k]];
+    }
+  };
+  perm(1);
+  return best ? best.map((i) => L[i]) : L;
+}
+const MG_LR = [0, 2, 1, 4, 3, 6, 5, 8, 7, 10, 9, 12, 11, 14, 13, 16, 15];
+function mgMirP(p) {
+  if (!p) return p;
+  const o = new Float32Array(51);
+  for (let i = 0; i < 17; i++) {
+    const j = MG_LR[i];
+    o[i * 3] = -p[j * 3];
+    o[i * 3 + 1] = p[j * 3 + 1];
+    o[i * 3 + 2] = p[j * 3 + 2];
+  }
+  return o;
+}
+function mgMirQ(a) {
+  if (!a) return a;
+  const o = new Float32Array(80);
+  for (let j = 0; j < 20; j++) {
+    const s = RQ_SWAP[j] * 4;
+    o[j * 4] = a[s];
+    o[j * 4 + 1] = -a[s + 1];
+    o[j * 4 + 2] = -a[s + 2];
+    o[j * 4 + 3] = a[s + 3];
+  }
+  return o;
+}
+function mgCostM(a, ma, b, mb) {
+  if (!a || !b) return 0;
+  const C = mgCostM.c || (mgCostM.c = /* @__PURE__ */ new Map()), key = a.id + (ma ? "~" : "") + ">" + b.id + (mb ? "~" : "");
+  if (C.has(key)) return C.get(key);
+  let pos = 0, rot = 0, np = 0, nr = 0;
+  for (const tau of [-0.75, -0.25, 0.25, 0.75]) {
+    let pa = mgPose(a, a.len + tau), pb = mgPose(b, tau);
+    if (ma) pa = mgMirP(pa);
+    if (mb) pb = mgMirP(pb);
+    if (pa && pb) {
+      let d = 0;
+      for (let i = 0; i < 17; i++) d += Math.hypot(pa[i * 3] - pb[i * 3], pa[i * 3 + 1] - pb[i * 3 + 1], pa[i * 3 + 2] - pb[i * 3 + 2]);
+      pos += d / 17;
+      np++;
+    }
+    let ra = mgRot(a, a.len + tau), rb = mgRot(b, tau);
+    if (ma) ra = mgMirQ(ra);
+    if (mb) rb = mgMirQ(rb);
+    if (ra && rb) {
+      let d = 0, w = 0;
+      for (const [j, wj] of MG_TW) {
+        const q = j * 4, x = Math.abs(ra[q] * rb[q] + ra[q + 1] * rb[q + 1] + ra[q + 2] * rb[q + 2] + ra[q + 3] * rb[q + 3]);
+        d += wj * 2 * Math.acos(Math.min(1, x));
+        w += wj;
+      }
+      rot += d / w;
+      nr++;
+    }
+  }
+  const c = (np ? pos / np : 0) + (nr ? 1.2 * rot / nr : 0);
+  C.set(key, c);
+  return c;
+}
+function mgMirror(segs) {
+  const ok = (s) => s && s.m && s.m.j3 && !s.free && !s.role && !(s.m.nx || s.m.pv), ids = [...new Set(segs.filter(ok).map((s) => s.m.id))];
+  if (!ids.length) return;
+  const mir = new Map(ids.map((id) => [id, false])), edges = [];
+  for (let i = 1; i < segs.length; i++) {
+    const a = segs[i - 1], b = segs[i];
+    if (Math.abs(a.start + a.m.len * a.bd - b.start) > 0.02) continue;
+    if (a.m.nx === b.m) continue;
+    edges.push([a, b]);
+  }
+  const mi = (s) => ok(s) ? mir.get(s.m.id) : !!s.mir, tot = () => edges.reduce((c, [a, b]) => c + mgCostM(a.m, mi(a), b.m, mi(b)), 0);
+  let cur = tot();
+  for (let pass = 0; pass < 3; pass++) {
+    let ch = false;
+    for (const id of ids) {
+      mir.set(id, !mir.get(id));
+      const c = tot();
+      if (c < cur * 0.97 - 1e-9) {
+        cur = c;
+        ch = true;
+      } else mir.set(id, !mir.get(id));
+    }
+    if (!ch) break;
+  }
+  for (const s of segs) if (ok(s)) s.mir = mir.get(s.m.id);
+}
 function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, DC) {
+  const MG = koreoB();
+  let mgPrev = null;
   const L = LV[level] || LV.halado, tag = L.tag, p = 60 / bpm;
   let code = STY2[normStyle(style)] || "pop";
   for (const m of PRO2) delete m._nm2;
@@ -8387,6 +8551,15 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
         return tot += w, w;
       });
       if (tot <= 0) continue;
+      if (MG) {
+        const cs = pool.map((m, i) => ws[i] > 0 ? mgCost(m, m) + (mgPrev ? mgCost(mgPrev, m) + mgCost(m, mgPrev) : 0) : 0), pos = cs.filter((c, i) => ws[i] > 0).sort((a, b) => a - b), med = pos[Math.floor(pos.length / 2)] || 1;
+        tot = 0;
+        for (let i = 0; i < pool.length; i++) {
+          if (ws[i] > 0) ws[i] *= Math.exp(-1.6 * cs[i] / Math.max(1e-6, med));
+          tot += ws[i];
+        }
+        if (tot <= 0) continue;
+      }
       let r = R() * tot;
       for (let i = 0; i < pool.length; i++) {
         r -= ws[i];
@@ -8395,6 +8568,7 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
             usedI.add(pool[i].id);
             usedF.add(pool[i].fam);
           }
+          if (MG) mgPrev = pool[i];
           return pool[i];
         }
       }
@@ -8414,10 +8588,13 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
   let retry = 0;
   const easy = tag === "s" || tag === "j" || tag === "k";
   const jr = tag === "j" || tag === "k", eC = jr ? Math.min(2, eS) : pro ? Math.min(3, eS + 1) : eS;
+  mgPrev = null;
   const C = [pickFrom(teach, eC, 2.2), pickFrom(teach, eC, 1.8)];
   if (!easy) C.push(pickFrom(teach, eS, 1.5), pickFrom(teach, eC, 1.5));
   const nV = pro || tag === "h" ? 3 : 2, V2 = [], V22 = [];
+  mgPrev = null;
   for (let i = 0; i < nV; i++) V2.push(pickFrom(teach, eS, 0.4));
+  mgPrev = null;
   if (easy && tag !== "k") V22.push(...V2);
   else for (let i = 0; i < nV; i++) V22.push(pickFrom(teach, pro ? Math.min(3, eS + 1) : eS, 0.4));
   const Pm = jr ? C[0] : pickFrom(teach, Math.min(3, eS + 1), 1), B = tag === "k" ? [pickFrom(teach, eS, 0.8), pickFrom(teach, eS, 0.6)] : jr ? V2.slice() : [pickFrom(teach, eS, 0.8), pickFrom(teach, Math.max(1, eS - 1), 0.6)];
@@ -8467,6 +8644,20 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
   if (BU) {
     V2.sort((a, b) => cx(a) - cx(b));
     if (V22 !== V2) V22.sort((a, b) => cx(a) - cx(b));
+  }
+  if (MG && tag !== "k") {
+    const oC = mgOrder(C);
+    C.splice(0, C.length, ...oC);
+    const oB = mgOrder(B);
+    B.splice(0, B.length, ...oB);
+    if (!BU) {
+      const oV = mgOrder(V2);
+      V2.splice(0, V2.length, ...oV);
+      if (V22 !== V2) {
+        const o2 = mgOrder(V22);
+        V22.splice(0, V22.length, ...o2);
+      }
+    }
   }
   const own = LEARNED.filter((m) => m.src === vid && m.lv.includes(tag) && j3Stand(m) === 1).slice(0, 2);
   {
@@ -8722,6 +8913,7 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
     }
     return info;
   })();
+  if (MG && tag !== "k") mgMirror(segs);
   const ch = finalizeChoreo({ segs, bd, p, t0, bpm, level, pro2: true, plan, chorusNames: C.map((m) => m._nm2 || m.name) });
   ch.entryExit = entryExit;
   ch.pal = { C, N: V22.concat(B), FR, ci: 0, ni: 0 };
@@ -10228,6 +10420,7 @@ function initTV() {
     return [level, st || "", Math.round(analysis2 && analysis2.bpm || 0), Math.round((analysis2 && analysis2.t0 || 0) * 50), Math.round(vidDur), "m" + Math.min(3, ((lib.get(curVid2) || {}).map || {}).n || 0), "t6", mapFp((lib.get(curVid2) || {}).map, analysis2 && analysis2.t0, analysis2 && analysis2.bpm, vidDur)].join("_").replace(/[^\w]/g, "_") + (planPv(curVid2) ? "_p" + planPv(curVid2) : "");
   }
   function lockPlan(ch, st) {
+    if (koreoB()) return;
     if (!ch || ch.custom || ch.torna || !curVid2 || !analysis2 || !ch.segs || !ch.segs.length || !(vidDur > 0) || analysis2.t0 == null) return;
     const k = planKey(st), rec = lib.get(curVid2) || {}, pl = (rec.plans || {})[k], code = STY2[normStyle(st)] || "pop", tag = (LV[level] || LV.halado).tag;
     if (pl && pl.v === 1 && Array.isArray(pl.s) && pl.s.length) {
@@ -22285,9 +22478,7 @@ function initTV() {
     }
   }
   function frameBody() {
-    if (labTick() || edpTick() || GHOLD) return;
-    resize();
-    cx.clearRect(0, 0, W2, H);
+    if (GHOLD || labTick() || edpTick()) return;
     if (!run) {
       R3.show(false);
       V3D.show(false);
