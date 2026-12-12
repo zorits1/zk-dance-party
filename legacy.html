@@ -1232,6 +1232,9 @@ body.ytl-on{overflow:hidden}
     <div><h3>YouTube-keresés</h3>
       <div class="phint">A YouTube-on belüli kereséshez ingyenes YouTube Data API-kulcs kell (console.cloud.google.com → YouTube Data API v3 → Kulcs). Csak ezen a telefonon tárolódik.</div>
       <div class="row"><input id="p-ytkey" type="text" placeholder="API-kulcs"><button class="btn alt" id="b-ytkey">Mentés</button></div></div>
+    <div><h3>Koreó-motor (A/B próba)</h3>
+      <div class="phint">Az „Új” motor a TV-n azonnal életbe lép; bármikor visszaváltható a „Régi”-re.</div>
+      <div class="row"><button class="btn alt" id="b-koreo-a">Régi</button><button class="btn alt" id="b-koreo-b">Új</button></div></div>
     <div><h3>Globális toplista (Firebase)</h3>
       <div class="phint">Realtime Database címe (pl. https://valami-default-rtdb.europe-west1.firebasedatabase.app)</div>
       <div class="row"><input id="p-fb" type="url" placeholder="https://…firebasedatabase.app"><button class="btn alt" id="b-fb">Mentés</button></div></div>
@@ -8231,6 +8234,23 @@ function planPv(vid) {
   return v;
 }
 const KID_MX_IDS = ["MXe0f4c600", "MX343eaf00", "MX852afa00", "MX343eaf00v3", "MX766a4702", "MX6f58fd01", "MXda6f9900", "MX459cdf01", "MXde14f100", "MX57d1ea01", "MXd2633800", "MX35794001", "MXd9b5a602", "MX4e100904v2", "MX1d8ed703v2"], KID_MX_CH = ["MXda6f9900", "MXde14f100", "MXd2633800", "MX6f58fd01", "MXd9b5a602"];
+let KOREO = (() => {
+  try {
+    return localStorage.getItem("zk_koreo") || "a";
+  } catch (e) {
+    return "a";
+  }
+})();
+function koreoUj() {
+  return KOREO === "b";
+}
+function koreoSet(v) {
+  KOREO = v === "b" ? "b" : "a";
+  try {
+    localStorage.setItem("zk_koreo", KOREO);
+  } catch (e) {
+  }
+}
 function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, DC) {
   const L = LV[level] || LV.halado, tag = L.tag, p = 60 / bpm;
   let code = STY2[normStyle(style)] || "pop";
@@ -11290,6 +11310,10 @@ function initTV() {
         break;
       }
       case "cfg":
+        if (d.koreo === "a" || d.koreo === "b") {
+          koreoSet(d.koreo);
+          toast(d.koreo === "b" ? "Koreó: új motor" : "Koreó: régi motor");
+        }
         if (typeof d.fb === "string" && (d.fb.trim() === "" || fbOk(d.fb))) {
           store.set("zk_fb", d.fb.trim());
           toast(d.fb.trim() ? "Globális toplista bekapcsolva." : "Globális toplista kikapcsolva.");
@@ -20608,7 +20632,16 @@ function initTV() {
       if (fw.length() < 1e-4) fw = cZ.clone();
       fw = orth(fw, hdUp);
       const hdX = new T2.Vector3().crossVectors(hdUp, fw);
-      const dHd = dC.clone().slerp(basisQ(hdX, hdUp, fw), 0.5);
+      let dHd = dC.clone().slerp(basisQ(hdX, hdUp, fw), 0.5);
+      if (koreoUj()) {
+        const rel = dC.clone().invert().multiply(dHd);
+        if (!R.hdRel || !(dt > 0) || dt > 0.25) R.hdRel = rel;
+        else {
+          if (R.hdRel.dot(rel) < 0) rel.set(-rel.x, -rel.y, -rel.z, -rel.w);
+          R.hdRel.slerp(rel, 1 - Math.exp(-dt / 0.15));
+        }
+        dHd = dC.clone().multiply(R.hdRel);
+      }
       setW("neck", W3("neck", dC.clone().slerp(dHd, 0.5)));
       setW("head", W3("head", dHd));
       this.clav(R, "left", dC, nrm(V2(7).sub(V2(5))), dt);
@@ -25782,6 +25815,14 @@ function initPhone() {
   renderAvGrids();
   document.querySelectorAll("[data-cmd]").forEach((b) => b.onclick = () => psend({ t: "cmd", c: b.dataset.cmd }));
   $("#p-fb").value = store.get("zk_fb_phone", "");
+  $("#b-koreo-a").onclick = () => {
+    psend({ t: "cfg", koreo: "a" });
+    camstat("Koreó: régi – elküldve a TV-nek.");
+  };
+  $("#b-koreo-b").onclick = () => {
+    psend({ t: "cfg", koreo: "b" });
+    camstat("Koreó: új – elküldve a TV-nek.");
+  };
   $("#b-fb").onclick = () => {
     const u = $("#p-fb").value.trim();
     if (u && !/^https:\/\/[\w.-]+\.(firebasedatabase\.app|firebaseio\.com)\/?$/.test(u)) {

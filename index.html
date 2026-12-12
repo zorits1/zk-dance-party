@@ -1127,6 +1127,9 @@ body.ytl-on{overflow:hidden}
     <div><h3>YouTube-keresés</h3>
       <div class="phint">A YouTube-on belüli kereséshez ingyenes YouTube Data API-kulcs kell (console.cloud.google.com → YouTube Data API v3 → Kulcs). Csak ezen a telefonon tárolódik.</div>
       <div class="row"><input id="p-ytkey" type="text" placeholder="API-kulcs"><button class="btn alt" id="b-ytkey">Mentés</button></div></div>
+    <div><h3>Koreó-motor (A/B próba)</h3>
+      <div class="phint">Az „Új” motor a TV-n azonnal életbe lép; bármikor visszaváltható a „Régi”-re.</div>
+      <div class="row"><button class="btn alt" id="b-koreo-a">Régi</button><button class="btn alt" id="b-koreo-b">Új</button></div></div>
     <div><h3>Globális toplista (Firebase)</h3>
       <div class="phint">Realtime Database címe (pl. https://valami-default-rtdb.europe-west1.firebasedatabase.app)</div>
       <div class="row"><input id="p-fb" type="url" placeholder="https://…firebasedatabase.app"><button class="btn alt" id="b-fb">Mentés</button></div></div>
@@ -3071,6 +3074,10 @@ function planPv(vid){const r=(typeof lib!=='undefined'&&lib.get(vid))||{};let v=
    KID_MX_IDS = a verszakok közbeiktatott mozdulatai és a szerkesztő gyerek-készlete; KID_MX_CH = ezekből kerül egy-egy a refrénbe (dalonként más). */
 const KID_MX_IDS=['MXe0f4c600','MX343eaf00','MX852afa00','MX343eaf00v3','MX766a4702','MX6f58fd01','MXda6f9900','MX459cdf01','MXde14f100','MX57d1ea01','MXd2633800','MX35794001','MXd9b5a602','MX4e100904v2','MX1d8ed703v2'],
   KID_MX_CH=['MXda6f9900','MXde14f100','MXd2633800','MX6f58fd01','MXd9b5a602'];
+/* Koreó: régi / új – az új motor csak a telefonos kapcsolóval (localStorage zk_koreo='b'), Zori TV-s A/B jóváhagyásáig */
+let KOREO=(()=>{try{return localStorage.getItem('zk_koreo')||'a'}catch(e){return'a'}})();
+function koreoUj(){return KOREO==='b'}
+function koreoSet(v){KOREO=v==='b'?'b':'a';try{localStorage.setItem('zk_koreo',KOREO)}catch(e){}}
 function buildPro0({vid,bpm,t0,duration,energy,level,style,chz},RAW,DC){
   const L=LV[level]||LV.halado,tag=L.tag,p=60/bpm;let code=STY2[normStyle(style)]||'pop';for(const m of PRO2)delete m._nm2;
   const weak=typeof analysis!=='undefined'&&!!analysis&&typeof curVid!=='undefined'&&curVid===vid&&analysis.styleSrc==='alap';
@@ -3912,7 +3919,8 @@ function initTV(){
       case'aud':{if(run&&run.kind==='song'&&!run.cd&&Array.isArray(d.c)&&d.c.length===12){run.audAt=performance.now();const a=run.aud||(run.aud=[]);a.push({t:run.clock()-AUD_LAT,c:d.c.map(v=>v/100),r:+d.r||0,p:+d.p||0});if(a.length>2400)a.splice(0,400)}break}
       case'mic':{const v=clamp(d.v*400,0,100);micPeak=Math.max(micPeak,d.v);$('#an-mic').style.width=v+'%';
         $('#an-mic-t').textContent=d.v<.004?'Szinte semmit nem hall – hangosítsd fel a TV-t, vagy tedd közelebb a telefont.':d.v<.02?'Halkan hallja – hangosabban jobb lenne.':'Jól hallja a zenét ✓';break}
-      case'cfg':if(typeof d.fb==='string'&&(d.fb.trim()===''||fbOk(d.fb))){store.set('zk_fb',d.fb.trim());toast(d.fb.trim()?'Globális toplista bekapcsolva.':'Globális toplista kikapcsolva.')}break;
+      case'cfg':if(d.koreo==='a'||d.koreo==='b'){koreoSet(d.koreo);toast(d.koreo==='b'?'Koreó: új motor':'Koreó: régi motor')}
+        if(typeof d.fb==='string'&&(d.fb.trim()===''||fbOk(d.fb))){store.set('zk_fb',d.fb.trim());toast(d.fb.trim()?'Globális toplista bekapcsolva.':'Globális toplista kikapcsolva.')}break;
       case'cmd':
         if(d.c==='cmode'&&['dc','cur','raw','oct23'].includes(d.v)){CMODE=d.v;store.set('zk_cmode4',CMODE);if(analysis&&curVid&&!run){rebuild();if(state==='ready')showReady()}toast({dc:'Koreográfia: Dance Central (alaplépések, taps, forgás)',cur:'Koreográfia: jelenlegi',raw:'Koreográfia: eredeti profi felvétel (változtatás nélkül)',oct23:'Koreográfia: október 23-i motor'}[CMODE]);sendState()}
         if(d.c==='go'){if(run&&run.lineup)lineupGo(run,d.v|0||run.lineup.seenN||1,'phone')}
@@ -6351,7 +6359,11 @@ function initTV(){
       // fej: a fülek közepe és az orr iránya
       const eM=V(3).add(V(4)).multiplyScalar(.5),nose=V(0);let hdUp=nrm(eM.clone().sub(shC));if(hdUp.dot(tUp)<.2)hdUp=tUp.clone();
       let fw=nose.clone().sub(eM);if(fw.length()<1e-4)fw=cZ.clone();fw=orth(fw,hdUp);const hdX=new T.Vector3().crossVectors(hdUp,fw);
-      const dHd=dC.clone().slerp(basisQ(hdX,hdUp,fw),.5);setW('neck',W('neck',dC.clone().slerp(dHd,.5)));setW('head',W('head',dHd));   /* a fej a mellkassal fordul, a saját (zajos) irányának csak a felét kapja – nincs hátravetett fej */
+      let dHd=dC.clone().slerp(basisQ(hdX,hdUp,fw),.5);
+      if(koreoUj()){/* Koreó B (2026-12-12): a fül/orr pontokból számolt fejirány zajos – lassított mozdulatnál (pl. 108→88 BPM) ez „darabos, szaggató” fejet adott (Zori: 6. klip).
+         A mellkashoz képesti fejelfordulást időben simítjuk (~0,15 s), így a fej folyamatosan követi a mozdulatot, ugrálás nélkül. */
+        const rel=dC.clone().invert().multiply(dHd);if(!R.hdRel||!(dt>0)||dt>.25)R.hdRel=rel;else{if(R.hdRel.dot(rel)<0)rel.set(-rel.x,-rel.y,-rel.z,-rel.w);R.hdRel.slerp(rel,1-Math.exp(-dt/.15))}dHd=dC.clone().multiply(R.hdRel)}
+      setW('neck',W('neck',dC.clone().slerp(dHd,.5)));setW('head',W('head',dHd));   /* a fej a mellkassal fordul, a saját (zajos) irányának csak a felét kapja – nincs hátravetett fej */
       this.clav(R,'left',dC,nrm(V(7).sub(V(5))),dt);this.clav(R,'right',dC,nrm(V(8).sub(V(6))),dt);   /* kulcscsont: a mellkassal fordul, és a karral együtt emelkedik (lásd clav) */
       // végtagok: irány + hajlítási sík (könyök előre, térd hátra)
       /* végtag: „lengés + csavarás” felbontás (mint a profi animációs rigekben). A felkar / comb iránya a nyugalmi helyzetből a legrövidebb
@@ -7642,6 +7654,7 @@ function initPhone(){
   renderSetup();renderAvGrids();
   document.querySelectorAll('[data-cmd]').forEach(b=>b.onclick=()=>psend({t:'cmd',c:b.dataset.cmd}));
   $('#p-fb').value=store.get('zk_fb_phone','');
+  $('#b-koreo-a').onclick=()=>{psend({t:'cfg',koreo:'a'});camstat('Koreó: régi – elküldve a TV-nek.')};$('#b-koreo-b').onclick=()=>{psend({t:'cfg',koreo:'b'});camstat('Koreó: új – elküldve a TV-nek.')};
   $('#b-fb').onclick=()=>{const u=$('#p-fb').value.trim();if(u&&!/^https:\/\/[\w.-]+\.(firebasedatabase\.app|firebaseio\.com)\/?$/.test(u)){camstat('Ez nem Firebase Realtime Database cím.');return}store.set('zk_fb_phone',u);psend({t:'cfg',fb:u});camstat(u?'Elküldve a TV-nek.':'Globális toplista kikapcsolva.')};
   $('#b-join').onclick=()=>{room=$('#i-code').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(room.length!==4)return;rkey=store.get('zk_rk_'+room,'');history.replaceState(null,'','?phone='+room);connectTV()};
   if(room.length===4)connectTV();else{$('#c-code').hidden=false;pstat('Add meg a TV-kódot',false)}
