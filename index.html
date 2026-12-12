@@ -2035,6 +2035,9 @@ window.fetch=async function(input,init){
   if(r.status===401&&t){FBA.tok='';FBA.exp=0;t=await fbToken(true);r=await go(t)}   // lejárt / visszavont token: egyszer újrapróbáljuk frissel
   return r};
 async function fbGet(path,query){const u=fbUrl();if(!u)throw new Error('nofb');const r=await fetch(`${u}/${path}.json${query?'?'+query:''}`);if(!r.ok)throw new Error('fb '+r.status);return r.json()}
+/* 2026-12-12: gyorsítótárazott olvasás (helyben, ttl ms-ig friss) – a Firebase ingyenes havi letöltési kerete (~10 GB) így sok ezer játékosnak elég; hálózati hibánál a régi adat */
+async function fbGetCached(path,query,ttl){const k='zk_fbc_'+path+'?'+(query||'');let c=null;try{c=JSON.parse(localStorage.getItem(k)||'null')}catch(e){}
+  if(c&&Date.now()-c.t<ttl)return c.v;try{const v=await fbGet(path,query);try{localStorage.setItem(k,JSON.stringify({t:Date.now(),v}))}catch(e){}return v}catch(e){if(c)return c.v;throw e}}
 /* JOGI KAPCSOLÓK (P0-03, 2026-12-11; 2026-12-12 Zori döntése: mind BE, ő kapcsolja ki az Adminban, ha kell):
    preview = az iTunes/Deezer 30 mp-es előzenéjének elemzése; tabAudio = a Zenetérkép a böngészőlap hangját elemzi;
    mic = a telefon mikrofonja a szobában szóló zenéből méri az ütemet. Firebase cfg/rights (csak admin írja) felülírja az alapértéket. */
@@ -2043,7 +2046,7 @@ const RIGHTS=Object.assign({},RIGHTS_DEF,(()=>{const o=store.get('zk_rights',nul
 async function rightsLoad(){try{const o=await fbGet('cfg/rights');const r={};for(const k in RIGHTS_DEF)r[k]=o&&typeof o[k]==='boolean'?o[k]:RIGHTS_DEF[k];Object.assign(RIGHTS,r);store.set('zk_rights',r)}catch(e){}return RIGHTS}
 setTimeout(rightsLoad,800);
 async function fbPost(path,body){const u=fbUrl();if(!u)return;const r=await fetch(`${u}/${path}.json`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw new Error('fb '+r.status);return r.json()}
-async function fbkLoadRemote(){if(!fbUrl())return;try{const g=await fbGet('ratings','orderBy=%22ts%22&limitToLast=800')||{};fbkLoadLocal();const own=new Set(JSON.parse(localStorage.getItem('zk_ratings')||'[]').map(r=>r.id));
+async function fbkLoadRemote(){if(!fbUrl())return;try{const g=await fbGetCached('ratings','orderBy=%22ts%22&limitToLast=800',6*3600e3)||{};fbkLoadLocal();const own=new Set(JSON.parse(localStorage.getItem('zk_ratings')||'[]').map(r=>r.id));
   for(const k in g){const r=g[k];if(r&&!own.has(r.id))fbkAdd({code:r.code,ts:r.ts,stars:r.stars,why:String(r.why||'').split(',').filter(Boolean),moves:String(r.moves||'').split(',').filter(Boolean),gen:String(r.gen||'').split(',').filter(Boolean)})}}catch(e){console.warn('visszajelzések',e)}}
 let cloudAliveTs=0;   // a felhős tanító (mocap_idx/h_cloud) utolsó életjele
 const cloudAlive=()=>Date.now()-cloudAliveTs<150000;
@@ -4320,8 +4323,18 @@ function initTV(){
   }
 
   /* ---- Tanult mozdulatok (feltöltött saját videóból) ---- */
-  function loadLearned(){const loc=store.get('zk_moves',{});const list=Object.entries(loc).map(([id,o])=>unpackMove(id,o));setLearned(list);
-    if(fbUrl())fbGet('moves','orderBy=%22$key%22&limitToLast=300').then(g=>{if(g){for(const[id,o]of Object.entries(g))if(!loc[id])list.push(unpackMove(id,o));setLearned(list)}}).catch(()=>{})}
+  /* 2026-12-12: a játék csak a JÓVÁHAGYOTT (és a nem felhős) tanult lépéseket tölti le, egyenként, tartós helyi gyorsítótárral (a lépés nem változik).
+     Korábban minden indulás a teljes 300-as listát (~2,3 MB) kérte le – ez emésztette a Firebase ingyenes keretét. */
+  function loadLearned(){const loc=store.get('zk_moves',{}),mc=store.get('zk_mvcache',{});const list=Object.entries(loc).map(([id,o])=>unpackMove(id,o));
+    for(const[id,o]of Object.entries(mc))if(!loc[id])list.push(unpackMove(id,o));setLearned(list);
+    if(!fbUrl())return;
+    Promise.all([fbGet('moves','shallow=true'),fbGet('movemeta')]).then(async([ids,mm])=>{if(mm){MOVEMETA=mm;store.set('zk_movemeta',mm)}
+      const ok=id=>!isCloudMove({id})||!!(mm&&mm[id]&&mm[id].ok===true);
+      const want=Object.keys(ids||{}).filter(id=>!loc[id]&&!mc[id]&&ok(id)).slice(0,80);
+      const got=await Promise.all(want.map(id=>fbGet('moves/'+encodeURIComponent(id)).then(o=>o?[id,o]:null).catch(()=>null)));
+      let ch=false;for(const x of got)if(x){mc[x[0]]=x[1];ch=true}
+      for(const id of Object.keys(mc))if(!(id in(ids||{}))||!ok(id)){delete mc[id];ch=true}   // törölt / visszavont lépés kikerül
+      if(ch){try{store.set('zk_mvcache',mc)}catch(e){}const L2=Object.entries(loc).map(([id,o])=>unpackMove(id,o));for(const[id,o]of Object.entries(mc))if(!loc[id])L2.push(unpackMove(id,o));setLearned(L2)}}).catch(()=>{})}
 
   /* ---- átnézés: a frissen tanult lépéseket a 3D figura táncolja (eredeti tempóban, kétszer egymás után); a telefonon név + stílus, mentés / elvetés ---- */
   let LPEND=[];
@@ -7086,7 +7099,7 @@ function initPhone(){
     if(d.cur)qrow(box,{now:true,title:'▶ '+(prettyTitle(d.cur.title)||d.cur.id),sub:'Most a TV-n'});
     if(!it.length&&!d.cur){box.innerHTML='<div class="phint">Üres – adj hozzá dalokat!</div>';return}
     it.forEach((q,i)=>qrow(box,{title:(i+1)+'. '+(prettyTitle(q.title)||q.id),btns:[['▶',()=>psend({t:'q',op:'play',i}),'go'],['↑',()=>psend({t:'q',op:'up',i})],['↓',()=>psend({t:'q',op:'down',i})],['✕',()=>psend({t:'q',op:'del',i})]]}))}
-  async function loadPopular(){const box=$('#ppop');try{const g=await fbGet('songs','orderBy=%22dancers%22&limitToLast=60')||{};
+  async function loadPopular(){const box=$('#ppop');try{const g=await fbGetCached('songs','orderBy=%22dancers%22&limitToLast=60',3*3600e3)||{};
       popItems=Object.entries(g).map(([id,v])=>({id,title:v.title,style:v.style,bpm:v.bpm,dancers:v.dancers||0})).filter(s=>s.dancers>=2).sort((a,b)=>b.dancers-a.dancers);
       box.innerHTML='';renderQuick();if(!popItems.length){box.innerHTML='<div class="phint">Még nincs adat.</div>';return}
       for(const s of popItems)qrow(box,{id:s.id,title:s.title,sub:`${s.style||'–'} · ${s.dancers} táncos`,btns:songBtns(s.id,s.title)})}
