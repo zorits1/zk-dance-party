@@ -69,11 +69,12 @@ async def main(a):
     fpc = int(a.sec * a.fps)
     font = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
     dt = []
+    fs = max(16, round(a.h * .055))
     for ci, (st, bpm) in enumerate(clips):
         s0, s1 = ci * a.sec, (ci + 1) * a.sec
         title = f'{num0 + ci + 1}. {a.label}{st} {bpm} BPM - {LVN.get(a.level, a.level)}'.replace(':', '\\:')
-        dt.append(f"drawtext=fontfile={font}:text='{title}':x=24:y=20:fontsize=30:fontcolor=white:box=1:boxcolor=black@0.45:boxborderw=8:enable='between(t,{s0},{s1})'")
-        dt.append(f"drawtext=fontfile={font}:text='%{{eif\\:t-{s0}\\:d}} mp':x=w-tw-24:y=20:fontsize=30:fontcolor=#ffd23f:box=1:boxcolor=black@0.45:boxborderw=8:enable='between(t,{s0},{s1})'")
+        dt.append(f"drawtext=fontfile={font}:text='{title}':x=16:y=14:fontsize={fs}:fontcolor=white:box=1:boxcolor=black@0.45:boxborderw=8:enable='between(t,{s0},{s1})'")
+        dt.append(f"drawtext=fontfile={font}:text='%{{eif\\:t-{s0}\\:d}} mp':x=w-tw-16:y=h-th-16:fontsize={fs}:fontcolor=#ffd23f:box=1:boxcolor=black@0.45:boxborderw=8:enable='between(t,{s0},{s1})'")
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(a.fps), '-i', f'{tmp}/%06d.jpg', '-vf', ','.join(dt),
                     '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', a.out], check=True)
     shutil.rmtree(tmp, ignore_errors=True)
