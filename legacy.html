@@ -3156,12 +3156,38 @@ function acctFinishLink() {
     }
   });
 }
+let FBAL = null, FBALP = null;
+function fbAuthLib() {
+  if (FBALP) return FBALP;
+  const B = "https://www.gstatic.com/firebasejs/10.12.2/";
+  FBALP = Promise.all([__zkImport(B + "firebase-app.js"), __zkImport(B + "firebase-auth.js")]).then(([a, b]) => FBAL = Object.assign({}, a, b)).catch((e) => {
+    FBALP = null;
+    throw e;
+  });
+  return FBALP;
+}
+function fbAuthOf(L, name) {
+  let app;
+  try {
+    app = L.getApp(name);
+  } catch (e) {
+    app = L.initializeApp({ apiKey: FIREBASE_API_KEY, authDomain: FB_PROJ + ".firebaseapp.com", projectId: FB_PROJ }, name);
+  }
+  return L.getAuth(app);
+}
+function fbGooglePopup(name, sel) {
+  return __async(this, null, function* () {
+    let L = FBAL;
+    if (!L) L = yield fbAuthLib();
+    const auth = fbAuthOf(L, name), pr = new L.GoogleAuthProvider();
+    if (sel) pr.setCustomParameters({ prompt: "select_account" });
+    const r = yield L.signInWithPopup(auth, pr);
+    return { L, auth, u: r.user };
+  });
+}
 function acctGoogle() {
   return __async(this, null, function* () {
-    const V2 = "10.12.2", B = "https://www.gstatic.com/firebasejs/" + V2 + "/";
-    const [{ initializeApp }, { getAuth, GoogleAuthProvider, signInWithPopup }] = yield Promise.all([__zkImport(B + "firebase-app.js"), __zkImport(B + "firebase-auth.js")]);
-    const app = initializeApp({ apiKey: FIREBASE_API_KEY, authDomain: FB_PROJ + ".firebaseapp.com", projectId: FB_PROJ }, "acct"), auth = getAuth(app);
-    const r = yield signInWithPopup(auth, new GoogleAuthProvider()), u = r.user;
+    const { u } = yield fbGooglePopup("acct");
     acctKeep({ idToken: yield u.getIdToken(), refreshToken: u.refreshToken, localId: u.uid, email: u.email, providerId: "google.com", expiresIn: 3600 });
     return true;
   });
@@ -3375,6 +3401,8 @@ function acctDraw(box) {
           say(/OPERATION_NOT_ALLOWED/.test(e.message) ? "Az e-mailes belépés még nincs bekapcsolva a Firebase-ben." : /UNAUTHORIZED_DOMAIN|INVALID_CONTINUE_URI/.test(e.message) ? "Ez a webcím nincs a Firebase engedélyezett tartományai között." : e.message, 1);
         }
         b1.disabled = false;
+      });
+      fbAuthLib().catch(() => {
       });
       b2.onclick = () => __async(this, null, function* () {
         b2.disabled = true;
@@ -13293,6 +13321,29 @@ function initTV() {
       return;
     }
     b.append(mkE("div", "phint", "Ezen az eszközön nincs admin-jogosultság – ezért nem működik a mentés és a törlés. Lépj be egyszer (megmarad):"));
+    fbAuthLib().catch(() => {
+    });
+    {
+      const g = mkE("button", "btn", "Belépés Google-fiókkal (admin)"), gm = mkE("div", "phint");
+      g.style.cssText = "width:100%;margin:6px 0 10px";
+      g.onclick = () => __async(this, null, function* () {
+        g.disabled = true;
+        gm.textContent = "Megnyílik a Google-belépés…";
+        try {
+          yield edGoogleLogin();
+          if (!isAdminFb()) {
+            fbAdminLogout();
+            throw new Error("ez a Google-fiók nem admin");
+          }
+          studioAuth();
+          studioLib();
+        } catch (e) {
+          gm.textContent = /popup-blocked/.test(e.message) ? "A böngésző letiltotta a felugró ablakot – koppints újra." : /popup-closed|cancelled/.test(e.message) ? "A belépés megszakadt." : "Nem sikerült: " + (e.message || e);
+          g.disabled = false;
+        }
+      });
+      b.append(g, gm, mkE("div", "phint", "vagy e-mail-címmel és jelszóval:"));
+    }
     const em = mkE("input");
     em.type = "email";
     em.placeholder = "Admin e-mail";
@@ -17503,8 +17554,8 @@ function initTV() {
         const m = uu * 1.1, ox = x0 - m, oy = y0 - m * 1.2, cw2 = x1 - x0 + 2 * m, ch2 = y1 - y0 + 2.4 * m, k = Math.min(2, dpr || 1), S2 = S.map((q) => ({ x: q.x - ox, y: q.y - oy }));
         const mk = () => {
           const c = document.createElement("canvas");
-          c.width = Math.ceil(cw2 * k);
-          c.height = Math.ceil(ch2 * k);
+          c.width = Math.max(1, Math.ceil(cw2 * k) || 1);
+          c.height = Math.max(1, Math.ceil(ch2 * k) || 1);
           const cg = c.getContext("2d");
           cg.scale(k, k);
           return [c, cg];
@@ -17782,9 +17833,8 @@ function initTV() {
     fn(q);
     TXC.set(key, c);
     while (TXC.size > 16) {
-      const k = TXC.keys().next().value, o = TXC.get(k);
+      const k = TXC.keys().next().value;
       TXC.delete(k);
-      o.width = o.height = 0;
     }
     return c;
   }
@@ -26235,11 +26285,7 @@ function edSetRole(r) {
 }
 function edGoogleLogin() {
   return __async(this, null, function* () {
-    const V2 = "10.12.2", B = "https://www.gstatic.com/firebasejs/" + V2 + "/";
-    const [{ initializeApp }, { getAuth, GoogleAuthProvider, signInWithPopup, signOut }] = yield Promise.all([__zkImport(B + "firebase-app.js"), __zkImport(B + "firebase-auth.js")]);
-    const app = initializeApp({ apiKey: FIREBASE_API_KEY, authDomain: FB_PROJ + ".firebaseapp.com", projectId: FB_PROJ }, "edadm"), auth = getAuth(app), pr = new GoogleAuthProvider();
-    pr.setCustomParameters({ prompt: "select_account" });
-    const r = yield signInWithPopup(auth, pr), u = r.user;
+    const { L, auth, u } = yield fbGooglePopup("edadm", true), signOut = (a) => L.signOut(a);
     if (!u.emailVerified) {
       try {
         yield signOut(auth);
@@ -26280,6 +26326,8 @@ function edGoogleGate() {
     const inv = qs.has("inv");
     w.innerHTML = '<div class="card" style="text-align:center"><img class="logoimg" src="logo-sm.jpg" alt="Cut The Rug" style="width:160px;height:auto;display:block;margin:0 auto"><h3 style="margin-top:12px">Koreográfia-stúdió</h3><p style="color:#9aa;margin:6px 0 14px">' + (inv ? "Meghívást kaptál a Cut The Rug koreográfia-stúdiójába. Lépj be azzal a Google-fiókkal, amelynek az e-mail-címére a meghívó szól." : "A stúdió meghívásos: a Cut The Rug csapat és a meghívott koreográfusok léphetnek be a saját Google-fiókjukkal.") + '</p><button class="btn" id="eg-go" style="width:100%">Belépés Google-fiókkal</button><div class="phint" id="eg-msg" style="margin-top:10px;min-height:20px"></div></div>';
     document.body.appendChild(w);
+    fbAuthLib().catch(() => {
+    });
     const b = w.querySelector("#eg-go"), m = w.querySelector("#eg-msg");
     yield new Promise((res) => {
       b.onclick = () => __async(this, null, function* () {
@@ -26356,7 +26404,7 @@ function initStats() {
     };
     const css = el("style");
     css.textContent = `
-body.ed-page{overflow:auto;background:#07060c}
+body.ed-page{overflow:auto;overflow-x:hidden;overscroll-behavior-x:none;background:#07060c}
 .st{--surface:#121118;--text1:#efefef;--text2:#9c9c9c;--grid:rgba(255,255,255,.08);--s1:#338ced;--s2:#e76624;max-width:1480px;margin:0 auto;padding:14px 20px 50px;color:var(--text1);font:15px/1.4 Inter,system-ui,sans-serif}
 .st-h{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}.st-h img{width:110px;height:auto}.st-h h1{margin:0;font:800 20px/1 Inter,sans-serif}.st-h .sp{flex:1}
 .st-f{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
@@ -26366,7 +26414,8 @@ body.ed-page{overflow:auto;background:#07060c}
 .st-chip{padding:6px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.18);font-size:13px;color:var(--text2)}.st-chip.ok{color:#3dff9a;border-color:rgba(61,255,154,.4)}.st-chip.warn{color:#ffd23f;border-color:rgba(255,210,63,.45);cursor:pointer}
 .st-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}
 .st-kpi{background:var(--surface);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:12px 14px}.st-kpi b{display:block;font:800 28px/1.1 Inter,sans-serif;margin-top:4px}.st-kpi span{color:var(--text2);font-size:13px}.st-kpi small{color:var(--text2);font-size:12px}
-.st-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(440px,1fr));gap:12px}
+.st-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr));gap:12px}
+.st{overflow-x:hidden}.st table{display:block;max-width:100%;overflow-x:auto}.st-card{overflow-wrap:anywhere}   /* 2026-12-12: telefonon a 440 px-es oszlop kilógott – az oldal oldalra húzható volt */
 .st-card{background:var(--surface);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:14px;min-width:0;position:relative}
 .st-card h3{margin:0 0 2px;font:700 15px Inter,sans-serif}.st-card .sub{color:var(--text2);font-size:12.5px;margin-bottom:10px}
 .st-card.wide{grid-column:1/-1}
