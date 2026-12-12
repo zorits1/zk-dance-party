@@ -518,7 +518,7 @@ def process(yt, style, title, dry=False, work=None, path=None, src=None):
         for i, m in enumerate(mv):
             mid = f'v{yt}{i:02d}'.replace('-', '_')
             pk = {'n': m['n'][:80], 'lv': 'jhsp', 'st': m['st'][:40], 'e': int(m['e']), 'src': yt[:11], 'b': max(40, min(240, int(round(m['bpm'])))),
-                  'j3': m['j3'], 'k': [[round(a[0], 2)] + [int(round(x)) for x in a[1:]] for a in m['k']]}
+                  'j3': m['j3'], 'k': [[round(a[0], 2)] + [int(round(x)) for x in a[1:]] for a in m['k']], 'aq': max(1, min(5, int(m['q'])))}   # aq = a gép javaslata (★); a játékba csak Zori jóváhagyásával kerül
             if len(pk['j3']) >= 20000: continue
             try:
                 try: fb('PUT', f'moves/{mid}', pk)
@@ -527,8 +527,8 @@ def process(yt, style, title, dry=False, work=None, path=None, src=None):
                     if e.code not in (401, 403): raise
                     mid = f'v{yt}{i:02d}{int(time.time()) % 100000:05d}'.replace('-', '_'); fb('PUT', f'moves/{mid}', pk)
                 saved += 1
-                # automatikus osztályzat: ★4 = kiváló → a játék magától beteszi a táncokba; ★3 = jó (az admin arány-beállításánál jön)
-                try: fb('PUT', f'movemeta/{mid}', {'n': m['n'][:80], 'q': int(m['q'])})
+                # 2026-12-12: NINCS automatikus beemelés – a lépés „jóváhagyásra vár” (movemeta.ok hiányzik); a Tanulás Managerben Zori nézi meg 3D-ben és hagyja jóvá
+                try: fb('PUT', f'movemeta/{mid}', {'n': m['n'][:80]})
                 except Exception as e: print('osztályzat mentése sikertelen', mid, e)
             except urllib.error.HTTPError as e:
                 print('mentés sikertelen', mid, e.code, e.read()[:200])
@@ -579,7 +579,7 @@ def run_job(key, v):
         r = process(yt, v.get('style') or '', '' if t0 == yt else t0, work=work, path=path)
         set_status(key, n=max(r['n'], 0) or -2, title=r['title'][:150] if r['n'] else ('Nem lett mentett lépés – ' + r['title'])[:150],
                    style=r['style'][:30], bpm=float(r['bpm']), ts=int(time.time() * 1000))
-        if r['n']: notify('Cut The Rug – kész a tanulás', f'✓ {r["n"]} új lépés ({r["style"]}), ebből {r.get("top", 0)} kiváló – ezek maguktól bekerülnek a táncokba: {r["title"][:80]}', link)
+        if r['n']: notify('Cut The Rug – kész a tanulás', f'✓ {r["n"]} új lépés ({r["style"]}) jóváhagyásra vár, a gép szerint {r.get("top", 0)} kiváló – nézd meg a Tanulás Managerben: {r["title"][:80]}', link)
         else: notify('Cut The Rug – tanulás', f'Nem lett jó lépés ebből: {r["title"][:80]}', link); return
     except Exception as e:
         note(f'{yt}: HIBA: {e}')
