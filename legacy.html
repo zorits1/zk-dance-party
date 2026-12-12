@@ -10824,7 +10824,7 @@ function initTV() {
     const b = document.getElementById("b-bug");
     if (b) b.onclick = (e) => {
       e.preventDefault();
-      location.href = "mailto:" + ["info", "cutrug.com"].join("@") + "?subject=" + encodeURIComponent("Cut The Rug – hibajelentés") + "&body=" + encodeURIComponent("\n\n---\nEszköz: " + navigator.userAgent + "\nVerzió: " + (document.lastModified || ""));
+      location.href = "mailto:" + ["info", "cutrug.com"].join("@") + "?subject=" + encodeURIComponent("Cut The Rug – hibajelentés") + "&body=" + encodeURIComponent("\n\n---\nEszköz: " + navigator.userAgent + "\nVerzió: " + (document.lastModified || "") + "\nHibák: " + (localStorage.getItem("zk_errlog") || "–"));
     };
   }, 0);
   function unlockAudio() {
@@ -25640,8 +25640,24 @@ function initPhone() {
   };
   $("#su-review").onclick = () => {
     suConfirm = true;
-    renderSetup();
-    setTimeout(() => $("#su-confirm").scrollIntoView({ behavior: "smooth", block: "center" }), 60);
+    try {
+      renderSetup();
+    } catch (e) {
+      phErr("Kész – áttekintés", e);
+    }
+    try {
+      $("#su-confirm").hidden = false;
+      $("#su-review").hidden = true;
+      renderSummary();
+    } catch (e) {
+      phErr("Áttekintés", e);
+    }
+    setTimeout(() => {
+      try {
+        $("#su-confirm").scrollIntoView({ behavior: "smooth", block: "center" });
+      } catch (e) {
+      }
+    }, 60);
   };
   $("#su-edit").onclick = () => {
     suConfirm = false;
@@ -25666,6 +25682,26 @@ function initPhone() {
   };
   $("#b-prof").onclick = openSetup;
   $("#b-wiz").onclick = openSetup;
+  function phErr(where, e) {
+    const m = (where ? where + ": " : "") + String(e && (e.message || e) || "ismeretlen hiba").slice(0, 160);
+    try {
+      const L = JSON.parse(localStorage.getItem("zk_errlog") || "[]");
+      L.push((/* @__PURE__ */ new Date()).toISOString().slice(11, 19) + " " + m + (e && e.stack ? " | " + String(e.stack).split("\n").slice(0, 3).join(" / ").slice(0, 300) : ""));
+      localStorage.setItem("zk_errlog", JSON.stringify(L.slice(-10)));
+    } catch (_) {
+    }
+    try {
+      toastP("Hiba: " + m);
+    } catch (_) {
+    }
+  }
+  window.addEventListener("error", (ev) => {
+    if (ev && ev.error) phErr("", ev.error);
+  });
+  window.addEventListener("unhandledrejection", (ev) => {
+    const r = ev && ev.reason;
+    if (r && !/abort|nofb|fb 40|Failed to fetch|Load failed|NetworkError/i.test(String(r.message || r))) phErr("", r);
+  });
   function toastP(t) {
     let el = $("#ptoast");
     if (!el) {
