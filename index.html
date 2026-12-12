@@ -2032,11 +2032,10 @@ window.fetch=async function(input,init){
   if(r.status===401&&t){FBA.tok='';FBA.exp=0;t=await fbToken(true);r=await go(t)}   // lejárt / visszavont token: egyszer újrapróbáljuk frissel
   return r};
 async function fbGet(path,query){const u=fbUrl();if(!u)throw new Error('nofb');const r=await fetch(`${u}/${path}.json${query?'?'+query:''}`);if(!r.ok)throw new Error('fb '+r.status);return r.json()}
-/* JOGI KAPCSOLÓK (P0-03, 2026-12-11): a hanganyag-elemzés útjai jogi döntéshez kötöttek. Alapértékek, amíg az admin másként nem dönt
-   (Admin → Jogi kapcsolók, Firebase cfg/rights): preview = az iTunes/Deezer 30 mp-es előzenéjének elemzése – KI (a promóciós előzene
-   feltételei nem engedik egyértelműen); tabAudio = a Zenetérkép a böngészőlap (YouTube-lejátszás) hangját elemzi – KI;
-   mic = a telefon mikrofonja a szobában szóló zenéből méri az ütemet (nem rögzít, nem tölt fel) – BE. A már elemzett dalok adatai megmaradnak. */
-const RIGHTS_DEF={preview:false,tabAudio:false,mic:true};
+/* JOGI KAPCSOLÓK (P0-03, 2026-12-11; 2026-12-12 Zori döntése: mind BE, ő kapcsolja ki az Adminban, ha kell):
+   preview = az iTunes/Deezer 30 mp-es előzenéjének elemzése; tabAudio = a Zenetérkép a böngészőlap hangját elemzi;
+   mic = a telefon mikrofonja a szobában szóló zenéből méri az ütemet. Firebase cfg/rights (csak admin írja) felülírja az alapértéket. */
+const RIGHTS_DEF={preview:true,tabAudio:true,mic:true};
 const RIGHTS=Object.assign({},RIGHTS_DEF,(()=>{const o=store.get('zk_rights',null),r={};if(o&&typeof o==='object')for(const k in RIGHTS_DEF)if(typeof o[k]==='boolean')r[k]=o[k];return r})());
 async function rightsLoad(){try{const o=await fbGet('cfg/rights');const r={};for(const k in RIGHTS_DEF)r[k]=o&&typeof o[k]==='boolean'?o[k]:RIGHTS_DEF[k];Object.assign(RIGHTS,r);store.set('zk_rights',r)}catch(e){}return RIGHTS}
 setTimeout(rightsLoad,800);
@@ -8684,8 +8683,8 @@ async function initAdmin(){
   const hubAcc=hubL('Fiókok és előfizetések','Játékos-fiókok, e-mailek, csomagok kiadása, előfizetés-kapcsoló',null,()=>{});
   /* Jogi kapcsolók (P0-03, 2026-12-11): melyik hanganyag-elemzési út engedélyezett. Firebase cfg/rights (csak admin írhatja); a TV-k induláskor olvassák. */
   {const box=el('div','card');box.style.marginBottom='14px';root.appendChild(box);
-    const ROWS=[['preview','Előzene-elemzés (iTunes / Deezer 30 mp)','Tempó, stílus, refrén-minta a dal hivatalos előzenéjéből. A promóciós előzene feltételei nem engedik egyértelműen az elemzést – jogászi döntésig KI.'],
-      ['tabAudio','Zenetérkép a lap hangjából (Tanulás Manager)','A böngészőlapon lejátszott YouTube-klip hangját elemzi. A YouTube feltételei szerint kockázatos – jogászi döntésig KI.'],
+    const ROWS=[['preview','Előzene-elemzés (iTunes / Deezer 30 mp)','Tempó, stílus, refrén-minta a dal hivatalos előzenéjéből. A promóciós előzene feltételeit jogásszal érdemes átnézetni.'],
+      ['tabAudio','Zenetérkép a lap hangjából (Tanulás Manager)','A böngészőlapon lejátszott YouTube-klip hangját elemzi. A YouTube feltételeit jogásszal érdemes átnézetni.'],
       ['mic','Ütemmérés a telefon mikrofonjával','A szobában szóló zenéből méri az ütemet; nem rögzít, nem tölt fel semmit. Ha KI: az ütem tapssal állítható be.']];
     const draw=async()=>{box.innerHTML='';box.appendChild(el('h3',null,'Jogi kapcsolók'));box.appendChild(el('div','phint','Betöltés…'));await rightsLoad();box.lastChild.remove();
       for(const[k,t,d]of ROWS){const r=el('div');r.style.cssText='display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)';
