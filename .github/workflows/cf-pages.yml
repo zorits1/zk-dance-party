@@ -1,0 +1,70 @@
+name: Cloudflare Pages – élő oldal (védett kiadás)
+
+# 2026-12-12: a játék a Cloudflare Pages-ről megy (korlátlan sávszélesség, privát GitHub-repóval is működik).
+# A böngészőbe a védett (obfuszkált) kód kerül: tools/build_protected.mjs → dist/.
+# Kell hozzá: CLOUDFLARE_API_TOKEN (Account → Cloudflare Pages → Edit) és CLOUDFLARE_ACCOUNT_ID titok. Ha hiányzik, figyelmeztet és kilép.
+# A Firebase-belépéshez az új címet a FIREBASE_SERVICE_ACCOUNT-tal felveszi az engedélyezett domainek közé.
+on:
+  push:
+    branches: [main]
+  workflow_run:
+    workflows: ['Régi TV-böngészős változat (legacy.html) építése']
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cf-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      PROJECT: cutrug
+    steps:
+      - name: Van Cloudflare-kulcs?
+        id: k
+        run: |
+          if [ -n "$CF_TOKEN" ] && [ -n "$CF_ACCOUNT" ]; then echo "go=1" >> $GITHUB_OUTPUT
+          else echo "::warning::Nincs CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID titok – a Cloudflare-telepítés kimarad."; fi
+      - uses: actions/checkout@v4
+        if: steps.k.outputs.go == '1'
+        with: { ref: main }
+      - uses: actions/setup-node@v4
+        if: steps.k.outputs.go == '1'
+        with: { node-version: 20 }
+      - name: Védett oldal építése
+        if: steps.k.outputs.go == '1'
+        run: |
+          npm i --no-save javascript-obfuscator@4 wrangler@3 > /dev/null
+          node tools/build_protected.mjs dist
+          node -e "const fs=require('fs');for(const f of ['dist/index.html','dist/legacy.html']){const t=fs.readFileSync(f,'utf8');const m=[...t.matchAll(/<script(?![^>]*(src|importmap))[^>]*>([\s\S]*?)<\/script>/g)].map(x=>x[2]);for(const c of m){new Function(c)}console.log(f,'OK',m.length)}"
+          cp tools/cf_headers dist/_headers
+      - name: Cloudflare Pages projekt (ha még nincs)
+        if: steps.k.outputs.go == '1'
+        env: { CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}', CLOUDFLARE_ACCOUNT_ID: '${{ secrets.CLOUDFLARE_ACCOUNT_ID }}' }
+        run: npx wrangler pages project create "$PROJECT" --production-branch=main 2>&1 | tail -3 || true
+      - name: Közzététel
+        id: d
+        if: steps.k.outputs.go == '1'
+        env: { CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}', CLOUDFLARE_ACCOUNT_ID: '${{ secrets.CLOUDFLARE_ACCOUNT_ID }}' }
+        run: |
+          npx wrangler pages deploy dist --project-name="$PROJECT" --branch=main --commit-dirty=true 2>&1 | tee /tmp/cf.log | tail -8
+          SUB=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$PROJECT" | python3 -c "import sys,json;print((json.load(sys.stdin).get('result') or {}).get('subdomain',''))")
+          echo "::notice::Élő oldal: https://$SUB"
+          echo "sub=$SUB" >> $GITHUB_OUTPUT
+      - name: Firebase-belépés – az új cím engedélyezése
+        if: steps.k.outputs.go == '1' && steps.d.outputs.sub != ''
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          SUB: ${{ steps.d.outputs.sub }}
+        run: |
+          [ -z "$SA" ] && { echo "::warning::Nincs FIREBASE_SERVICE_ACCOUNT – az engedélyezett domaint kézzel kell felvenni."; exit 0; }
+          pip install -q google-auth requests
+          python3 tools/fb_auth_domain.py "$SUB"
