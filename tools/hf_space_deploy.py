@@ -62,9 +62,9 @@ def main():
         hf_hub_download(REPO, 'model_config.yaml', token=tok)
         note('SAM 3D Body licenc-hozzáférés: OK')
     except Exception as e:
-        if os.environ.get('GITHUB_EVENT_NAME') == 'schedule':
-            note('A SAM 3D Body licenc-kérelme még elbírálás alatt – óránként újra megnézem.'); return
-        fail(f'A SAM 3D Body modellhez még nincs hozzáférés (a licenc-kérelmet a Meta jóváhagyja – ez percek-órák): {str(e)[:200]}')
+        # nem hiba: a Meta kézzel hagyja jóvá a kérelmet – addig figyelmeztetés, és az óránkénti futás magától telepít, amint megjön
+        print('::warning::A SAM 3D Body licenc-kérelme még elbírálás alatt (a Meta kézzel hagyja jóvá). Óránként újra megnézem, és magától telepítek. ' + str(e)[:160], flush=True)
+        return
     sid = f'{user}/{NAME}'
     sha = os.environ.get('GITHUB_SHA', 'helyi')[:12]
     if os.environ.get('GITHUB_EVENT_NAME') == 'schedule':
