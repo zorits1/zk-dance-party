@@ -52,12 +52,21 @@ async def main():
         print('TOP',json.dumps(sorted(self.items(),key=lambda x:-x[1])[:14]),'total_ms',round(tot))
         print('LONGTASKS',await ph.evaluate('window.__lt.slice(-40)'))
         import time
-        t0=time.time();await ph.mouse.click(dev['viewport']['width']-40,40)
-        try:
-            await ph.wait_for_selector('#psheet:not([hidden])',timeout=8000);print('MENU_OPENED_MS',round((time.time()-t0)*1000))
-        except Exception as e: print('MENU_NOT_OPENED',str(e)[:80])
-        await ph.mouse.click(dev['viewport']['width']-40,40);await ph.wait_for_timeout(1500)
-        await ph.screenshot(path='/tmp/shots/b_afterburger.png');await probe('after-burger')
-        print('ERR',errs[:10])
+        async def st(tag):
+            r=await ph.evaluate("""()=>{const v=id=>{const e=document.getElementById(id);if(!e)return 'none';const r=e.getBoundingClientRect();return (e.hidden?'H':'V')+' '+(r.x|0)+','+(r.y|0)+' '+(r.width|0)+'x'+(r.height|0)+' disp='+getComputedStyle(e).display};return {setup:v('setup'),mainui:v('mainui'),psheet:v('psheet'),review:v('su-review'),confirm:v('su-confirm'),save:v('su-save'),bodycls:document.body.className}}""")
+            print('ST',tag,json.dumps(r))
+        async def tap_id(id):
+            await ph.evaluate("(id)=>document.getElementById(id).scrollIntoView({block:'center'})",id);await ph.wait_for_timeout(300)
+            c=await ph.evaluate("(id)=>{const r=document.getElementById(id).getBoundingClientRect();const x=r.x+r.width/2,y=r.y+r.height/2;const t=document.elementFromPoint(x,y);return {x,y,top:t?(t.id||t.tagName)+'.'+String(t.className).slice(0,20):null}}",id)
+            print('TAP',id,json.dumps(c));await ph.mouse.click(c['x'],c['y']);await ph.wait_for_timeout(700)
+        await ph.mouse.click(dev['viewport']['width']-40,40);await ph.wait_for_timeout(800);await st('sheet')
+        await tap_id('b-prof');await st('setup-open')
+        await ph.evaluate("window.scrollTo(0,0);document.getElementById('phone').scrollTop=0")
+        await ph.mouse.click(dev['viewport']['width']-40,40);await ph.wait_for_timeout(800);await st('burger-in-setup')
+        await ph.screenshot(path='/tmp/shots/c_burger_in_setup.png')
+        await tap_id('b-gear-x') if await ph.evaluate("()=>!document.getElementById('psheet').hidden") else None
+        await tap_id('su-review');await st('after-kesz');await ph.screenshot(path='/tmp/shots/d_after_kesz.png')
+        await tap_id('su-save');await st('after-save')
+        print('ERR2',errs[-5:])
         await b.close()
 asyncio.run(main())
