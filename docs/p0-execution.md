@@ -31,7 +31,7 @@ Zori teendője: nincs | konkrét döntés vagy próba
 | 01 | Alapállapot: `docs/baseline.md`, kapcsoló-regiszter, tervhash-paritás (6 szint) | – | ✅ #67 | nem |
 | 02 | Adatbázis-jogosultságok: `mocap*`, `moves`, `movemeta` lezárása, emulátoros mátrix (relé: későbbi kör) | 01 | ✅ #68 | közzététel: amíg nincs szolgáltatásfiók, a szabályt be kell másolni |
 | 03 | Licencszűrés: asset-jegyzék + CI-kapu (#69), jogi kapcsolók (#70), YouTube-alapú tanítás eltávolítása (03c) | 01 | ✅ #69, #70, 03c | jogi döntés a review-tételekről és a kapcsolókról |
-| 04 | YouTube-lejátszó: takaratlan panel, vezérlők, videó belépés nélkül | 03 | tervezve | elrendezés jóváhagyása |
+| 04 | YouTube-lejátszó saját panelben | – | **elvetve** (Zori, 2026-12-12) | – |
 | 05 | CMF: kanonikus csontváz, importer, oda-vissza tesztek | 01 | tervezve | nem |
 | 06 | Kontaktus: FK, kontaktus-megbízhatóság, 3 avatar QA (offline) | 05 | tervezve | nem |
 | 07 | Mozdulatgráf: offline építő, élek, minőségjelentés | 05, 06 | tervezve | nem |
@@ -50,14 +50,14 @@ Zori teendője: nincs | konkrét döntés vagy próba
 | 20 | Kiadás: staging, DNS, auth-domain, zárt pilot | 03, 04, 19 | tervezve | DNS, hosting, jogi adatok |
 | 21 | Pilotjelentés: minőség, költség, adatvédelem | 20 | tervezve | jóváhagyás |
 
-Zárt pilot minimuma: 01–04, 11, 20 (+ a már élő #66). A v2-es kísérletek nélkül is lehet GO, ha az alap stabil és jogszerű.
+Prioritás (Zori, 2026-12-12): a koreó-motor (05–09) jön előbb. Zárt pilot minimuma: 01–03, 11, 20 (+ a már élő #66). A v2-es kísérletek nélkül is lehet GO, ha az alap stabil és jogszerű.
 
 ## Zori döntésére vár (addig az alapérték érvényes)
 
 | Döntés | Alapérték addig |
 | --- | --- |
 | Nyilvános kiadás jogi státusza | zárt, csak engedélyezett assetes pilot |
-| Előzene-elemzés (iTunes/Deezer) | kikapcsolva (PR 03 után); a már elemzett dalok adatai megmaradnak |
+| Jogi kapcsolók (előzene, Zenetérkép-lapfelvétel, mikrofon) | 2026-12-12 Zori döntése: mind BE; ő kapcsolja ki az Adminban, ha kell |
 | Blaze / hitelesített ranglista | csak „casual”, ranked ki; nincs fizetős frissítés |
 | Hosting / domain | staging-terv, nincs DNS-átállítás |
 | Saját előadói felvételek | nincs idegen klip másolása; felvételi útmutató készül |
