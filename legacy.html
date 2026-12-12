@@ -24994,8 +24994,9 @@ function initPhone() {
     const v = $("#vid");
     if (!lm || v.readyState < 2 || !v.videoWidth) return;
     const now = performance.now();
-    if (now - lastDet < 50) return;
+    if (now < lastDet + detGap()) return;
     lastDet = now;
+    const t0 = now;
     if (v.paused) {
       v.play().catch(() => {
       });
@@ -25027,7 +25028,19 @@ function initPhone() {
     const list = res.landmarks || [];
     handle(list, v.videoWidth, v.videoHeight);
     preview(v, list);
+    detDur = detDur * 0.7 + (performance.now() - t0) * 0.3;
   }
+  let detDur = 0;
+  const detGap = () => {
+    const dancing = ["song", "practice", "demo"].includes(tvS);
+    return dancing ? Math.max(50, detDur * 0.8) : Math.max(170, detDur * 3);
+  };
+  document.addEventListener("pointerdown", () => {
+    lastDet = performance.now() + 450;
+  }, true);
+  document.addEventListener("touchstart", () => {
+    lastDet = performance.now() + 450;
+  }, { capture: true, passive: true });
   let lmErr = 0, lmFix = false, lmCPU = false;
   function reloadLM() {
     return __async(this, null, function* () {
