@@ -1,12 +1,13 @@
 name: Firebase-forgalom mérése
 on:
   push:
-    paths: ['tools/fb_measure.sh', '.github/workflows/fb-measure.yml']
+    paths: ['tools/fb_measure.sh', 'tools/webkit_probe.py', '.github/workflows/fb-measure.yml']
 permissions: { contents: read }
 jobs:
   m:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: bash tools/fb_measure.sh
+      - run: pip install -q playwright && python -m playwright install --with-deps webkit > /dev/null
+      - run: python tools/webkit_probe.py "https://cutrug.pages.dev/?phone=ABCD&lang=hu"
