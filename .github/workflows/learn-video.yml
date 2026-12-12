@@ -10,7 +10,7 @@ name: Tanítás videóból (automatikus)
 # saját / engedélyezett / nyílt licencű videót, kötelező jogosultsági adattal (feltöltés vagy Drive / Dropbox / közvetlen link).
 on:
   schedule:
-    - cron: '*/5 * * * *'
+    - cron: '7 */2 * * *'    # 2 óránként (privát repóban minden futás percet fogyaszt); munka közben a futás maga indítja újra magát
   workflow_dispatch:
     inputs:
       selftest:
@@ -69,7 +69,7 @@ jobs:
         run: |
           python tools/learn_synth_test.py   # gyors önellenőrzés videó nélkül: ha a tanító kód elromlott, itt megáll (nem ment rossz lépést)
           if [ "${{ github.event.inputs.selftest }}" = "1" ]; then python tools/learn_selftest.py
-          else python tools/learn_worker.py --linger 18000 --maxrun 18900; fi   # 5 óráig figyel az utolsó videó után; 5 és negyed óra után mindenképp átadja a következő futásnak
+          else python tools/learn_worker.py --linger 1800 --maxrun 18900; fi   # 30 percig figyel az utolsó videó után (2026-12-12: 5 óra helyett – privát repóban fogy a perckeret)
 
       - name: Van még munka? Akkor folytatás (önindítás)
         if: steps.proc.outcome == 'success' && github.ref == 'refs/heads/main' && github.event.inputs.yt == '' && github.event.inputs.selftest != '1'
