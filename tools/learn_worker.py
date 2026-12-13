@@ -114,7 +114,8 @@ def fetch_chunks(vid, out):
 # (saját felvétel / engedély / nyílt licenc + jogtulajdonos) a csak adminnak olvasható mocap/p_<id> ágban van (a sor nyilvános, ezért ott nincs link).
 # YouTube-, TikTok-, Instagram-oldalról NEM töltünk le: a feltételeik ezt engedély nélkül tiltják (saját YouTube-videónál a YouTube Studio
 # „Letöltés” gombja a jogszerű út, utána a fájl Drive-linkje jöhet ide).
-BLOCKED_HOSTS = ('youtube.com', 'youtu.be', 'tiktok.com', 'instagram.com', 'facebook.com', 'fb.watch', 'vimeo.com')
+YT_HOSTS = ('youtube.com', 'youtu.be')   # 2026-12-13 (Zori döntése): YouTube-link yt-dlp-vel, saját felelősségre
+BLOCKED_HOSTS = ('tiktok.com', 'instagram.com', 'facebook.com', 'fb.watch', 'vimeo.com')
 MAX_DL = 400 * 1024 * 1024
 
 
@@ -135,7 +136,20 @@ def direct_link(url):
     return url.strip(), None
 
 
+def fetch_youtube(url, out):
+    import subprocess
+    r = subprocess.run(['yt-dlp', '--no-playlist', '--max-filesize', '400M', '-f', 'bv*[height<=480]+ba/b[height<=480]/b',
+                        '--merge-output-format', 'mp4', '-o', out, url], capture_output=True, text=True, timeout=1500)
+    if r.returncode != 0 or not os.path.exists(out) or os.path.getsize(out) < 50 * 1024:
+        msg = (r.stderr or r.stdout or '').strip().splitlines()[-1:] or ['ismeretlen hiba']
+        raise RuntimeError('a YouTube-letöltés nem sikerült (a felhő IP-jét a YouTube sokszor tiltja): ' + msg[0][:200])
+    return os.path.getsize(out)
+
+
 def fetch_link(url, out):
+    host = (urllib.parse.urlparse(url.strip()).hostname or '').lower()
+    if any(host == h or host.endswith('.' + h) for h in YT_HOSTS):
+        return fetch_youtube(url, out)
     link, err = direct_link(url)
     if err: raise RuntimeError(err)
     req = urllib.request.Request(link, headers={'User-Agent': 'Mozilla/5.0 (CutTheRug-tanito)'})
