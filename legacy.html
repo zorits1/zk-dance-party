@@ -480,7 +480,7 @@ body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,
 #terms-modal iframe{flex:1;width:100%;border:0;background:#07050d}
 #terms-modal .tm-foot{display:flex;gap:8px;padding:10px 12px;border-top:1px solid rgba(255,255,255,.12)}#terms-modal .tm-foot .btn{flex:1;min-height:50px}
 /* ===== TELEFON ===== */
-.phone{padding-bottom:30px}
+.phone{padding-bottom:calc(150px + env(safe-area-inset-bottom));scroll-padding-bottom:160px}   /* iOS: az alsó Safari-sáv a lap aljára lóg – a Kész/Mentés gomb alatt mindig legyen szabad hely, hogy a sáv fölé görgethető legyen */
 .ph-head{position:sticky;top:0;z-index:5;background:#050505;padding:6px 0;margin:-6px 0 8px}
 .wiz{border:1.5px solid var(--cyan);border-radius:14px;padding:14px;margin:0 0 12px;background:linear-gradient(160deg,rgba(34,228,255,.10),rgba(255,62,165,.06))}
 .wiz h3{margin:0 0 8px;font-size:15px;letter-spacing:.08em;text-transform:uppercase;color:var(--cyan)}
@@ -1115,7 +1115,7 @@ body.ytl-on{overflow:hidden}
   <button class="btn pastebar" id="b-pastebar" hidden style="width:100%;min-height:60px;font-size:17px">Beillesztés és lejátszás a TV-n</button>
   <!-- BEÁLLÍTÁS EGY OLDALON: első indításkor (és a ✎ Profil gombbal) – a végén megerősítés, utána elmentjük -->
   <section class="setup" id="setup" hidden>
-    <div class="su-head"><h2>Beállítás</h2><p>Minden egy oldalon – nem kell ablakok között lépkedni. A végén megerősíted, és elmentjük: legközelebb csak dalt (és ha kell, nehézséget vagy figurát) választasz.</p></div>
+    <div class="su-head"><button class="btn alt" id="su-close" type="button" style="float:right;min-height:40px;padding:6px 14px">✕ Bezár</button><h2>Beállítás</h2><p>Minden egy oldalon – nem kell ablakok között lépkedni. A végén megerősíted, és elmentjük: legközelebb csak dalt (és ha kell, nehézséget vagy figurát) választasz.</p></div>
     <div class="su" id="su-tv"><div class="sn">1</div><div class="sb"><div class="st">TV</div><div class="sd" id="su-tv-d"></div>
       <div class="sa" id="su-tv-a"><input id="su-code" type="text" maxlength="4" placeholder="TV-kód, pl. K7QM" style="text-transform:uppercase"><button class="btn" id="su-join">Csatlakozás</button></div></div></div>
     <div class="su" id="su-cam"><div class="sn">2</div><div class="sb"><div class="st">Kamera + mikrofon</div><div class="sd" id="su-cam-d"></div>
@@ -5287,6 +5287,10 @@ const ZS = /* @__PURE__ */ (() => {
   }
   function askConsent(force) {
     if (document.getElementById("zk-consent")) return;
+    if (window.zkSetupOpen && window.zkSetupOpen()) {
+      setTimeout(askConsent, 8e3);
+      return;
+    }
     if (!force) {
       if (consent() != null) return;
       if (S && S.rec.r === "tv") {
@@ -25131,6 +25135,14 @@ function initPhone() {
     camstat($("#p-ytkey").value.trim() ? "YouTube-keresés bekapcsolva." : "YouTube-keresés kikapcsolva.");
   };
   const sheetOpen = (o) => {
+    if (o && setupOpen) {
+      setupOpen = false;
+      suConfirm = false;
+      try {
+        renderSetup();
+      } catch (e) {
+      }
+    }
     if (o) ZS.ev("t_beallitasok");
     $("#psheet").hidden = !o;
     document.body.classList.toggle("sheet-open", o);
@@ -25327,6 +25339,10 @@ function initPhone() {
     if (!box) return;
     box.hidden = !setupOpen;
     $("#mainui").hidden = setupOpen;
+    {
+      const cb = document.getElementById("zk-consent");
+      if (cb) cb.style.display = setupOpen ? "none" : "";
+    }
     renderProfRow();
     if (!setupOpen) return;
     const on = !!(pconn && pconn.open), cam = !!(stream && micStream), okc = (id, v) => $(id).classList.toggle("ok", !!v);
@@ -25755,6 +25771,17 @@ function initPhone() {
   };
   $("#b-prof").onclick = openSetup;
   $("#b-wiz").onclick = openSetup;
+  $("#su-close").onclick = () => {
+    setupOpen = false;
+    suConfirm = false;
+    renderSetup();
+    try {
+      $("#phone").scrollTop = 0;
+    } catch (e) {
+    }
+    window.scrollTo(0, 0);
+  };
+  window.zkSetupOpen = () => setupOpen;
   function phErr(where, e) {
     const m = (where ? where + ": " : "") + String(e && (e.message || e) || "ismeretlen hiba").slice(0, 160);
     try {
