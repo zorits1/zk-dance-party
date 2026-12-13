@@ -1269,6 +1269,9 @@ body.ytl-on{overflow:hidden}
     <div><h3>YouTube-keresés</h3>
       <div class="phint">A YouTube-on belüli kereséshez ingyenes YouTube Data API-kulcs kell (console.cloud.google.com → YouTube Data API v3 → Kulcs). Csak ezen a telefonon tárolódik.</div>
       <div class="row"><input id="p-ytkey" type="text" placeholder="API-kulcs"><button class="btn alt" id="b-ytkey">Mentés</button></div></div>
+    <div><h3>Koreó-motor (A/B próba)</h3>
+      <div class="phint">Régi = a jóváhagyott motor (alapértelmezett). Új = próba: versszak A–A′–B–A, felvezetés tükrözve. A TV-n azonnal életbe lép.</div>
+      <div class="row"><button class="btn alt" id="b-koreo-a">Régi</button><button class="btn alt" id="b-koreo-b">Új</button></div></div>
     <div><h3>Globális toplista (Firebase)</h3>
       <div class="phint">Realtime Database címe (pl. https://valami-default-rtdb.europe-west1.firebasedatabase.app)</div>
       <div class="row"><input id="p-fb" type="url" placeholder="https://…firebasedatabase.app"><button class="btn alt" id="b-fb">Mentés</button></div></div>
@@ -8572,6 +8575,26 @@ function planPv(vid) {
   return v;
 }
 const KID_MX_IDS = ["MXe0f4c600", "MX343eaf00", "MX852afa00", "MX343eaf00v3", "MX766a4702", "MX6f58fd01", "MXda6f9900", "MX459cdf01", "MXde14f100", "MX57d1ea01", "MXd2633800", "MX35794001", "MXd9b5a602", "MX4e100904v2", "MX1d8ed703v2"], KID_MX_CH = ["MXda6f9900", "MXde14f100", "MXd2633800", "MX6f58fd01", "MXd9b5a602"];
+let KOREO = (() => {
+  try {
+    return localStorage.getItem("zk_koreo") || "b";
+  } catch (e) {
+    return "b";
+  }
+})();
+function koreoUj() {
+  return KOREO !== "a";
+}
+function koreoNyelvtan() {
+  return KOREO === "c";
+}
+function koreoSet(v) {
+  KOREO = v === "a" || v === "c" ? v : "b";
+  try {
+    localStorage.setItem("zk_koreo", KOREO);
+  } catch (e) {
+  }
+}
 function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, DC) {
   const L = LV[level] || LV.halado, tag = L.tag, p = 60 / bpm;
   let code = STY2[normStyle(style)] || "pop";
@@ -8754,6 +8777,7 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
   };
   let retry = 0;
   const easy = tag === "s" || tag === "j" || tag === "k";
+  const KB = koreoUj() && !DC && tag !== "k", tOk = (m) => !!(m && m.bpm) && Math.abs(Math.log(m.bpm / dbpm)) <= Math.log(1.35);
   const jr = tag === "j" || tag === "k", eC = jr ? Math.min(2, eS) : pro ? Math.min(3, eS + 1) : eS;
   const C = [pickFrom(teach, eC, 2.2), pickFrom(teach, eC, 1.8)];
   if (!easy) C.push(pickFrom(teach, eS, 1.5), pickFrom(teach, eC, 1.5));
@@ -8761,7 +8785,7 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
   for (let i = 0; i < nV; i++) V2.push(pickFrom(teach, eS, 0.4));
   if (easy && tag !== "k") V22.push(...V2);
   else for (let i = 0; i < nV; i++) V22.push(pickFrom(teach, pro ? Math.min(3, eS + 1) : eS, 0.4));
-  const Pm = jr ? C[0] : pickFrom(teach, Math.min(3, eS + 1), 1), B = tag === "k" ? [pickFrom(teach, eS, 0.8), pickFrom(teach, eS, 0.6)] : jr ? V2.slice() : [pickFrom(teach, eS, 0.8), pickFrom(teach, Math.max(1, eS - 1), 0.6)];
+  const Pm = jr ? C[0] : pickFrom(teach, Math.min(3, eS + 1), 1), B = tag === "k" ? [pickFrom(teach, eS, 0.8), pickFrom(teach, eS, 0.6)] : jr ? V2.slice() : KB ? [pickFrom(teach, Math.max(1, eS - 1), 0.8), pickFrom(teach, Math.max(1, eS - 1), 0.6)] : [pickFrom(teach, eS, 0.8), pickFrom(teach, Math.max(1, eS - 1), 0.6)];
   if (!RAW) {
     const IC = MOVES2.filter((m) => m.icon && m.lv.includes(tag) && r2StyleW(m, code) >= 0.5 && !adminBanned(m.id, code)).map((m) => Object.assign(r2Inst(m, code, tag), { kind: "m", g: "icon", bpm: dbpm, amp: 1, per: 1, jump: 0, trav: m.travel ? 0.9 : 0.2, sig: 3, e: m.e, st: m.st, fam: "icon_" + m.fam, icon: 1 })).map((m) => ({ m, w: r2StyleW(m, code) * (0.6 + 0.8 * R()) })).filter((x) => x.w > 0.15).sort((a, b) => b.w - a.w).map((x) => x.m);
     if (IC[0] && tag !== "k") C[Math.min(1, C.length - 1)] = IC[0];
@@ -8774,8 +8798,8 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
       if (pf && tag !== "s") V2[1] = pf;
     }
   }
-  const FR = [];
-  for (let i = 0; i < 6; i++) FR.push(pickFrom(free, eS, 0));
+  const FR = [], frP = KB && free.filter(tOk).length >= 3 ? free.filter(tOk) : free;
+  for (let i = 0; i < 6; i++) FR.push(pickFrom(frP, eS, 0));
   const gset = new Set(free.map((m) => m.g)), PH = RAW && tag !== "k" && PROPH.length ? PROPH.filter((m) => m.pi === 0 && gset.has(m.g)).map((m) => {
     let pc = 0, n = 0;
     for (let q = m; q && n < 8; q = q.nx, n++) pc += paceOf(q);
@@ -8902,7 +8926,8 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
   let t = t0, cur = "", fi = 0, bi = 3;
   const vTot = plan.filter(([s]) => s === "verse" || s === "verse2").reduce((a, [, n]) => a + n, 0), nPr = tag === "k" ? clamp(Math.round(vTot / 3), 3, 5) : 0, PI = /* @__PURE__ */ new Set();
   for (let i = 0; i < nPr; i++) PI.add(Math.min(vTot - 1, Math.round((i + 0.5) * vTot / nPr - 0.5)));
-  let vIdx = 0, kfN = 0, kfM = null, kfK = 0, slK = 0;
+  let vIdx = 0, kfN = 0, kfM = null, kfK = 0, slK = 0, vSec = 0;
+  const VX = [], vPool = (k) => VX[k] || (VX[k] = Array.from({ length: nV }, () => pickFrom(teach, k >= 3 ? Math.min(3, eS + 1) : eS, 0.4)));
   const LIVE = tag === "k" ? (() => {
     const d = ["kidknee", "kidbunny", "kidhop", "kidelephant", "chicken", "kidmonkey", "kidsquat", "kidcar", "kidflick", "kidrow", "swim", "kiddrum", "frog", "kidclimb", "airplane", "kidtrain", "kidwind", "kidpenguin", "kidkangaroo", "kidbear", "kidrain", "kidsnake", "kidjackbox", "kidwave", "kidbutterfly"].map(DM).filter(Boolean), o = [];
     for (let i = 0; i < Math.max(d.length, SL2.length); i++) {
@@ -8911,10 +8936,11 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
     }
     return o;
   })() : [];
+  let mirNext = false;
   const push = (m, eights, free2, back) => {
     for (let e = 0; e < eights; e++) {
       if (t + 8 * bd > duration - 0.3) return;
-      const sg = { start: t, m, mir: false, bd, sec: cur, free: !!free2, nm: m._nm2 };
+      const sg = { start: t, m, mir: !!mirNext, bd, sec: cur, free: !!free2, nm: m._nm2 };
       segs.push(sg);
       const bm = back === "same" ? m : backPh && backPh() || FR[bi++ % FR.length];
       bsegs.push({ start: t, m: bm, mir: false, bd, sec: cur });
@@ -9007,21 +9033,36 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
         }
       }
     } else if (sec === "verse" || sec === "verse2") {
-      const lst = sec === "verse" && own.length ? own.concat(V2).slice(0, 2) : sec === "verse" ? V2 : V22;
-      fill(lst, n, true, "free");
-    } else if (sec === "pre") fill([Pm], n, true, "same");
-    else if (sec === "chorus") {
+      const vk = vSec++, lst = KB && vk >= 1 ? vk === 1 ? V22 : vPool(vk) : sec === "verse" && own.length ? own.concat(V2).slice(0, 2) : sec === "verse" ? V2 : V22;
+      if (KB && koreoNyelvtan() && !pro && lst.length >= 2 && lst.every((m) => !m.nx && !m.pv && !m.phrase)) {
+        for (let e = 0; e < n; e++) {
+          const blk = Math.floor(e / 4), L2 = lst.length, X = lst[2 * blk % L2], Y = lst[(2 * blk + 1) % L2], pat2 = easy ? [[X, 0], [X, 1], [Y, 0], [Y, 1]] : [[X, 0], [X, 1], [Y, 0], [X, 0]], [m, mr] = pat2[e % 4];
+          mirNext = !!mr;
+          fill([m], 1, false, "free");
+          mirNext = false;
+        }
+      } else fill(lst, n, true, "free");
+    } else if (sec === "pre") {
+      if (KB && koreoNyelvtan() && !pro && !Pm.nx && !Pm.pv) {
+        for (let e = 0; e < n; e++) {
+          mirNext = e % 2 === 1;
+          fill([Pm], 1, false, "same");
+          mirNext = false;
+        }
+      } else fill([Pm], n, true, "same");
+    } else if (sec === "chorus") {
       let CC = C;
       if (tag === "k" && C.length >= 4 && EXK.length) {
         const o = (nCh - 1) * 3, g = (i) => EXK[(o + i) % EXK.length];
         CC = nCh === 1 ? C.slice(0, 4) : nCh % 2 ? [C[0], g(0), C[2], g(1)] : [g(0), g(1), g(2), g(3)];
       }
+      if (KB && !pro && !easy && C.length >= 3) CC = [C[0], C[1], C[0], C[2]];
       fill(CC, n, (easy || DC) && !(tag === "k" && nCh > 1 && nCh % 2 === 0), "same");
     } else if (sec === "bridge") {
       if (PH.length && n >= 2 && !DC) show(n, "same");
       else fill(B, n, true, "free");
     } else if (sec === "outro") {
-      for (let e = 0; e < n; e++) push(C[(e + (nCh > 1 ? 1 : 0)) % C.length], 1, false, "same");
+      for (let e = 0; e < n; e++) push(KB && e === n - 1 ? C[0] : C[(e + (nCh > 1 ? 1 : 0)) % C.length], 1, false, "same");
     }
   }
   const entryExit = (() => {
@@ -9029,7 +9070,7 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
     if (tag === "k" || DC && (tag === "s" || tag === "j") || segs.length < 5) return info;
     const R2 = rng(hashStr(vid + "|io" + (pv0 ? "|p" + pv0 : "")));
     const pick = (L2) => {
-      const c = L2.filter((m) => !adminBanned(m.id, code) && r2StyleW(m, code) >= 0.3);
+      const c = L2.filter((m) => !adminBanned(m.id, code) && r2StyleW(m, code) >= 0.3 && (!KB || tOk(m)));
       if (!c.length) return null;
       let tot = 0;
       const ws = c.map((m) => {
@@ -10570,7 +10611,7 @@ function initTV() {
     return choreo;
   }
   function planKey(st) {
-    return [level, st || "", Math.round(analysis2 && analysis2.bpm || 0), Math.round((analysis2 && analysis2.t0 || 0) * 50), Math.round(vidDur), "m" + Math.min(3, ((lib.get(curVid2) || {}).map || {}).n || 0), "t6", mapFp((lib.get(curVid2) || {}).map, analysis2 && analysis2.t0, analysis2 && analysis2.bpm, vidDur)].join("_").replace(/[^\w]/g, "_") + (planPv(curVid2) ? "_p" + planPv(curVid2) : "");
+    return [level, st || "", Math.round(analysis2 && analysis2.bpm || 0), Math.round((analysis2 && analysis2.t0 || 0) * 50), Math.round(vidDur), "m" + Math.min(3, ((lib.get(curVid2) || {}).map || {}).n || 0), koreoNyelvtan() ? "t7h" : koreoUj() ? "t7g" : "t6", mapFp((lib.get(curVid2) || {}).map, analysis2 && analysis2.t0, analysis2 && analysis2.bpm, vidDur)].join("_").replace(/[^\w]/g, "_") + (planPv(curVid2) ? "_p" + planPv(curVid2) : "");
   }
   function lockPlan(ch, st) {
     if (!ch || ch.custom || ch.torna || !curVid2 || !analysis2 || !ch.segs || !ch.segs.length || !(vidDur > 0) || analysis2.t0 == null) return;
@@ -11669,6 +11710,10 @@ function initTV() {
         break;
       }
       case "cfg":
+        if (d.koreo === "a" || d.koreo === "b" || d.koreo === "c") {
+          koreoSet(d.koreo);
+          toast(d.koreo === "c" ? "Koreó: új (nyelvtannal)" : d.koreo === "b" ? "Koreó: jóváhagyott" : "Koreó: 12-11-i motor");
+        }
         if (typeof d.fb === "string" && (d.fb.trim() === "" || fbOk(d.fb))) {
           store.set("zk_fb", d.fb.trim());
           toast(d.fb.trim() ? "Globális toplista bekapcsolva." : "Globális toplista kikapcsolva.");
@@ -21346,7 +21391,16 @@ function initTV() {
       if (fw.length() < 1e-4) fw = cZ.clone();
       fw = orth(fw, hdUp);
       const hdX = new T2.Vector3().crossVectors(hdUp, fw);
-      const dHd = dC.clone().slerp(basisQ(hdX, hdUp, fw), 0.5);
+      let dHd = dC.clone().slerp(basisQ(hdX, hdUp, fw), 0.5);
+      if (koreoUj()) {
+        const rel = dC.clone().invert().multiply(dHd);
+        if (!R.hdRel || !(dt > 0) || dt > 0.25) R.hdRel = rel;
+        else {
+          if (R.hdRel.dot(rel) < 0) rel.set(-rel.x, -rel.y, -rel.z, -rel.w);
+          R.hdRel.slerp(rel, 1 - Math.exp(-dt / 0.15));
+        }
+        dHd = dC.clone().multiply(R.hdRel);
+      }
       setW("neck", W3("neck", dC.clone().slerp(dHd, 0.5)));
       setW("head", W3("head", dHd));
       this.clav(R, "left", dC, nrm(V2(7).sub(V2(5))), dt);
@@ -26865,6 +26919,14 @@ function initPhone() {
   renderAvGrids();
   document.querySelectorAll("[data-cmd]").forEach((b) => b.onclick = () => psend({ t: "cmd", c: b.dataset.cmd }));
   $("#p-fb").value = store.get("zk_fb_phone", "");
+  $("#b-koreo-a").onclick = () => {
+    psend({ t: "cfg", koreo: "b" });
+    camstat("Koreó: régi (jóváhagyott) – elküldve a TV-nek.");
+  };
+  $("#b-koreo-b").onclick = () => {
+    psend({ t: "cfg", koreo: "c" });
+    camstat("Koreó: új (nyelvtannal) – elküldve a TV-nek.");
+  };
   $("#b-fb").onclick = () => {
     const u = $("#p-fb").value.trim();
     if (u && !/^https:\/\/[\w.-]+\.(firebasedatabase\.app|firebaseio\.com)\/?$/.test(u)) {
