@@ -8,7 +8,10 @@ Dalprofilok × szintek: a valódi koreográfia-építővel (buildChoreo) össze�
   uniq  – különböző mozdulatok aránya a nyolcasokban (változatosság)
 Futtatás: python3 tests/browser/choreo_qa.py [--save] [--check]
   --save  : az eredmény mentése alapértéknek (tests/choreo_qa_baseline.json)
-  --check : összevetés az alapértékkel; hiba, ha bármelyik mutató 10%-nál többet romlik (CI-kapu)"""
+  --check : összevetés az alapértékkel; hiba, ha bármelyik mutató 10%-nál többet romlik (CI-kapu)
+Tervhash-paritás (2026-12-11, P0-00): minden szinten (Senior és Torna is) a teljes terv (kezdés, mozdulat, tükrözés, ütemhossz)
+hash-e; --check esetén pontos egyezés kell. Ez bizonyítja, hogy kikapcsolt kapcsolókkal a koreográfia bitre ugyanaz marad.
+Szándékos koreográfia-változásnál: --save."""
 import asyncio, json, os, re, sys, threading, http.server, functools
 from playwright.async_api import async_playwright
 
@@ -43,6 +46,13 @@ JS = r"""async ([songs,levels])=>{
       acc.uniq.push(new Set(S.map(s=>s.m.id)).size/S.length)}}
     const mean=A=>A.length?A.reduce((a,b)=>a+b,0)/A.length:0,p90=A=>{const B=A.slice().sort((x,y)=>x-y);return B.length?B[Math.floor(.9*(B.length-1))]:0};
     out[lv]={bnd:+mean(acc.bnd).toFixed(3),bnd90:+p90(acc.bnd).toFixed(3),spike:+mean(acc.spike).toFixed(3),spike90:+p90(acc.spike).toFixed(3),jerkB:+mean(acc.jerkB).toFixed(3),rotB:+mean(acc.rotB).toFixed(3),rotB90:+p90(acc.rotB).toFixed(3),skate:+mean(acc.skate).toFixed(3),uniq:+mean(acc.uniq).toFixed(3),n:acc.bnd.length}}
+  {const H=s=>{let h=2166136261>>>0;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return h.toString(16).padStart(8,'0')};
+    const plan={};for(const lv of['kid','junior','halado','senior','profi','torna']){const parts=[];let segs=0;
+      for(let k=0;k<songs.length;k++){const[st,bpm]=songs[k];for(const seed of['a','b']){
+        const ch=buildChoreo({vid:'qa'+seed+lv+k+'xxxx'.slice(0,8-lv.length),bpm,t0:1.2,duration:150,energy:2,level:lv,style:st,chz:null,map:null});
+        const S=(ch&&ch.segs)||[];segs+=S.length;parts.push(S.map(q=>[q.start.toFixed(3),q.m&&q.m.id,q.mir?1:0,(+q.bd).toFixed(4)].join(',')).join(';'))}}
+      plan[lv]={hash:H(parts.join('|')),segs}}
+    out.plan=plan}
   return out}"""
 
 
@@ -76,6 +86,9 @@ def main():
     r, errs = asyncio.run(measure(os.environ.get('QA_QS', '')))
     for lv, v in r.items():
         print(lv.ljust(7), json.dumps(v))
+    for lv, v in (r.get('plan') or {}).items():
+        if not v.get('segs'):
+            print(f'✘ {lv}: üres koreográfia'); errs.append('ures-terv-' + lv)
     if errs:
         print('JS-hibák:', errs[:3])
     ok = not errs
@@ -84,7 +97,12 @@ def main():
         print('alapérték mentve:', BASE_F)
     if '--check' in sys.argv and os.path.exists(BASE_F):
         base = json.load(open(BASE_F))
+        for lv, v in (base.get('plan') or {}).items():
+            cur = (r.get('plan') or {}).get(lv, {})
+            if cur.get('hash') != v.get('hash'):
+                print(f'✘ {lv} tervhash: {cur.get("hash")} ≠ {v.get("hash")} (a koreográfia megváltozott; szándékosnál --save)'); ok = False
         for lv, v in base.items():
+            if lv == 'plan': continue
             for k in LOWER_BETTER:
                 cur, ref = r.get(lv, {}).get(k), v.get(k)
                 if cur is None or ref is None: continue
