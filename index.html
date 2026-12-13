@@ -3308,7 +3308,7 @@ function buildPro0({vid,bpm,t0,duration,energy,level,style,chz},RAW,DC){
      Az admin csillagai súlyoznak; az 1–2 csillagos mozdulat automatikusan nem kerül be (a szerkesztőben kézzel igen). */
   /* ÖNFENNTARTÓ TANULÁS (2026-12-03): az „Eredeti profi” motorban is maguktól bekerülnek a KIVÁLÓ (★4–5: a felhő automatikus osztályzata vagy az admin csillaga)
      tanult lépések – kb. minden negyedik helyre; ha az admin arányt állított be, az érvényes (és akkor a ★3 is jöhet). */
-  {const mc=mixCode(style),mx=LEARNMIX[mc],autoQ=RAW&&mx==null&&!KB,pct=mx==null?(KB?.25:0):clamp(mx,0,100)/100;   // KB: a jóváhagyott tanult lépések alapból is jönnek (25%), az admin aránya felülírja   /* 2026-12-05: a videóból tanult lépések alapból NEM kerülnek a táncba (minőségük nem elég) – csak az admin által beállított aránnyal */
+  {const mc=mixCode(style),mx=LEARNMIX[mc],autoQ=RAW&&mx==null,pct=mx==null?0:clamp(mx,0,100)/100;   /* 2026-12-05: a videóból tanult lépések alapból NEM kerülnek a táncba (minőségük nem elég) – csak az admin által beállított aránnyal */
     const okL=m=>m.j3&&m.k&&m.k.length>=4&&m.src!==vid&&String(m.st||'').split(',')[0]===mc&&!adminBanned(m.id,code)&&learnQ(m)>(autoQ?3:2)&&learnApproved(m)&&j3Stand(m)===1;
     let LP=LEARNED.filter(m=>okL(m)&&String(m.lv||'').includes(tag));if(!LP.length&&tag!=='k')LP=LEARNED.filter(okL);
     if(pct>0&&LP.length){const take=()=>{let tot=0;const w=LP.map(m=>{let x=Math.pow(learnQ(m)/3,2);if(m.srcBpm){const r=Math.min(...[1,2,.5].map(f=>Math.abs(Math.log(dbpm/(m.srcBpm*f)))));x*=.25+Math.exp(-r*r/(2*.18*.18))}tot+=x;return x});let r=R()*tot;for(let i=0;i<LP.length;i++){r-=w[i];if(r<=0)return LP.splice(i,1)[0]}return LP.pop()};
@@ -9247,11 +9247,6 @@ async function initAdmin(){
         if(j.n===0&&!j.bpm){const mb=el('button','btn','▶ Megtanítom');mb.title='Ezen a gépen lejátssza és felveszi (egyszeri „Megosztás” engedély)';mb.onclick=async()=>{try{await cloudCapture(j.id,{title:j.title,style:j.style});jobs()}catch(e){alert(e.message||e)}};r.appendChild(mb)}
         if(j.n<-1){const rb=el('button','btn alt','↻ Újra');rb.onclick=async()=>{try{await cloudLearn(j.id,j.style||'',j.id);jobs()}catch(e){alert(e.message)}};r.appendChild(rb)}
         const xb=el('button','btn alt','✕');xb.title='Levétel a listáról (a mentett lépések megmaradnak)';xb.onclick=async()=>{try{await putFb('mocap_idx/q_'+j.id,null);jobs()}catch(e){alert(e.message)}};r.appendChild(xb);jl.appendChild(r)}};
-    b.onclick=async()=>{const id=parseYT(inp.value);if(!id){st.textContent='Ez nem YouTube-link.';inp.focus();return}b.disabled=true;
-      if(!cloudHelperOn()){try{const m={title:'',style:ss.value};const cap=cloudCapture(id,m);const t=await ytTitleA(id).catch(()=>'');if(t){m.title=t;if(!m.style)m.style=cloudStyle(t)}await cap;inp.value='';st.textContent='✓ Felvéve és feltöltve'+(t?': „'+t.slice(0,60)+'”':'')+' – a felhő 5–15 percen belül megtanulja.';jobs()}
-        catch(e){st.textContent=''+(e.message||e)}finally{b.disabled=false}return}
-      try{const t=await ytTitleA(id);await cloudLearn(id,ss.value||cloudStyle(t),t||id);inp.value='';st.textContent='✓ Elküldve'+(t?': „'+t.slice(0,60)+'”':'')+' – kb. 10–30 perc múlva itt látod az eredményt.';jobs()}
-      catch(e){st.textContent=''+(e.message||e)}finally{b.disabled=false}};
     jobs();clearInterval(cloudCard.iv);cloudCard.iv=setInterval(()=>{if(document.body.contains(jl))jobs()},30000);return c}
   let LSRC='';
   function studioCard(){const c=el('div','card');c.style.border='1.5px solid #EC4899';c.appendChild(el('h3',null,'Profi minőség: Tanuló stúdió (3D mozgáskövetés)'));
