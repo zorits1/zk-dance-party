@@ -114,6 +114,7 @@ button{font:inherit;cursor:pointer}
 #ytwrap iframe{width:100%;height:100%;border:0}
 #dim{position:absolute;top:0;right:0;bottom:0;left:0;pointer-events:none;background:radial-gradient(ellipse at 50% 55%,rgba(5,5,5,.22),rgba(5,5,5,.88));transition:opacity .6s}
 #bgfx{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;pointer-events:none;background:#050508}
+.v3bg #bgfx,.v3bg #dim{visibility:hidden}   /* TV: a háttér (a sötétítéssel együtt) a 3D-s vásznon belül rajzolódik – két teljes képernyős réteggel kevesebb */
 .tv.split #dim{background:radial-gradient(ellipse at 53% 50%,rgba(5,5,5,0) 34%,rgba(5,5,5,.42))}
 .tv.learnmode #dim{background:rgba(5,5,5,.08)}
 .tv.idle #dim{background:radial-gradient(ellipse at 50% 50%,rgba(5,5,5,.35),rgba(5,5,5,.8))}
@@ -2478,21 +2479,21 @@ function j3Stand(m) {
   if (m._st != null) return m._st;
   if (!m.j3 || !m.j3n || m.x3) return m._st = 1;
   const A = m.j3, N = m.j3n, v = [];
-  const g = (k, j, c) => A[k * 51 + j * 3 + c], d32 = (k, a, b) => Math.hypot(g(k, a, 0) - g(k, b, 0), g(k, a, 1) - g(k, b, 1), g(k, a, 2) - g(k, b, 2));
+  const g = (k, j, c) => A[k * 51 + j * 3 + c], d3 = (k, a, b) => Math.hypot(g(k, a, 0) - g(k, b, 0), g(k, a, 1) - g(k, b, 1), g(k, a, 2) - g(k, b, 2));
   const hh = [], kn = [], tl = [], to = [], th = [];
   for (let k = 0; k < N; k++) {
     const hy = (g(k, 11, 1) + g(k, 12, 1)) / 2, ay = Math.min(g(k, 15, 1), g(k, 16, 1));
     hh.push((hy - ay) / 2.2);
     let best = -9;
     for (const [h, n, a] of [[11, 13, 15], [12, 14, 16]]) {
-      const l1 = d32(k, h, n) || 1, l2 = d32(k, n, a) || 1;
+      const l1 = d3(k, h, n) || 1, l2 = d3(k, n, a) || 1;
       best = Math.max(best, (-(g(k, n, 1) - g(k, h, 1)) / l1 - (g(k, a, 1) - g(k, n, 1)) / l2) / 2);
     }
     kn.push(best);
     const sy = (g(k, 5, 1) + g(k, 6, 1)) / 2, sx = (g(k, 5, 0) + g(k, 6, 0)) / 2, sz = (g(k, 5, 2) + g(k, 6, 2)) / 2, hx = (g(k, 11, 0) + g(k, 12, 0)) / 2, hz = (g(k, 11, 2) + g(k, 12, 2)) / 2, tor = Math.hypot(sx - hx, sy - hy, sz - hz) || 1;
     tl.push((sy - hy) / tor);
     to.push(tor);
-    th.push((d32(k, 11, 13) + d32(k, 12, 14)) / 2 / tor);
+    th.push((d3(k, 11, 13) + d3(k, 12, 14)) / 2 / tor);
   }
   const pc = (a, q) => {
     const b = a.slice().sort((x, y) => x - y);
@@ -8156,7 +8157,7 @@ function fbkLoadLocal() {
 fbkLoadLocal();
 let PRO2 = [], PRO2RAW = [];
 const PERF = { cur: 0, up: 0, failT: [], probe: null, saved() {
-  const v = +store.get("zk_perf3", 0);
+  const v = +store.get("zk_perf4", 0);
   return v >= 0 && v <= 4 ? v | 0 : 0;
 } };
 let BACKD = (() => {
@@ -9243,73 +9244,6 @@ function rampFit(ch, a) {
   ch.ramp = n;
   return ch;
 }
-const fr3 = (m, o) => {
-  if (!m || !m.j3 || !m.j3n) return null;
-  const N = m.j3n, L = m.len, f = (Math.round((o % L + L) % L * N / L) % N + N) % N;
-  return { a: m.j3.subarray(f * 51, f * 51 + 51), b: m.j3.subarray((f + 1) % N * 51, (f + 1) % N * 51 + 51), c: m.j3.subarray((f - 1 + N) % N * 51, (f - 1 + N) % N * 51 + 51), dt: L / N };
-};
-const d3 = (a, b) => {
-  let q = 0;
-  for (let i = 0; i < 51; i++) {
-    const d = a[i] - b[i];
-    q += d * d;
-  }
-  return Math.sqrt(q);
-};
-function joinCost(pm, po, cm, co) {
-  const P2 = fr3(pm, po), Q = fr3(cm, co);
-  if (!P2 || !Q) return null;
-  const k = 0.25;
-  let q = 0;
-  for (let i = 0; i < 51; i++) {
-    const dv = (P2.a[i] - P2.c[i]) / P2.dt * k - (Q.b[i] - Q.a[i]) / Q.dt * k;
-    q += dv * dv;
-  }
-  return d3(P2.a, Q.a) + Math.sqrt(q);
-}
-function bestPhase(pm, po, cm) {
-  let bo = 0, bc = 1e9;
-  for (let o = 0; o < cm.len; o++) {
-    const c = joinCost(pm, po, cm, o);
-    if (c == null) return null;
-    const cc = c * (o === 0 ? 1 : o % 4 === 0 ? 1.06 : 1.18);
-    if (cc < bc) {
-      bc = cc;
-      bo = o;
-    }
-  }
-  return { off: bo, d: bc, d0: joinCost(pm, po, cm, 0) };
-}
-function alignPhases(ch) {
-  if (!ch || !ch.segs || ch.torna || ch.locked) return ch;
-  let n = 0, sum0 = 0, sum1 = 0, ch0 = false;
-  const S = ch.segs;
-  for (let i = 1; i < S.length; i++) {
-    const p = S[i - 1], q = S[i];
-    if (p.free || q.free || q.own || p.mir || q.mir || p.m.nx || p.m.pv || q.m.nx || q.m.pv || Math.abs(q.start - (p.start + p.m.len * p.bd)) > 0.02) continue;
-    const c0 = joinCost(p.m, p.off || 0, q.m, q.off || 0);
-    if (c0 == null) continue;
-    const b = bestPhase(p.m, p.off || 0, q.m);
-    if (!b) continue;
-    if (b.d < c0 * 0.85 && b.off !== (q.off || 0)) {
-      q.off = b.off;
-      ch0 = true;
-      sum1 += b.d;
-    } else sum1 += c0;
-    sum0 += c0;
-    n++;
-    if (ch.back) {
-      const x = ch.back.segs.find((y) => Math.abs(y.start - q.start) < 0.02);
-      if (x) x.off = q.off;
-    }
-  }
-  if (ch0) {
-    finalizeChoreo(ch);
-    if (ch.back) finalizeChoreo(ch.back);
-  }
-  ch.align = { n, d0: n ? +(sum0 / n).toFixed(2) : 0, d1: n ? +(sum1 / n).toFixed(2) : 0 };
-  return ch;
-}
 function quietEnds(M, t0, bpm) {
   if (!M || !M.e || M.e.length < 40 || !(bpm > 0)) return null;
   const e = M.e, p = M.p && M.p.length === e.length ? M.p : e, N = e.length;
@@ -9358,11 +9292,6 @@ function buildChoreo(a) {
     if (ch && !(ch.segs || []).some((q) => q.own)) rampFit(ch, a);
   } catch (e) {
     console.warn("fokozatos energia", e);
-  }
-  try {
-    alignPhases(ch);
-  } catch (e) {
-    console.warn("váltás-illesztés", e);
   }
   try {
     if (ch && !ch.torna && !(ch.segs || []).some((q) => q.own)) trimQuiet(ch, a);
@@ -9511,7 +9440,7 @@ function buildChoreo0({ vid, bpm, t0, duration, energy, level, style, chz, map }
   const mixP = LEARNMIX[mixCode(style)], mc = mixCode(style);
   const LP0 = mixP == null ? [] : LEARNED.filter((m) => okUp(m) && !adminBanned(m.id, cdA) && String(m.st || "").split(",").includes(mc)), LP = LP0.filter((m) => m.lv.includes(L.tag)).length >= 1 ? LP0.filter((m) => m.lv.includes(L.tag)) : LP0;
   let nPick = 0, nL = 0;
-  const pick = (e, prev, pit) => {
+  const pick = (e, prev) => {
     let mode = "";
     if (mixP != null) {
       const want = Math.round(clamp(mixP, 0, 100) / 100 * (nPick + 1));
@@ -9538,10 +9467,9 @@ function buildChoreo0({ vid, bpm, t0, duration, energy, level, style, chz, map }
       else if (usedN.has(m.name)) w *= 0.08;
       else if (m.leg && usedL.has(m.leg)) w *= 0.5;
       if (rec.includes(m.id)) w *= 0.04;
-      const bo = bestOff(m, prev), b3 = pit && m.j3 ? bestPhase(pit.m, pit.off || 0, m) : null;
-      offs.push(b3 ? b3.off : bo.off);
+      const bo = bestOff(m, prev);
+      offs.push(bo.off);
       w *= Math.exp(-bo.d / 28);
-      if (b3) w *= Math.exp(-b3.d / 1.1);
       tot += w;
       return w;
     });
@@ -9564,11 +9492,10 @@ function buildChoreo0({ vid, bpm, t0, duration, energy, level, style, chz, map }
     return res(0);
   };
   const endPose = (it) => poseAtBeat(it.m, it.off);
-  let pp = null, pe = null;
+  let pp = null;
   const take = (e) => {
-    const it = pick(e, pp, pe);
+    const it = pick(e, pp);
     pp = endPose(it);
-    pe = it;
     return it;
   };
   const A = take(Math.max(1, energy - 1)), B = take(energy), C = take(energy), D = take(Math.min(3, energy + 1)), E = take(energy), F = take(Math.min(3, energy + 1));
@@ -10605,7 +10532,7 @@ function initTV() {
     return choreo;
   }
   function planKey(st) {
-    return [level, st || "", Math.round(analysis2 && analysis2.bpm || 0), Math.round((analysis2 && analysis2.t0 || 0) * 50), Math.round(vidDur), "m" + Math.min(3, ((lib.get(curVid2) || {}).map || {}).n || 0), "t4", mapFp((lib.get(curVid2) || {}).map, analysis2 && analysis2.t0, analysis2 && analysis2.bpm, vidDur)].join("_").replace(/[^\w]/g, "_") + (planPv(curVid2) ? "_p" + planPv(curVid2) : "");
+    return [level, st || "", Math.round(analysis2 && analysis2.bpm || 0), Math.round((analysis2 && analysis2.t0 || 0) * 50), Math.round(vidDur), "m" + Math.min(3, ((lib.get(curVid2) || {}).map || {}).n || 0), "t6", mapFp((lib.get(curVid2) || {}).map, analysis2 && analysis2.t0, analysis2 && analysis2.bpm, vidDur)].join("_").replace(/[^\w]/g, "_") + (planPv(curVid2) ? "_p" + planPv(curVid2) : "");
   }
   function lockPlan(ch, st) {
     if (!ch || ch.custom || ch.torna || !curVid2 || !analysis2 || !ch.segs || !ch.segs.length || !(vidDur > 0) || analysis2.t0 == null) return;
@@ -12624,10 +12551,6 @@ function initTV() {
       readyVid = curVid2;
       newTeam();
     } else renderTeam();
-    try {
-      silPrewarm(choreo);
-    } catch (e) {
-    }
     const seg = $("#seg-style");
     seg.innerHTML = "";
     const cur = normStyle(s && s.style);
@@ -16146,14 +16069,15 @@ function initTV() {
     tv.style.setProperty("--vr", vx + vw + W2 * 0.01 + "px");
   }
   let LRN = null;
-  function rr(x, y, w, h, r) {
-    cx.beginPath();
-    cx.moveTo(x + r, y);
-    cx.arcTo(x + w, y, x + w, y + h, r);
-    cx.arcTo(x + w, y + h, x, y + h, r);
-    cx.arcTo(x, y + h, x, y, r);
-    cx.arcTo(x, y, x + w, y, r);
-    cx.closePath();
+  function rr(x, y, w, h, r, g) {
+    g = g || cx;
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r);
+    g.arcTo(x, y, x + w, y, r);
+    g.closePath();
   }
   function joints(p, X, GY, u) {
     const R = Math.PI / 180, L = { to: 1.55, nk: 0.2, hd: 0.36, sh: 0.52, hp: 0.28, ua: 0.95, fa: 0.88, th: 1.15, sn: 1.12 };
@@ -16822,28 +16746,9 @@ function initTV() {
   function pos3dAt(ch, t) {
     return retarget(pos3dRaw(ch, t));
   }
-  const dist3 = (a, b) => {
-    let q = 0;
-    for (let i = 0; i < 51; i++) {
-      const d = a[i] - b[i];
-      q += d * d;
-    }
-    return Math.sqrt(q);
-  };
-  function xfOf(s, n, ch) {
-    if (s._xk !== n.m.id + "|" + (n.off || 0) + "|" + (s.off || 0) + "|" + s.start) {
-      s._xk = n.m.id + "|" + (n.off || 0) + "|" + (s.off || 0) + "|" + s.start;
-      try {
-        const d = dist3(segCyc3(ch, s, n.start), segCyc3(ch, n, n.start)), XP = [1.2, 0.3, 1, 2];
-        s._xv = clamp(XP[0] + XP[1] * d, XP[2], XP[3]);
-      } catch (e) {
-        s._xv = 1;
-      }
-    }
-    return Math.min(s._xv || 1, s.m.len / 2, n.m.len / 2);
-  }
   window.__zkP3 = pos3dRaw;
   window.__zkR3 = rot3dRaw;
+  window.__zkS3 = (ch, s, t) => segCyc3(ch, s, t);
   function kidProp(ch, t, now) {
     if (level !== "kid" || t == null || !ch || !ch.segs) {
       V3D.prop = null;
@@ -16865,7 +16770,7 @@ function initTV() {
     V3D.noDrift = !!m.story;
   }
   function pos3dRaw(ch, t) {
-    const S = ch.segs;
+    const S = ch.segs, XF = 1;
     if (!S.length) return fk3(idlePose(t, ch));
     const i = segIndexAt(ch, t);
     let p;
@@ -16875,15 +16780,12 @@ function initTV() {
     } else {
       const s = S[i], lb = (t - s.start) / s.bd, L = s.m.len;
       if (lb >= L) {
-        const n = S[i + 1], gap = n ? (n.start - (s.start + L * s.bd)) / s.bd : 0;
-        if (n && gap > 0.05 && gap <= 3) p = mix3(segCyc3(ch, s, t), segCyc3(ch, n, n.start), smoother((lb - L) / gap));
-        else p = mix3(segCyc3(ch, s, t), fk3(idlePose(t, ch)), smoother((lb - L) / 1.5));
+        p = mix3(segCyc3(ch, s, t), fk3(idlePose(t, ch)), smoother((lb - L) / 1.5));
       } else {
         p = segCyc3(ch, s, t);
         const n = S[i + 1], pr = S[i - 1];
-        const XN = n ? xfOf(s, n, ch) : 1, XP = pr ? xfOf(pr, s, ch) : 1;
-        if (n && L - lb < XN && contig(s, n)) p = mix3(p, segCyc3(ch, n, Math.max(t, n.start)), smoother((XN - (L - lb)) / (2 * XN)));
-        else if (pr && lb < XP && contig(pr, s)) p = mix3(segCyc3(ch, pr, Math.min(t, pr.start + pr.m.len * pr.bd - 1e-3)), p, smoother((XP + lb) / (2 * XP)));
+        if (n && L - lb < XF && contig(s, n)) p = mix3(p, segCyc3(ch, n, t), smoother((XF - (L - lb)) / (2 * XF)));
+        else if (pr && lb < XF && contig(pr, s)) p = mix3(segCyc3(ch, pr, t), p, smoother((XF + lb) / (2 * XF)));
       }
     }
     return p;
@@ -16955,7 +16857,7 @@ function initTV() {
   }
   const mixR = (a, b, w) => !a && !b ? null : !a ? { q: b.q, w: b.w * w, ls: b.ls } : !b ? { q: a.q, w: a.w * (1 - w), ls: a.ls } : { q: slerpQ(a.q, b.q, w), w: a.w + (b.w - a.w) * w, ls: a.ls + (b.ls - a.ls) * w };
   function rot3dRaw(ch, t) {
-    const S = ch && ch.segs;
+    const S = ch && ch.segs, XF = 1;
     if (!ROT || !PROROT || !S || !S.length) return null;
     const i = segIndexAt(ch, t);
     let p;
@@ -16964,16 +16866,12 @@ function initTV() {
       p = mixR(null, segRot(ch, f, t), smoother(1 - (f.start - t) / (f.bd * 1.5)));
     } else {
       const s = S[i], lb = (t - s.start) / s.bd, L = s.m.len;
-      if (lb >= L) {
-        const n = S[i + 1], gap = n ? (n.start - (s.start + L * s.bd)) / s.bd : 0;
-        if (n && gap > 0.05 && gap <= 3) p = mixR(segRot(ch, s, t), segRot(ch, n, n.start), smoother((lb - L) / gap));
-        else p = mixR(segRot(ch, s, t), null, smoother((lb - L) / 1.5));
-      } else {
+      if (lb >= L) p = mixR(segRot(ch, s, t), null, smoother((lb - L) / 1.5));
+      else {
         p = segRot(ch, s, t);
         const n = S[i + 1], pr = S[i - 1];
-        const XN = n ? xfOf(s, n, ch) : 1, XP = pr ? xfOf(pr, s, ch) : 1;
-        if (n && L - lb < XN && contig(s, n)) p = mixR(p, segRot(ch, n, Math.max(t, n.start)), smoother((XN - (L - lb)) / (2 * XN)));
-        else if (pr && lb < XP && contig(pr, s)) p = mixR(segRot(ch, pr, Math.min(t, pr.start + pr.m.len * pr.bd - 1e-3)), p, smoother((XP + lb) / (2 * XP)));
+        if (n && L - lb < XF && contig(s, n)) p = mixR(p, segRot(ch, n, t), smoother((XF - (L - lb)) / (2 * XF)));
+        else if (pr && lb < XF && contig(pr, s)) p = mixR(segRot(ch, pr, t), p, smoother((XF + lb) / (2 * XF)));
       }
     }
     return p && p.w > 2e-3 ? p : null;
@@ -18220,44 +18118,61 @@ function initTV() {
   }
   const PTH = [{ col: "#22e4ff", f0: "rgba(18,78,160,.9)", f1: "rgba(6,24,66,.9)" }, { col: "#ff3ea5", f0: "rgba(120,22,140,.9)", f1: "rgba(48,6,62,.9)" }];
   const SILW = 200, SILH = 260;
-  function silPrewarm(ch) {
-    if (!ch || !(USEVRM && V3D.ready())) return;
-    const G = cardGroups(ch);
-    let k = 0;
-    const step = () => {
-      if (run && run.ch !== ch) return;
-      if (choreo !== ch) return;
-      while (k < Math.min(G.length, 6) && (G[k].sil || G[k].silFail)) k++;
-      if (k >= Math.min(G.length, 6)) return;
-      const g = G[k], geo = pictoGeo(ch, g.pc), Jr = (t) => g.pc.s ? segCyc3(ch, g.pc.s, t) : pos3dRaw(ch, t), two = geo.mv2 > 0.55;
-      const r = V3D.cardSil(two ? [Jr(geo.tA), Jr(geo.tB)] : [Jr(geo.tk)], SILW, SILH);
-      if (r) {
-        r.two = two;
-        g.sil = r;
-      } else g.silFail = 1;
-      k++;
-      setTimeout(step, 180);
-    };
-    setTimeout(step, 400);
-  }
   let silLast = 0;
+  const SILC = /* @__PURE__ */ new Map();
+  function silKey(ch, g, geo, two) {
+    const s = g.pc && g.pc.s, ts = two ? [geo.tA, geo.tB] : [geo.tk];
+    return ts.map((t) => s ? s.m.id + ":" + (s.off || 0) + ":" + (s.mir ? 1 : 0) + ":" + Math.round((t - s.start) / s.bd * 20) : "t" + Math.round(t * 20)).join("|") + "|" + (V3D.dancers[0] && V3D.dancers[0].url || "");
+  }
+  function silMake(ch, g) {
+    const geo = pictoGeo(ch, g.pc), two = geo.mv2 > 0.55, k = silKey(ch, g, geo, two);
+    let r = SILC.get(k);
+    if (r) {
+      SILC.delete(k);
+      SILC.set(k, r);
+      g.sil = r;
+      return false;
+    }
+    const Jr = (t) => g.pc.s ? segCyc3(ch, g.pc.s, t) : pos3dRaw(ch, t);
+    r = V3D.cardSil(two ? [Jr(geo.tA), Jr(geo.tB)] : [Jr(geo.tk)], SILW, SILH);
+    if (r) {
+      r.two = two;
+      g.sil = r;
+      SILC.set(k, r);
+      while (SILC.size > 60) SILC.delete(SILC.keys().next().value);
+    } else g.silFail = 1;
+    return true;
+  }
+  let silPW = 0;
+  function silPrewarm(ch) {
+    if (!(USEVRM && V3D.ready()) || !ch) return;
+    const now = performance.now();
+    if (now - silPW < 150) return;
+    silPW = now;
+    const G = cardGroups(ch);
+    if (!G.length) return;
+    for (const g of G) {
+      if (g.sil || g.silFail) continue;
+      if (silMake(ch, g)) return;
+    }
+  }
   function silTick(ch, G, gi) {
     if (!(USEVRM && V3D.ready())) return;
     const now = performance.now();
-    if (now - silLast < 320) return;
     for (let k = 0; k < G.length; k++) if ((k < gi - 1 || k > gi + 4) && G[k].sil) {
       G[k].sil = null;
     }
     for (let k = gi; k < Math.min(G.length, gi + 4); k++) {
       const g = G[k];
       if (g.sil || g.silFail) continue;
-      const geo = pictoGeo(ch, g.pc), Jr = (t) => g.pc.s ? segCyc3(ch, g.pc.s, t) : pos3dRaw(ch, t), two = geo.mv2 > 0.55;
-      silLast = now;
-      const r = V3D.cardSil(two ? [Jr(geo.tA), Jr(geo.tB)] : [Jr(geo.tk)], SILW, SILH);
+      const geo = pictoGeo(ch, g.pc), two = geo.mv2 > 0.55, r = SILC.get(silKey(ch, g, geo, two));
       if (r) {
-        r.two = two;
         g.sil = r;
-      } else g.silFail = 1;
+        continue;
+      }
+      if (now - silLast < (V3D.tvLike() ? 1500 : 320)) continue;
+      silLast = now;
+      silMake(ch, g);
       return;
     }
   }
@@ -18302,94 +18217,153 @@ function initTV() {
     g.restore();
   }
   const CARDNAME = false;
-  function drawCard(ch, g, x, y, w, h, cur, tc, a, now, ghost, th) {
-    th = th || PTH[0];
-    cx.save();
-    cx.globalAlpha = a;
-    const per = g.U * g.bd, done = cur ? clamp(Math.floor((tc - g.start) / per), 0, g.n - 1) : 0, left = g.n - done, tag = g.parts ? g.part + "/" + g.parts : g.n > 1 ? "×" + left : "";
-    if (!ghost && CARDNAME) {
-      const nm = String(g.nm || ""), fs = Math.min(h * (cur ? 0.15 : 0.17), w * 0.11);
-      cx.font = `700 ${fs}px Inter,sans-serif`;
-      let f2 = fs;
-      const mw = cx.measureText(nm).width;
-      if (mw > w) f2 = fs * w / mw;
-      cx.font = `700 ${f2}px Inter,sans-serif`;
-      cx.textAlign = "left";
-      cx.textBaseline = "alphabetic";
-      cx.lineJoin = "round";
-      cx.lineWidth = f2 * 0.22;
-      cx.strokeStyle = "rgba(0,0,0,.85)";
-      cx.strokeText(nm, x + 2, y - f2 * 0.28);
-      cx.fillStyle = "#ffffff";
-      cx.fillText(nm, x + 2, y - f2 * 0.28);
+  const CARDC = /* @__PURE__ */ new Set(), TXC = /* @__PURE__ */ new Map();
+  let NFMT = null, NFL = "";
+  const numFmt = (v) => {
+    const l = window.ZK_LANG === "en" ? "en-GB" : "hu-HU";
+    if (!NFMT || NFL !== l) {
+      NFMT = new Intl.NumberFormat(l);
+      NFL = l;
     }
-    const gr = cx.createLinearGradient(x, y, x + w, y + h);
+    return NFMT.format(v);
+  };
+  function txCache(key, cw, chh, fn) {
+    let c = TXC.get(key);
+    if (c) {
+      TXC.delete(key);
+      TXC.set(key, c);
+      return c;
+    }
+    c = document.createElement("canvas");
+    c.width = Math.max(1, Math.ceil(cw * dpr));
+    c.height = Math.max(1, Math.ceil(chh * dpr));
+    const q = c.getContext("2d");
+    q.setTransform(dpr, 0, 0, dpr, 0, 0);
+    fn(q);
+    TXC.set(key, c);
+    while (TXC.size > 16) {
+      const k = TXC.keys().next().value, o = TXC.get(k);
+      TXC.delete(k);
+      o.width = o.height = 0;
+    }
+    return c;
+  }
+  function cardBase(ch, g, w, h, cur, ghost, th) {
+    const nameOn = !ghost && CARDNAME, fs = Math.min(h * (cur ? 0.15 : 0.17), w * 0.11), NH = nameOn ? Math.ceil(fs * 1.3) : 0, P2 = 3, sil = g.sil;
+    const key = [Math.round(w), Math.round(h), cur ? 1 : 0, ghost ? 1 : 0, th.col, th.f0, th.f1, dpr.toFixed(3), nameOn ? 1 : 0, sil ? sil.c.width + "x" + sil.c.height : "p", String(g.nm || "")].join("|");
+    let E = g._cb;
+    if (E && E.k === key && !E.dead) {
+      CARDC.delete(E);
+      CARDC.add(E);
+      return E;
+    }
+    const cw = w + 2 * P2, chh = h + NH + 2 * P2, c = document.createElement("canvas");
+    c.width = Math.max(1, Math.ceil(cw * dpr));
+    c.height = Math.max(1, Math.ceil(chh * dpr));
+    const q = c.getContext("2d");
+    q.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const x = P2, y = P2 + NH;
+    if (nameOn) {
+      const nm = String(g.nm || "");
+      q.font = `700 ${fs}px Inter,sans-serif`;
+      let f2 = fs;
+      const mw = q.measureText(nm).width;
+      if (mw > w) f2 = fs * w / mw;
+      q.font = `700 ${f2}px Inter,sans-serif`;
+      q.textAlign = "left";
+      q.textBaseline = "alphabetic";
+      q.lineJoin = "round";
+      q.lineWidth = f2 * 0.22;
+      q.strokeStyle = "rgba(0,0,0,.85)";
+      q.strokeText(nm, x + 2, y - f2 * 0.28);
+      q.fillStyle = "#ffffff";
+      q.fillText(nm, x + 2, y - f2 * 0.28);
+    }
+    const gr = q.createLinearGradient(x, y, x + w, y + h);
     gr.addColorStop(0, th.f0);
     gr.addColorStop(1, th.f1);
-    rr(x, y, w, h, 6);
-    cx.fillStyle = gr;
-    cx.fill();
-    cx.save();
-    rr(x, y, w, h, 6);
-    cx.clip();
-    cx.globalAlpha *= 0.1;
-    cx.fillStyle = "#fff";
-    cx.beginPath();
-    cx.moveTo(x, y);
-    cx.lineTo(x + w * 0.6, y);
-    cx.lineTo(x + w * 0.3, y + h);
-    cx.lineTo(x, y + h);
-    cx.closePath();
-    cx.fill();
-    cx.restore();
-    neonRect(x, y, w, h, 6, th.col, cur ? 2.4 : 1.4, cur && !ghost ? 0.12 + 0.14 * BEATP : 0.05);
-    const geo = pictoGeo(ch, g.pc), sil = g.sil, fh = h * 0.86, fy = y + h * 0.05;
-    cx.save();
-    rr(x, y, w, h, 6);
-    cx.clip();
+    rr(x, y, w, h, 6, q);
+    q.fillStyle = gr;
+    q.fill();
+    q.save();
+    rr(x, y, w, h, 6, q);
+    q.clip();
+    q.globalAlpha = 0.1;
+    q.fillStyle = "#fff";
+    q.beginPath();
+    q.moveTo(x, y);
+    q.lineTo(x + w * 0.6, y);
+    q.lineTo(x + w * 0.3, y + h);
+    q.lineTo(x, y + h);
+    q.closePath();
+    q.fill();
+    q.restore();
+    const geo = pictoGeo(ch, g.pc), fh = h * 0.86, fy = y + h * 0.05;
+    q.save();
+    rr(x, y, w, h, 6, q);
+    q.clip();
     if (sil) {
-      const n = sil.crop.length, gapX = w * 0.06, mh = Math.max(...sil.crop.map((c) => c[3])), tw0 = sil.crop.reduce((q, c) => q + c[2], 0);
+      const n = sil.crop.length, gapX = w * 0.06, mh = Math.max(...sil.crop.map((c2) => c2[3])), tw0 = sil.crop.reduce((a, c2) => a + c2[2], 0);
       const sc = Math.min(fh * 0.94 / mh, (w * 0.92 - gapX * (n - 1)) / tw0);
       let dx = x + (w - (tw0 * sc + gapX * (n - 1))) / 2;
       const base = fy + fh * 0.97;
       const Ms = [];
       for (let k = 0; k < n; k++) {
-        const c = sil.crop[k], dw = c[2] * sc, dh = c[3] * sc, dy = base - dh;
-        cx.drawImage(sil.c, c[0], c[1], c[2], c[3], dx, dy, dw, dh);
-        Ms.push({ c, dx, dy });
+        const c2 = sil.crop[k], dw = c2[2] * sc, dh = c2[3] * sc, dy = base - dh;
+        q.drawImage(sil.c, c2[0], c2[1], c2[2], c2[3], dx, dy, dw, dh);
+        Ms.push({ c: c2, dx, dy });
         dx += dw + gapX;
       }
       if (n === 2) {
         const m2 = Ms[1], ax = m2.dx - gapX / 2, ay = base - mh * sc * 0.55, s2 = Math.max(4, mh * sc * 0.04);
-        cx.globalAlpha *= 0.8;
-        cx.fillStyle = "#ffffff";
-        cx.beginPath();
-        cx.moveTo(ax - s2 * 0.55, ay - s2);
-        cx.lineTo(ax + s2 * 0.55, ay);
-        cx.lineTo(ax - s2 * 0.55, ay + s2);
-        cx.closePath();
-        cx.fill();
-        cx.globalAlpha = a;
+        q.globalAlpha = 0.8;
+        q.fillStyle = "#ffffff";
+        q.beginPath();
+        q.moveTo(ax - s2 * 0.55, ay - s2);
+        q.lineTo(ax + s2 * 0.55, ay);
+        q.lineTo(ax - s2 * 0.55, ay + s2);
+        q.closePath();
+        q.fill();
+        q.globalAlpha = 1;
       }
       const m = Ms[n - 1], MAP = (px, py) => ({ x: m.dx + (px - m.c[0]) * sc, y: m.dy + (py - m.c[1]) * sc });
       MAP.lw = mh * sc * 0.034;
-      cardArrow(cx, geo, sil, MAP);
+      cardArrow(q, geo, sil, MAP);
     } else if (geo.mv2 > 0.55) {
       const pa = g.pcA || (g.pcA = { geo: __spreadProps(__spreadValues({}, geo), { J: geo.JA, paths: [], travel: 0, showStart: false, sil: null }) }), pb = g.pcB || (g.pcB = { geo: __spreadProps(__spreadValues({}, geo), { J: geo.JB, showStart: false, sil: null }) });
-      drawPicto(cx, ch, pa, x + w * 0.27, fy, fh, cur ? "cur" : "next", th.col, w * 0.5, { w: w * 0.44, h: fh, plain: 1 });
-      drawPicto(cx, ch, pb, x + w * 0.73, fy, fh, cur ? "cur" : "next", th.col, w * 0.5, { w: w * 0.44, h: fh, plain: 1 });
-      cx.globalAlpha *= 0.8;
-      cx.fillStyle = "#ffffff";
+      drawPicto(q, ch, pa, x + w * 0.27, fy, fh, cur ? "cur" : "next", th.col, w * 0.5, { w: w * 0.44, h: fh, plain: 1 });
+      drawPicto(q, ch, pb, x + w * 0.73, fy, fh, cur ? "cur" : "next", th.col, w * 0.5, { w: w * 0.44, h: fh, plain: 1 });
+      q.globalAlpha = 0.8;
+      q.fillStyle = "#ffffff";
       const ax = x + w * 0.5, ay = fy + fh * 0.5, s2 = Math.max(4, fh * 0.04);
-      cx.beginPath();
-      cx.moveTo(ax - s2 * 0.55, ay - s2);
-      cx.lineTo(ax + s2 * 0.55, ay);
-      cx.lineTo(ax - s2 * 0.55, ay + s2);
-      cx.closePath();
-      cx.fill();
-      cx.globalAlpha = a;
-    } else drawPicto(cx, ch, g.pc, x + w / 2, fy, fh, cur ? "cur" : "next", th.col, w, { w: w * 0.9, h: fh, plain: 1 });
-    cx.restore();
+      q.beginPath();
+      q.moveTo(ax - s2 * 0.55, ay - s2);
+      q.lineTo(ax + s2 * 0.55, ay);
+      q.lineTo(ax - s2 * 0.55, ay + s2);
+      q.closePath();
+      q.fill();
+      q.globalAlpha = 1;
+    } else drawPicto(q, ch, g.pc, x + w / 2, fy, fh, cur ? "cur" : "next", th.col, w, { w: w * 0.9, h: fh, plain: 1 });
+    q.restore();
+    E = { k: key, c, ox: -P2, oy: -P2 - NH, w: cw, h: chh };
+    g._cb = E;
+    CARDC.add(E);
+    while (CARDC.size > 10) {
+      const o = CARDC.values().next().value;
+      CARDC.delete(o);
+      o.dead = 1;
+      o.c.width = o.c.height = 0;
+    }
+    return E;
+  }
+  function drawCard(ch, g, x, y, w, h, cur, tc, a, now, ghost, th) {
+    th = th || PTH[0];
+    cx.save();
+    cx.globalAlpha = a;
+    const per = g.U * g.bd, done = cur ? clamp(Math.floor((tc - g.start) / per), 0, g.n - 1) : 0, left = g.n - done, tag = g.parts ? g.part + "/" + g.parts : g.n > 1 ? "×" + left : "";
+    const E = cardBase(ch, g, w, h, cur, ghost, th);
+    cx.drawImage(E.c, x + E.ox, y + E.oy, E.w, E.h);
+    neonRect(x, y, w, h, 6, th.col, cur ? 2.4 : 1.4, cur && !ghost ? 0.12 + 0.14 * BEATP : 0.05);
     {
       const U = g.U, bi = cur && !ghost && tc >= g.start ? Math.floor((tc - g.start) / g.bd) % U : -1, r = Math.min(h * 0.022, w * 0.5 / (U * 3)), gx = w * 0.5 / U;
       if (cur) for (let i = 0; i < U; i++) {
@@ -18428,6 +18402,31 @@ function initTV() {
   const BGFX = (() => {
     const cv2 = $("#bgfx");
     if (!cv2) return {};
+    let VER = 0;
+    const dimBake = () => {
+      const tv2 = document.querySelector(".tv");
+      if (!tv2) return;
+      const W02 = cv2.width, H02 = cv2.height, cl = tv2.classList;
+      g.globalCompositeOperation = "source-over";
+      g.globalAlpha = 1;
+      if (cl.contains("learnmode")) {
+        g.fillStyle = "rgba(5,5,5,.08)";
+        g.fillRect(0, 0, W02, H02);
+        return;
+      }
+      const [fx, fy, a0, s0, a1] = cl.contains("idle") ? [0.5, 0.5, 0.35, 0, 0.8] : cl.contains("split") ? [0.53, 0.5, 0, 0.34, 0.42] : [0.5, 0.55, 0.22, 0, 0.88];
+      const cx0 = fx * W02, cy0 = fy * H02, rx = Math.max(cx0, W02 - cx0) * Math.SQRT2, ry = Math.max(cy0, H02 - cy0) * Math.SQRT2;
+      g.save();
+      g.translate(cx0, cy0);
+      g.scale(rx / ry, 1);
+      const gr = g.createRadialGradient(0, 0, 0, 0, 0, ry);
+      gr.addColorStop(0, `rgba(5,5,5,${a0})`);
+      if (s0) gr.addColorStop(s0, `rgba(5,5,5,${a0})`);
+      gr.addColorStop(1, `rgba(5,5,5,${a1})`);
+      g.fillStyle = gr;
+      g.fillRect(-rx, -ry, 2 * rx, 2 * ry);
+      g.restore();
+    };
     const g = cv2.getContext("2d"), W0 = cv2.width, H0 = cv2.height, TAU = Math.PI * 2;
     const PAL = [["#EC4899", "#06B6D4", "#7c3aed"], ["#f97316", "#ec4899", "#facc15"], ["#22d3ee", "#a855f7", "#3b82f6"], ["#10b981", "#06b6d4", "#e11d48"], ["#f43f5e", "#8b5cf6", "#f59e0b"], ["#e879f9", "#38bdf8", "#fde047"]].map((p) => p.map((h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]));
     const NT = 8;
@@ -18765,7 +18764,8 @@ function initTV() {
     function frame2(now) {
       requestAnimationFrame(frame2);
       if (document.hidden || now - last < (BGFPS || 41)) return;
-      if (still && stillK === (curVid2 || "lobby") + "|" + (W2 | 0) + "|" + th) {
+      const v3b = document.body.classList.contains("v3bg");
+      if (still && stillK === (curVid2 || "lobby") + "|" + (W2 | 0) + "|" + th + "|" + v3b) {
         last = now;
         return;
       }
@@ -18892,17 +18892,19 @@ function initTV() {
         g.fillStyle = C(0, 1);
         g.fillRect(0, 0, W0, H0);
       }
+      if (v3b) dimBake();
       g.globalAlpha = 1;
       g.globalCompositeOperation = "source-over";
-      if (still) stillK = (curVid2 || "lobby") + "|" + (W2 | 0) + "|" + th;
+      if (still) stillK = (curVid2 || "lobby") + "|" + (W2 | 0) + "|" + th + "|" + v3b;
       {
         const c = performance.now() - tB0;
         COST[th] = COST[th] == null ? c : COST[th] * 0.9 + c * 0.1;
         CN[th] = (CN[th] || 0) + 1;
       }
+      VER++;
     }
     requestAnimationFrame(frame2);
-    return { still: (v) => {
+    return { ver: () => VER, still: (v) => {
       v = !!v;
       if (v !== still) {
         still = v;
@@ -18994,23 +18996,27 @@ function initTV() {
     if (pl.hudS - pl.hudD < 0.5) pl.hudD = pl.hudS;
     const gk = pl.hudG ? (now - pl.hudG.t) / 1500 : 9, pulse = gk < 1 ? Math.max(0, 1 - gk * 3.2) : 0, sc = 1 + 0.045 * pulse;
     cx.save();
-    const nm = plName(pl.i) || pl.i + 1 + ". játékos", nf = H * 0.056;
-    cx.textAlign = "center";
-    cx.textBaseline = "alphabetic";
-    cx.font = `400 ${nf}px ${FG}`;
-    cx.lineJoin = "round";
-    const ny = by - H * 0.026;
-    cx.lineWidth = nf * 0.34;
-    cx.strokeStyle = "#050505";
-    cx.strokeText(nm, mx, ny, w * 1.1);
-    cx.lineWidth = nf * 0.12;
-    cx.strokeStyle = "rgba(255,255,255,.85)";
-    cx.strokeText(nm, mx, ny, w * 1.1);
-    cx.shadowColor = col;
-    cx.shadowBlur = H * 0.022;
-    cx.fillStyle = col;
-    cx.fillText(nm, mx, ny, w * 1.1);
-    cx.shadowBlur = 0;
+    const nm = plName(pl.i) || pl.i + 1 + ". játékos", nf = H * 0.056, ny = by - H * 0.026;
+    {
+      const pad = nf * 0.6 + H * 0.044, cw = w * 1.1 + 2 * pad, chh = nf * 1.4 + 2 * pad, bl = pad + nf * 1.05;
+      const c = txCache(["nm", nm, col, Math.round(nf), Math.round(w), dpr.toFixed(3)].join("|"), cw, chh, (q) => {
+        q.textAlign = "center";
+        q.textBaseline = "alphabetic";
+        q.font = `400 ${nf}px ${FG}`;
+        q.lineJoin = "round";
+        q.lineWidth = nf * 0.34;
+        q.strokeStyle = "#050505";
+        q.strokeText(nm, cw / 2, bl, w * 1.1);
+        q.lineWidth = nf * 0.12;
+        q.strokeStyle = "rgba(255,255,255,.85)";
+        q.strokeText(nm, cw / 2, bl, w * 1.1);
+        q.shadowColor = col;
+        q.shadowBlur = H * 0.022;
+        q.fillStyle = col;
+        q.fillText(nm, cw / 2, bl, w * 1.1);
+      });
+      cx.drawImage(c, mx - cw / 2, ny - bl, cw, chh);
+    }
     cx.translate(mx, my);
     cx.scale(sc, sc);
     cx.translate(-mx, -my);
@@ -19054,7 +19060,7 @@ function initTV() {
       cx.globalAlpha = 1;
     }
     cx.restore();
-    const sTxt = Math.round(pl.hudD).toLocaleString(window.ZK_LANG === "en" ? "en-GB" : "hu-HU");
+    const sTxt = numFmt(Math.round(pl.hudD));
     cx.textAlign = "right";
     cx.textBaseline = "top";
     let fs = Math.min(H * 0.026, w * 0.145);
@@ -19064,18 +19070,27 @@ function initTV() {
       fs *= mw / tw;
       cx.font = `italic 800 ${fs}px ${FD}`;
     }
-    const tx = x + w - w * 0.07, ty = by + H * 0.012, gy = cx.createLinearGradient(0, ty, 0, ty + fs);
-    gy.addColorStop(0, "#fff3b0");
-    gy.addColorStop(0.45, "#ffd23f");
-    gy.addColorStop(1, "#ff8a1f");
-    cx.lineWidth = fs * 0.14;
-    cx.strokeStyle = "#1a0a00";
-    cx.strokeText(sTxt, tx, ty);
-    cx.shadowColor = "rgba(255,170,40,.6)";
-    cx.shadowBlur = H * 0.01 * (1 + pulse);
-    cx.fillStyle = gy;
-    cx.fillText(sTxt, tx, ty);
-    cx.shadowBlur = 0;
+    const tx = x + w - w * 0.07, ty = by + H * 0.012;
+    {
+      const pk = Math.round(pulse * 4) / 4, pad = fs * 0.4 + H * 0.02, tw2 = Math.min(tw, mw) + 2 * pad, th2 = fs * 1.25 + 2 * pad, f2 = fs;
+      const c = txCache(["sc", sTxt, Math.round(f2 * 10), pk, dpr.toFixed(3)].join("|"), tw2, th2, (q) => {
+        q.textAlign = "right";
+        q.textBaseline = "top";
+        q.font = `italic 800 ${f2}px ${FD}`;
+        const X = tw2 - pad, Y = pad, gy = q.createLinearGradient(0, Y, 0, Y + f2);
+        gy.addColorStop(0, "#fff3b0");
+        gy.addColorStop(0.45, "#ffd23f");
+        gy.addColorStop(1, "#ff8a1f");
+        q.lineWidth = f2 * 0.14;
+        q.strokeStyle = "#1a0a00";
+        q.strokeText(sTxt, X, Y);
+        q.shadowColor = "rgba(255,170,40,.6)";
+        q.shadowBlur = H * 0.01 * (1 + pk);
+        q.fillStyle = gy;
+        q.fillText(sTxt, X, Y);
+      });
+      cx.drawImage(c, tx - (tw2 - pad), ty - pad, tw2, th2);
+    }
     cx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (pl.combo > 1) {
       cx.textAlign = "left";
@@ -19508,8 +19523,16 @@ function initTV() {
           const T2 = yield __zkImport("three"), { GLTFLoader } = yield __zkImport("three/addons/loaders/GLTFLoader.js"), VR = yield __zkImport("@pixiv/three-vrm");
           this.T = T2;
           this.VR = VR;
-          const cv3 = $("#stage3d"), rd = new T2.WebGLRenderer({ canvas: cv3, alpha: true, antialias: !this.tvLike(), powerPreference: "high-performance" });
-          rd.setClearColor(0, 0);
+          const cv3 = $("#stage3d"), tv2 = this.tvLike();
+          let ctx = null;
+          if (tv2) try {
+            ctx = cv3.getContext("webgl2", { alpha: false, depth: true, stencil: true, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: "high-performance" });
+          } catch (e) {
+            ctx = null;
+          }
+          const rd = new T2.WebGLRenderer(Object.assign({ canvas: cv3, alpha: !tv2, antialias: !tv2, powerPreference: "high-performance" }, ctx ? { context: ctx } : {}));
+          rd.setClearColor(0, tv2 ? 1 : 0);
+          this.bgIn = tv2;
           rd.outputColorSpace = T2.SRGBColorSpace;
           this.rd = rd;
           try {
@@ -19898,20 +19921,10 @@ function initTV() {
         R.height = Math.max(0.5, bb.max.y - Math.min(bb.min.y, R.footY));
       }
       R.norm = (a && a.age === "child" ? 1.3 : a && a.sex === "m" ? 1.72 : 1.64) / R.height;
-      try {
-        this.jlPrep(R, wp);
-      } catch (e) {
-        console.warn("ízület-határ", e);
-      }
-      try {
-        this.relaxHands(vrm.scene, R, vrm.plain ? null : H2);
+      if (vrm.plain) try {
+        this.relaxHands(vrm.scene, R);
       } catch (e) {
         console.warn("kéz", e);
-      }
-      try {
-        this.setupToes(vrm, R);
-      } catch (e) {
-        console.warn("lábujj", e);
       }
       R.grp.add(vrm.scene);
       R.base = null;
@@ -19919,7 +19932,7 @@ function initTV() {
       return R;
     },
     // ujjak: a T-pózban kinyújtott, merev ujjak helyett természetes, lazán behajlított kéz (mint a mozgásrögzített táncosoknál)
-    relaxHands(root, R, H2) {
+    relaxHands(root, R) {
       const T2 = this.T, by = {};
       if (R) {
         R.fng = [];
@@ -19927,16 +19940,7 @@ function initTV() {
         R.hp = [null, null];
         R.hs = [0, 0];
       }
-      if (H2) {
-        for (const sd of ["Left", "Right"]) {
-          const l = sd.toLowerCase(), hn = H2.getNormalizedBoneNode(l + "Hand");
-          if (hn) by[sd + "Hand"] = hn;
-          for (const [f, v] of [["Index", "Index"], ["Middle", "Middle"], ["Ring", "Ring"], ["Pinky", "Little"]]) ["Proximal", "Intermediate", "Distal"].forEach((q, k) => {
-            const o = H2.getNormalizedBoneNode(l + v + q);
-            if (o) by[sd + "Hand" + f + (k + 1)] = o;
-          });
-        }
-      } else root.traverse((o) => {
+      root.traverse((o) => {
         const n = String(o.name || "").replace(/^mixamorig\d*[:_]?/i, "");
         if (o.isBone || /Hand/.test(n)) by[n] = o;
       });
@@ -19962,138 +19966,6 @@ function initTV() {
           o.updateMatrixWorld(true);
           if (R) R.fng.push({ o, q0, axL: ax.clone().applyQuaternion(pqi), ang, ph: Math.random() * 6.28, f: f === "Thumb" ? 0 : 1 });
         }
-      }
-    },
-    // lábujjak: talajon a lábujjak a talajon maradnak (sarokemelésnél a lábfejhez képest felhajlanak), levegőben lazán lehajlanak
-    setupToes(vrm, R) {
-      const T2 = this.T;
-      R.toe = [];
-      const H2 = vrm.humanoid;
-      vrm.scene.updateMatrixWorld(true);
-      R.hitAx = {};
-      for (const sd of ["left", "right"]) {
-        const h = R.B[sd + "Hand"], lw = R.B[sd + "LowerArm"];
-        if (!h || !lw || !h.parent) continue;
-        const fd = h.getWorldPosition(new T2.Vector3()).sub(lw.getWorldPosition(new T2.Vector3())).normalize(), ax = new T2.Vector3().crossVectors(fd, new T2.Vector3(0, -1, 0));
-        if (ax.lengthSq() < 1e-6) continue;
-        R.hitAx[sd] = ax.normalize().applyQuaternion(h.parent.getWorldQuaternion(new T2.Quaternion()).invert());
-      }
-      for (const sd of ["left", "right"]) {
-        let o = null;
-        if (!vrm.plain) o = H2.getNormalizedBoneNode(sd + "Toes");
-        else vrm.scene.traverse((x) => {
-          if (o) return;
-          const n = String(x.name || "").replace(/[_\s]+/g, " ").trim().replace(/^mixamorig\d*[:_ ]?/i, "").replace(/^Bip\d+/, "Bip01");
-          if (n === (sd === "left" ? "LeftToeBase" : "RightToeBase") || n === (sd === "left" ? "Bip01 L Toe0" : "Bip01 R Toe0")) o = x;
-        });
-        const ft = R.B[sd + "Foot"];
-        if (!o || !ft || !o.parent) {
-          R.toe.push(null);
-          continue;
-        }
-        const fp = ft.getWorldPosition(new T2.Vector3()), tp = o.getWorldPosition(new T2.Vector3()), d = tp.clone().sub(fp);
-        if (d.lengthSq() < 1e-8) {
-          R.toe.push(null);
-          continue;
-        }
-        d.normalize();
-        const dh = new T2.Vector3(d.x, 0, d.z);
-        if (dh.lengthSq() < 1e-6) dh.set(0, 0, 1);
-        dh.normalize();
-        const ax = new T2.Vector3().crossVectors(dh, new T2.Vector3(0, 1, 0)).normalize();
-        const pqi = o.parent.getWorldQuaternion(new T2.Quaternion()).invert(), fqi = ft.getWorldQuaternion(new T2.Quaternion()).invert();
-        R.toe.push({ o, ft, q0: o.quaternion.clone(), axL: ax.applyQuaternion(pqi), dL: d.clone().applyQuaternion(fqi), s: 0 });
-      }
-    },
-    // utánmozgás: a mellkas/nyak/fej a törzs mozgását kis késéssel követi (a fej „utánlendül”); a karok és a vállak VILÁGBELI állása változatlan marad
-    follow(R, dt) {
-      const T2 = this.T, B = R.B;
-      if (!B.head || !B.neck || !(B.chest || B.upperChest)) return;
-      dt = Math.min(0.1, Math.max(1e-3, dt));
-      const keep = ["leftShoulder", "rightShoulder", "leftUpperArm", "rightUpperArm", "leftLowerArm", "rightLowerArm", "leftHand", "rightHand"].filter((n) => B[n]), sv = {}, Wd = {};
-      const chain = [["chest", 0.03, 0.35, 0.05], ["upperChest", 0.045, 0.4, 0.06], ["neck", 0.06, 0.5, 0.09], ["head", 0.08, 0.55, 0.14]].filter(([n]) => B[n]);
-      for (const n of keep) sv[n] = B[n].getWorldQuaternion(new T2.Quaternion());
-      for (const [n] of chain) Wd[n] = B[n].getWorldQuaternion(new T2.Quaternion());
-      const fw = R.fw || (R.fw = {}), fresh = !R.fwT || performance.now() - R.fwT > 250;
-      R.fwT = performance.now();
-      for (const [n, tau, k, mx] of chain) {
-        const S = fw[n];
-        if (!S || fresh) fw[n] = Wd[n].clone();
-        else S.slerp(Wd[n], 1 - Math.exp(-dt / tau));
-        const Wf = Wd[n].clone().slerp(fw[n], k), an = Wd[n].angleTo(Wf);
-        if (an > mx) Wf.copy(Wd[n]).slerp(Wf, mx / an);
-        const o = B[n], pq = o.parent.getWorldQuaternion(new T2.Quaternion());
-        o.quaternion.copy(pq.invert().multiply(Wf));
-        o.updateWorldMatrix(false, false);
-      }
-      for (const n of keep) {
-        const o = B[n], pq = o.parent.getWorldQuaternion(new T2.Quaternion());
-        o.quaternion.copy(pq.invert().multiply(sv[n]));
-        o.updateWorldMatrix(false, false);
-      }
-    },
-    // popping: a csukló rövid, éles „ütése” a negyedekre (az AIST++ nem rögzít csuklót, a kéz a karral merev) – csak popping mozdulatnál, kis szöggel
-    popHit(R) {
-      const T2 = this.T, B = R.B, pl = this._pl || 0;
-      if (!(this.popK > 0) || !B.leftHand) return;
-      if (pl > 0.9 && !R.phUp) {
-        R.phUp = 1;
-        R.phSg = -(R.phSg || 1);
-      }
-      if (pl < 0.5) R.phUp = 0;
-      const a = Math.pow(pl, 2) * 0.16 * (R.phSg || 1), q = this._pq || (this._pq = new T2.Quaternion());
-      for (const [n, sd, sg] of [["leftHand", "left", 1], ["rightHand", "right", -1]]) {
-        const o = B[n], ax = R.hitAx && R.hitAx[sd];
-        if (!o || !ax) continue;
-        q.setFromAxisAngle(ax, a * sg);
-        o.quaternion.premultiply(q);
-      }
-    },
-    fineAnim(R, dt, t) {
-      if (this.fineOff) return;
-      try {
-        this.follow(R, dt);
-      } catch (e) {
-        if (!this._fe) {
-          this._fe = 1;
-          console.warn("follow", e);
-        }
-      }
-      try {
-        this.popHit(R);
-      } catch (e) {
-      }
-      this.fingerAnim(R, t, dt);
-      if (!R.toe) return;
-      const T2 = this.T, q = this._tq || (this._tq = new T2.Quaternion()), v = this._tv || (this._tv = new T2.Vector3()), gy = R.grp.position.y, sc = R.grp.scale.y || 1;
-      for (const E of R.toe) {
-        if (!E) continue;
-        v.copy(E.dL).applyQuaternion(E.ft.getWorldQuaternion(this._tq2 || (this._tq2 = new T2.Quaternion())));
-        const pitch = Math.asin(Math.max(-1, Math.min(1, v.y)));
-        const fy = E.ft.getWorldPosition(this._tv2 || (this._tv2 = new T2.Vector3())).y, h = (fy - gy) / sc - R.footY, c = Math.max(0, Math.min(1, 1 - h / 0.1));
-        const tgt = c * Math.max(0, Math.min(0.9, -pitch)) + (1 - c) * -0.22;
-        E.s += (tgt - E.s) * Math.min(1, dt * 14);
-        q.setFromAxisAngle(E.axL, E.s);
-        E.o.quaternion.copy(q).multiply(E.q0);
-      }
-    },
-    /* ÉLŐ KÉZ (2026-12-07): az ujjak állása nem fix „pohárfogó” – a kéz sebességétől függően nyílt (gyors mozdulat, nyitott tenyér) ↔ laza (lassú), enyhe hullámzással */
-    fingerAnim(R, t, dt) {
-      if (!R.fng || !R.fng.length || !R.hbn.length) return;
-      const T2 = this.T;
-      for (let i = 0; i < R.hbn.length && i < 2; i++) {
-        const p = R.hbn[i].getWorldPosition(this._fv || (this._fv = new T2.Vector3()));
-        if (R.hp[i]) {
-          const v = p.distanceTo(R.hp[i]) / Math.max(dt, 8e-3);
-          R.hs[i] += (Math.min(v, 3.5) - R.hs[i]) * Math.min(1, dt * 6);
-          R.hp[i].copy(p);
-        } else R.hp[i] = p.clone();
-      }
-      const sp = (R.hs[0] + (R.hs[1] || 0)) / 2, open = Math.min(1, sp / 2.2), q = this._fq || (this._fq = new T2.Quaternion());
-      for (const F of R.fng) {
-        const s = Math.max(0, 0.62 - 0.5 * open + (F.f ? 0.1 : 0.05) * Math.sin(t * 3.1 + F.ph));
-        q.setFromAxisAngle(F.axL, F.ang * s);
-        F.o.quaternion.copy(q).multiply(F.q0);
       }
     },
     // csapat: vezető + 2 háttértáncos, minden dalnál más (véletlen), egymástól különbözők
@@ -20182,8 +20054,9 @@ function initTV() {
     },
     /* csak a tényleg régi böngészők (pl. 2019-es webOS 4.x) – egy új TV NEM gyenge */
     pxCap() {
-      return this.soft ? 9e5 : 21e5;
+      return this.soft ? 9e5 : this.tvLike() ? 16e5 : 21e5;
     },
+    /* 2026-12-11: TV-n ~1690×950 (a felskálázás alig látszik, a grafikus egység munkája ~24%-kal kevesebb) */
     tvLike() {
       if (this._tv != null) return this._tv;
       const ua = navigator.userAgent;
@@ -20247,11 +20120,11 @@ function initTV() {
             const i = (y * W3 + x) * 4, q = ycc(d[i], d[i + 1], d[i + 2]);
             if (isSkin(q)) continue;
             if (r === 5) {
-              const d2 = dq(q, rc[2]), d32 = dq(q, rc[3]);
-              if (d2 * 1.3 < d32) {
+              const d2 = dq(q, rc[2]), d3 = dq(q, rc[3]);
+              if (d2 * 1.3 < d3) {
                 if (M.hgt[Math.floor(y * sy) * M.N + Math.floor(x * sx)] > 128) r = 2;
                 else {
-                  cls[y * W3 + x] = d2 * 2 < d32 ? 14 : 12;
+                  cls[y * W3 + x] = d2 * 2 < d3 ? 14 : 12;
                   continue;
                 }
               } else r = 3;
@@ -20600,8 +20473,31 @@ function initTV() {
     },
     /* ha egy karakter sem töltött be, újrapróbálja */
     show(on) {
-      const c = $("#stage3d");
-      if (c) c.style.visibility = on && this.ok && this.dancers.length ? "visible" : "hidden";
+      const c = $("#stage3d"), v = on && this.ok && this.dancers.length;
+      if (c) c.style.visibility = v ? "visible" : "hidden";
+      this.bgFull = !!c && (!c.style.width || c.style.width === "100%");
+      if (this.bgIn) document.body.classList.toggle("v3bg", !!v && this.bgFull);
+    },
+    /* TV: a háttér-vászon (640×360) a 3D-s jelenet háttere; csak akkor töltjük fel újra, ha a háttér valóban újrarajzolódott (álló háttérnél dalonként egyszer) */
+    bgSync() {
+      if (!this.bgIn) return;
+      const T2 = this.T;
+      if (!this.bgTex) {
+        const c = $("#bgfx");
+        if (!c) return;
+        const t = new T2.CanvasTexture(c);
+        t.colorSpace = T2.SRGBColorSpace;
+        t.generateMipmaps = false;
+        t.minFilter = T2.LinearFilter;
+        this.bgTex = t;
+        this.bgV = -1;
+      }
+      if (this.sc.background !== this.bgTex) this.sc.background = this.bgTex;
+      const v = BGFX.ver ? BGFX.ver() : 0;
+      if (v !== this.bgV) {
+        this.bgV = v;
+        this.bgTex.needsUpdate = true;
+      }
     },
     ready() {
       return this.ok && this.dancers.length > 0 && !this.lost && !this.blank2d;
@@ -20834,10 +20730,6 @@ function initTV() {
       }
       if (R.vrm.lookAt) {
         R.vrm.lookAt.target = this.cam;
-      }
-      try {
-        this.fineAnim(R, dt, performance.now() / 1e3);
-      } catch (e) {
       }
       R.vrm.update(dt);
       if (R.shadow) {
@@ -21366,10 +21258,6 @@ function initTV() {
       if (R.vrm.lookAt) {
         R.vrm.lookAt.target = this.cam;
       }
-      try {
-        this.fineAnim(R, dt, performance.now() / 1e3);
-      } catch (e) {
-      }
       R.vrm.update(dt);
       if (R.shadow) {
         const hp = B.hips.getWorldPosition(new T2.Vector3());
@@ -21575,10 +21463,7 @@ function initTV() {
         B.hips.updateWorldMatrix(false, false);
       }
       if (tSec > 0 && this.footLock !== false && R.legLen && !noTail) this.legLock(R, J, offX, offZ, R.k, R.base == null ? 0 : R.base, dt, tSec, hZ.clone());
-      if (!noTail) {
-        this.anatFix(R, dt);
-        this.jointLim(R);
-      }
+      if (!noTail) this.anatFix(R, dt);
       if (!noTail) this.tail(R, dt);
     },
     /* 2026-12-06: ANATÓMIAI HATÁROK (haladó szint: a videóból tanult / felvett mozgásnál a kar hátracsavarodott, a mellkas előre-ki tolódott).
@@ -21586,119 +21471,6 @@ function initTV() {
        2) a felkar a mellkas síkja MÖGÉ legfeljebb 30°-ot mutathat (lelógó karnál legfeljebb 55°-ot) – a többletet előre forgatjuk, az alkar és a kéz követi;
        3) a felkar csavarása a könyök valódi hajlásához igazodik (lásd lent) – a kéz és a könyök helye nem változik.
        Mérés: V3D.anat(); kikapcsolás teszthez: V3D.noFix=true. */
-    /* 2026-12-10: ANATÓMIAI ÍZÜLET-HATÁROK – utolsó biztonsági réteg minden mozgás (felvétel, tervezett, átúszás, forgás- és pont-alapú út) után.
-       Minden csont HELYI forgását a nyugalmi helyzetéhez képest csavarásra (a csont saját tengelye körül) és kilengésre bontjuk (swing-twist),
-       és az emberi határok fölötti részt lágyan visszavesszük (a határ 70%-áig nem nyúlunk hozzá, fölötte folytonosan tömörítjük – nincs rántás).
-       A könyök valódi zsanér: csak előre hajolhat (−5°…150°), oldalra alig; az alkar a saját tengelye körül ±85°-ot fordulhat.
-       A lábakhoz nem nyúl (a talpzár ott már a végső helyzetet adja). Kikapcsolás teszthez: V3D.noLim=true. */
-    jlPrep(R, wp) {
-      const T2 = this.T, B = R.B, rest = R.rest, UP2 = new T2.Vector3(0, 1, 0), out = {};
-      const pq = (o) => o.parent.getWorldQuaternion(new T2.Quaternion()).invert();
-      const add = (n, aW, lim) => {
-        const o = B[n];
-        if (!o || !o.parent || !aW) return;
-        const Pi = pq(o), a = aW.clone().normalize().applyQuaternion(Pi);
-        out[n] = { L0i: o.quaternion.clone().invert(), a, lim };
-        if (lim.hinge && rest[n] && rest[n].n) out[n].h = rest[n].n.clone().applyQuaternion(Pi).normalize();
-        return out[n];
-      };
-      const D = Math.PI / 180;
-      add("spine", UP2, { tw: 22 * D, sw: 30 * D });
-      add("chest", UP2, { tw: 18 * D, sw: 22 * D });
-      add("upperChest", UP2, { tw: 12 * D, sw: 15 * D });
-      add("neck", UP2, { tw: 45 * D, sw: 32 * D });
-      add("head", UP2, { tw: 40 * D, sw: 32 * D });
-      for (const sd of ["left", "right"]) {
-        const sh = B[sd + "Shoulder"], ua = B[sd + "UpperArm"];
-        if (sh && ua) add(sd + "Shoulder", wp(sd + "UpperArm").sub(wp(sd + "Shoulder")), { tw: 15 * D, sw: 22 * D });
-        if (rest[sd + "UpperArm"]) add(sd + "UpperArm", rest[sd + "UpperArm"].d, { tw: 85 * D, sw: 0 });
-        if (rest[sd + "LowerArm"]) {
-          add(sd + "LowerArm", rest[sd + "LowerArm"].d, { tw: 85 * D, hinge: [-5 * D, 150 * D], off: 12 * D });
-          add(sd + "Hand", rest[sd + "LowerArm"].d, { tw: 50 * D, sw: 70 * D });
-        }
-      }
-      R.jl = out;
-      R.jlT = {};
-    },
-    jointLim(R) {
-      if (this.noLim || !R.jl) return;
-      const T2 = this.T, B = R.B, soft = (x, l) => {
-        const ax = Math.abs(x), k = 0.7 * l;
-        if (ax <= k) return x;
-        return Math.sign(x) * (k + (l - k) * Math.tanh((ax - k) / (l - k)));
-      };
-      const q = this._jq || (this._jq = { d: new T2.Quaternion(), tw: new T2.Quaternion(), sw: new T2.Quaternion(), v: new T2.Vector3(), a2: new T2.Vector3(), t: new T2.Quaternion() });
-      let n0 = 0;
-      for (const n in R.jl) {
-        const o = B[n], J = R.jl[n];
-        if (!o) continue;
-        const L = J.lim;
-        q.d.copy(o.quaternion).multiply(J.L0i);
-        const a = J.a, dot = q.d.x * a.x + q.d.y * a.y + q.d.z * a.z;
-        q.tw.set(a.x * dot, a.y * dot, a.z * dot, q.d.w);
-        const tl = q.tw.length();
-        if (tl < 1e-9) q.tw.set(0, 0, 0, 1);
-        else q.tw.set(q.tw.x / tl, q.tw.y / tl, q.tw.z / tl, q.tw.w / tl);
-        if (q.tw.w < 0) q.tw.set(-q.tw.x, -q.tw.y, -q.tw.z, -q.tw.w);
-        q.sw.copy(q.d).multiply(q.t.copy(q.tw).invert());
-        let ta = 2 * Math.atan2(q.tw.x * a.x + q.tw.y * a.y + q.tw.z * a.z, q.tw.w);
-        const pt = R.jlT[n];
-        if (pt != null && Math.abs(ta) > 2.2 && Math.sign(ta) !== Math.sign(pt)) ta = pt;
-        const ta2 = soft(ta, L.tw);
-        R.jlT[n] = ta2;
-        let changed = Math.abs(ta2 - ta) > 1e-4;
-        const ST2 = this.jlStat;
-        if (ST2) {
-          const k = n + ".tw", e = Math.abs(ta) / L.tw;
-          ST2[k] = Math.max(ST2[k] || 0, e);
-        }
-        let sw = q.sw;
-        if (L.hinge) {
-          const a2 = q.a2.copy(a).applyQuaternion(sw), h = J.h;
-          if (h) {
-            const off = Math.asin(Math.max(-1, Math.min(1, a2.dot(h))));
-            const pr = q.v.copy(a2).addScaledVector(h, -a2.dot(h));
-            if (pr.lengthSq() > 1e-8) {
-              pr.normalize();
-              const th = Math.atan2(new T2.Vector3().crossVectors(a, pr).dot(h), a.dot(pr)), lo = L.hinge[0], hi = L.hinge[1];
-              const th2 = th < lo ? lo + (th - lo) * 0.15 : th > hi ? hi + (th - hi) * 0.15 : th, off2 = soft(off, L.off);
-              if (ST2) {
-                ST2[n + ".hb"] = Math.min(ST2[n + ".hb"] || 0, th * 57.3);
-                ST2[n + ".off"] = Math.max(ST2[n + ".off"] || 0, Math.abs(off) / L.off);
-              }
-              if (Math.abs(th2 - th) > 1e-4 || Math.abs(off2 - off) > 1e-4) {
-                changed = true;
-                const dir = a.clone().applyAxisAngle(h, th2);
-                dir.multiplyScalar(Math.cos(off2)).addScaledVector(h, Math.sin(off2)).normalize();
-                sw = new T2.Quaternion().setFromUnitVectors(a, dir);
-              }
-            }
-          }
-        } else if (L.sw > 0) {
-          const sa = 2 * Math.acos(Math.min(1, Math.abs(sw.w)));
-          if (ST2) {
-            ST2[n + ".sw"] = Math.max(ST2[n + ".sw"] || 0, sa / L.sw);
-          }
-          if (sa > 0.7 * L.sw) {
-            const sa2 = soft(sa, L.sw);
-            if (sa2 < sa - 1e-4) {
-              changed = true;
-              const k = Math.sin(sa2 / 2) / Math.max(1e-9, Math.sin(sa / 2)), sg = sw.w < 0 ? -1 : 1;
-              sw = new T2.Quaternion(sw.x * k * sg, sw.y * k * sg, sw.z * k * sg, Math.cos(sa2 / 2)).normalize();
-            }
-          }
-        }
-        if (!changed) continue;
-        n0++;
-        const tw2 = new T2.Quaternion().setFromAxisAngle(a, ta2);
-        o.quaternion.copy(sw).multiply(tw2).multiply(q.t.copy(J.L0i).invert());
-        o.updateMatrix();
-      }
-      if (n0) {
-        R.grp.updateMatrixWorld(true);
-      }
-      R.jlN = (R.jlN || 0) + n0;
-    },
     anatFix(R, dt) {
       if (this.noFix) return;
       dt = Math.max(1e-3, Math.min(0.2, dt || 0.016));
@@ -21870,9 +21642,8 @@ function initTV() {
         if (!R.qS || !(tSec - R.qT < 0.25)) {
           R.qS = new Float32Array(q);
         } else {
-          const a0 = 1 - Math.exp(-dt / 0.03), a1 = 1 - Math.exp(-dt / 0.012), S = R.qS;
+          const a = 1 - Math.exp(-dt / 0.03), S = R.qS;
           for (let i = 0; i < 80; i += 4) {
-            const a = i >= 44 && i <= 79 && this.crisp !== false ? a1 : a0;
             const sg = S[i] * q[i] + S[i + 1] * q[i + 1] + S[i + 2] * q[i + 2] + S[i + 3] * q[i + 3] < 0 ? -1 : 1;
             let n = 0;
             for (let k = 0; k < 4; k++) {
@@ -21970,13 +21741,10 @@ function initTV() {
         putHips(hw);
       }
       this.anatFix(R, dt);
-      this.jointLim(R);
       this.tail(R, dt);
     },
     draw(J, pulse, W3, H2, dpr2, now, Jb, hype, X) {
       hype = hype || 0;
-      this._pl = pulse || 0;
-      this.frameN = (this.frameN | 0) + 1;
       if (!this.ready()) return false;
       const T2 = this.T, dt = Math.min(0.1, (now - (this.last || now)) / 1e3);
       this.last = now;
@@ -22063,8 +21831,6 @@ function initTV() {
           R.grp.visible = true;
           if (R.shadow) R.shadow.visible = true;
         }
-        if (R.slot >= nLead && this.tvLike() && this.frameN + R.slot & 1 && R.posed) continue;
-        R.posed = 1;
         try {
           const ld = R.slot < nLead || !Jb, Fq = ld ? this.rotL : Jb ? this.rotB : this.rotL;
           if (Fq && PROROT && R.legLen) this.poseQ(R, ld ? J : Jb, Fq, dt, now / 1e3, ld ? X : null);
@@ -22119,6 +21885,7 @@ function initTV() {
         }
       }
       this.fxStep(dt, now);
+      this.bgSync();
       this.rd.render(this.sc, this.cam);
       try {
         this.pxPoll();
@@ -22173,7 +21940,8 @@ function initTV() {
       tmp.width = W22;
       tmp.height = H22;
       const tg = tmp.getContext("2d"), id = tg.createImageData(W22, H22), buf = new Uint8Array(W22 * H22 * 4), pts = [];
-      const prevRT = this.rd.getRenderTarget();
+      const prevRT = this.rd.getRenderTarget(), ca = this.rd.getClearAlpha();
+      this.rd.setClearAlpha(0);
       try {
         for (const [o] of vis) o.visible = o === R.grp;
         if (R.shadow) R.shadow.visible = false;
@@ -22226,6 +21994,7 @@ function initTV() {
         return null;
       } finally {
         this.rd.setRenderTarget(prevRT);
+        this.rd.setClearAlpha(ca);
         for (const [o, v] of vis) o.visible = v;
         if (R.shadow) R.shadow.visible = shv;
         this.sc.background = bg;
@@ -22939,7 +22708,6 @@ function initTV() {
       kidProp(choreo, t, now);
       const si = segIndexAt(choreo, t);
       V3D.trav = !!(si >= 0 && choreo.segs[si].m.travel);
-      V3D.popK = si >= 0 && choreo.segs[si].m.g === "gPO" ? 1 : 0;
       V3D.rotL = ROT ? rot3dRaw(choreo, t + 0.03) : null;
       V3D.rotB = null;
       const ph = ((t - choreo.t0) / (choreo.bd || 0.5) % 1 + 1) % 1;
@@ -22994,6 +22762,7 @@ function initTV() {
       return { move: m.name, meanErr: +(e / n).toFixed(3), b64: encodeJ3(R).length };
     },
     v3d: () => V3D,
+    chor: () => choreo,
     gstep: (t, ms, rot, fl) => {
       GHOLD = true;
       const ch = choreo;
@@ -23010,7 +22779,6 @@ function initTV() {
         {
           const si2 = segIndexAt(ch, t);
           V3D.trav = !!(si2 >= 0 && ch.segs[si2].m.travel);
-          V3D.popK = si2 >= 0 && ch.segs[si2].m.g === "gPO" ? 1 : 0;
         }
         V3D.rotL = ROT ? rot3dRaw(ch, t + 0.03) : null;
         V3D.rotB = null;
@@ -23110,22 +22878,21 @@ function initTV() {
     }).filter(Boolean)).then(renderTeam)
   };
   let fpsL = 0, fpsA = [], fpsT = 0;
-  const PSTEP = ["teljes minőség", "álló háttér", "álló parkett", "kisebb felbontás", "háttértáncosok nélkül"];
+  const PSTEP = ["teljes minőség", "kisebb felbontás", "álló háttér", "álló parkett", "háttértáncosok nélkül"];
   function perfApply() {
     const l = PERF.cur;
-    V3D.fineOff = l >= 3;
     V3D.noBack = l >= 4;
-    V3D.still = l >= 2;
+    V3D.still = l >= 3;
     try {
-      if (BGFX.still) BGFX.still(l >= 1);
+      if (BGFX.still) BGFX.still(l >= 2);
     } catch (e) {
     }
     try {
-      for (const b of V3D.beams || []) b.visible = l < 2;
+      for (const b of V3D.beams || []) b.visible = l < 3;
     } catch (e) {
     }
-    V3D.qLock = l >= 3;
-    if (l >= 3) {
+    V3D.qLock = l >= 1;
+    if (l >= 1) {
       V3D.q = 2;
       V3D.cw = 0;
     }
@@ -23159,11 +22926,17 @@ function initTV() {
       ZS.ev("perf_" + tv2 + "_lvl" + PERF.cur);
       ZS.ev("perf_" + tv2 + "_dn" + (V3D.dancers || []).length);
       ZS.once("perf_gpu_" + String(V3D.gpu || "x").replace(/^ANGLE \(/, "").slice(0, 30));
+      if (FT2.n > 20) {
+        const B = (x) => x >= 33 ? 33 : x >= 24 ? 24 : x >= 16 ? 16 : x >= 12 ? 12 : x >= 8 ? 8 : x >= 4 ? 4 : 0;
+        ZS.ev("perf_" + tv2 + "_js" + B(FT2.js / FT2.n));
+        ZS.ev("perf_" + tv2 + "_v3" + B(FT2.v3 / FT2.n));
+      }
+      FT2.js = FT2.v3 = FT2.n = 0;
     } catch (e) {
     }
     if (run && run.t0w == null) run.t0w = t;
     if (run && t - run.t0w < 1e4) return;
-    if (PERF.probe && PERF.cur === 1) {
+    if (PERF.probe && PERF.cur === 2) {
       const pr = PERF.probe;
       PERF.probe = null;
       if (pr.th === (BGFX.cur ? BGFX.cur() : -1) && pr.fps < 26 && fps >= pr.fps * 1.35) {
@@ -23184,11 +22957,11 @@ function initTV() {
     } else if (fps < 26 && PERF.cur < 4 && !(run && run.cd)) {
       PERF.slow = 0;
       (PERF.bad = PERF.bad || {})[PERF.cur] = 1;
-      if (PERF.cur === 0) PERF.probe = { th: BGFX.cur ? BGFX.cur() : -1, fps };
+      if (PERF.cur === 1) PERF.probe = { th: BGFX.cur ? BGFX.cur() : -1, fps };
       PERF.failT[PERF.cur] = t;
       PERF.cur++;
       perfApply();
-      store.set("zk_perf3", PERF.cur);
+      store.set("zk_perf4", PERF.cur);
       PERF.good = 0;
       PERF.up = 0;
       diag("Lassú kép (~" + fps + " kép/mp, háttér #" + (BGFX.cur ? BGFX.cur() : "?") + ") → könnyítés: " + PSTEP[PERF.cur]);
@@ -23202,8 +22975,8 @@ function initTV() {
       const tgt = PERF.saved() - 1;
       if (++PERF.good >= 2 && !(PERF.bad && PERF.bad[tgt])) {
         PERF.good = 0;
-        store.set("zk_perf3", tgt);
-        diag("Tartósan gyors kép (~" + fps + " kép/mp) → a következő tánc jobb minőségben: " + (tgt === 0 ? "animált háttér" : tgt === 1 ? "animált parkett" : PSTEP[tgt]));
+        store.set("zk_perf4", tgt);
+        diag("Tartósan gyors kép (~" + fps + " kép/mp) → a következő tánc jobb minőségben: " + ["teljes felbontás", "mozgó háttér", "mozgó parkett", "háttértáncosok"][tgt]);
       }
     } else {
       PERF.good = 0;
@@ -23220,8 +22993,20 @@ function initTV() {
       }
     }
   }
+  const FT2 = { js: 0, v3: 0, n: 0 };
   function frame() {
     requestAnimationFrame(frame);
+    const f0 = performance.now();
+    try {
+      frameBody();
+    } finally {
+      if (run) {
+        FT2.js += performance.now() - f0;
+        FT2.n++;
+      }
+    }
+  }
+  function frameBody() {
     if (labTick() || edpTick() || GHOLD) return;
     resize();
     cx.clearRect(0, 0, W2, H);
@@ -23229,6 +23014,10 @@ function initTV() {
       R3.show(false);
       V3D.show(false);
       if (state === "lobby") drawLobCam();
+      else if (state === "ready" && choreo) try {
+        silPrewarm(choreo);
+      } catch (e) {
+      }
       return;
     }
     fpsTick(performance.now());
@@ -23251,6 +23040,10 @@ function initTV() {
     if (r.cd) {
       const left = (r.cd - now) / 1e3;
       tc = ch.t0 - 0.5;
+      try {
+        silPrewarm(ch);
+      } catch (e) {
+      }
       const n = Math.ceil(left);
       if (n < r.lastCd && n > 0) {
         r.lastCd = n;
@@ -23353,7 +23146,6 @@ function initTV() {
     {
       const si = idle ? -1 : segIndexAt(ch, tc);
       V3D.trav = !!(si >= 0 && ch.segs[si].m.travel);
-      V3D.popK = si >= 0 && ch.segs[si].m.g === "gPO" ? 1 : 0;
       kidProp(ch, idle ? null : tP, now);
     }
     if (USEVRM && V3D.ready()) {
@@ -23374,7 +23166,11 @@ function initTV() {
         V3D.offX = (V3D.offX || 0) + (tgt - (V3D.offX || 0)) * 0.08;
         if (Math.abs(V3D.offX) < 0.5) V3D.offX = 0;
       }
-      V3D.draw(raw, pulse, !SPL.port && SPL.sw ? W2 : SPL.sw || W2, !SPL.port && SPL.sw ? H : SPL.sh || H, dpr, now, rawB, hypeS, idle ? null : ext3At(ch, tP + SMT));
+      {
+        const v0 = performance.now();
+        V3D.draw(raw, pulse, !SPL.port && SPL.sw ? W2 : SPL.sw || W2, !SPL.port && SPL.sw ? H : SPL.sh || H, dpr, now, rawB, hypeS, idle ? null : ext3At(ch, tP + SMT));
+        FT2.v3 += performance.now() - v0;
+      }
       V3D.rotL = V3D.rotB = null;
     } else if (USE3D && R3.ok) {
       V3D.show(false);
