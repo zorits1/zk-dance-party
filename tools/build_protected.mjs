@@ -11,6 +11,7 @@ const opt = { compact: true, simplify: true, renameGlobals: false, identifierNam
   splitStrings: false, controlFlowFlattening: false, deadCodeInjection: false, selfDefending: false, debugProtection: false,
   numbersToExpressions: false, transformObjectKeys: false, unicodeEscapeSequence: false, sourceMap: false };
 function protect(html) {
+  if (process.env.NO_OBF === '1') return html;   // 2026-12-13: gyors kiadás – obfuszkálás nélkül (a védett kód 1,5–2x lassabb a gyenge TV-/telefon-CPU-n)
   let n = 0;
   return html.replace(/<script(?![^>]*\b(src|type="importmap")\b)([^>]*)>([\s\S]*?)<\/script>/g, (m, _a, attrs, code) => {
     if (code.trim().length < 2000) return m;   // az apró indító szkript marad (régi-böngésző ellenőrzés)
