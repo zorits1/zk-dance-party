@@ -482,7 +482,7 @@ body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,
 #terms-modal iframe{flex:1;width:100%;border:0;background:#07050d}
 #terms-modal .tm-foot{display:flex;gap:8px;padding:10px 12px;border-top:1px solid rgba(255,255,255,.12)}#terms-modal .tm-foot .btn{flex:1;min-height:50px}
 /* ===== TELEFON ===== */
-.phone{padding-bottom:30px}
+.phone{padding-bottom:calc(150px + env(safe-area-inset-bottom));scroll-padding-bottom:160px}   /* iOS: az alsó Safari-sáv a lap aljára lóg – a Kész/Mentés gomb alatt mindig legyen szabad hely, hogy a sáv fölé görgethető legyen */
 .ph-head{position:sticky;top:0;z-index:5;background:#050505;padding:6px 0;margin:-6px 0 8px}
 .wiz{border:1.5px solid var(--cyan);border-radius:14px;padding:14px;margin:0 0 12px;background:linear-gradient(160deg,rgba(34,228,255,.10),rgba(255,62,165,.06))}
 .wiz h3{margin:0 0 8px;font-size:15px;letter-spacing:.08em;text-transform:uppercase;color:var(--cyan)}
@@ -1125,7 +1125,7 @@ body.ytl-on{overflow:hidden}
   <button class="btn pastebar" id="b-pastebar" hidden style="width:100%;min-height:60px;font-size:17px">Beillesztés és lejátszás a TV-n</button>
   <!-- BEÁLLÍTÁS EGY OLDALON: első indításkor (és a ✎ Profil gombbal) – a végén megerősítés, utána elmentjük -->
   <section class="setup" id="setup" hidden>
-    <div class="su-head"><h2>Beállítás</h2><p>Minden egy oldalon – nem kell ablakok között lépkedni. A végén megerősíted, és elmentjük: legközelebb csak dalt (és ha kell, nehézséget vagy figurát) választasz.</p></div>
+    <div class="su-head"><button class="btn alt" id="su-close" type="button" style="float:right;min-height:40px;padding:6px 14px">✕ Bezár</button><h2>Beállítás</h2><p>Minden egy oldalon – nem kell ablakok között lépkedni. A végén megerősíted, és elmentjük: legközelebb csak dalt (és ha kell, nehézséget vagy figurát) választasz.</p></div>
     <div class="su" id="su-tv"><div class="sn">1</div><div class="sb"><div class="st">TV</div><div class="sd" id="su-tv-d"></div>
       <div class="sa" id="su-tv-a"><input id="su-code" type="text" maxlength="4" placeholder="TV-kód, pl. K7QM" style="text-transform:uppercase"><button class="btn" id="su-join">Csatlakozás</button></div></div></div>
     <div class="su" id="su-cam"><div class="sn">2</div><div class="sb"><div class="st">Kamera + mikrofon</div><div class="sd" id="su-cam-d"></div>
@@ -3113,7 +3113,18 @@ function acctOut() {
   ACCT.exp = 0;
   ACCT.prof = void 0;
   store.set("zk_acct", {});
+  try {
+    fbAuthLib().then((L) => {
+      try {
+        return L.signOut(fbAuthOf(L, "acct"));
+      } catch (e) {
+      }
+    }).catch(() => {
+    });
+  } catch (e) {
+  }
 }
+const confirmOut = (t) => confirm(t || "Biztosan ki akarsz lépni?");
 function acctDb(method, path, body) {
   return __async(this, null, function* () {
     const t = yield acctToken();
@@ -3190,12 +3201,65 @@ function acctFinishLink() {
     }
   });
 }
+let FBAL = null, FBALP = null;
+function fbAuthLib() {
+  if (FBALP) return FBALP;
+  const B = "https://www.gstatic.com/firebasejs/10.12.2/";
+  FBALP = Promise.all([__zkImport(B + "firebase-app.js"), __zkImport(B + "firebase-auth.js")]).then((_0) => __async(this, [_0], function* ([a, b]) {
+    const L = Object.assign({}, a, b);
+    for (const nm of ["acct", "edadm"]) {
+      try {
+        const au = fbAuthOf(L, nm);
+        if (au.authStateReady) yield au.authStateReady();
+      } catch (e) {
+      }
+    }
+    return FBAL = L;
+  })).catch((e) => {
+    FBALP = null;
+    throw e;
+  });
+  return FBALP;
+}
+function gBtnReady(b) {
+  if (FBAL) return;
+  const t = b.textContent;
+  b.disabled = true;
+  b.textContent = "Betöltés…";
+  fbAuthLib().then(() => {
+    b.disabled = false;
+    b.textContent = t;
+  }, () => {
+    b.disabled = false;
+    b.textContent = t;
+  });
+}
+function gErr(e) {
+  const m = String(e && e.message || e);
+  return /operation-not-allowed/.test(m) ? "A Google-belépés még nincs bekapcsolva a Firebase-ben." : /unauthorized-domain/.test(m) ? "Ez a webcím nincs a Firebase engedélyezett tartományai között." : /popup-blocked/.test(m) ? "A böngésző letiltotta a belépő ablakot – koppints újra a gombra." : /popup-closed|cancelled-popup|user-cancelled/.test(m) ? "A belépés megszakadt – koppints újra, ha be akarsz lépni." : /network/.test(m) ? "Nincs hálózat – próbáld újra." : m;
+}
+function fbAuthOf(L, name) {
+  let app;
+  try {
+    app = L.getApp(name);
+  } catch (e) {
+    app = L.initializeApp({ apiKey: FIREBASE_API_KEY, authDomain: FB_PROJ + ".firebaseapp.com", projectId: FB_PROJ }, name);
+  }
+  return L.getAuth(app);
+}
+function fbGooglePopup(name, sel) {
+  return __async(this, null, function* () {
+    let L = FBAL;
+    if (!L) L = yield fbAuthLib();
+    const auth = fbAuthOf(L, name), pr = new L.GoogleAuthProvider();
+    if (sel) pr.setCustomParameters({ prompt: "select_account" });
+    const r = yield L.signInWithPopup(auth, pr);
+    return { L, auth, u: r.user };
+  });
+}
 function acctGoogle() {
   return __async(this, null, function* () {
-    const V2 = "10.12.2", B = "https://www.gstatic.com/firebasejs/" + V2 + "/";
-    const [{ initializeApp }, { getAuth, GoogleAuthProvider, signInWithPopup }] = yield Promise.all([__zkImport(B + "firebase-app.js"), __zkImport(B + "firebase-auth.js")]);
-    const app = initializeApp({ apiKey: FIREBASE_API_KEY, authDomain: FB_PROJ + ".firebaseapp.com", projectId: FB_PROJ }, "acct"), auth = getAuth(app);
-    const r = yield signInWithPopup(auth, new GoogleAuthProvider()), u = r.user;
+    const { u } = yield fbGooglePopup("acct", true);
     acctKeep({ idToken: yield u.getIdToken(), refreshToken: u.refreshToken, localId: u.uid, email: u.email, providerId: "google.com", expiresIn: 3600 });
     return true;
   });
@@ -3417,10 +3481,12 @@ function acctDraw(box) {
           yield acctGoogle();
           acctUI();
         } catch (e) {
-          say(/operation-not-allowed/.test(e.message) ? "A Google-belépés még nincs bekapcsolva a Firebase-ben." : /unauthorized-domain/.test(e.message) ? "Ez a webcím nincs a Firebase engedélyezett tartományai között." : /popup/.test(e.message) ? "A belépő ablakot a böngésző letiltotta – engedélyezd, és próbáld újra." : e.message, 1);
+          say(gErr(e), 1);
         }
         b2.disabled = false;
+        b2.textContent = "Belépés Google-fiókkal";
       });
+      gBtnReady(b2);
       box.append(acctGateOn() ? Object.assign(E("div", "ag-l", "E-mail-cím"), {}) : "", em, b1, b2, msg);
       return;
     }
@@ -3516,6 +3582,7 @@ function acctDraw(box) {
       const out2 = E("button", "btn alt", "Kilépés");
       out2.style.cssText = "width:100%;margin-top:6px";
       out2.onclick = () => {
+        if (!confirmOut()) return;
         acctOut();
         acctUI();
       };
@@ -3541,6 +3608,7 @@ function acctDraw(box) {
     const out = E("button", "btn alt", "Kilépés"), del = E("button", "btn alt", "Fiók és adataim törlése");
     out.style.cssText = del.style.cssText = "width:100%;margin-top:8px";
     out.onclick = () => {
+      if (!confirmOut()) return;
       acctOut();
       acctUI();
     };
@@ -5557,6 +5625,10 @@ const ZS = /* @__PURE__ */ (() => {
   }
   function askConsent(force) {
     if (document.getElementById("zk-consent")) return;
+    if (window.zkSetupOpen && window.zkSetupOpen()) {
+      setTimeout(askConsent, 8e3);
+      return;
+    }
     if (!force) {
       if (consent() != null) return;
       if (S && S.rec.r === "tv") {
@@ -13829,14 +13901,47 @@ function initTV() {
     if (isAdminFb()) {
       b.append(mkE("span", "", " ✓ Admin-jogosultság aktív – a mentés, a törlés és a kizárás működik. "));
       const o = mkE("button", "btn alt", "Kilépés");
-      o.onclick = () => {
-        fbAdminLogout();
-        studioAuth();
-      };
+      o.onclick = () => __async(this, null, function* () {
+        if (yield adminLogoutAll()) {
+          studioAuth();
+          location.reload();
+        }
+      });
       b.append(o);
+      {
+        const a = mkE("a", "btn alt", "Admin-központ ↗︎");
+        a.href = location.pathname + "?admin";
+        a.target = "_blank";
+        a.rel = "noopener";
+        a.style.cssText = "margin-left:6px;text-decoration:none;display:inline-block";
+        b.append(a);
+      }
       return;
     }
     b.append(mkE("div", "phint", "Ezen az eszközön nincs admin-jogosultság – ezért nem működik a mentés és a törlés. Lépj be egyszer (megmarad):"));
+    {
+      const g = mkE("button", "btn", "Belépés Google-fiókkal (admin)"), gm = mkE("div", "phint");
+      gBtnReady(g);
+      g.style.cssText = "width:100%;margin:6px 0 10px";
+      g.onclick = () => __async(this, null, function* () {
+        g.disabled = true;
+        gm.textContent = "Megnyílik a Google-belépés…";
+        try {
+          yield edGoogleLogin();
+          if (!isAdminFb()) {
+            fbAdminLogout();
+            throw new Error("ez a Google-fiók nem admin");
+          }
+          studioAuth();
+          studioLib();
+        } catch (e) {
+          gm.textContent = gErr(e);
+          g.disabled = false;
+          g.textContent = "Belépés Google-fiókkal (admin)";
+        }
+      });
+      b.append(g, gm, mkE("div", "phint", "vagy e-mail-címmel és jelszóval:"));
+    }
     const em = mkE("input");
     em.type = "email";
     em.placeholder = "Admin e-mail";
@@ -14097,7 +14202,7 @@ function initTV() {
       tv.classList.add("studio");
       const pn = document.createElement("section");
       pn.id = "studio";
-      pn.innerHTML = `<h2>Tanulás Manager</h2><div id="st-lock"><p class="phint">Csak adminnak: admin PIN-kód kell.</p><div class="row"><input id="st-pin" type="password" inputmode="numeric" placeholder="PIN"><button class="btn" id="st-pin-b">Belépés</button></div></div>
+      pn.innerHTML = `<h2>Tanulás Manager</h2><div id="st-lock"><p class="phint">Csak adminnak: Google-belépés vagy admin PIN-kód.</p><div id="st-lg"></div><div class="row"><input id="st-pin" type="password" inputmode="numeric" placeholder="PIN"><button class="btn" id="st-pin-b">Belépés</button></div></div>
       <div id="st-main" hidden>
       <div class="st-step" id="st-auth"></div>
       <div id="st-tabs"></div>
@@ -14282,6 +14387,16 @@ function initTV() {
       } catch (e) {
       }
       if (ok) unlock();
+      else adminIsIn().then((y) => {
+        if (y) {
+          try {
+            localStorage.setItem("zk_admin_ok", ADMIN_PIN_H);
+          } catch (e) {
+          }
+          unlock();
+        }
+      });
+      adminGoogleBtn($("#st-lg"), unlock);
       const go = () => __async(this, null, function* () {
         const h = yield pinHash($("#st-pin").value.trim());
         if (h === ADMIN_PIN_H) {
@@ -18125,8 +18240,8 @@ function initTV() {
         const m = uu * 1.1, ox = x0 - m, oy = y0 - m * 1.2, cw2 = x1 - x0 + 2 * m, ch2 = y1 - y0 + 2.4 * m, k = Math.min(2, dpr || 1), S2 = S.map((q) => ({ x: q.x - ox, y: q.y - oy }));
         const mk = () => {
           const c = document.createElement("canvas");
-          c.width = Math.ceil(cw2 * k);
-          c.height = Math.ceil(ch2 * k);
+          c.width = Math.max(1, Math.ceil(cw2 * k) || 1);
+          c.height = Math.max(1, Math.ceil(ch2 * k) || 1);
           const cg = c.getContext("2d");
           cg.scale(k, k);
           return [c, cg];
@@ -18404,9 +18519,8 @@ function initTV() {
     fn(q);
     TXC.set(key, c);
     while (TXC.size > 16) {
-      const k = TXC.keys().next().value, o = TXC.get(k);
+      const k = TXC.keys().next().value;
       TXC.delete(k);
-      o.width = o.height = 0;
     }
     return c;
   }
@@ -25723,6 +25837,14 @@ function initPhone() {
     camstat($("#p-ytkey").value.trim() ? "YouTube-keresés bekapcsolva." : "YouTube-keresés kikapcsolva.");
   };
   const sheetOpen = (o) => {
+    if (o && setupOpen) {
+      setupOpen = false;
+      suConfirm = false;
+      try {
+        renderSetup();
+      } catch (e) {
+      }
+    }
     if (o) ZS.ev("t_beallitasok");
     $("#psheet").hidden = !o;
     document.body.classList.toggle("sheet-open", o);
@@ -26167,6 +26289,10 @@ function initPhone() {
     if (!box) return;
     box.hidden = !setupOpen;
     $("#mainui").hidden = setupOpen;
+    {
+      const cb = document.getElementById("zk-consent");
+      if (cb) cb.style.display = setupOpen ? "none" : "";
+    }
     renderProfRow();
     if (!setupOpen) return;
     const on = !!(pconn && pconn.open), cam = !!(stream && micStream), okc = (id, v) => $(id).classList.toggle("ok", !!v);
@@ -26579,6 +26705,17 @@ function initPhone() {
   };
   $("#b-prof").onclick = openSetup;
   $("#b-wiz").onclick = openSetup;
+  $("#su-close").onclick = () => {
+    setupOpen = false;
+    suConfirm = false;
+    renderSetup();
+    try {
+      $("#phone").scrollTop = 0;
+    } catch (e) {
+    }
+    window.scrollTo(0, 0);
+  };
+  window.zkSetupOpen = () => setupOpen;
   function toastP(t) {
     let el = $("#ptoast");
     if (!el) {
@@ -27190,11 +27327,7 @@ function edSetRole(r) {
 }
 function edGoogleLogin() {
   return __async(this, null, function* () {
-    const V2 = "10.12.2", B = "https://www.gstatic.com/firebasejs/" + V2 + "/";
-    const [{ initializeApp }, { getAuth, GoogleAuthProvider, signInWithPopup, signOut }] = yield Promise.all([__zkImport(B + "firebase-app.js"), __zkImport(B + "firebase-auth.js")]);
-    const app = initializeApp({ apiKey: FIREBASE_API_KEY, authDomain: FB_PROJ + ".firebaseapp.com", projectId: FB_PROJ }, "edadm"), auth = getAuth(app), pr = new GoogleAuthProvider();
-    pr.setCustomParameters({ prompt: "select_account" });
-    const r = yield signInWithPopup(auth, pr), u = r.user;
+    const { L, auth, u } = yield fbGooglePopup("edadm", true), signOut = (a) => L.signOut(a);
     if (!u.emailVerified) {
       try {
         yield signOut(auth);
@@ -27236,6 +27369,7 @@ function edGoogleGate() {
     w.innerHTML = '<div class="card" style="text-align:center"><img class="logoimg" src="logo-sm.jpg" alt="Cut The Rug" style="width:160px;height:auto;display:block;margin:0 auto"><h3 style="margin-top:12px">Koreográfia-stúdió</h3><p style="color:#9aa;margin:6px 0 14px">' + (inv ? "Meghívást kaptál a Cut The Rug koreográfia-stúdiójába. Lépj be azzal a Google-fiókkal, amelynek az e-mail-címére a meghívó szól." : "A stúdió meghívásos: a Cut The Rug csapat és a meghívott koreográfusok léphetnek be a saját Google-fiókjukkal.") + '</p><button class="btn" id="eg-go" style="width:100%">Belépés Google-fiókkal</button><div class="phint" id="eg-msg" style="margin-top:10px;min-height:20px"></div></div>';
     document.body.appendChild(w);
     const b = w.querySelector("#eg-go"), m = w.querySelector("#eg-msg");
+    gBtnReady(b);
     yield new Promise((res) => {
       b.onclick = () => __async(this, null, function* () {
         b.disabled = true;
@@ -27245,11 +27379,85 @@ function edGoogleGate() {
           w.remove();
           res();
         } catch (e) {
-          m.textContent = /popup-closed|cancelled/.test(e.message) ? "A belépés megszakadt." : /operation-not-allowed/.test(e.message) ? "A Google-belépés nincs bekapcsolva a Firebase-ben." : e.message;
+          m.textContent = gErr(e);
         }
         b.disabled = false;
       });
     });
+  });
+}
+function adminIsIn() {
+  return __async(this, null, function* () {
+    try {
+      return (yield edRoleCheck()) === "admin";
+    } catch (e) {
+      return false;
+    }
+  });
+}
+function adminGoogle() {
+  return __async(this, null, function* () {
+    yield edGoogleLogin();
+    if (ED_ROLE !== "admin") {
+      const L = FBAL;
+      try {
+        if (L) yield L.signOut(fbAuthOf(L, "edadm"));
+      } catch (e) {
+      }
+      fbAdminLogout();
+      ED_ROLE = "";
+      throw new Error("Ez a Google-fiók nem a fő admin fiókja.");
+    }
+    try {
+      localStorage.setItem("zk_admin_ok", ADMIN_PIN_H);
+    } catch (e) {
+    }
+    return true;
+  });
+}
+function adminGoogleBtn(host, onOk, cls) {
+  const b = document.createElement("button");
+  b.className = cls || "btn";
+  b.textContent = "Belépés Google-fiókkal";
+  b.style.cssText = "width:100%;margin:8px 0 4px";
+  const m = document.createElement("div");
+  m.className = "phint";
+  m.style.cssText = "margin:4px 0 8px;min-height:1.2em";
+  b.onclick = () => __async(this, null, function* () {
+    b.disabled = true;
+    m.textContent = "Megnyílik a Google-belépés…";
+    try {
+      yield adminGoogle();
+      m.textContent = "";
+      onOk();
+    } catch (e) {
+      m.textContent = gErr(e);
+      b.disabled = false;
+      b.textContent = "Belépés Google-fiókkal";
+    }
+  });
+  host.append(b, m);
+  gBtnReady(b);
+  return b;
+}
+function adminLogoutAll(why) {
+  return __async(this, null, function* () {
+    if (!confirmOut(why || "Biztosan kilépsz az adminból? Minden admin oldalról kijelentkezel ezen az eszközön.")) return false;
+    try {
+      const L = FBAL || (yield fbAuthLib());
+      for (const nm of ["edadm"]) try {
+        yield L.signOut(fbAuthOf(L, nm));
+      } catch (e) {
+      }
+    } catch (e) {
+    }
+    fbAdminLogout();
+    ED_ROLE = "";
+    try {
+      localStorage.removeItem("zk_admin_ok");
+    } catch (e) {
+    }
+    return true;
   });
 }
 function adminGate() {
@@ -27260,15 +27468,25 @@ function adminGate() {
     } catch (e) {
     }
     if (ok) return;
+    if (yield adminIsIn()) {
+      try {
+        localStorage.setItem("zk_admin_ok", ADMIN_PIN_H);
+      } catch (e) {
+      }
+      return;
+    }
     document.body.style.overflow = "auto";
     const w = document.createElement("div");
     w.className = "phone";
     w.style.cssText = "max-width:420px;margin:0 auto;position:relative;padding-top:12vh";
-    w.innerHTML = '<div class="card" style="text-align:center"><img class="logoimg" src="logo-sm.jpg" alt="Cut The Rug" style="width:160px;height:auto"><h3 style="margin-top:12px">Admin – PIN-kód</h3><input id="adm-pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="PIN-kód" style="text-align:center;font-size:22px;letter-spacing:.3em;margin:8px 0"><button class="btn" id="adm-go" style="width:100%">Belépés</button><div class="phint" id="adm-msg" style="margin-top:8px"></div></div>';
+    w.innerHTML = '<div class="card" style="text-align:center"><img class="logoimg" src="logo-sm.jpg" alt="Cut The Rug" style="width:160px;height:auto"><h3 style="margin-top:12px">Admin belépés</h3><div id="adm-g"></div><div class="phint" style="margin:6px 0">vagy PIN-kóddal:</div><input id="adm-pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="PIN-kód" style="text-align:center;font-size:22px;letter-spacing:.3em;margin:8px 0"><button class="btn" id="adm-go" style="width:100%">Belépés</button><div class="phint" id="adm-msg" style="margin-top:8px"></div></div>';
     document.body.appendChild(w);
     const inp = w.querySelector("#adm-pin");
-    setTimeout(() => inp.focus(), 50);
     yield new Promise((res) => {
+      adminGoogleBtn(w.querySelector("#adm-g"), () => {
+        w.remove();
+        res();
+      });
       let n = 0;
       const go = () => __async(this, null, function* () {
         const h = yield pinHash(inp.value.trim());
@@ -27311,7 +27529,7 @@ function initStats() {
     };
     const css = el("style");
     css.textContent = `
-body.ed-page{overflow:auto;background:#07060c}
+body.ed-page{overflow:auto;overflow-x:hidden;overscroll-behavior-x:none;background:#07060c}
 .st{--surface:#121118;--text1:#efefef;--text2:#9c9c9c;--grid:rgba(255,255,255,.08);--s1:#338ced;--s2:#e76624;max-width:1480px;margin:0 auto;padding:14px 20px 50px;color:var(--text1);font:15px/1.4 Inter,system-ui,sans-serif}
 .st-h{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}.st-h img{width:110px;height:auto}.st-h h1{margin:0;font:800 20px/1 Inter,sans-serif}.st-h .sp{flex:1}
 .st-f{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
@@ -27321,7 +27539,8 @@ body.ed-page{overflow:auto;background:#07060c}
 .st-chip{padding:6px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.18);font-size:13px;color:var(--text2)}.st-chip.ok{color:#3dff9a;border-color:rgba(61,255,154,.4)}.st-chip.warn{color:#ffd23f;border-color:rgba(255,210,63,.45);cursor:pointer}
 .st-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}
 .st-kpi{background:var(--surface);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:12px 14px}.st-kpi b{display:block;font:800 28px/1.1 Inter,sans-serif;margin-top:4px}.st-kpi span{color:var(--text2);font-size:13px}.st-kpi small{color:var(--text2);font-size:12px}
-.st-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(440px,1fr));gap:12px}
+.st-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr));gap:12px}
+.st{overflow-x:hidden}.st table{display:block;max-width:100%;overflow-x:auto}.st-card{overflow-wrap:anywhere}   /* 2026-12-12: telefonon a 440 px-es oszlop kilógott – az oldal oldalra húzható volt */
 .st-card{background:var(--surface);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:14px;min-width:0;position:relative}
 .st-card h3{margin:0 0 2px;font:700 15px Inter,sans-serif}.st-card .sub{color:var(--text2);font-size:12.5px;margin-bottom:10px}
 .st-card.wide{grid-column:1/-1}
@@ -27363,6 +27582,13 @@ body.ed-page{overflow:auto;background:#07060c}
     back.target = "_blank";
     back.rel = "noopener";
     H.appendChild(back);
+    {
+      const lo = el("button", "b", "Kilépés");
+      lo.onclick = () => __async(this, null, function* () {
+        if (yield adminLogoutAll()) location.reload();
+      });
+      H.appendChild(lo);
+    }
     const F = el("div", "st-f");
     root.appendChild(F);
     const body = el("div");
@@ -28568,15 +28794,11 @@ body.ed-page{overflow:hidden;background:#07060c}
     H.appendChild(back);
     const outB = el("button", "ed-chip", "Kilépés");
     outB.style.cssText = "background:transparent;cursor:pointer";
-    outB.onclick = () => {
+    outB.onclick = () => __async(this, null, function* () {
       if (ED.dirty && !confirm("Van mentetlen változás – kilépsz?")) return;
-      fbAdminLogout();
-      try {
-        localStorage.removeItem("zk_admin_ok");
-      } catch (e) {
-      }
+      if (!(yield adminLogoutAll("Biztosan kilépsz a stúdióból és az adminból?"))) return;
       location.href = location.pathname + "?editor";
-    };
+    });
     H.appendChild(outB);
     function drawAdm() {
       if (!ADM) {
@@ -31281,13 +31503,9 @@ function initAdmin() {
     {
       const lo = el("button", "btn alt", "Kilépés");
       lo.style.cssText = "min-height:36px;padding:6px 12px";
-      lo.onclick = () => {
-        try {
-          localStorage.removeItem("zk_admin_ok");
-        } catch (e) {
-        }
-        location.reload();
-      };
+      lo.onclick = () => __async(this, null, function* () {
+        if (yield adminLogoutAll()) location.reload();
+      });
       head.appendChild(lo);
     }
     root.appendChild(head);
@@ -31395,10 +31613,12 @@ function initAdmin() {
             }
           };
           const out = el("button", "btn alt", "Kilépés (vissza névtelenre)");
-          out.onclick = () => {
-            fbAdminLogout();
-            draw();
-          };
+          out.onclick = () => __async(this, null, function* () {
+            if (yield adminLogoutAll("Biztosan kilépsz az admin-fiókból?")) {
+              draw();
+              location.reload();
+            }
+          });
           g.append(cp, out);
           box.appendChild(g);
           return;
