@@ -2101,8 +2101,8 @@ async function cloudUpload(file,style,title,prog,fixedId,prov){if(!file)throw ne
 /* 2026-12-12: a beküldés jogosultsága (saját felvétel / engedély / nyílt licenc, jogtulajdonos, link) – csak adminnak olvasható ágban (mocap/p_<id>), a nyilvános sorban nincs link */
 async function cloudProv(u,id,prov){const r=await fetch(`${u}/mocap/p_${id}.json`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(JSON.stringify(Object.assign({at:Date.now()},prov)))});
   if(r.status===401||r.status===403)throw new Error('A beküldéshez admin-belépés kell (Tanulás Manager teteje).');if(!r.ok)throw new Error('A Firebase nem fogadta el ('+r.status+')')}
-/* videó linkről: Google Drive, Dropbox vagy közvetlen videófájl – a felhő tölti le; YouTube / közösségi oldalról nem (a feltételeik tiltják) */
-const LINK_BLOCK=/(^|\.)(youtube\.com|youtu\.be|tiktok\.com|instagram\.com|facebook\.com|fb\.watch|vimeo\.com)$/i;
+/* videó linkről: YouTube, Google Drive, Dropbox vagy közvetlen videófájl – a felhő tölti le; TikTok / közösségi oldalról nem */
+const LINK_BLOCK=/(^|\.)(tiktok\.com|instagram\.com|facebook\.com|fb\.watch|vimeo\.com)$/i;   // 2026-12-13 (Zori döntése): YouTube-link is mehet (yt-dlp a felhőben)
 function linkProblem(url){let h='';try{const x=new URL(url);if(!/^https?:$/.test(x.protocol))return 'Ez nem webes link.';h=x.hostname}catch(e){return 'Ez nem érvényes link.'}
   if(LINK_BLOCK.test(h))return 'YouTube- vagy közösségi oldal linkjéről nem tölthetünk le (a feltételeik tiltják, akkor is, ha a videó a tiéd). Saját YouTube-videónál: YouTube Studio → Tartalom → ⋮ → Letöltés, a fájlt tedd a Google Drive-odba, és annak a linkjét másold ide. Engedélyezett videónál kérd el a fájlt a táncostól (Drive / Dropbox link).';
   return ''}
@@ -2125,7 +2125,7 @@ function learnForm(after){const el=(t,c,x)=>{const e=document.createElement(t);i
     {const fi=el('input');fi.type='file';fi.accept='video/*';fi.hidden=true;const fb=el('button','btn','Videó feltöltése');fb.style.cssText='width:100%;min-height:56px;font-size:1.1em';
       fb.onclick=()=>{try{prov();fi.click()}catch(e){st.textContent=e.message}};
       fi.onchange=async()=>{const f=fi.files&&fi.files[0];fi.value='';if(!f)return;fb.disabled=true;try{const t=f.name.replace(/\.[^.]+$/,'').slice(0,60);await cloudUpload(f,ss.value||cloudStyle(t),t,x=>{st.textContent='Feltöltés: '+Math.round(x*100)+'%'},undefined,prov());st.textContent='✓ Feltöltve – a felhő 5–15 percen belül megtanulja.';after()}catch(e){st.textContent=''+(e.message||e)}finally{fb.disabled=false}};f.append(fb,fi)}
-    {const row=el('div','row');row.style.marginTop='8px';const li=el('input');li.type='url';li.placeholder='Videó linkje (Google Drive, Dropbox, …)';li.style.flex='1';const lb=el('button','btn alt','Tanítás linkről');
+    {const row=el('div','row');row.style.marginTop='8px';const li=el('input');li.type='url';li.placeholder='Videó linkje (YouTube, Google Drive, Dropbox, …)';li.style.flex='1';const lb=el('button','btn alt','Tanítás linkről');
       li.oninput=()=>{const p=li.value.trim()&&linkProblem(li.value.trim());st.textContent=p||''};
       lb.onclick=async()=>{const url=li.value.trim();if(!url){st.textContent='Másold be a videó linkjét.';return}lb.disabled=true;try{const pv=prov();await cloudLink(url,ss.value||'',who.value.trim()?('Videó – '+who.value.trim()):'Videó linkről',pv);li.value='';st.textContent='✓ Beküldve – a felhő letölti és megtanulja (10–30 perc).';after()}catch(e){st.textContent=''+(e.message||e)}finally{lb.disabled=false}};
       row.append(li,lb);f.appendChild(row)}
