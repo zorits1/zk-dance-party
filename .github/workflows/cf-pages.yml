@@ -44,7 +44,7 @@ jobs:
         if: steps.k.outputs.go == '1'
         run: |
           npm i --no-save javascript-obfuscator@4 wrangler@3 > /dev/null
-          node tools/build_protected.mjs dist
+          NO_OBF=1 node tools/build_protected.mjs dist
           node -e "const fs=require('fs');for(const f of ['dist/index.html','dist/legacy.html']){const t=fs.readFileSync(f,'utf8');const m=[...t.matchAll(/<script(?![^>]*(src|importmap))[^>]*>([\s\S]*?)<\/script>/g)].map(x=>x[2]);for(const c of m){new Function(c)}console.log(f,'OK',m.length)}"
           cp tools/cf_headers dist/_headers
       - name: Cloudflare Pages projekt (ha még nincs)
@@ -78,7 +78,7 @@ jobs:
             c=$(curl -sL -o /tmp/f -w "%{http_code}" "https://$SUB/$f?ell=1"); echo "$f: HTTP $c, $(wc -c < /tmp/f) bájt"
             [ "$c" = "200" ] || { echo "::error::$f nem érhető el ($c)"; exit 1; }
           done
-          curl -sL "https://$SUB/" | grep -q "Minden jog fenntartva" && echo "::notice::A védett (obfuszkált) kód él: https://$SUB" || echo "::warning::A főoldalon nem látszik a védett kód jelzése"
+          curl -sL "https://$SUB/" | grep -q "Minden jog fenntartva" && echo "::notice::A védett (obfuszkált) kód él: https://$SUB" || echo "::notice::Gyors (nem obfuszkált) kiadás él: https://$SUB"
       - name: Firebase-belépés – az új cím engedélyezése
         if: steps.k.outputs.go == '1' && steps.d.outputs.sub != ''
         env:
