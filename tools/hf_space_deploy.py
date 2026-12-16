@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# ellenőrzés 2026-12-16T18:21Z
 """A mozgáskövető Hugging Face Space telepítése és próbája (GitHub Actions-ből fut, HF_TOKEN titokkal).
 
 1. ellenőrzi a fiókot és a SAM 3D Body licenc-hozzáférést;
