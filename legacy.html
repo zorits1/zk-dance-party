@@ -1271,7 +1271,7 @@ body.ytl-on{overflow:hidden}
       <div class="row"><input id="p-ytkey" type="text" placeholder="API-kulcs"><button class="btn alt" id="b-ytkey">Mentés</button></div></div>
     <div><h3>Koreó-motor (A/B próba)</h3>
       <div class="phint">Mostani = a jóváhagyott motor (alapértelmezett). Új = Koreó B próba. D = átmenet-gráf próba. A TV megjegyzi, és azonnal életbe lép.</div>
-      <div class="row"><button class="btn alt" id="b-koreo-a">Mostani</button><button class="btn alt" id="b-koreo-b">Új</button><button class="btn alt" id="b-koreo-d">D</button></div></div>
+      <div class="seg wrap full" id="p-koreo"><button data-v="a">Mostani</button><button data-v="b">Új</button><button data-v="d">D</button></div><div class="phint" id="p-koreo-s">Aktív a TV-n: –</div></div>
     <div><h3>Globális toplista (Firebase)</h3>
       <div class="phint">Realtime Database címe (pl. https://valami-default-rtdb.europe-west1.firebasedatabase.app)</div>
       <div class="row"><input id="p-fb" type="url" placeholder="https://…firebasedatabase.app"><button class="btn alt" id="b-fb">Mentés</button></div></div>
@@ -10865,6 +10865,7 @@ function initTV() {
         team: V3D.ok ? V3D.team.map((e) => ({ n: e.a.name, th: e.a.thumb || "" })) : [],
         lead: V3D.leadFile || "",
         cmode: CMODE,
+        koreo: KOREO,
         backd: BACKD,
         rot: ROT,
         custom: !!(curVid2 && CUSTOM[curVid2]),
@@ -12051,6 +12052,7 @@ function initTV() {
       case "cfg":
         if (d.koreo === "a" || KOREO_OK(d.koreo)) {
           koreoSet(d.koreo);
+          sendState();
           toast(d.koreo === "d" ? "Koreó D: átmenet-gráf" : d.koreo === "c" ? "Koreó: új (nyelvtannal)" : d.koreo === "b" ? "Koreó: új" : "Koreó: mostani");
           const rb = () => {
             if (typeof rebuild === "function" && analysis2 && curVid2 && !run) rebuild();
@@ -24209,6 +24211,7 @@ function initPhone() {
       });
       btn("↩ Másik dal", () => cmd("back"));
     }
+    if (i.koreo && window.koreoUI) window.koreoUI(i.koreo);
     {
       const cm = i.cmode || "raw";
       document.querySelectorAll("#p-cmode button").forEach((b) => {
@@ -27302,18 +27305,22 @@ function initPhone() {
   renderAvGrids();
   document.querySelectorAll("[data-cmd]").forEach((b) => b.onclick = () => psend({ t: "cmd", c: b.dataset.cmd }));
   $("#p-fb").value = store.get("zk_fb_phone", "");
-  $("#b-koreo-a").onclick = () => {
-    psend({ t: "cfg", koreo: "a" });
-    camstat("Koreó: mostani (stabil) – elküldve a TV-nek.");
+  const KN = { a: "Mostani (jóváhagyott)", b: "Új (Koreó B)", c: "Új + nyelvtan", d: "D (átmenet-gráf)" };
+  window.koreoUI = (v) => {
+    document.querySelectorAll("#p-koreo button").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
+    const s = $("#p-koreo-s");
+    if (s) s.textContent = "Aktív a TV-n: " + (KN[v] || "–");
   };
-  $("#b-koreo-b").onclick = () => {
-    psend({ t: "cfg", koreo: "b" });
-    camstat("Koreó: új – elküldve a TV-nek.");
-  };
-  $("#b-koreo-d").onclick = () => {
-    psend({ t: "cfg", koreo: "d" });
-    camstat("Koreó D (átmenet-gráf) – elküldve a TV-nek.");
-  };
+  document.querySelectorAll("#p-koreo button").forEach((b) => b.onclick = () => {
+    const v = b.dataset.v;
+    psend({ t: "cfg", koreo: v });
+    window.koreoUI(v);
+    toastP("Koreó-motor: " + KN[v] + " – elküldve a TV-nek");
+    if (navigator.vibrate) try {
+      navigator.vibrate(30);
+    } catch (e) {
+    }
+  });
   $("#b-fb").onclick = () => {
     const u = $("#p-fb").value.trim();
     if (u && !/^https:\/\/[\w.-]+\.(firebasedatabase\.app|firebaseio\.com)\/?$/.test(u)) {
