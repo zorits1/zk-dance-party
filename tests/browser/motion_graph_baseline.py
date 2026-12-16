@@ -8,7 +8,8 @@ import asyncio, json, os, re, sys, threading, http.server, functools
 from playwright.async_api import async_playwright
 
 ROOT = os.path.abspath(os.path.dirname(__file__) + '/../..')
-OUT = os.path.join(ROOT, 'tests', 'motion_graph_a_baseline.json')
+ENGINE = os.environ.get('KOREO', 'a')   # KOREO=d → a D motor koreográfiái (összehasonlításhoz)
+OUT = os.path.join(ROOT, 'tests', 'motion_graph_a_baseline.json' if ENGINE == 'a' else f'motion_graph_{ENGINE}_eval.json')
 SONGS = [('Pop', 118), ('Hip-hop / Rap', 96), ('Latin / Reggaeton', 100), ('House', 124), ('Disco / Funk', 110), ('R&B', 88)]
 LEVELS = ['kid', 'junior', 'halado', 'senior', 'profi']
 JS = r"""async ([songs,levels])=>{const out={};
@@ -21,7 +22,8 @@ JS = r"""async ([songs,levels])=>{const out={};
           if(i>0){const p=S[i-1];if(Math.abs(p.start+p.m.len*p.bd-a.start)>.02)flag=2;else if(p.m.nx===a.m&&!!p.mir===!!a.mir)flag=1}
           seq.push([a.m.id,a.mir?1:0,flag])}
         out[lv].push(seq)}}}
-  return {engine:(typeof KOREO!=='undefined'?KOREO:'?'),out}}"""
+  const tm=[];for(let k=0;k<6;k++){const t0=performance.now();buildChoreo({vid:'tm'+k+'xxxxxx',bpm:110,t0:1.2,duration:180,energy:2,level:'halado',style:'Pop',chz:null,map:null});tm.push(performance.now()-t0)}
+  return {engine:(typeof KOREO!=='undefined'?KOREO:'?'),mg:(typeof MG!=='undefined'&&MG.ok),out,ms:tm}}"""
 
 def serve():
     class Q(http.server.SimpleHTTPRequestHandler):
@@ -36,19 +38,20 @@ async def main():
         b = await p.chromium.launch(executable_path=os.environ.get('CHROME', '/usr/bin/google-chrome'), args=['--no-sandbox'])
         pg = await (await b.new_context(viewport={'width': 640, 'height': 360}, locale='hu-HU')).new_page()
         await pg.route(re.compile(r'^https://.*'), lambda r: r.fulfill(body='null', content_type='application/json') if 'firebasedatabase' in r.request.url else r.abort())
-        await pg.add_init_script("localStorage.setItem('zk_stat_ok','0');")
+        await pg.add_init_script("localStorage.setItem('zk_stat_ok','0');" + (f"localStorage.setItem('zk_koreo2','{ENGINE}');" if ENGINE != 'a' else ''))
         errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)[:160]))
         await pg.goto(f'http://127.0.0.1:{port}/index.html?modern=1&lang=hu')
         for _ in range(60):
-            if await pg.evaluate("!!(window.__zkP3&&typeof PRO2!=='undefined'&&PRO2.length>20&&typeof PROROT!=='undefined'&&PROROT)"): break
+            if await pg.evaluate("!!(window.__zkP3&&typeof PRO2!=='undefined'&&PRO2.length>20&&typeof PROROT!=='undefined'&&PROROT&&(typeof koreoD==='undefined'||!koreoD()||MG.ok))"): break   # Koreó D: a gráf is töltődjön be
             await pg.wait_for_timeout(500)
         r = await pg.evaluate(JS, [SONGS, LEVELS])
         await b.close()
-    if r['engine'] != 'a':
-        print('FIGYELEM: a motor nem „a”:', r['engine'])
+    if r['engine'] != ENGINE:
+        print('FIGYELEM: a motor', r['engine'], '≠ kért', ENGINE); sys.exit(1)
     ch = r['out']
     json.dump(dict(engine=r['engine'], songs=SONGS, choreos=ch), open(OUT, 'w'), separators=(',', ':'))
+    print('motor:', r['engine'], 'gráf betöltve:', r['mg'], 'építési idő (ms, Haladó, 180 mp):', [round(x, 1) for x in r['ms']])
     print('mentve:', OUT, {k: len(v) for k, v in ch.items()}, 'JS-hibák:', errs[:3])
 
 asyncio.run(main())
