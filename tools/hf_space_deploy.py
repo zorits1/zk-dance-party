@@ -103,7 +103,10 @@ def main():
     from gradio_client import Client, handle_file
     import numpy as np
     t1 = time.time()
-    c = Client(sid, hf_token=tok)
+    try:
+        c = Client(sid, token=tok)
+    except TypeError:
+        c = Client(sid, hf_token=tok)
     out = c.predict(handle_file(v), api_name='/analyze')
     path = out if isinstance(out, str) else (out.get('path') if isinstance(out, dict) else out[0])
     z = np.load(path)
