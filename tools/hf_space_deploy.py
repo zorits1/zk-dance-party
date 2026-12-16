@@ -90,6 +90,7 @@ def main():
         if st != last: print(f'{int(time.time()-t0)} mp: {st} ({rt.hardware})', flush=True); last = st
         if st == 'RUNNING': break
         if st in ('BUILD_ERROR', 'RUNTIME_ERROR', 'CONFIG_ERROR', 'NO_APP_FILE'):
+            print('runtime.raw:', str(getattr(rt, 'raw', ''))[:900], flush=True)
             logs(sid, tok, 'build'); logs(sid, tok, 'run'); fail(f'A Space nem indult: {st}')
         time.sleep(20)
     else:
