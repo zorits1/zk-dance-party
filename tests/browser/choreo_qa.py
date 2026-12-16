@@ -75,7 +75,7 @@ async def measure(extra=''):
         pg.on('pageerror', lambda e: errs.append(str(e)[:160]))
         await pg.goto(f'http://127.0.0.1:{port}/index.html?modern=1&lang=hu{extra}')
         for _ in range(60):
-            if await pg.evaluate("!!(window.__zkP3&&typeof PRO2!=='undefined'&&PRO2.length>20&&typeof PROROT!=='undefined'&&PROROT)"): break
+            if await pg.evaluate("!!(window.__zkP3&&typeof PRO2!=='undefined'&&PRO2.length>20&&typeof PROROT!=='undefined'&&PROROT&&(typeof koreoD==='undefined'||!koreoD()||MG.ok))"): break   # Koreó D: a gráf is töltődjön be
             await pg.wait_for_timeout(500)
         r = await pg.evaluate(JS, [SONGS, LEVELS])
         await b.close()
