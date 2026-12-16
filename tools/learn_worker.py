@@ -341,7 +341,9 @@ def space_track(path):
     from gradio_client import Client, handle_file
     sid = HfApi(token=HF_TOKEN).whoami()['name'] + '/cutrug-mocap'
     t = time.time()
-    out = Client(sid, hf_token=HF_TOKEN, verbose=False).predict(handle_file(path), api_name='/analyze')
+    try: cl = Client(sid, token=HF_TOKEN, verbose=False)            # újabb gradio_client
+    except TypeError: cl = Client(sid, hf_token=HF_TOKEN, verbose=False)   # régebbi
+    out = cl.predict(handle_file(path), api_name='/analyze')
     z = np.load(out if isinstance(out, str) else out['path'])
     ok = z['ok'].astype(bool); L = len(ok)
     k3 = mhr_to23(z['kp3d']); k2 = mhr_to23(z['kp2d'])
