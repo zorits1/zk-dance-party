@@ -89,6 +89,7 @@ def main():
         if st != last: print(f'{int(time.time()-t0)} mp: {st} ({rt.hardware})', flush=True); last = st
         if st == 'RUNNING': break
         if st in ('BUILD_ERROR', 'RUNTIME_ERROR', 'CONFIG_ERROR', 'NO_APP_FILE'):
+            print('runtime.raw:', str(getattr(rt, 'raw', ''))[:900], flush=True)
             logs(sid, tok, 'build'); logs(sid, tok, 'run'); fail(f'A Space nem indult: {st}')
         time.sleep(20)
     else:
@@ -101,7 +102,10 @@ def main():
     from gradio_client import Client, handle_file
     import numpy as np
     t1 = time.time()
-    c = Client(sid, hf_token=tok)
+    try:
+        c = Client(sid, token=tok)
+    except TypeError:
+        c = Client(sid, hf_token=tok)
     out = c.predict(handle_file(v), api_name='/analyze')
     path = out if isinstance(out, str) else (out.get('path') if isinstance(out, dict) else out[0])
     z = np.load(path)
