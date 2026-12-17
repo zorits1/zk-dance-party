@@ -1284,7 +1284,9 @@ body.ytl-on{overflow:hidden}
       <div class="row"><input id="p-ytkey" type="text" placeholder="API-kulcs"><button class="btn alt" id="b-ytkey">Mentés</button></div></div>
     <div><h3>Koreó-motor (A/B próba)</h3>
       <div class="phint">Mostani = a jóváhagyott motor (alapértelmezett). Új = Koreó B próba. D = átmenet-gráf próba. A TV megjegyzi, és azonnal életbe lép.</div>
-      <div class="seg wrap full" id="p-koreo"><button data-v="a">Mostani</button><button data-v="b">Új</button><button data-v="d">D</button></div><div class="phint" id="p-koreo-s">Aktív a TV-n: –</div></div>
+      <div class="seg wrap full" id="p-koreo"><button data-v="a">Mostani</button><button data-v="b">Új</button><button data-v="d">D</button></div><div class="phint" id="p-koreo-s">Aktív a TV-n: –</div>
+      <h3>Változatosság</h3><div class="phint">BE: dalról dalra több különböző lépés (a nemrég táncolt lépések háttérbe kerülnek). Bármelyik motorral működik.</div>
+      <div class="seg wrap full" id="p-vari"><button data-v="0">KI</button><button data-v="1">BE</button></div></div>
     <div><h3>Globális toplista (Firebase)</h3>
       <div class="phint">Realtime Database címe (pl. https://valami-default-rtdb.europe-west1.firebasedatabase.app)</div>
       <div class="row"><input id="p-fb" type="url" placeholder="https://…firebasedatabase.app"><button class="btn alt" id="b-fb">Mentés</button></div></div>
@@ -8853,6 +8855,45 @@ function koreoMem(v) {
   KOREO = KOREO_OK(v) ? v : "a";
 }
 const MG = { ok: false, off: false, ix: null, S: null, n: 0, p: null };
+let VARI = (() => {
+  try {
+    return localStorage.getItem("zk_var") === "1";
+  } catch (e) {
+    return false;
+  }
+})();
+function variSet(on) {
+  VARI = !!on;
+  try {
+    localStorage.setItem("zk_var", VARI ? "1" : "0");
+  } catch (e) {
+  }
+}
+const moveBase = (m) => String(m && m.id || "").replace(/_a\d+g?\d*$/, "").replace(/p$/, "");
+function recentL() {
+  try {
+    const j = JSON.parse(localStorage.getItem("zk_recent_mv") || "[]");
+    return Array.isArray(j) ? j : [];
+  } catch (e) {
+    return [];
+  }
+}
+function recentCount(vid) {
+  const c = /* @__PURE__ */ new Map();
+  for (const e of recentL()) if (e && e.v !== vid && Array.isArray(e.ids)) for (const id of e.ids) c.set(id, (c.get(id) || 0) + 1);
+  return c;
+}
+function recentPut(vid, segs) {
+  if (!vid || !segs || !segs.length) return;
+  const ids = [...new Set(segs.map((q) => moveBase(q.m)).filter(Boolean))];
+  const L = recentL().filter((e) => e && e.v !== vid);
+  L.push({ v: vid, ids });
+  while (L.length > 8) L.shift();
+  try {
+    localStorage.setItem("zk_recent_mv", JSON.stringify(L));
+  } catch (e) {
+  }
+}
 function mgLoad() {
   if (MG.p) return MG.p;
   MG.p = Promise.all([fetch("data/motion_graph_v1.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : null), fetch("data/motion_graph_v1.bin", { cache: "no-cache" }).then((r) => r.ok ? r.arrayBuffer() : null)]).then(([j, b]) => {
@@ -9042,6 +9083,7 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
     return L2[0][key] = V3[0];
   };
   const MGD = mgOn() && !DC && tag !== "k";
+  const VR = VARI && tag !== "k" && !DC, rcnt = VR ? recentCount(vid) : null;
   const pickFrom = (pool, eT, sigW, uniq, prev) => {
     const pv = MGD ? prev : null;
     const tiers = [(m) => r2StyleW(m, code) >= 0.55, (m) => r2StyleW(m, code) >= 0.35, (m) => r2StyleW(m, code) >= 0.15, () => true];
@@ -9050,6 +9092,9 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
       const ws = pool.map((m) => {
         if (usedI.has(m.id) || !ok(m) || famOk && usedF.has(m.fam)) return 0;
         let w = Math.pow(r2StyleW(m, code) + 0.05, 2) * (0.04 + tfit(m)) * (0.03 + pfit(m)) * (m.e === eT ? 2 : Math.abs(m.e - eT) === 1 ? 1 : 0.4) * Math.pow(m.sig || 1, sigW || 0) * fbw(m) * (/karkörzés/.test(m.name) ? tag !== "p" ? 0.35 : 0.7 : 1) * (pv ? mgMul(pv, m) : 1);
+        if (VR) {
+          w = Math.sqrt(w) * Math.pow(0.45, Math.min(3, rcnt.get(moveBase(m)) || 0));
+        }
         return tot += w, w;
       });
       if (tot <= 0) continue;
@@ -9692,6 +9737,14 @@ function trimQuiet(ch, a) {
   return ch;
 }
 function buildChoreo(a) {
+  const ch = buildChoreo2(a);
+  try {
+    if (VARI && ch && !ch.custom && !ch.torna && a && a.level !== "kid") recentPut(a.vid, ch.segs);
+  } catch (e) {
+  }
+  return ch;
+}
+function buildChoreo2(a) {
   if (mgOn()) {
     try {
       return buildChoreo1(a);
@@ -10879,6 +10932,7 @@ function initTV() {
         lead: V3D.leadFile || "",
         cmode: CMODE,
         koreo: KOREO,
+        vari: VARI ? 1 : 0,
         backd: BACKD,
         rot: ROT,
         custom: !!(curVid2 && CUSTOM[curVid2]),
@@ -10961,7 +11015,7 @@ function initTV() {
     return choreo;
   }
   function planKey(st) {
-    return [level, st || "", Math.round(analysis2 && analysis2.bpm || 0), Math.round((analysis2 && analysis2.t0 || 0) * 50), Math.round(vidDur), "m" + Math.min(3, ((lib.get(curVid2) || {}).map || {}).n || 0), mgOn() ? "t8d_g1" : koreoNyelvtan() ? "t7h" : koreoUj() ? "t7g" : "t6", mapFp((lib.get(curVid2) || {}).map, analysis2 && analysis2.t0, analysis2 && analysis2.bpm, vidDur)].join("_").replace(/[^\w]/g, "_") + (planPv(curVid2) ? "_p" + planPv(curVid2) : "");
+    return [level, st || "", Math.round(analysis2 && analysis2.bpm || 0), Math.round((analysis2 && analysis2.t0 || 0) * 50), Math.round(vidDur), "m" + Math.min(3, ((lib.get(curVid2) || {}).map || {}).n || 0), (mgOn() ? "t8d_g1" : koreoNyelvtan() ? "t7h" : koreoUj() ? "t7g" : "t6") + (VARI && level !== "kid" ? "v" : ""), mapFp((lib.get(curVid2) || {}).map, analysis2 && analysis2.t0, analysis2 && analysis2.bpm, vidDur)].join("_").replace(/[^\w]/g, "_") + (planPv(curVid2) ? "_p" + planPv(curVid2) : "");
   }
   function lockPlan(ch, st) {
     if (!ch || ch.mgFb || ch.custom || ch.torna || !curVid2 || !analysis2 || !ch.segs || !ch.segs.length || !(vidDur > 0) || analysis2.t0 == null) return;
@@ -12063,6 +12117,12 @@ function initTV() {
         break;
       }
       case "cfg":
+        if (d.vari === 0 || d.vari === 1) {
+          variSet(d.vari === 1);
+          sendState();
+          toast("Változatosság: " + (VARI ? "BE" : "KI"));
+          if (typeof rebuild === "function" && analysis2 && curVid2 && !run) rebuild();
+        }
         if (d.koreo === "a" || KOREO_OK(d.koreo)) {
           koreoSet(d.koreo);
           sendState();
@@ -24225,6 +24285,7 @@ function initPhone() {
       btn("↩ Másik dal", () => cmd("back"));
     }
     if (i.koreo && window.koreoUI) window.koreoUI(i.koreo);
+    if (i.vari != null && window.variUI) window.variUI(i.vari);
     {
       const cm = i.cmode || "raw";
       document.querySelectorAll("#p-cmode button").forEach((b) => {
@@ -27329,6 +27390,19 @@ function initPhone() {
     psend({ t: "cfg", koreo: v });
     window.koreoUI(v);
     toastP("Koreó-motor: " + KN[v] + " – elküldve a TV-nek");
+    if (navigator.vibrate) try {
+      navigator.vibrate(30);
+    } catch (e) {
+    }
+  });
+  window.variUI = (v) => {
+    document.querySelectorAll("#p-vari button").forEach((b) => b.classList.toggle("on", +b.dataset.v === +v));
+  };
+  document.querySelectorAll("#p-vari button").forEach((b) => b.onclick = () => {
+    const v = +b.dataset.v;
+    psend({ t: "cfg", vari: v });
+    window.variUI(v);
+    toastP("Változatosság: " + (v ? "BE" : "KI") + " – elküldve a TV-nek");
     if (navigator.vibrate) try {
       navigator.vibrate(30);
     } catch (e) {
