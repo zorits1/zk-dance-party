@@ -554,6 +554,28 @@ body.sheet-open{overflow:hidden}
   #studio[data-tab="rev"]{height:46vh}
   #studio .btn{min-height:44px;font-size:15px}#studio input,#studio select,#studio textarea{font-size:16px;min-height:44px}
   #studio .st-b{flex-wrap:wrap}#studio .st-item{padding:.7em}#studio h2{font-size:1.15em;margin-bottom:.2em}}
+/* 2026-12-17: Tanulás Manager laptopon – széles panel, tördelt fülek, rendezett tanítási űrlap (YouTube-videók és -lejátszási listák) */
+.lf{display:grid;gap:12px;margin-top:.4em}
+.lf-card{border:1.5px solid var(--line2);border-radius:14px;padding:.9em 1em;background:rgba(255,255,255,.02);display:flex;flex-direction:column;gap:.55em;min-width:0}
+.lf-card>b{color:#EC4899;display:block}.lf-card>.phint{margin:0}
+.lf-card select,.lf-card input[type=text],.lf-card textarea{width:100%;margin:0}
+.lf-card textarea{background:rgba(255,255,255,.04);border:1.5px solid var(--line2);color:var(--txt);border-radius:10px;padding:.6em .8em;font:inherit;resize:vertical;min-height:5.5em}
+.lf-ok{display:flex;gap:.6em;align-items:flex-start;font-size:.92em;cursor:pointer;line-height:1.4}
+#studio .lf-ok input,.lf-ok input,#studio .lf-row input,.lf-row input{flex:none;width:20px;height:20px;min-height:0;margin:.1em 0 0;accent-color:#EC4899}
+.lf-act{flex-wrap:wrap;gap:.5em}.lf-act .btn,#studio .lf-act .btn{margin:0}
+.lf-list{display:flex;flex-direction:column;gap:6px;max-height:44vh;overflow:auto}.lf-list:empty{display:none}
+.lf-row{display:grid;grid-template-columns:auto 96px minmax(0,1fr);gap:.7em;align-items:center;padding:.4em .5em;border:1.5px solid var(--line);border-radius:10px;cursor:pointer}
+.lf-th{width:96px;height:54px;border-radius:6px;overflow:hidden;background:rgba(255,255,255,.06);display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:.8em}
+.lf-th img{width:100%;height:100%;object-fit:cover;display:block}
+.lf-t{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lf-row small{display:block;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lf-row.ok{border-color:#22c55e;opacity:.8}.lf-row.bad{border-color:#ef4444}.lf-row.bad small{color:#fca5a5;white-space:normal}
+@media(min-width:900px){
+  #studio{width:min(62vw,1080px);top:13.5vh;bottom:4vh}
+  #studio[data-tab="rev"],#studio[data-tab="lib"]{width:min(40vw,640px)}
+  #st-tabs{flex-wrap:wrap;overflow:visible}
+  #st-tabs button{flex:0 0 auto;min-height:40px;padding:.35em 1.1em}
+  .lf{grid-template-columns:minmax(260px,1fr) minmax(0,1.7fr);grid-template-rows:auto 1fr;grid-template-areas:"a b" "c b";align-items:start}
+  .lf-a{grid-area:a}.lf-b{grid-area:b}.lf-c{grid-area:c}}
 #lsheet{z-index:41}#ls-cam{width:100%;height:auto;border-radius:12px;background:#000;border:1.5px solid var(--line2)}
 .lsteps{margin:12px 0 0 18px;color:var(--mut);font-size:14px;line-height:1.45}.lsteps li{margin:4px 0}
 .lsseen{font-weight:800;margin-top:8px}.lsseen.ok{color:var(--grn)}.lsseen.no{color:var(--red)}
@@ -2140,7 +2162,7 @@ async function cloudProv(u,id,prov){const r=await fetch(`${u}/mocap/p_${id}.json
 /* videó linkről: YouTube, Google Drive, Dropbox vagy közvetlen videófájl – a felhő tölti le; TikTok / közösségi oldalról nem */
 const LINK_BLOCK=/(^|\.)(tiktok\.com|instagram\.com|facebook\.com|fb\.watch|vimeo\.com)$/i;   // 2026-12-13 (Zori döntése): YouTube-link is mehet (yt-dlp a felhőben)
 function linkProblem(url){let h='';try{const x=new URL(url);if(!/^https?:$/.test(x.protocol))return 'Ez nem webes link.';h=x.hostname}catch(e){return 'Ez nem érvényes link.'}
-  if(LINK_BLOCK.test(h))return 'YouTube- vagy közösségi oldal linkjéről nem tölthetünk le (a feltételeik tiltják, akkor is, ha a videó a tiéd). Saját YouTube-videónál: YouTube Studio → Tartalom → ⋮ → Letöltés, a fájlt tedd a Google Drive-odba, és annak a linkjét másold ide. Engedélyezett videónál kérd el a fájlt a táncostól (Drive / Dropbox link).';
+  if(LINK_BLOCK.test(h))return 'Erről az oldalról nem tölthetünk le (TikTok, Instagram, Facebook, Vimeo). Kérd el a videófájlt a táncostól, tedd Google Drive-ra vagy Dropboxra, és annak a linkjét másold ide.';
   return ''}
 async function cloudLink(url,style,title,prov){const p=linkProblem(url);if(p)throw new Error(p);const u=fbUrl();if(!u)throw new Error('Nincs beállítva a Firebase.');
   const id=('l'+Date.now().toString(36).slice(-6)+Math.random().toString(36).slice(2,6)).padEnd(11,'0').slice(0,11);
@@ -2148,24 +2170,59 @@ async function cloudLink(url,style,title,prov){const p=linkProblem(url);if(p)thr
   const r=await fetch(`${u}/mocap_idx/q_${id}.json`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:String(title||'Videó linkről').slice(0,150),style:String(style||'').slice(0,30),n:0,bpm:-1,ts:Date.now()})});
   if(!r.ok)throw new Error('A Firebase nem fogadta el ('+r.status+')');return id}
 /* Tanítás videóból – közös űrlap (admin és Tanulás Manager): stílus, kötelező jogosultság, feltöltés vagy link */
-function learnForm(after){const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};const f=el('div');after=after||(()=>{});
-    const ss=el('select');ss.style.cssText='width:100%;margin:8px 0';ss.appendChild(new Option('Stílus: automatikus (a fájlnévből)',''));for(const x of STYLES)ss.appendChild(new Option(x,x));f.appendChild(ss);
-    /* jogosultság – kötelező: minden tanított lépés mellett megmarad, honnan jött és milyen joggal */
-    const lic=el('select');lic.style.cssText='width:100%;margin:0 0 8px';[['','Jogosultság: válassz…'],['sajat','Saját felvétel (én vagyok rajta / én vettem fel)'],['engedely','Engedélyt kaptam a táncostól / jogtulajdonostól'],['cc','Nyílt licenc (CC BY / CC0)']].forEach(([v,t])=>lic.appendChild(new Option(t,v)));
-    const who=el('input');who.placeholder='Jogtulajdonos / táncos neve';who.style.cssText='width:100%;margin:0 0 8px';
-    const ok=el('label');ok.style.cssText='display:flex;gap:8px;align-items:flex-start;margin:0 0 8px;font-size:.92em';const okc=el('input');okc.type='checkbox';ok.append(okc,el('span',null,'Kijelentem, hogy ezt a videót jogom van táncmozdulatok tanítására felhasználni.'));
-    f.append(lic,who,ok);
-    const prov=()=>{if(!lic.value)throw new Error('Válaszd ki a jogosultságot.');if(lic.value!=='sajat'&&!who.value.trim())throw new Error('Add meg a jogtulajdonos / táncos nevét.');if(!okc.checked)throw new Error('Pipáld be a nyilatkozatot.');
+function learnForm(after){const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};const f=el('div','lf');after=after||(()=>{});
+    /* 1. jogosultság és stílus – kötelező: minden tanított lépés mellett megmarad, honnan jött és milyen joggal */
+    const c1=el('div','lf-card lf-a');c1.append(el('b',null,'1. Jogosultság és stílus'));
+    const ss=el('select');ss.appendChild(new Option('Stílus: automatikus (a címből)',''));for(const x of STYLES)ss.appendChild(new Option(x,x));
+    const lic=el('select');[['','Jogosultság: válassz…'],['sajat','Saját felvétel (én vagyok rajta / én vettem fel)'],['engedely','Engedélyt kaptam a táncostól / jogtulajdonostól'],['cc','Nyílt licenc (CC BY / CC0)']].forEach(([v,t])=>lic.appendChild(new Option(t,v)));
+    const who=el('input');who.type='text';who.placeholder='Jogtulajdonos / táncos neve';
+    const ok=el('label','lf-ok');const okc=el('input');okc.type='checkbox';ok.append(okc,el('span',null,'Kijelentem, hogy ezeket a videókat jogom van táncmozdulatok tanítására felhasználni.'));
+    c1.append(ss,lic,who,ok);
+    const prov=()=>{if(!lic.value)throw new Error('Válaszd ki a jogosultságot (1. lépés).');if(lic.value!=='sajat'&&!who.value.trim())throw new Error('Add meg a jogtulajdonos / táncos nevét (1. lépés).');if(!okc.checked)throw new Error('Pipáld be a nyilatkozatot (1. lépés).');
       return{lic:lic.value,who:who.value.trim().slice(0,80)}};
-    const st=el('div','phint');
-    {const fi=el('input');fi.type='file';fi.accept='video/*';fi.hidden=true;const fb=el('button','btn','Videó feltöltése');fb.style.cssText='width:100%;min-height:56px;font-size:1.1em';
-      fb.onclick=()=>{try{prov();fi.click()}catch(e){st.textContent=e.message}};
-      fi.onchange=async()=>{const f=fi.files&&fi.files[0];fi.value='';if(!f)return;fb.disabled=true;try{const t=f.name.replace(/\.[^.]+$/,'').slice(0,60);await cloudUpload(f,ss.value||cloudStyle(t),t,x=>{st.textContent='Feltöltés: '+Math.round(x*100)+'%'},undefined,prov());st.textContent='✓ Feltöltve – a felhő 5–15 percen belül megtanulja.';after()}catch(e){st.textContent=''+(e.message||e)}finally{fb.disabled=false}};f.append(fb,fi)}
-    {const row=el('div','row');row.style.marginTop='8px';const li=el('input');li.type='url';li.placeholder='Videó linkje (YouTube, Google Drive, Dropbox, …)';li.style.flex='1';const lb=el('button','btn alt','Tanítás linkről');
-      li.oninput=()=>{const p=li.value.trim()&&linkProblem(li.value.trim());st.textContent=p||''};
-      lb.onclick=async()=>{const url=li.value.trim();if(!url){st.textContent='Másold be a videó linkjét.';return}lb.disabled=true;try{const pv=prov();await cloudLink(url,ss.value||'',who.value.trim()?('Videó – '+who.value.trim()):'Videó linkről',pv);li.value='';st.textContent='✓ Beküldve – a felhő letölti és megtanulja (10–30 perc).';after()}catch(e){st.textContent=''+(e.message||e)}finally{lb.disabled=false}};
-      row.append(li,lb);f.appendChild(row)}
-    f.appendChild(st);
+    /* 2. YouTube-videók, teljes lejátszási listák, Drive / Dropbox linkek – beolvasás, kijelölés, beküldés */
+    const c2=el('div','lf-card lf-b');c2.append(el('b',null,'2. YouTube-videók és lejátszási listák'),
+      el('p','phint','Soronként egy link: YouTube-videó, egy teljes YouTube-lejátszási lista, vagy Google Drive / Dropbox videó. A listát a gép videókra bontja, utána kijelölöd, melyik menjen tanításra.'));
+    const ta=el('textarea');ta.rows=4;ta.placeholder='https://www.youtube.com/watch?v=…\nhttps://www.youtube.com/playlist?list=…';
+    const r2=el('div','row lf-act');const bRead=el('button','btn alt','Beolvasás');const bAll=el('button','btn alt','Mind');const bNone=el('button','btn alt','Egyik sem');const bGo=el('button','btn','Kijelöltek tanítása');
+    bAll.hidden=bNone.hidden=bGo.hidden=true;r2.append(bRead,bAll,bNone,bGo);
+    const st2=el('div','phint lf-st');const list=el('div','lf-list');c2.append(ta,r2,st2,list);
+    let items=[];
+    const host=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return''}};
+    const sel=()=>items.filter(it=>it.cb&&it.cb.checked&&!it.done);
+    const upd=()=>{const n=sel().length;bGo.textContent=n?`Kijelöltek tanítása (${n})`:'Kijelöltek tanítása';bGo.disabled=!n;bAll.hidden=bNone.hidden=bGo.hidden=!items.length};
+    function row(it){const r=el('label','lf-row');it.cb=el('input');it.cb.type='checkbox';it.cb.checked=!it.err;it.cb.disabled=!!it.err;it.cb.onchange=upd;
+      const th=el('div','lf-th');if(it.id){const im=el('img');im.loading='lazy';im.alt='';im.src='https://i.ytimg.com/vi/'+it.id+'/mqdefault.jpg';th.append(im)}else th.textContent=it.err?'!':'link';
+      const tx=el('div','lf-tx');it.tEl=el('div','lf-t',it.title||(it.id?'Cím betöltése…':it.url));it.sEl=el('small',null,it.err||(it.id?'youtube.com · '+it.id:host(it.url)));tx.append(it.tEl,it.sEl);
+      r.append(it.cb,th,tx);if(it.err)r.classList.add('bad');it.row=r;return r}
+    bRead.onclick=async()=>{const raw=ta.value.trim();if(!raw){st2.textContent='Másold be a linkeket vagy a lejátszási lista linkjét.';return}
+      bRead.disabled=true;st2.textContent='Beolvasás…';const seen=new Set(items.map(it=>it.url)),add=[];
+      try{for(const tok of raw.split(/[\s,;]+/).filter(Boolean)){const h=host(tok);
+          if(/(^|\.)(youtube\.com|youtu\.be)$/i.test(h)||/^[\w-]{11}$/.test(tok)){let ids=[];try{ids=await ytIdsFromText(tok,t=>{st2.textContent=t})}catch(e){add.push({url:tok,err:''+(e.message||e)});continue}
+            if(!ids.length){add.push({url:tok,err:'Ebben a linkben nem találtam YouTube-videót.'});continue}
+            for(const id of ids){const url='https://www.youtube.com/watch?v='+id;if(!seen.has(url)){seen.add(url);add.push({id,url,title:''})}}}
+          else{const p=linkProblem(tok);if(!seen.has(tok)){seen.add(tok);add.push(p?{url:tok,err:p}:{url:tok,title:decodeURIComponent((tok.split(/[?#]/)[0].split('/').pop()||'').replace(/\.[^.]+$/,'')).slice(0,80)||'Videó linkről'})}}}
+        items=items.concat(add);for(const it of add)list.append(row(it));ta.value='';
+        const ny=add.filter(it=>it.id).length,nb=add.filter(it=>it.err).length;st2.textContent=`${add.length-nb} videó beolvasva${ny?` (YouTube: ${ny})`:''}${nb?` · ${nb} hibás link`:''}. Jelöld ki, melyik menjen, és nyomd meg a „Kijelöltek tanítása” gombot.`;upd();
+        for(const it of add)if(it.id&&!it.title){const t=await ytTitleG(it.id);if(t)it.title=t;it.tEl.textContent=t||'YouTube-videó'}}
+      catch(e){st2.textContent=''+(e.message||e)}finally{bRead.disabled=false}};
+    bAll.onclick=()=>{items.forEach(it=>{if(it.cb&&!it.err&&!it.done)it.cb.checked=true});upd()};
+    bNone.onclick=()=>{items.forEach(it=>{if(it.cb&&!it.done)it.cb.checked=false});upd()};
+    bGo.onclick=async()=>{let pv;try{pv=prov()}catch(e){st2.textContent=e.message;return}const L=sel();if(!L.length)return;
+      bGo.disabled=bRead.disabled=true;let k=0,bad=0;
+      for(const it of L){st2.textContent=`Beküldés: ${k+1} / ${L.length}…`;const t=it.title||(it.id?'YouTube-videó '+it.id:'Videó linkről');
+        try{await cloudLink(it.url,ss.value||cloudStyle(t),t,pv);it.done=true;it.cb.checked=false;it.cb.disabled=true;it.row.classList.add('ok');it.sEl.textContent='Beküldve – a felhő letölti és megtanulja';k++}
+        catch(e){bad++;it.row.classList.add('bad');it.sEl.textContent=''+(e.message||e)}}
+      st2.textContent=`${k} videó beküldve${bad?`, ${bad} nem sikerült`:''}. A felhő sorban letölti és megtanulja őket (videónként 10–30 perc) – az állapotuk a Folyamat fülön látszik.`;
+      bRead.disabled=false;upd();if(k)after()};
+    /* 3. saját videófájl feltöltése */
+    const c3=el('div','lf-card lf-c');c3.append(el('b',null,'3. Saját videófájl'),el('p','phint','A gépeden lévő videót közvetlenül feltöltheted.'));
+    const st3=el('div','phint lf-st');
+    {const fi=el('input');fi.type='file';fi.accept='video/*';fi.hidden=true;const fb=el('button','btn','Videó feltöltése');fb.style.width='100%';
+      fb.onclick=()=>{try{prov();fi.click()}catch(e){st3.textContent=e.message}};
+      fi.onchange=async()=>{const fl=fi.files&&fi.files[0];fi.value='';if(!fl)return;fb.disabled=true;try{const t=fl.name.replace(/\.[^.]+$/,'').slice(0,60);await cloudUpload(fl,ss.value||cloudStyle(t),t,x=>{st3.textContent='Feltöltés: '+Math.round(x*100)+'%'},undefined,prov());st3.textContent='✓ Feltöltve – a felhő 5–15 percen belül megtanulja.';after()}catch(e){st3.textContent=''+(e.message||e)}finally{fb.disabled=false}};
+      c3.append(fb,fi,st3)}
+    f.append(c1,c2,c3);
     return f}
 const cloudStatus=j=>j.n===0&&j.bpm===-1?'Feltöltve – a felhő hamarosan nekiáll (a feldolgozás a felvétel hosszának kb. ötszöröse)':j.n===0?'Feltöltésre vár':j.n===-1?'Most dolgozik rajta (pár perc)…':j.n>0?`✓ ${j.n} új lépés a(z) „${j.style||'?'}” könyvtárban – a játék már használja`:'✕ '+(String(j.title||'').replace(/^Hiba: /,'')||'Nem sikerült');
 function ensureYT(){return new Promise((res,rej)=>{if(window.YT&&YT.Player)return res();if(!document.querySelector('script[src*="youtube.com/iframe_api"]')){const sc=document.createElement('script');sc.src='https://www.youtube.com/iframe_api';document.head.appendChild(sc)}
@@ -4739,7 +4796,7 @@ function initTV(){
       <div id="st-main" hidden>
       <div class="st-step" id="st-auth"></div>
       <div id="st-tabs"></div>
-      <div class="st-step st-new" data-t="new"><b>1. Új tanítás videóból (feltöltés vagy link)</b>
+      <div class="st-step st-new" data-t="new"><b>Új tanítás videóból</b>
         <div id="st-form"></div></div>
       <div class="st-step st-new" data-t="map"><b>Zene feltérképezése – a gép végighallgatja a dalokat</b>
         <p class="phint">Dalonként elmenti a teljes zenetérképet: tempó, stílus, refrén, kiállás, gyors és lassú részek, energia. A koreográfia ehhez igazodik (egységesebb, folyékonyabb), és a dal „Optimalizált koreó” jelölést kap. A YouTube hangját nem töltjük le és nem tároljuk, csak a kiszámolt térkép marad meg.</p>
