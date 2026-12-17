@@ -3631,7 +3631,11 @@ function finalizeChoreo(ch){
   return ch;
 }
 function backTrack(ch,segs){const b={segs,t0:ch.t0,p:ch.p,bd:ch.bd,level:ch.level,torna:ch.torna};finalizeChoreo(b);return b}
-function idlePose(t,ch){const ph=ch?(t-ch.t0)/ch.p:t*2;const s=Math.sin(Math.PI*ph);return P({lean:3*s,rT:5+3*Math.abs(s),lT:5+3*Math.abs(s),...A2(14+4*Math.abs(s),6)})}
+function idlePose(t,ch){
+  /* 2026-12-17 (Zori jóváhagyásával): a visszaszámlálás alatti álló póz nyugodt – lassú súlyáthelyezés 4 mp-enként, fele akkora dőlés (a fej ±1,5 cm), enyhe légzés.
+     Korábban másodpercenként ±3°-ot dőlt, ami a TV-n fej-remegésnek látszott. Az ütemhez kötött ág (ch megadva: beúszás az első lépésbe / kiúszás) változatlan. */
+  if(!ch){const s=Math.sin(2*Math.PI*t/4),b=.5+.5*Math.sin(2*Math.PI*t/4.6);return P({lean:1.5*s,rT:5+1.5*b,lT:5+1.5*b,...A2(14+2*b,6)})}
+  const ph=(t-ch.t0)/ch.p;const s=Math.sin(Math.PI*ph);return P({lean:3*s,rT:5+3*Math.abs(s),lT:5+3*Math.abs(s),...A2(14+4*Math.abs(s),6)})}
 function segIndexAt(ch,t){const S=ch.segs;if(!S.length||t<S[0].start)return -1;let lo=0,hi=S.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(S[m].start<=t)lo=m;else hi=m-1}return lo}
 function poseAt(ch,t){
   const i=segIndexAt(ch,t);
