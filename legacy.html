@@ -10038,7 +10038,11 @@ function backTrack(ch, segs) {
   return b;
 }
 function idlePose(t, ch) {
-  const ph = ch ? (t - ch.t0) / ch.p : t * 2;
+  if (!ch) {
+    const s2 = Math.sin(2 * Math.PI * t / 4), b = 0.5 + 0.5 * Math.sin(2 * Math.PI * t / 4.6);
+    return P(__spreadValues({ lean: 1.5 * s2, rT: 5 + 1.5 * b, lT: 5 + 1.5 * b }, A2(14 + 2 * b, 6)));
+  }
+  const ph = (t - ch.t0) / ch.p;
   const s = Math.sin(Math.PI * ph);
   return P(__spreadValues({ lean: 3 * s, rT: 5 + 3 * Math.abs(s), lT: 5 + 3 * Math.abs(s) }, A2(14 + 4 * Math.abs(s), 6)));
 }
