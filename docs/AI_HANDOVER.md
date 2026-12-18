@@ -69,6 +69,7 @@ A közös `tools/` fájlokat (`learn_worker.py`, `mocap_to_moves.py`, `pro_moves
 | Fájl / terület | Foglalta | Ág | Mióta |
 |---|---|---|---|
 | `docs/choreo/choreo_timeline_spec.md`, `tools/choreo/` | Astra | `astra/choreo-timeline` | 2026-12-18 |
+| `tools/choreo/timeline_build.py`, `tests/choreo/test_timeline.py` | Astra | `astra/timeline-build` | 2026-12-18 |
 | `index.html` | Claude | – | folyamatos |
 
 ## 5. Astra feladatlista
@@ -77,8 +78,8 @@ A közös `tools/` fájlokat (`learn_worker.py`, `mocap_to_moves.py`, `pro_moves
 
 | TASK_ID | OWNER | STATUS | INPUT_FILES | EXPECTED_OUTPUT | DEPENDENCIES | BRANCH | RESULT | REVIEW_REQUIRED |
 |---|---|---|---|---|---|---|---|---|
-| ASTRA-001 | Astra | READY_FOR_REVIEW | `tools/mocap_to_moves.py` (106–161), `tools/learn_worker.py` (527–589), `tools/hf_space/app.py`, `index.html` 8704–8710 | `docs/choreo/choreo_timeline_spec.md`: videós koreográfiai idővonal (eredeti sorrend, ismétlések, időzítés ms + ütem, frázisok 8/16/32, átmenetek, vágások mint megszakítás, tracker, jelölt vs. kiválasztott előfordulás; mezők: `sourceId, sourceRevision, occurrenceId, startMs, endMs, beatStart, beatCount, cutId, tracker, moveId, reviewState`), privát és verziózott Firebase-útvonal javaslat, migráció | – | `astra/choreo-timeline` | v1 spec + 8 offline teszt | Claude (integrálhatóság), Zori (cél) |
-| ASTRA-002 | Astra | TODO | ASTRA-001 spec, SAM Space kimenet (`.npz`: `kp3d`, `kp2d`, `camt`, `ok`, `cut`, `fps`) | `tools/choreo/timeline_build.py` + `tests/choreo/test_timeline.py`: SAM-kimenetből idővonal, determinisztikusan | ASTRA-001 | `astra/timeline-build` | – | Claude |
+| ASTRA-001 | Astra | DONE | `tools/mocap_to_moves.py` (106–161), `tools/learn_worker.py` (527–589), `tools/hf_space/app.py`, `index.html` 8704–8710 | `docs/choreo/choreo_timeline_spec.md`: videós koreográfiai idővonal (eredeti sorrend, ismétlések, időzítés ms + ütem, frázisok 8/16/32, átmenetek, vágások mint megszakítás, tracker, jelölt vs. kiválasztott előfordulás; mezők: `sourceId, sourceRevision, occurrenceId, startMs, endMs, beatStart, beatCount, cutId, tracker, moveId, reviewState`), privát és verziózott Firebase-útvonal javaslat, migráció | – | `astra/choreo-timeline` | v1 spec + 8 offline teszt | Claude (integrálhatóság), Zori (cél) |
+| ASTRA-002 | Astra | DONE | ASTRA-001 spec, SAM Space kimenet (`.npz`: `kp3d`, `kp2d`, `camt`, `ok`, `cut`, `fps`) | `tools/choreo/timeline_build.py` + `tests/choreo/test_timeline.py`: SAM-kimenetből idővonal, determinisztikusan | ASTRA-001 | `astra/timeline-build` | offline SAM-idővonal + lista, 7 új teszt | Claude |
 | ASTRA-003 | Astra | TODO | `data/pro_moves.json`, `data/mixamo_moves.json`, `docs/measurements/anatomy_rot_2026-12-18.csv`, `docs/motion_graph_report.md` | `docs/choreo/move_audit.md` + `data/choreo/move_quality_v1.json` (lépésenként: megtartás / javítás / tiltás-javaslat, indoklással) | – | `astra/move-audit` | – | Claude; **a tiltásokról Zori dönt** |
 | ASTRA-004 | Astra | TODO | `tools/pro_moves.py` | egyedi azonosító-képzés (a zene-sorszám kimaradt → PMH05224/PWA08256 ütközött, #127) + teszt az egyediségre | – | `astra/pro-moves-ids` | – | Claude |
 | ASTRA-005 | Astra | TODO | `tools/build_motion_graph.py`, `docs/motion_graph_report.md`, `docs/koreo_d.md`, ASTRA-003 | Motion Graph v3 javaslat: előre dőlés / roskadás és felkar-csavarás a pontozásban; tükrözött folytatás kísérlet | ASTRA-003 | `astra/motion-graph-v3` | – | Claude (TV-teljesítmény), Zori (A/B) |
@@ -149,3 +150,12 @@ node tools/asset_gate.mjs                      # licenc-jegyzék
 - 2026-12-18 – Claude: együttműködési fájlok létrehozva; Astra audit ellenőrizve (minden pont helyes).
 
 - 2026-12-18 – Astra · ASTRA-001 · astra/choreo-timeline · spec és tesztek: f6fc51e373. Idővonal v1 és 8 sikeres szintetikus teszt. Következő: Claude integrálhatósági ellenőrzés, majd ASTRA-002 és INT-002. Éles adatot és játékot nem érint.
+- 2026-12-18 – ASTRA-002 · astra/timeline-build · 8f6cba4 + f49391a. 15/15 offline teszt a #133 példáival. A függő PR alapja astra/choreo-timeline. Claude feladata az INT-002 bekötése az alábbiak szerint. Nincs éles írás vagy automatikus jóváhagyás.
+
+### INT-002 · A stúdió lejátszási listájának bekötése
+
+A tools/choreo/timeline_build.py playlist(ids, process, completed) hívása a stúdióból érkező, sorrendben megtartott YouTube-videóazonosítókat várja. Egyedi videónként egyszer hívd a meglévő feldolgozót a process(sid) callbackben. Működő linknél külön MP4 nem kell. A privát SAM NPZ-t a törlése előtt add át a build(path, source_id=sid, created=..., beat_ms=..., tracker_version=..., dancer_id=..., first_one=..., pts_ms=...) függvénynek, majd a visszaadott dokumentumot add vissza a callbackből. A beat_ms az eredeti zenei határok listája egész ms-ban, záróhatárral. A first_one a hiteles zenei egyes indexe, bizonytalanságnál None. A pts_ms opcionális, N+1 képhatár, nélküle fps-becslés. Az eredeti követő és forrásverzió időpontja legyen rögzített. Ez az adapter SAM-70-et fogad, MediaPipe-ot ne jelölj SAM-nak.
+
+Az items megőrzi a sorrendet. A duplicate az első pozícióra mutat, a timelines csak egyszer tartalmazza a videót. Az előfordulások kulcsa együtt a sourceId, sourceRevision, occurrenceId. Két videó között tilos átmenetet tanítani. A poseHash pontos mintaazonosságot jelez, a deltaRmsMicro az egymást követő 3D koordináták eltérésének négyzetes középértéke milliószoros skálán. Ezek nem mozdulatnevek. A teljes ütemrács őrzi a tempót. Csak azonos videón belüli join használható a jóváhagyási és jogosultsági szűrés után.
+
+Tartós folytatáshoz minden sikeres videó után ments privát ellenőrzőpontot. A completed az adott feldolgozási verzió már kész dokumentumainak sourceId szerinti térképe, változott bemenetet érvényteleníts. A resumed újrahasználja a kész eredményt. Hozzáférési hibát a callback FileNotFoundError vagy PermissionError formában jelezzen (unavailable). Más hiba error, üres kiválasztás no_steps. Ezeket külön próbáld újra. Hosszú listánál a worker kapacitásához igazított adagok között is tartsd meg a sorrendet és az egyedi kulcsokat. A jelen teszt memóriában folytat, Firebase és valós YouTube-próba még szükséges.
