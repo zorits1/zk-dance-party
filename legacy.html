@@ -9054,6 +9054,11 @@ function mgLoad() {
     const n = j.ids.length * 2;
     if (b.byteLength !== n * n) return false;
     MG.ix = new Map(j.ids.map((id, i) => [id, i]));
+    if (MG.ix.size !== j.ids.length) {
+      console.warn("motion graph: duplikált azonosító – nem használjuk");
+      MG.ix = null;
+      return false;
+    }
     MG.S = new Uint8Array(b);
     MG.n = n;
     MG.ok = true;
@@ -11173,7 +11178,7 @@ function initTV() {
     return choreo;
   }
   function planKey(st) {
-    return [level, st || "", Math.round(analysis2 && analysis2.bpm || 0), Math.round((analysis2 && analysis2.t0 || 0) * 50), Math.round(vidDur), "m" + Math.min(3, ((lib.get(curVid2) || {}).map || {}).n || 0), (mgOn() ? "t8d_g1" : koreoNyelvtan() ? "t7h" : koreoUj() ? "t7g" : "t6") + (VARI && level !== "kid" ? "v2" : ""), mapFp((lib.get(curVid2) || {}).map, analysis2 && analysis2.t0, analysis2 && analysis2.bpm, vidDur)].join("_").replace(/[^\w]/g, "_") + (planPv(curVid2) ? "_p" + planPv(curVid2) : "");
+    return [level, st || "", Math.round(analysis2 && analysis2.bpm || 0), Math.round((analysis2 && analysis2.t0 || 0) * 50), Math.round(vidDur), "m" + Math.min(3, ((lib.get(curVid2) || {}).map || {}).n || 0), (mgOn() ? "t8d_g2" : koreoNyelvtan() ? "t7h" : koreoUj() ? "t7g" : "t6") + (VARI && level !== "kid" ? "v2" : ""), mapFp((lib.get(curVid2) || {}).map, analysis2 && analysis2.t0, analysis2 && analysis2.bpm, vidDur)].join("_").replace(/[^\w]/g, "_") + (planPv(curVid2) ? "_p" + planPv(curVid2) : "");
   }
   function lockPlan(ch, st) {
     if (!ch || ch.mgFb || ch.custom || ch.torna || !curVid2 || !analysis2 || !ch.segs || !ch.segs.length || !(vidDur > 0) || analysis2.t0 == null) return;
