@@ -1,6 +1,13 @@
 """Private, read-only video phrase learner. Rebuild on every admin request."""
 from collections import Counter, defaultdict
 from random import Random
+from math import log, log1p
+from statistics import median
+from functools import lru_cache
+from heapq import nlargest
+from base64 import b64decode
+
+import numpy as np
 
 from .timeline_build import key
 
@@ -55,7 +62,7 @@ def load_source(get, sid, permission, catalog, bans, style):
         if not (prev and (prev['occurrenceId'], oid) in joins
                 and prev['cutId'] == c['cutId'] and prev['endMs'] == c['startMs']):
             runs.append([])
-        runs[-1].append((key(mid), beats[i+8]-beats[i], c['poseHash']))
+        runs[-1].append((key(mid), beats[i+8]-beats[i], c['poseHash'], c.get('deltaRmsMicro')))
         prev = c
     if get(root + '/activeRevision') != rev:
         return 'changed', []
@@ -67,6 +74,7 @@ def train(get, ids, permissions, style=None):
     catalog = get('movemeta') or {}
     bans = get('moveban') or {}
     phrases, pairs, variants = Counter(), Counter(), defaultdict(Counter)
+    activity, triples = defaultdict(list), Counter()
     statuses = []
     seen = set()
     for sid in ids:
@@ -82,7 +90,11 @@ def train(get, ids, permissions, style=None):
             continue
         statuses.append(status)
         for run in runs:
-            for i, (mid, duration, pose) in enumerate(run):
+            for i, (mid, duration, pose, speed) in enumerate(run):
+                if type(speed) in (float, int) and 0 <= speed < 1e15:
+                    activity[mid].append(speed)
+                if i >= 2:
+                    triples[run[i-2][0], run[i-1][0], mid] += 1
                 variants[mid][pose] += 1
                 if i:
                     pairs[run[i-1][0], mid] += 1
@@ -90,46 +102,140 @@ def train(get, ids, permissions, style=None):
                     if i+1 >= length:
                         part = run[i+1-length:i+1]
                         phrases[tuple(x[0] for x in part), tuple(x[1] for x in part)] += 1
-    return dict(phrases=phrases, transitions=pairs, variants=variants, statuses=statuses)
+    return dict(phrases=phrases, transitions=pairs, triples=triples,
+                activity={m: median(v) for m, v in activity.items()}, variants=variants, statuses=statuses)
 
 
-def propose(get, ids, permissions, beat_ms, *, first_one, style=None, seed=0):
-    """Generate an unpublished draft. No learned link is invented across sections."""
+def _motion(move):
+    """Match the game's decodeJ3. Compare root-relative positions and velocities."""
+    raw = b64decode(move['j3'], validate=True)
+    if not 6*102 <= len(raw) <= 20000 or len(raw) % 102:
+        raise ValueError('bad motion')
+    p = np.frombuffer(raw, dtype='<i2').reshape(-1, 17, 3).astype(float)/100
+    p -= p[:, [11, 12]].mean(axis=1, keepdims=True)
+    v = np.diff(p, axis=0)*len(p)/8
+    return p[:3].mean(0), p[-3:].mean(0), v[:3].mean(0), v[-3:].mean(0)
+
+
+def _song(beats, first, audio, chorus):
+    power = audio.get('e') or []
+    pulse = audio.get('p') or power
+    levels = [(a+b)/2 for a, b in zip(power, pulse)]
+    ref = (median(levels) or 1) if levels else 1
+    slots = []
+    for i in range(first, len(beats)-8, 8):
+        a, b = beats[i], beats[i+8]
+        block = levels[a//1000:(b+999)//1000]
+        energy = None if not block else min(1., max(0., median(block)/ref-.5))
+        hook = next((j for j, (lo, hi) in enumerate(chorus)
+                     if lo <= (a+b)/2000 < hi), None)
+        slots.append((i, b-a, energy, hook))
+    return slots
+
+
+def propose(get, ids, permissions, beat_ms, *, first_one, style=None, seed=0,
+            audio=None, chorus=(), moves=None):
+    """Plan a private draft over the song. Chorus bounds use seconds."""
     beats = grid(beat_ms)
     if type(first_one) is not int or not 0 <= first_one <= len(beats)-9:
         raise ValueError('target downbeat required')
     model = train(get, ids, permissions, style)
+    slots = _song(beats, first_one, audio or {}, chorus)
     rng = Random(seed)
-    used = Counter()
+    activity = model['activity']
+    scale = sorted(activity.values())
+    if scale and scale[-1] > scale[0]:
+        ranks = {x: j/(len(scale)-1) for j, x in enumerate(scale)}
+        energy = {mid: ranks[x] for mid, x in activity.items()}
+    else:
+        energy = {}
+    motion = {}
+    if moves is not None:
+        for mid in model['variants']:
+            try:
+                motion[mid] = _motion(moves[mid])
+            except (KeyError, ValueError, TypeError):
+                continue
+
+    @lru_cache(maxsize=8192)
+    def cost(a, b):
+        if a not in motion or b not in motion:
+            return 0.
+        _, pos, _, vel = motion[a]
+        start, _, speed, _ = motion[b]
+        return (np.linalg.norm(pos-start, axis=1).mean() +
+                .25*np.linalg.norm(vel-speed, axis=1).mean())
+
+    groups = defaultdict(list)
+    for (seq, ms), count in sorted(model['phrases'].items()):
+        if moves is None or all(m in motion for m in seq):
+            groups[len(seq)].append((seq, ms, count))
+    # Each hypothesis carries its own refrain, history and repetition counts.
+    beam = [(0., (), {}, Counter(), ())]
+    offset = pos = 0
+    while pos < len(slots) and groups:
+        hook = slots[pos][3]
+        if not pos or slots[pos-1][3] != hook:
+            offset = 0
+        room = 1
+        while room < 4 and pos+room < len(slots) and slots[pos+room][3] == hook:
+            room += 1
+        size = max(k for k in groups if k <= room)
+        theme = (offset, size) if hook is not None else None
+        local = {}
+        for seq, ms, freq in groups[size]:
+            value = .4*log1p(freq)
+            for j, mid in enumerate(seq):
+                _, duration, target, _ = slots[pos+j]
+                value -= 3*abs(log(duration/ms[j]))
+                if target is not None and mid in energy:
+                    value -= 2*abs(target-energy[mid])
+                if j:
+                    value -= cost(seq[j-1], mid)
+            local[seq] = max(local.get(seq, -float('inf')), value)
+        candidates = []
+        for score, history, hooks, used, path in beam:
+            remembered = hooks.get(theme)
+            options = [remembered] if remembered else local
+            def rank(seq):
+                joined = bool(history and model['transitions'][history[-1], seq[0]])
+                delta = local[seq] + rng.random()*.025
+                if history:
+                    delta -= cost(history[-1], seq[0])
+                    if joined:
+                        delta += .7*log1p(model['transitions'][history[-1], seq[0]])
+                        if len(history) >= 2:
+                            delta += .7*log1p(model['triples'][history[-2], history[-1], seq[0]])
+                    else:
+                        delta -= 1.5
+                if not remembered:
+                    delta -= 1.25*log1p(used[seq])
+                    delta -= .25*sum(mid in history for mid in seq)
+                return score+delta, seq, joined
+            for total, seq, joined in nlargest(12, map(rank, options)):
+                next_hooks = hooks
+                if theme is not None and not remembered:
+                    next_hooks = hooks.copy()
+                    next_hooks[theme] = seq
+                counts = used.copy()
+                counts[seq] += 1
+                tail = ((history if joined else ()) + seq)[-4:]
+                candidates.append((total, tail, next_hooks, counts, path+((seq, joined),)))
+        beam = nlargest(12, candidates, key=lambda x: x[0])
+        pos += size
+        offset += size
+
     plan = []
     pos = first_one
-    last = None
-    while pos+8 < len(beats) and model['phrases']:
-        room = min(4, (len(beats)-1-pos)//8)
-        options = [(seq, ms, count) for (seq, ms), count in model['phrases'].items()
-                   if len(seq) <= room]
-        linked = [x for x in options if model['transitions'][last, x[0][0]]]
-        choices = linked or options
-        size = max(len(x[0]) for x in choices)
-        weights, seqs = [], []
-        for seq, ms, count in choices:
-            if len(seq) != size:
-                continue
-            target = [beats[pos+8*j+8]-beats[pos+8*j] for j in range(size)]
-            fit = sum(min(a, b)/max(a, b) for a, b in zip(ms, target))/size
-            strength = model['transitions'][last, seq[0]] if linked else 1
-            weights.append(count * strength * fit**4 / (1+used[seq]))
-            seqs.append(seq)
-        seq = rng.choices(seqs, weights=weights)[0]
-        used[seq] += 1
+    for seq, joined in beam[0][-1]:
         for j, mid in enumerate(seq):
             plan.append(dict(moveId=mid, beatStart=pos, startMs=beats[pos],
-                             endMs=beats[pos+8], phraseBeats=size*8 if not j else 0,
-                             boundary='join' if j or linked else 'section'))
+                             endMs=beats[pos+8], phraseBeats=len(seq)*8 if not j else 0,
+                             boundary='join' if j or joined else 'section'))
             pos += 8
-        last = seq[-1]
     return dict(statuses=model['statuses'], draft=plan, approved=False,
-                remainingBeats=len(beats)-1-pos)
+                remainingBeats=len(beats)-1-pos, motionCompared=bool(motion),
+                energyMatched=bool(energy and any(s[2] is not None for s in slots)))
 
 
 def from_worker(fb, ids, permissions, beat_ms, **options):
