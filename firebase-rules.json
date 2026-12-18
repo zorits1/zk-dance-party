@@ -915,6 +915,51 @@
           ".validate": false
         }
       }
+    },
+    "privateChoreo": {
+      "v1": {
+        "$sid": {
+          ".read": "auth != null && (auth.uid === 'diZBXcJ5H7htVsQCuQY6b3xty572' || root.child('admins').child(auth.uid).val() === true || (auth.token.email === 'zorits1@gmail.com' && auth.token.email_verified === true)) && $sid.length <= 128",
+          "activeRevision": {
+            ".write": "auth != null && (auth.uid === 'diZBXcJ5H7htVsQCuQY6b3xty572' || root.child('admins').child(auth.uid).val() === true || (auth.token.email === 'zorits1@gmail.com' && auth.token.email_verified === true))",
+            ".validate": "newData.isString() && newData.val().length === 64 && newData.parent().child('revisions').child(newData.val()).child('payload').exists()"
+          },
+          "revisions": {
+            "$rev": {
+              "payload": {
+                ".write": "auth != null && (auth.uid === 'diZBXcJ5H7htVsQCuQY6b3xty572' || root.child('admins').child(auth.uid).val() === true || (auth.token.email === 'zorits1@gmail.com' && auth.token.email_verified === true)) && !data.exists() && $rev.length === 64",
+                ".validate": "newData.hasChildren(['meta', 'sourceId', 'sourceRevision', 'beatMs', 'rights', 'tracker']) && newData.child('sourceId').val() === $sid && newData.child('sourceRevision').val() === $rev && newData.child('meta/schema').val() === 'choreo_timeline_spec'"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "reviews": {
+            "$rev": {
+              "$occ": {
+                ".write": "auth != null && (auth.uid === 'diZBXcJ5H7htVsQCuQY6b3xty572' || root.child('admins').child(auth.uid).val() === true || (auth.token.email === 'zorits1@gmail.com' && auth.token.email_verified === true)) && $occ.length <= 128",
+                ".validate": "newData.hasChildren(['state', 'ts']) && newData.child('state').isString() && newData.child('state').val().matches(/^(approved|rejected|revoked)$/) && newData.child('ts').isNumber()",
+                "state": {
+                  ".validate": true
+                },
+                "ts": {
+                  ".validate": true
+                },
+                "by": {
+                  ".validate": "newData.isString() && newData.val().length <= 128"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              }
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
     }
   }
 }
