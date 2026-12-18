@@ -3139,7 +3139,7 @@ const mixCode=style=>STYLE_CODE[normStyle(style)]||'pop';
 async function loadMoveBan(){try{const g=await fbGet('moveban');MOVEBAN=g||{};store.set('zk_moveban',MOVEBAN)}catch(e){}return MOVEBAN}
 /* Admin-koreográfiák: custom/<videó> = {seq:'id1,id2,…'} – a kiválasztott mozdulatok sorrendben, a dal végéig ismételve.
    Mozdulat-adatok: movemeta/<mozdulat> = {n:'új név'} */
-let CUSTOM=store.get('zk_custom',{}),MOVEMETA=store.get('zk_movemeta',{});
+let CUSTOM=store.get('zk_custom',{}),MOVEMETA=store.get('zk_movemeta',{}),MMFRESH=false,LFRESH=false;   // MMFRESH/LFRESH: a movemeta / a felhős tanult lépések már frissen betöltődtek (mentett terv ellenőrzéséhez)
 /* 2026-12-08: SZINTENKÉNTI koreográfia (a stúdióból): choreo/<videó>/<szint> = {v:2,seq,bpm,t0,lock,vars:{<id>:{seq,off}}}. A régi custom/<videó> minden szinten tartalék.
    Ha egy szinthez több változat van, minden tánchoz véletlenül egyet kap a játék (CVSEL), az értékelésbe a változat azonosítója kerül (cvar). */
 let CHOREO=store.get('zk_choreo',{});const CVSEL={};
@@ -3995,7 +3995,15 @@ function initTV(){
   function lockPlan(ch,st){if(!ch||ch.mgFb||ch.custom||ch.torna||!curVid||!analysis||!ch.segs||!ch.segs.length||!(vidDur>0)||analysis.t0==null)return;
     const k=planKey(st),rec=lib.get(curVid)||{},pl=(rec.plans||{})[k],code=STY2[normStyle(st)]||'pop',tag=(LV[level]||LV.halado).tag;
     if(pl&&pl.v===1&&Array.isArray(pl.s)&&pl.s.length){
-      const R=pl.s.map(a=>{const m=moveById(a[1],code,tag);return m&&m.k&&m.k.length?{start:a[0],m,mir:!!a[2],bd:a[3],sec:a[4]||'',off:a[5]||0,nm:a[6]||undefined,free:!!a[7]}:null});
+      /* 2026-12-18 (Astra audit P0, Claude): a mentett terv minden lépése ugyanazokon a feltételeken menjen át, mint egy friss tervé –
+         ki nem tiltott (admin) és jóváhagyott (felhős tanult lépés: movemeta.ok). Ha valamelyik nem felel meg: a FRISS terv fut (nincs várakozás, a TV-indulás nem lassul).
+         Végleges ok (tiltás, visszavont jóváhagyás friss adattal) → a friss terv felülírja a mentettet; ha csak a metaadat / tanult lépések nem töltődtek még be →
+         a friss terv csak ideiglenes (nem mentjük), és a betöltés után újraépül. */
+      let bad=0,wait=0;
+      const R=pl.s.map(a=>{const m=moveById(a[1],code,tag);if(!m||!m.k||!m.k.length){wait++;return null}
+        if(adminBanned(m.id,code)||adminBanned(moveBase(m),code)){bad++;return null}   // az egyszerűsített változat (…_a59g) az alaplépés tiltását örökliif(!learnApproved(m)){if(MMFRESH)bad++;else wait++;return null}
+        return{start:a[0],m,mir:!!a[2],bd:a[3],sec:a[4]||'',off:a[5]||0,nm:a[6]||undefined,free:!!a[7]}});
+      if(!bad&&wait&&!(MMFRESH&&LFRESH)){ch.planTmp=1;return}
       if(R.every(Boolean)){R.forEach(q=>{if(!q.nm)delete q.nm;if(!q.off)delete q.off;if(!q.sec)delete q.sec});ch.segs=R;finalizeChoreo(ch);ch._groups=ch._pictos=null;ch.locked=1;return}}
     const S=ch.segs.map(q=>[+q.start.toFixed(3),q.m.id,q.mir?1:0,+q.bd.toFixed(4),q.sec||'',q.off||0,q.nm||'',q.free?1:0]);
     const plan={v:1,k,s:S,at:Date.now()},plans=Object.assign({},rec.plans||{});const ks=Object.keys(plans);if(ks.length>=4)delete plans[ks[0]];plans[k]=plan;
@@ -4572,14 +4580,15 @@ function initTV(){
      Korábban minden indulás a teljes 300-as listát (~2,3 MB) kérte le – ez emésztette a Firebase ingyenes keretét. */
   function loadLearned(){const loc=store.get('zk_moves',{}),mc=store.get('zk_mvcache',{});const list=Object.entries(loc).map(([id,o])=>unpackMove(id,o));
     for(const[id,o]of Object.entries(mc))if(!loc[id])list.push(unpackMove(id,o));setLearned(list);
-    if(!fbUrl())return;
-    Promise.all([fbGet('moves','shallow=true'),fbGet('movemeta')]).then(async([ids,mm])=>{if(mm){MOVEMETA=mm;store.set('zk_movemeta',mm)}
+    if(!fbUrl()){MMFRESH=LFRESH=true;return}
+    Promise.all([fbGet('moves','shallow=true'),fbGet('movemeta')]).then(async([ids,mm])=>{if(mm){MOVEMETA=mm;store.set('zk_movemeta',mm)}MMFRESH=true;
       const ok=id=>!isCloudMove({id})||!!(mm&&mm[id]&&mm[id].ok===true);
       const want=Object.keys(ids||{}).filter(id=>!loc[id]&&!mc[id]&&ok(id)).slice(0,80);
       const got=await Promise.all(want.map(id=>fbGet('moves/'+encodeURIComponent(id)).then(o=>o?[id,o]:null).catch(()=>null)));
       let ch=false;for(const x of got)if(x){mc[x[0]]=x[1];ch=true}
       for(const id of Object.keys(mc))if(!(id in(ids||{}))||!ok(id)){delete mc[id];ch=true}   // törölt / visszavont lépés kikerül
-      if(ch){try{store.set('zk_mvcache',mc)}catch(e){}const L2=Object.entries(loc).map(([id,o])=>unpackMove(id,o));for(const[id,o]of Object.entries(mc))if(!loc[id])L2.push(unpackMove(id,o));setLearned(L2)}}).catch(()=>{})}
+      if(ch){try{store.set('zk_mvcache',mc)}catch(e){}const L2=Object.entries(loc).map(([id,o])=>unpackMove(id,o));for(const[id,o]of Object.entries(mc))if(!loc[id])L2.push(unpackMove(id,o));setLearned(L2)}
+      LFRESH=true;if(choreo&&choreo.planTmp&&analysis&&!run)rebuild()}).catch(()=>{MMFRESH=LFRESH=true})}
   function startLearn(){ZS.ev('tanulas_videobol');
     if(!choreo||!analysis||analysis.t0==null)return toast('Előbb álljon be az ütem: indítsd el egyszer a táncot, vagy használd a mikrofonos szinkront.');
     if(!conn||!conn.open||!caps.cam)return toast('A telefon kamerája kell – fordítsd a TV felé.');
