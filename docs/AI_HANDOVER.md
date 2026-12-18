@@ -74,7 +74,7 @@ A közös `tools/` fájlokat (`learn_worker.py`, `mocap_to_moves.py`, `pro_moves
 | `tools/choreo/move_audit.py`, `tests/choreo/test_move_audit.py`, `data/choreo/move_quality_v1.json`, `docs/choreo/move_audit.md`, saját átadási sor | Astra | `astra/move-audit` | 2026-12-18 |
 | `tools/choreo/motion_graph_v3.py`, `tools/choreo/compare_v3.py`, `tests/choreo/test_graph_v3.py`, `data/choreo/motion_graph_v3.json`, `docs/choreo/motion_graph_v3.md`, saját átadás | Astra | `astra/motion-graph-v3` | 2026-12-18 |
 | `tools/choreo/phrase_model.py`, `tests/choreo/test_phrase_model.py`, `docs/choreo/phrase_model.md`, saját átadás | Astra | `astra/video-phrase-model` | 2026-12-18 |
-| `tools/learn_worker.py`, `tools/mocap_to_moves.py`, `tools/choreo/recognition.py`, `tools/choreo/timeline_build.py`, `tests/choreo/test_recognition.py`, `docs/choreo/recognition.md`, saját átadás | Astra | `astra/video-recognition` | 2026-12-18 |
+| `tools/learn_worker.py`, `tools/mocap_to_moves.py`, `tools/choreo/recognition.py`, `tests/choreo/test_recognition.py`, `docs/choreo/recognition.md`, saját átadás | Astra | `astra/video-recognition` | 2026-12-18 |
 | `index.html` | Claude | – | folyamatos |
 
 ## 5. Astra feladatlista
@@ -89,6 +89,7 @@ A közös `tools/` fájlokat (`learn_worker.py`, `mocap_to_moves.py`, `pro_moves
 | ASTRA-004 | Astra | READY_FOR_REVIEW | `tools/pro_moves.py` | Stabil azonosítók kompatibilitási nyilvántartással: a meglévő azonosítók (a #127 `…b` is) változatlanok, az új kulcs a teljes forrásazonosítóból és a kezdőütésből készül, a feldolgozási sorrendtől független, ütközésnél a generálás hibával áll le. Teszt: egyediség, újragenerálási stabilitás, átrendezett bemenet, régi azonosítók változatlanok | – | `astra/pro-moves-ids` | 237 kompatibilis ID, 6 offline teszt | Claude |
 | ASTRA-005 | Astra | TESTING | `tools/build_motion_graph.py`, `docs/motion_graph_report.md`, `docs/koreo_d.md`, ASTRA-003 | Motion Graph v3: külön mérőszám a lépés saját minőségére és az átmenetre. Induló átmenet-súlyok: testhelyzet 20, ízületi sebesség 18, lábkontaktus 18, súlypont 12, törzs 12, felkar-csavarás 10, intenzitás 5, ritmikai fázis 5 (%), csak összehasonlító mérés után véglegesítve. Ugyanaz az uint8 pontszám, a mátrix 732×732 ≈ 523 KiB marad. Később ritka gráf (32–64 legjobb folytatás, ismeretlenre semleges súly). Mérés a poseQ lejátszási úton, JLIM BE/KI, ismétlődés és változatosság | ASTRA-003 | `astra/motion-graph-v3` | 720 715 B, 55 460 pár, 5/5 új teszt | Claude (TV-teljesítmény), Zori (A/B) |
 | ASTRA-002 · frázistanulás | Astra | INTEGRATION_REQUIRED | privát SAM idővonalak és friss jóváhagyások | statisztikai modell és dalrácsra illesztett piszkozat | INT-002 | `astra/video-phrase-model` | 3370c85 · daltervező, stúdióbekötés szükséges | Claude |
+| Videós felismerés | Astra | INTEGRATION_REQUIRED | SAM vagy MediaPipe | [Felismerés v2](choreo/recognition.md) | #143 | `astra/video-recognition` | kapcsoló alapból KI | Claude |
 | ASTRA-006 | Astra | TODO | OpenAI dokumentáció: GitHub-webhookkal indítható ChatGPT Work feladatok | próba: egy PR / issue esemény elindít egy Astra-feladatot, és az eredmény PR-kommentként vagy commitként visszajön; leírás: `docs/choreo/automation.md` | – | – | csak sikeres, dokumentált próba után „működő” | Zori |
 
 ### Claude integrációs feladatai
@@ -151,6 +152,8 @@ node tools/asset_gate.mjs                      # licenc-jegyzék
 | #130 | Ízület-korlát kapcsoló (alapból KI) | 237 lépés 3D-mérés: könyök >15° 66 → 10 |
 
 ## 9. Napló (fordított időrend)
+
+- Astra · astra/video-recognition · f9ad021, adc9203, 449f4c0, 310e853, b0e1e56. A tanítóban CUTRUG_RECOGNITION_V2=1 aktiválja az új utat. Claude a kapcsolót és opcionális privát CUTRUG_STEP_REFERENCES mintatárat adja át. A #143 stúdióhívása már megvan. 2ca8cab · szintetikus példák a CI részére, helyi futtatás és videós mérés nélkül. Emberi jóváhagyás szükséges.
 
 - 2026-12-18 20:00 – Claude · #143 (frázismodell) bekötve. Tanulás Manager → kész videó → **🎞 Idővonal**: engedély (`privateChoreo/v1/{sid}/perm`: revision, rights, firstOne = a legkorábbi jóváhagyott lépés ütése) + `reviews/{rev}/{occ}` = approved a `movemeta.ok` lépésekre. Szerkesztő → **🎬 Videós javaslat** (csak admin): `privateChoreo/req/{id}` + jelző `mocap_idx/r_{id}` (bpm −5) → a felhős tanító (`tools/phrase_job.py`, a learn-video munkafolyamat is felébred rá) frissen olvassa az engedélyeket, `from_worker` → `privateChoreo/draft/{id}`; a stúdió 20 mp-enként nézi, előnézet után átveszi a szerkesztőbe (kézi nyolcast nem ír felül). Hangtérkép és refrén még nincs átadva (opcionális bemenetek). Valódi videós próba még kell.
 - Astra · #143 · 3370c85 · [Daltervező](choreo/phrase_model.md). A from_worker hívásban Claude adja át a dal másodpercenkénti audio.e és audio.p értékeit, a chorus időpárokat és a szűrt moves tárat a 3D határpontozáshoz. A modell párokat és hármasokat tanul, külön kezeli a refrént, legfeljebb 12 folytatást tart meg. Az új változathoz Zori kérésére nem indult helyi teszt. Éles bekötés nincs.
