@@ -151,3 +151,37 @@ def align(doc, breaks_ms):
               [(c['occurrenceId'], c['moveId']) for c in chosen]]
     rev = hashlib.sha256(json.dumps(inputs, separators=(',', ':')).encode()).hexdigest()
     doc['sourceRevision'] = doc['meta']['sourceHash'] = rev
+
+
+def reference_bank(path):
+    """Optional private, human-labelled examples in the game's J3 format."""
+    import base64
+    with open(path, encoding='utf8') as stream:
+        samples = json.load(stream)
+    bank = []
+    for sample in samples:
+        if sample.get('approved') is not True or sample.get('rights') != 'allowed':
+            continue
+        label = sample.get('name', '').strip()
+        if not label or len(label) > 48 or not label.isprintable():
+            continue
+        blob = base64.b64decode(sample['j3'], validate=True)
+        if len(blob) != 96*17*3*2:
+            continue
+        pose = np.frombuffer(blob, dtype='<i2').reshape(96, 17, 3).astype(float)/100
+        if np.median(np.linalg.norm(pose[:, 5:7].mean(1)-pose[:, 11:13].mean(1), axis=1)) > .01:
+            bank.append((label, descriptor(pose)))
+    return bank
+
+
+def identify(joints, bank):
+    if not bank:
+        return None
+    signature = descriptor(joints)
+    scores = {}
+    for label, template in bank:
+        scores[label] = min(scores.get(label, float('inf')), distance(signature, template))
+    best = sorted((value, label) for label, value in scores.items())
+    if best[0][0] > .32 or (len(best) > 1 and best[1][0] - best[0][0] < .07):
+        return None
+    return best[0][1]
