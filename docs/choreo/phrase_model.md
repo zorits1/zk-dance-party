@@ -12,6 +12,7 @@ from tools.choreo.phrase_model import from_worker
 draft = from_worker(
     fb, playlist_source_ids, current_permissions, song_beat_ms,
     first_one=song_first_one, style=style_code, seed=plan_seed,
+    audio=song_map, chorus=chorus_ranges, moves=approved_move_cache,
 )
 ```
 
@@ -26,10 +27,14 @@ draft = from_worker(
 
 A train függvény a megszakítás nélküli szakaszokon számol. A transitions az irányított párok előfordulásszáma. A phrases kulcsa a lépéssor és a nyolcasok tényleges hossza ezredmásodpercben. A variants lépésenként számolja a különböző poseHash mintákat. Ez a minták azonosságát méri, nem ismer fel új mozdulatosztályokat. A modell meglévő lépésazonosítókat kombinál, nem szintetizál új csontvázmozgást.
 
-A javaslat a lehető leghosszabb illeszkedő frázisokat választja. A súly a minta gyakoriságát, a belépő átmenet gyakoriságát és a céltempó egyezését növeli, az ismételt teljes frázisét csökkenti. A frázison belüli ismétlések megmaradnak. Közös lépésazonosítók nélkül két videó között csak új szakasz kezdődhet. A seed azonos bemenet mellett megismételhető sorsolást ad.
+## Daltervezés
 
-## Rövid próba
+A teljes módhoz Claude adja át a következő adatokat a szerveroldali hívásnál.
 
-`python -m unittest discover -s tests/choreo -p test_phrase_model.py`
+- Az audio a játék meglévő hangtérképe. Az e és az opcionális p másodpercenkénti számsor, a dal elejétől. A nyolcasok helyi energiáját a dal mediánjához, a lépések mozgásintenzitását a deltaRmsMicro szerinti rangjukhoz viszonyítjuk. Az eltérő képfrekvencia és a követési zaj befolyásolhatja a rangsort.
+- A chorus a stúdió által meghatározott [kezdés, vég] időpárok listája másodpercben. A nyolcas középpontja dönti el a besorolást. A tervező nem nyújt frázist szakaszhatáron át. Azonos refrénpozíció és frázishossz esetén ugyanazt a motívumot hozza vissza. A refrént nem találja ki hiányzó adatokból.
+- A moves az admin által már betöltött, aktuális engedélyekkel szűrt {moveId: {j3: ...}} tár. Csak az engedélyezett dalstílus és nehézség lépéseit add át. A hiányzó vagy hibás j3 ilyenkor kizárja a jelöltet. A formátum a játék decodeJ3 függvényének megfelelő 17 × 3 előjeles int16 képenként, százados skálával. Az első és utolsó három kép csípőhöz viszonyított ízületi pozícióinak és sebességeinek eltérése rontja a pontot. Ez becslés a vázadatokból, nem a renderelt avatar mérése.
+- A tervező legfeljebb 12 tervet tart meg minden frázishatáron. Figyelembe veszi a tanult párok és hármasok gyakoriságát, a tempót, energiát, 3D folytonosságot és az ismétlődést. Azonos hosszúságú jelölteket versenyeztet, az adott szakaszba férő leghosszabb tanult egységgel. A seed a közeli pontszámok közti választást befolyásolja. A frázison belüli szándékos ismétlés megmarad. Ismeretlen kapcsolat új szakasz marad.
+- Hiányzó opcionális bemenetnél az adott pontozás kimarad. A motionCompared és energyMatched a rendelkezésre álló adatok jelzője. A mozgásanyag, jogosultság, ütemrács és mentés kezelése az előző pontok szerint marad. A terv ellenőrzésre vár, automatikusan semmit nem publikál.
 
-Szintetikus SAM → timeline_store.build → privát tároló olvasásának utánzata → tanulás → új ütemrácsú javaslat. A valódi stúdióhívás és az adminisztrátori döntések felülete még bekötendő.
+Az első öt szintetikus próba a korábbi modult fedte le. Az új daltervezőt helyben nem futtattuk.
