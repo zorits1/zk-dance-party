@@ -1314,13 +1314,9 @@ body.ytl-on{overflow:hidden}
     <div><h3>YouTube-keresés</h3>
       <div class="phint">A YouTube-on belüli kereséshez ingyenes YouTube Data API-kulcs kell (console.cloud.google.com → YouTube Data API v3 → Kulcs). Csak ezen a telefonon tárolódik.</div>
       <div class="row"><input id="p-ytkey" type="text" placeholder="API-kulcs"><button class="btn alt" id="b-ytkey">Mentés</button></div></div>
-    <div><h3>Koreó-motor (A/B próba)</h3>
-      <div class="phint">Mostani = a jóváhagyott motor (alapértelmezett). Új = Koreó B próba. D = átmenet-gráf próba, D3 = ugyanez az új (v3) gráffal. A TV megjegyzi, és azonnal életbe lép.</div>
-      <div class="seg wrap full" id="p-koreo"><button data-v="a">Mostani</button><button data-v="b">Új</button><button data-v="d">D</button><button data-v="e">D3</button></div><div class="phint" id="p-koreo-s">Aktív a TV-n: –</div>
-      <h3>Változatosság</h3><div class="phint">BE: dalról dalra több különböző lépés (a nemrég táncolt lépések háttérbe kerülnek). Bármelyik motorral működik.</div>
-      <div class="seg wrap full" id="p-vari"><button data-v="0">KI</button><button data-v="1">BE</button></div>
-      <h3>Ízület-korlát</h3><div class="phint">BE: a figura könyöke nem törhet hátrafelé (legfeljebb 5°). Próba – nézd meg KI és BE állásban is.</div>
-      <div class="seg wrap full" id="p-jlim"><button data-v="0">KI</button><button data-v="1">BE</button></div></div>
+    <div><h3>Tánc-motor</h3>
+      <div class="phint">Új = az átdolgozott lépésválasztás (v3 átmenet-gráf) és a figura könyöke nem törik hátra. Korábbi = a régi motor, ha vissza akarsz váltani.</div>
+      <div class="seg wrap full" id="p-mode"><button data-v="uj">Új (alap)</button><button data-v="regi">Korábbi</button></div></div>
     <div><h3>Globális toplista (Firebase)</h3>
       <div class="phint">Realtime Database címe (pl. https://valami-default-rtdb.europe-west1.firebasedatabase.app)</div>
       <div class="row"><input id="p-fb" type="url" placeholder="https://…firebasedatabase.app"><button class="btn alt" id="b-fb">Mentés</button></div></div>
@@ -8990,10 +8986,10 @@ const KID_MX_IDS = ["MXe0f4c600", "MX343eaf00", "MX852afa00", "MX343eaf00v3", "M
 const KOREO_OK = (v) => v === "b" || v === "c" || v === "d" || v === "e";
 let KOREO = (() => {
   try {
-    const v = localStorage.getItem("zk_koreo2");
-    return KOREO_OK(v) ? v : "a";
+    const v = localStorage.getItem("zk_koreo3");
+    return v === "a" || KOREO_OK(v) ? v : "e";
   } catch (e) {
-    return "a";
+    return "e";
   }
 })();
 function koreoUj() {
@@ -9009,7 +9005,7 @@ function koreoNyelvtan() {
 function koreoSet(v) {
   KOREO = KOREO_OK(v) ? v : "a";
   try {
-    localStorage.setItem("zk_koreo2", KOREO);
+    localStorage.setItem("zk_koreo3", KOREO);
   } catch (e) {
   }
 }
@@ -9019,15 +9015,15 @@ function koreoMem(v) {
 const MG = { ok: false, off: false, ix: null, S: null, n: 0, p: null, v: 0 };
 let JLIM = (() => {
   try {
-    return localStorage.getItem("zk_jlim") === "1";
+    return localStorage.getItem("zk_jlim2") !== "0";
   } catch (e) {
-    return false;
+    return true;
   }
 })();
 function jlimSet(on) {
   JLIM = !!on;
   try {
-    localStorage.setItem("zk_jlim", JLIM ? "1" : "0");
+    localStorage.setItem("zk_jlim2", JLIM ? "1" : "0");
   } catch (e) {
   }
 }
@@ -12344,6 +12340,13 @@ function initTV() {
         break;
       }
       case "cfg":
+        if (d.mode === "uj" || d.mode === "regi") {
+          const u = d.mode === "uj";
+          jlimSet(u);
+          d.koreo = u ? "e" : "a";
+          d.jlim = void 0;
+          d.quiet = u ? "Tánc-motor: új" : "Tánc-motor: korábbi";
+        }
         if (d.jlim === 0 || d.jlim === 1) {
           jlimSet(d.jlim === 1);
           sendState();
@@ -12358,7 +12361,7 @@ function initTV() {
         if (d.koreo === "a" || KOREO_OK(d.koreo)) {
           koreoSet(d.koreo);
           sendState();
-          toast(d.koreo === "e" ? "Koreó D3: átmenet-gráf v3" : d.koreo === "d" ? "Koreó D: átmenet-gráf" : d.koreo === "c" ? "Koreó: új (nyelvtannal)" : d.koreo === "b" ? "Koreó: új" : "Koreó: mostani");
+          toast(d.quiet ? d.quiet : d.koreo === "e" ? "Koreó D3: átmenet-gráf v3" : d.koreo === "d" ? "Koreó D: átmenet-gráf" : d.koreo === "c" ? "Koreó: új (nyelvtannal)" : d.koreo === "b" ? "Koreó: új" : "Koreó: mostani");
           const rb = () => {
             if (typeof rebuild === "function" && analysis2 && curVid2 && !run) rebuild();
           };
@@ -24540,6 +24543,7 @@ function initPhone() {
     if (i.koreo && window.koreoUI) window.koreoUI(i.koreo);
     if (i.vari != null && window.variUI) window.variUI(i.vari);
     if (i.jlim != null && window.jlimUI) window.jlimUI(i.jlim);
+    if (i.koreo && i.jlim != null && window.modeUI) window.modeUI(i.koreo, !!i.jlim);
     {
       const cm = i.cmode || "raw";
       document.querySelectorAll("#p-cmode button").forEach((b) => {
@@ -27644,6 +27648,20 @@ function initPhone() {
     psend({ t: "cfg", koreo: v });
     window.koreoUI(v);
     toastP("Koreó-motor: " + KN[v] + " – elküldve a TV-nek");
+    if (navigator.vibrate) try {
+      navigator.vibrate(30);
+    } catch (e) {
+    }
+  });
+  window.modeUI = (k, j) => {
+    const m = k === "e" && j ? "uj" : k === "a" && !j ? "regi" : "";
+    document.querySelectorAll("#p-mode button").forEach((b) => b.classList.toggle("on", b.dataset.v === m));
+  };
+  document.querySelectorAll("#p-mode button").forEach((b) => b.onclick = () => {
+    const v = b.dataset.v;
+    psend({ t: "cfg", mode: v });
+    window.modeUI(v === "uj" ? "e" : "a", v === "uj");
+    toastP("Tánc-motor: " + (v === "uj" ? "új" : "korábbi") + " – elküldve a TV-nek");
     if (navigator.vibrate) try {
       navigator.vibrate(30);
     } catch (e) {
