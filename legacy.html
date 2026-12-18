@@ -1315,8 +1315,8 @@ body.ytl-on{overflow:hidden}
       <div class="phint">A YouTube-on belüli kereséshez ingyenes YouTube Data API-kulcs kell (console.cloud.google.com → YouTube Data API v3 → Kulcs). Csak ezen a telefonon tárolódik.</div>
       <div class="row"><input id="p-ytkey" type="text" placeholder="API-kulcs"><button class="btn alt" id="b-ytkey">Mentés</button></div></div>
     <div><h3>Koreó-motor (A/B próba)</h3>
-      <div class="phint">Mostani = a jóváhagyott motor (alapértelmezett). Új = Koreó B próba. D = átmenet-gráf próba. A TV megjegyzi, és azonnal életbe lép.</div>
-      <div class="seg wrap full" id="p-koreo"><button data-v="a">Mostani</button><button data-v="b">Új</button><button data-v="d">D</button></div><div class="phint" id="p-koreo-s">Aktív a TV-n: –</div>
+      <div class="phint">Mostani = a jóváhagyott motor (alapértelmezett). Új = Koreó B próba. D = átmenet-gráf próba, D3 = ugyanez az új (v3) gráffal. A TV megjegyzi, és azonnal életbe lép.</div>
+      <div class="seg wrap full" id="p-koreo"><button data-v="a">Mostani</button><button data-v="b">Új</button><button data-v="d">D</button><button data-v="e">D3</button></div><div class="phint" id="p-koreo-s">Aktív a TV-n: –</div>
       <h3>Változatosság</h3><div class="phint">BE: dalról dalra több különböző lépés (a nemrég táncolt lépések háttérbe kerülnek). Bármelyik motorral működik.</div>
       <div class="seg wrap full" id="p-vari"><button data-v="0">KI</button><button data-v="1">BE</button></div>
       <h3>Ízület-korlát</h3><div class="phint">BE: a figura könyöke nem törhet hátrafelé (legfeljebb 5°). Próba – nézd meg KI és BE állásban is.</div>
@@ -8987,7 +8987,7 @@ function planPv(vid) {
   return v;
 }
 const KID_MX_IDS = ["MXe0f4c600", "MX343eaf00", "MX852afa00", "MX343eaf00v3", "MX766a4702", "MX6f58fd01", "MXda6f9900", "MX459cdf01", "MXde14f100", "MX57d1ea01", "MXd2633800", "MX35794001", "MXd9b5a602", "MX4e100904v2", "MX1d8ed703v2"], KID_MX_CH = ["MXda6f9900", "MXde14f100", "MXd2633800", "MX6f58fd01", "MXd9b5a602"];
-const KOREO_OK = (v) => v === "b" || v === "c" || v === "d";
+const KOREO_OK = (v) => v === "b" || v === "c" || v === "d" || v === "e";
 let KOREO = (() => {
   try {
     const v = localStorage.getItem("zk_koreo2");
@@ -9000,8 +9000,9 @@ function koreoUj() {
   return KOREO === "b" || KOREO === "c";
 }
 function koreoD() {
-  return KOREO === "d";
+  return KOREO === "d" || KOREO === "e";
 }
+const mgVer = () => KOREO === "e" ? 3 : 2;
 function koreoNyelvtan() {
   return KOREO === "c";
 }
@@ -9015,7 +9016,7 @@ function koreoSet(v) {
 function koreoMem(v) {
   KOREO = KOREO_OK(v) ? v : "a";
 }
-const MG = { ok: false, off: false, ix: null, S: null, n: 0, p: null };
+const MG = { ok: false, off: false, ix: null, S: null, n: 0, p: null, v: 0 };
 let JLIM = (() => {
   try {
     return localStorage.getItem("zk_jlim") === "1";
@@ -9070,11 +9071,38 @@ function recentPut(vid, segs) {
   }
 }
 function mgLoad() {
-  if (MG.p) return MG.p;
+  const want = mgVer();
+  if (MG.p && MG.v === want) return MG.p;
+  MG.ok = false;
+  MG.ix = null;
+  MG.S = null;
+  MG.v = want;
+  if (want === 3) return MG.p = fetch("data/choreo/motion_graph_v3.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : null).then((j) => {
+    if (MG.v !== 3 || !j || !Array.isArray(j.ids) || !j.meta || j.meta.version !== 3 || typeof j.matrix !== "string") return false;
+    const n = j.ids.length * 2, bs = atob(j.matrix);
+    if (bs.length !== n * n) return false;
+    const ix = new Map(j.ids.map((id, i) => [id, i]));
+    if (ix.size !== j.ids.length) {
+      console.warn("motion graph v3: duplikált azonosító");
+      return false;
+    }
+    const S = new Uint8Array(n * n);
+    for (let i = 0; i < S.length; i++) S[i] = bs.charCodeAt(i);
+    if (MG.v !== 3) return false;
+    MG.ix = ix;
+    MG.S = S;
+    MG.n = n;
+    MG.ok = true;
+    return true;
+  }).catch((e) => {
+    console.warn("motion graph v3", e);
+    return false;
+  });
   MG.p = Promise.all([fetch("data/motion_graph_v1.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : null), fetch("data/motion_graph_v1.bin", { cache: "no-cache" }).then((r) => r.ok ? r.arrayBuffer() : null)]).then(([j, b]) => {
     if (!j || !b || !Array.isArray(j.ids)) return false;
     const n = j.ids.length * 2;
     if (b.byteLength !== n * n) return false;
+    if (MG.v !== 2) return false;
     MG.ix = new Map(j.ids.map((id, i) => [id, i]));
     if (MG.ix.size !== j.ids.length) {
       console.warn("motion graph: duplikált azonosító – nem használjuk");
@@ -9092,7 +9120,7 @@ function mgLoad() {
   return MG.p;
 }
 function mgOn() {
-  return koreoD() && MG.ok && !MG.off;
+  return koreoD() && MG.ok && !MG.off && MG.v === mgVer();
 }
 function mgIdx(m) {
   if (!m || !MG.ix) return -1;
@@ -11201,7 +11229,7 @@ function initTV() {
     return choreo;
   }
   function planKey(st) {
-    return [level, st || "", Math.round(analysis2 && analysis2.bpm || 0), Math.round((analysis2 && analysis2.t0 || 0) * 50), Math.round(vidDur), "m" + Math.min(3, ((lib.get(curVid2) || {}).map || {}).n || 0), (mgOn() ? "t8d_g2" : koreoNyelvtan() ? "t7h" : koreoUj() ? "t7g" : "t6") + (VARI && level !== "kid" ? "v2" : ""), mapFp((lib.get(curVid2) || {}).map, analysis2 && analysis2.t0, analysis2 && analysis2.bpm, vidDur)].join("_").replace(/[^\w]/g, "_") + (planPv(curVid2) ? "_p" + planPv(curVid2) : "");
+    return [level, st || "", Math.round(analysis2 && analysis2.bpm || 0), Math.round((analysis2 && analysis2.t0 || 0) * 50), Math.round(vidDur), "m" + Math.min(3, ((lib.get(curVid2) || {}).map || {}).n || 0), (mgOn() ? MG.v === 3 ? "t8e_g3" : "t8d_g2" : koreoNyelvtan() ? "t7h" : koreoUj() ? "t7g" : "t6") + (VARI && level !== "kid" ? "v2" : ""), mapFp((lib.get(curVid2) || {}).map, analysis2 && analysis2.t0, analysis2 && analysis2.bpm, vidDur)].join("_").replace(/[^\w]/g, "_") + (planPv(curVid2) ? "_p" + planPv(curVid2) : "");
   }
   function lockPlan(ch, st) {
     if (!ch || ch.mgFb || ch.custom || ch.torna || !curVid2 || !analysis2 || !ch.segs || !ch.segs.length || !(vidDur > 0) || analysis2.t0 == null) return;
@@ -12330,11 +12358,11 @@ function initTV() {
         if (d.koreo === "a" || KOREO_OK(d.koreo)) {
           koreoSet(d.koreo);
           sendState();
-          toast(d.koreo === "d" ? "Koreó D: átmenet-gráf" : d.koreo === "c" ? "Koreó: új (nyelvtannal)" : d.koreo === "b" ? "Koreó: új" : "Koreó: mostani");
+          toast(d.koreo === "e" ? "Koreó D3: átmenet-gráf v3" : d.koreo === "d" ? "Koreó D: átmenet-gráf" : d.koreo === "c" ? "Koreó: új (nyelvtannal)" : d.koreo === "b" ? "Koreó: új" : "Koreó: mostani");
           const rb = () => {
             if (typeof rebuild === "function" && analysis2 && curVid2 && !run) rebuild();
           };
-          if (d.koreo === "d") mgLoad().then((ok) => {
+          if (d.koreo === "d" || d.koreo === "e") mgLoad().then((ok) => {
             if (!ok) toast("Koreó D: az átmenet-gráf nem töltődött be – a mostani motor fut");
             rb();
           });
@@ -27605,7 +27633,7 @@ function initPhone() {
   renderAvGrids();
   document.querySelectorAll("[data-cmd]").forEach((b) => b.onclick = () => psend({ t: "cmd", c: b.dataset.cmd }));
   $("#p-fb").value = store.get("zk_fb_phone", "");
-  const KN = { a: "Mostani (jóváhagyott)", b: "Új (Koreó B)", c: "Új + nyelvtan", d: "D (átmenet-gráf)" };
+  const KN = { a: "Mostani (jóváhagyott)", b: "Új (Koreó B)", c: "Új + nyelvtan", d: "D (átmenet-gráf)", e: "D3 (átmenet-gráf v3)" };
   window.koreoUI = (v) => {
     document.querySelectorAll("#p-koreo button").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
     const s = $("#p-koreo-s");
@@ -30517,7 +30545,7 @@ body.ed-page{overflow:hidden;background:#07060c}
       {
         const w = el("label", "ed-tm", "Motor (a rendszer javaslatához): ");
         const sl2 = el("select", "ed-b");
-        for (const [v, t] of [["a", "Mostani (stabil)"], ["b", "Új (Koreó B)"], ["c", "Új + nyelvtan"], ["d", "Koreó D (átmenet-gráf)"]]) {
+        for (const [v, t] of [["a", "Mostani (stabil)"], ["b", "Új (Koreó B)"], ["c", "Új + nyelvtan"], ["d", "Koreó D (átmenet-gráf)"], ["e", "Koreó D3 (v3 gráf)"]]) {
           const o = el("option", null, t);
           o.value = v;
           sl2.appendChild(o);
@@ -30527,7 +30555,7 @@ body.ed-page{overflow:hidden;background:#07060c}
         sl2.onchange = () => __async(this, null, function* () {
           koreoMem(sl2.value);
           let ok = true;
-          if (sl2.value === "d") ok = yield mgLoad();
+          if (sl2.value === "d" || sl2.value === "e") ok = yield mgLoad();
           computeAuto();
           renderAll();
           hint("Motor: " + sl2.options[sl2.selectedIndex].text + (ok ? "" : " – az átmenet-gráf nem töltődött be, ezért a mostani motor fut") + " – az automatikus nyolcasok újraépültek (összehasonlításhoz; a játék alapja nem változott).");
