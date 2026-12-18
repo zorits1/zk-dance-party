@@ -558,6 +558,15 @@ body.sheet-open{overflow:hidden}
 @media(max-width:760px){
   #studio{position:fixed;left:0;right:0;bottom:0;top:auto;width:auto;height:64vh;border-radius:18px 18px 0 0;padding:.8em .9em calc(.8em + env(safe-area-inset-bottom));font-size:16px;z-index:60}
   #studio[data-tab="rev"]{height:46vh}
+  .cmp-top{display:flex;flex-direction:column;gap:8px}
+  @media(min-width:1280px){.cmp-top{flex-direction:row;align-items:flex-start}.cmp-ctl{flex-direction:column;width:110px}.cmp-ctl .btn{width:100%}}
+  @media(max-height:640px){.cmp-vid{width:min(100%,250px)}.cmp-occ{max-height:30vh}#studio h2{font-size:1.1em;margin:.2em 0}}
+  @media(max-width:1023px){.cmp-main{grid-template-columns:1fr}}.cmp-vid{width:min(100%,367px);aspect-ratio:1/1;background:#05040f;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center;border:1px solid var(--line)}
+  .cmp-vid video,.cmp-vid iframe,.cmp-vid #cmp-yt{width:100%;height:100%;object-fit:contain;border:0}.cmp-vid .phint{padding:12px;text-align:center}
+  .cmp-ctl{display:flex;flex-wrap:wrap;gap:6px}.cmp-ctl .btn{padding:.35em .7em;min-width:0}.cmp-ctl .btn.on{border-color:#22d3ee;color:#22d3ee}
+  .cmp-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:10px}.cmp-occ{display:flex;flex-direction:column;gap:4px;max-height:40vh;overflow:auto}
+  .cmp-row{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;text-align:left;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.03);color:inherit;cursor:pointer}.cmp-row small{grid-column:2;opacity:.7}.cmp-row.cur{border-color:#22d3ee;background:rgba(34,211,238,.1)}.cmp-row.st-approved b{color:#22e4ff}.cmp-row.st-rejected{opacity:.5}
+  .cmp-dec{display:flex;flex-direction:column;gap:8px}.cmp-dec label{display:flex;flex-direction:column;gap:3px}.cmp-dec input{width:100%}.cmp-db{display:flex;flex-wrap:wrap;gap:6px}.st-movel{margin-top:12px}.st-movel summary{cursor:pointer;opacity:.85}
   #studio .btn{min-height:44px;font-size:15px}#studio input,#studio select,#studio textarea{font-size:16px;min-height:44px}
   #studio .st-b{flex-wrap:wrap}#studio .st-item{padding:.7em}#studio h2{font-size:1.15em;margin-bottom:.2em}}
 /* 2026-12-17: Tanulás Manager laptopon – széles panel, tördelt fülek, rendezett tanítási űrlap (YouTube-videók és -lejátszási listák) */
@@ -574,10 +583,10 @@ body.sheet-open{overflow:hidden}
 .lf-th{width:96px;height:54px;border-radius:6px;overflow:hidden;background:rgba(255,255,255,.06);display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:.8em}
 .lf-th img{width:100%;height:100%;object-fit:cover;display:block}
 .lf-t{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lf-row small{display:block;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.lf-row.ok{border-color:#22c55e;opacity:.8}.lf-row.bad{border-color:#ef4444}.lf-row.bad small{color:#fca5a5;white-space:normal}
+.lf-row.ok{border-color:#22c55e;opacity:.8}.lf-row.dup{opacity:.55;border-style:dashed}.lf-row>.btn{grid-column:3;justify-self:start;margin:0}.lf-row.bad{border-color:#ef4444}.lf-row.bad small{color:#fca5a5;white-space:normal}
 @media(min-width:900px){
   #studio{width:min(62vw,1080px);top:13.5vh;bottom:4vh}
-  #studio[data-tab="rev"],#studio[data-tab="lib"]{width:min(40vw,640px)}
+  #studio[data-tab="rev"]{width:min(48vw,760px)}#studio[data-tab="lib"]{width:min(40vw,640px)}
   #st-tabs{flex-wrap:wrap;overflow:visible}
   #st-tabs button{flex:0 0 auto;min-height:40px;padding:.35em 1.1em}
   .lf{grid-template-columns:minmax(260px,1fr) minmax(0,1.7fr);grid-template-rows:auto 1fr;grid-template-areas:"a b" "c b";align-items:start}
@@ -2168,8 +2177,8 @@ const LINK_BLOCK=/(^|\.)(tiktok\.com|instagram\.com|facebook\.com|fb\.watch|vime
 function linkProblem(url){let h='';try{const x=new URL(url);if(!/^https?:$/.test(x.protocol))return 'Ez nem webes link.';h=x.hostname}catch(e){return 'Ez nem érvényes link.'}
   if(LINK_BLOCK.test(h))return 'Erről az oldalról nem tölthetünk le (TikTok, Instagram, Facebook, Vimeo). Kérd el a videófájlt a táncostól, tedd Google Drive-ra vagy Dropboxra, és annak a linkjét másold ide.';
   return ''}
-async function cloudLink(url,style,title,prov){const p=linkProblem(url);if(p)throw new Error(p);const u=fbUrl();if(!u)throw new Error('Nincs beállítva a Firebase.');
-  const id=('l'+Date.now().toString(36).slice(-6)+Math.random().toString(36).slice(2,6)).padEnd(11,'0').slice(0,11);
+async function cloudLink(url,style,title,prov,ytid){const p=linkProblem(url);if(p)throw new Error(p);const u=fbUrl();if(!u)throw new Error('Nincs beállítva a Firebase.');
+  const id=/^[\w-]{11}$/.test(ytid||'')&&!/^f[0-9a-z]{10}$/.test(ytid)?ytid:('l'+Date.now().toString(36).slice(-6)+Math.random().toString(36).slice(2,6)).padEnd(11,'0').slice(0,11);
   await cloudProv(u,id,Object.assign({url:String(url).trim().slice(0,600)},prov));
   const r=await fetch(`${u}/mocap_idx/q_${id}.json`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:String(title||'Videó linkről').slice(0,150),style:String(style||'').slice(0,30),n:0,bpm:-1,ts:Date.now()})});
   if(!r.ok)throw new Error('A Firebase nem fogadta el ('+r.status+')');return id}
@@ -2194,30 +2203,34 @@ function learnForm(after){const el=(t,c,x)=>{const e=document.createElement(t);i
     let items=[];
     const host=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return''}};
     const sel=()=>items.filter(it=>it.cb&&it.cb.checked&&!it.done);
-    const upd=()=>{const n=sel().length;bGo.textContent=n?`Kijelöltek tanítása (${n})`:'Kijelöltek tanítása';bGo.disabled=!n;bAll.hidden=bNone.hidden=bGo.hidden=!items.length};
+    const upd=()=>{const n=sel().length,tot=items.filter(it=>!it.err).length;bGo.textContent=n?`Kijelöltek tanítása (${n} / ${tot})`:'Kijelöltek tanítása';bGo.disabled=!n;bAll.hidden=bNone.hidden=bGo.hidden=!items.length};
     function row(it){const r=el('label','lf-row');it.cb=el('input');it.cb.type='checkbox';it.cb.checked=!it.err;it.cb.disabled=!!it.err;it.cb.onchange=upd;
       const th=el('div','lf-th');if(it.id){const im=el('img');im.loading='lazy';im.alt='';im.src='https://i.ytimg.com/vi/'+it.id+'/mqdefault.jpg';th.append(im)}else th.textContent=it.err?'!':'link';
       const tx=el('div','lf-tx');it.tEl=el('div','lf-t',it.title||(it.id?'Cím betöltése…':it.url));it.sEl=el('small',null,it.err||(it.id?'youtube.com · '+it.id:host(it.url)));tx.append(it.tEl,it.sEl);
-      r.append(it.cb,th,tx);if(it.err)r.classList.add('bad');it.row=r;return r}
+      r.append(it.cb,th,tx);if(it.err)r.classList.add(it.dup?'dup':'bad');it.row=r;return r}
     bRead.onclick=async()=>{const raw=ta.value.trim();if(!raw){st2.textContent='Másold be a linkeket vagy a lejátszási lista linkjét.';return}
       bRead.disabled=true;st2.textContent='Beolvasás…';const seen=new Set(items.map(it=>it.url)),add=[];
       try{for(const tok of raw.split(/[\s,;]+/).filter(Boolean)){const h=host(tok);
           if(/(^|\.)(youtube\.com|youtu\.be)$/i.test(h)||/^[\w-]{11}$/.test(tok)){let ids=[];try{ids=await ytIdsFromText(tok,t=>{st2.textContent=t})}catch(e){add.push({url:tok,err:''+(e.message||e)});continue}
             if(!ids.length){add.push({url:tok,err:'Ebben a linkben nem találtam YouTube-videót.'});continue}
-            for(const id of ids){const url='https://www.youtube.com/watch?v='+id;if(!seen.has(url)){seen.add(url);add.push({id,url,title:''})}}}
-          else{const p=linkProblem(tok);if(!seen.has(tok)){seen.add(tok);add.push(p?{url:tok,err:p}:{url:tok,title:decodeURIComponent((tok.split(/[?#]/)[0].split('/').pop()||'').replace(/\.[^.]+$/,'')).slice(0,80)||'Videó linkről'})}}}
+            for(const id of ids){const url='https://www.youtube.com/watch?v='+id;if(!seen.has(url)){seen.add(url);add.push({id,url,title:''})}else{const f0=items.concat(add).findIndex(x=>x.url===url&&!x.dup);add.push({id,url,title:'',dup:f0+1,err:'Ismétlődő videó – lásd a(z) '+(f0+1)+'. sort (egyszer számít)'})}}}
+          else{const p=linkProblem(tok);if(seen.has(tok)){const f0=items.concat(add).findIndex(x=>x.url===tok&&!x.dup);add.push({url:tok,dup:f0+1,err:'Ismétlődő link – lásd a(z) '+(f0+1)+'. sort (egyszer számít)'})}else{seen.add(tok);add.push(p?{url:tok,err:p}:{url:tok,title:decodeURIComponent((tok.split(/[?#]/)[0].split('/').pop()||'').replace(/\.[^.]+$/,'')).slice(0,80)||'Videó linkről'})}}}
         items=items.concat(add);for(const it of add)list.append(row(it));ta.value='';
         const ny=add.filter(it=>it.id).length,nb=add.filter(it=>it.err).length;st2.textContent=`${add.length-nb} videó beolvasva${ny?` (YouTube: ${ny})`:''}${nb?` · ${nb} hibás link`:''}. Jelöld ki, melyik menjen, és nyomd meg a „Kijelöltek tanítása” gombot.`;upd();
         for(const it of add)if(it.id&&!it.title){const t=await ytTitleG(it.id);if(t)it.title=t;it.tEl.textContent=t||'YouTube-videó'}}
       catch(e){st2.textContent=''+(e.message||e)}finally{bRead.disabled=false}};
     bAll.onclick=()=>{items.forEach(it=>{if(it.cb&&!it.err&&!it.done)it.cb.checked=true});upd()};
     bNone.onclick=()=>{items.forEach(it=>{if(it.cb&&!it.done)it.cb.checked=false});upd()};
+    const send1=async(it,pv,force)=>{const t=it.title||(it.id?'YouTube-videó '+it.id:'Videó linkről');
+      if(it.id&&!force){const ex=await fbGet('mocap_idx/q_'+it.id).catch(()=>null);if(ex&&(ex.n>0||ex.n===-1||(ex.n===0&&ex.bpm===-1))){it.done=true;it.cb.checked=false;it.cb.disabled=true;it.row.classList.add('ok');it.sEl.textContent=ex.n>0?'Már megtanulva ('+ex.n+' lépés) – kihagyva, nincs dupla súly':'Már a sorban – kihagyva';return'skip'}}
+      await cloudLink(it.url,ss.value||cloudStyle(t),t,pv,it.id);it.done=true;it.cb.checked=false;it.cb.disabled=true;it.row.classList.remove('bad');it.row.classList.add('ok');it.sEl.textContent='Beküldve – a felhő feldolgozza';if(it.rb)it.rb.remove();return'ok'};
     bGo.onclick=async()=>{let pv;try{pv=prov()}catch(e){st2.textContent=e.message;return}const L=sel();if(!L.length)return;
-      bGo.disabled=bRead.disabled=true;let k=0,bad=0;
-      for(const it of L){st2.textContent=`Beküldés: ${k+1} / ${L.length}…`;const t=it.title||(it.id?'YouTube-videó '+it.id:'Videó linkről');
-        try{await cloudLink(it.url,ss.value||cloudStyle(t),t,pv);it.done=true;it.cb.checked=false;it.cb.disabled=true;it.row.classList.add('ok');it.sEl.textContent='Beküldve – a felhő letölti és megtanulja';k++}
-        catch(e){bad++;it.row.classList.add('bad');it.sEl.textContent=''+(e.message||e)}}
-      st2.textContent=`${k} videó beküldve${bad?`, ${bad} nem sikerült`:''}. A felhő sorban letölti és megtanulja őket (videónként 10–30 perc) – az állapotuk a Folyamat fülön látszik.`;
+      bGo.disabled=bRead.disabled=true;let k=0,bad=0,skip=0;
+      for(const it of L){st2.textContent=`Beküldés: ${k+skip+bad+1} / ${L.length}…`;
+        try{(await send1(it,pv))==='skip'?skip++:k++}
+        catch(e){bad++;it.row.classList.add('bad');it.sEl.textContent=''+(e.message||e);if(!it.rb){it.rb=el('button','btn alt','↻ Újra');it.rb.onclick=async ev=>{ev.preventDefault();let p2;try{p2=prov()}catch(x){st2.textContent=x.message;return}it.rb.disabled=true;try{await send1(it,p2,true);after()}catch(x){it.sEl.textContent=''+(x.message||x);it.rb.disabled=false}};it.row.append(it.rb)}}}
+      if(skip)st2.textContent+=` · ${skip} már megtanult / sorban lévő videó kihagyva`;
+      st2.textContent=`${k} videó beküldve${skip?`, ${skip} kihagyva (már megvan)`:''}${bad?`, ${bad} nem sikerült – a sor végén ↻ Újra`:''}. A felhő sorban letölti és megtanulja őket (videónként 10–30 perc) – az állapotuk a Folyamat fülön látszik.`;
       bRead.disabled=false;upd();if(k)after()};
     /* 3. saját videófájl feltöltése */
     const c3=el('div','lf-card lf-c');c3.append(el('b',null,'3. Saját videófájl'),el('p','phint','A gépeden lévő videót közvetlenül feltöltheted.'));
@@ -4770,13 +4783,13 @@ function initTV(){
   async function tlPerm(id,title){if(!needAdmin())return;const sid=String(id).replace(/[^A-Za-z0-9_-]/g,'_').slice(0,128),base='privateChoreo/v1/'+sid;
     try{const rev=await fbGet(base+'/activeRevision');if(!rev){toast('Ehhez a videóhoz nincs idővonal – csak az új (SAM-os) tanítás menti; tanítsd újra (↻).');return}
       const[doc,perm]=await Promise.all([fbGet(base+'/revisions/'+rev+'/payload'),fbGet(base+'/perm')]);if(!doc){toast('Az idővonal nem olvasható.');return}
-      const sel=new Set(doc.selected||[]),C=(doc.candidates||[]).filter(c=>sel.has(c.occurrenceId)&&c.moveId);
+      const sel=new Set(doc.selected||[]),RV=await fbGet(base+'/reviews/'+rev).catch(()=>null)||{},C=(doc.candidates||[]).filter(c=>sel.has(c.occurrenceId)&&c.moveId&&!/^(rejected|revoked)$/.test((RV[c.occurrenceId]||{}).state||''));
       const metas=await Promise.all(C.map(c=>fbGet('movemeta/'+encodeURIComponent(c.moveId)).catch(()=>null))),ok=C.filter((c,i)=>metas[i]&&metas[i].ok===true);
       const on=perm&&perm.rights==='allowed'&&perm.revision===rev;
       if(on&&!confirm(`„${String(title||id).slice(0,60)}”\nAz idővonal már engedélyezve (${ok.length} jóváhagyott lépés).\n\nOK = frissítés (az azóta jóváhagyott lépésekkel) · Mégse = tovább`)){if(confirm('Visszavonod az engedélyt? A videós javaslat ezután nem tanul ebből a videóból.')){await fetch(`${fbUrl()}/${base}/perm.json`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:rev,rights:'denied',ts:Date.now()})});toast('Engedély visszavonva.')}return}
       if(!ok.length){toast(`Az idővonalon ${C.length} lépés van, de még egyik sincs jóváhagyva – előbb: ▶ Lépések átnézése.`);return}
       if(!on&&!confirm(`„${String(title||id).slice(0,60)}”\nIdővonal: ${sel.size} nyolcas, ebből ${ok.length} jóváhagyott lépés.\n\nEngedélyezed, hogy a videós koreó-javaslat ebből a videóból tanuljon (sorrend, ismétlés, frázisok)? Csak a jóváhagyott lépések számítanak.`))return;
-      const first=ok.reduce((m,c)=>Math.min(m,c.beatStart),1e9),ts=Date.now();
+      const first=CMP.sid===sid&&Number.isInteger(CMP.first)?CMP.first:perm&&Number.isInteger(perm.firstOne)?perm.firstOne:ok.reduce((m,c)=>Math.min(m,c.beatStart),1e9),ts=Date.now();
       for(const c of ok){const r=await fetch(`${fbUrl()}/${base}/reviews/${rev}/${encodeURIComponent(c.occurrenceId)}.json`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({state:'approved',ts,by:'admin'})});if(!r.ok)throw new Error(fbDenied(r.status))}
       const r=await fetch(`${fbUrl()}/${base}/perm.json`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:rev,rights:'allowed',firstOne:first,ts})});if(!r.ok)throw new Error(fbDenied(r.status));
       toast(`✓ Idővonal engedélyezve: ${ok.length} lépés – a koreográfia-szerkesztőben: 🎬 Videós javaslat.`)}catch(e){toast('Idővonal: '+(e.message||e))}}
@@ -4833,8 +4846,84 @@ function initTV(){
     const L=Object.entries(g||{}).map(([mid,o])=>unpackMove(mid,o)).filter(m=>m.j3&&m.j3n>=32);
     if(!L.length){toast('Ehhez a videóhoz nincs (még) betölthető lépés.');return}
     for(const m of L){const mm=MOVEMETA[m.id];if(mm&&mm.n)m.name=mm.n;m._cloud=1;m._ok=!!(mm&&mm.ok===true);if(MOVEBAN[m.id])m._drop=1;m.trav=m.trav||0;m.sc=m.sc||0;m.tSrc=0}
-    stTabSet('rev');stJobC=id;SPEND=L;$('#st-src').textContent=`„${String(title||id).slice(0,60)}” · ${L.length} lépés`;L.sort((a,b)=>(b.aq||0)-(a.aq||0));LPEND=L.filter(m=>!m._drop&&!m._ok);if(LPEND.length)startReview();studioRender();studioCloud();
+    stTabSet('rev');stJobC=id;SPEND=L;setTimeout(()=>cmpOpen(id),0);$('#st-src').textContent=`„${String(title||id).slice(0,60)}” · ${L.length} lépés`;L.sort((a,b)=>(b.aq||0)-(a.aq||0));LPEND=L.filter(m=>!m._drop&&!m._ok);if(LPEND.length)startReview();studioRender();studioCloud();
     toast(''+L.length+' lépés – a 3D figura egyenként eltáncolja őket');try{$('#st-rev').scrollIntoView({behavior:'smooth'})}catch(e){}}
+
+  /* ===== ÁTNÉZÉS: EREDETI VIDEÓ + 3D FIGURA KÖZÖS VEZÉRLÉSSEL (2026-12-18, stúdió-terv 6. oldal) =====
+     Balra/fent az előfordulások időrendben (a privát idővonalból: ugyanaz a lépés több időpontban is), mellette az eredeti videó, a 3D figura a színpadon.
+     Mindkettőt ugyanaz az óra vezérli: közös lejátszás / szünet, ismétlés (a nyolcas körbe), képkockaléptetés, 0,25× / 0,5× / 1×.
+     Döntés előfordulásonként: Jóváhagyás (csak sikeres mentés után lép tovább) · Kihagyás (függőben marad) · Elutasítás (kimarad a tanulásból).
+     Ha az eredeti videó nem érhető el (feltöltött fájl a feldolgozás után törlődik), ezt kiírjuk – az összevetés hiányos. */
+  const CMP={id:'',sid:'',occ:[],cur:null,rate:1,loop:false,yt:null,vid:null,src:null,rev:'',perm:null,first:0,tm:0,err:''};
+  const ytIdOf=u=>{const m=String(u||'').match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/)([\w-]{11})/);return m?m[1]:''};
+  async function cmpOpen(id){Object.assign(CMP,{id,sid:String(id).replace(/[^A-Za-z0-9_-]/g,'_').slice(0,128),occ:[],cur:null,rev:'',perm:null,first:0,src:null,err:''});
+    const box=$('#st-cmp');if(!box)return;box.innerHTML='<div class="phint">Összevetés betöltése…</div>';
+    try{const base='privateChoreo/v1/'+CMP.sid,rev=await fbGet(base+'/activeRevision').catch(()=>null);
+      if(rev){const[doc,rv,perm]=await Promise.all([fbGet(base+'/revisions/'+rev+'/payload'),fbGet(base+'/reviews/'+rev).catch(()=>null),fbGet(base+'/perm').catch(()=>null)]);
+        if(doc){CMP.rev=rev;CMP.perm=perm||null;const sel=new Set(doc.selected||[]);
+          CMP.occ=(doc.candidates||[]).filter(c=>sel.has(c.occurrenceId)&&c.moveId).sort((a,b)=>a.startMs-b.startMs).map(c=>({o:c.occurrenceId,mid:c.moveId,ms:c.startMs,end:c.endMs,beat:c.beatStart,st:(rv&&rv[c.occurrenceId]&&rv[c.occurrenceId].state)||'pending'}));
+          CMP.first=perm&&typeof perm.firstOne==='number'?perm.firstOne:(CMP.occ[0]?CMP.occ[0].beat:0)}}}catch(e){CMP.err='Az idővonal nem olvasható: '+(e.message||e)}
+    try{const p=await fbGet('mocap/p_'+id);const j=typeof p==='string'?JSON.parse(p):p;const u=j&&j.url;if(u&&ytIdOf(u))CMP.src={yt:ytIdOf(u)};else if(u&&/^https:\/\//.test(u))CMP.src={url:u}}catch(e){}
+    if(!CMP.src&&/^[\w-]{11}$/.test(id)&&!/^[fl][0-9a-z]{10}$/.test(id))CMP.src={yt:id};   // régi YouTube-feladat: a kulcs maga a videóazonosító
+    cmpRender();const first=CMP.occ.find(o=>o.st==='pending')||CMP.occ[0];if(first)cmpGo(first,true)}
+  const cmpMove=mid=>SPEND.find(m=>m.id===mid);
+  const cmpT=ms=>{const s=ms/1000;return Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0')};
+  function cmpRender(){const box=$('#st-cmp');if(!box)return;box.innerHTML='';
+    const top=mkE('div','cmp-top');const vw=mkE('div','cmp-vid');vw.id='cmp-vw';
+    if(!CMP.src)vw.append(mkE('div','phint','Az eredeti videó nem érhető el (a feltöltött fájl a feldolgozás után törlődik) – az összevetés hiányos, csak a 3D figura látszik.'));
+    else if(CMP.src.url){const v=document.createElement('video');v.src=CMP.src.url;v.muted=false;v.playsInline=true;v.preload='auto';v.onerror=()=>{vw.innerHTML='';vw.append(mkE('div','phint','Az eredeti videó nem tölthető be – az összevetés hiányos.'))};CMP.vid=v;CMP.yt=null;vw.append(v)}
+    else{const d=mkE('div');d.id='cmp-yt';vw.append(d);CMP.vid=null;cmpYt()}
+    const ctl=mkE('div','cmp-ctl');const B=(t,f,ti,on)=>{const b=mkE('button','btn alt'+(on?' on':''),t);if(ti)b.title=ti;b.onclick=f;ctl.append(b);return b};
+    B(run&&run.vp?'▶':'❚❚',()=>{cmpPause();cmpRender()},'Közös lejátszás / szünet (Szóköz)');B('⟲ Ismétlés',()=>{CMP.loop=!CMP.loop;cmpLoopSet();cmpRender()},'A mostani nyolcas körbe ismétlődik',CMP.loop);
+    B('◀|',()=>cmpStep(-1),'Egy képkocka vissza');B('|▶',()=>cmpStep(1),'Egy képkocka előre');
+    for(const r of[.25,.5,1])B(r+'×',()=>{cmpRate(r);cmpRender()},'Sebesség',CMP.rate===r);
+    top.append(vw,ctl);box.append(top);
+    if(CMP.err)box.append(mkE('div','phint',CMP.err));
+    if(!CMP.occ.length){box.append(mkE('div','phint',CMP.rev?'Az idővonalon nincs mentett lépéshez rendelt nyolcas.':'Ehhez a videóhoz nincs idővonal (csak az új, SAM-os tanítás menti) – az időpontok ismeretlenek; a lépéseket lent, a listában nézheted át.'));return}
+    const wrap=mkE('div','cmp-main'),list=mkE('div','cmp-occ'),dec=mkE('div','cmp-dec');
+    const nP=CMP.occ.filter(o=>o.st==='pending').length;list.append(mkE('div','phint',`${CMP.occ.length} előfordulás · ${nP} függőben`));
+    for(const o of CMP.occ){const m=cmpMove(o.mid),r=mkE('button','cmp-row'+(CMP.cur===o?' cur':'')+' st-'+o.st);
+      r.append(mkE('b','',cmpT(o.ms)),mkE('span','',(m&&m.name)||o.mid),mkE('small','',o.st==='approved'?'✓ jóváhagyva':o.st==='rejected'?'✕ elutasítva':o.st==='revoked'?'↺ visszavonva':'függőben'));
+      r.onclick=()=>cmpGo(o);list.append(r)}
+    const o=CMP.cur;if(o){const m=cmpMove(o.mid);dec.append(mkE('b','',`${cmpT(o.ms)} – ${cmpT(o.end)}`));
+      const nm=document.createElement('input');nm.type='text';nm.maxLength=60;nm.value=(m&&m.name)||'';nm.placeholder='Lépés neve';
+      const fo=document.createElement('input');fo.type='number';fo.min='0';fo.step='1';fo.value=String(CMP.first);fo.title='Zenei egyes: a videó ütemrácsán hányadik ütés az „egy” (0-tól). Csak igazolt értéket adj meg.';
+      const l1=mkE('label','phint','Név');l1.append(nm);const l2=mkE('label','phint','Zenei egyes (ütés)');l2.append(fo);dec.append(l1,l2);
+      const db=mkE('div','cmp-db');const D=(t,c,f)=>{const b=mkE('button','btn '+c,t);b.onclick=async()=>{b.disabled=true;try{await f(nm.value.trim(),+fo.value)}finally{b.disabled=false}};db.append(b)};
+      D('✓ Jóváhagyás','',(n,f)=>cmpDecide(o,'approved',n,f));D('⏭ Kihagyás','alt',()=>{cmpNext(o)});D('✕ Elutasítás','alt',(n,f)=>cmpDecide(o,'rejected',n,f));dec.append(db);
+      if(m&&MOVEBAN[m.id])dec.append(mkE('div','phint','⚠ Ez a lépés ki van zárva a játékból.'))}
+    wrap.append(list,dec);box.append(wrap)}
+  async function cmpDecide(o,state,name,first){if(!needAdmin())return;const m=cmpMove(o.mid),ts=Date.now();
+    try{if(state==='approved'){const q0=(MOVEMETA[o.mid]&&MOVEMETA[o.mid].q)||0,patch={ok:true,q:Math.max(q0,4)};if(name&&m&&name!==m.name)patch.n=name.slice(0,80);
+        if(!await metaPatch(o.mid,patch))throw new Error('a lépés mentése nem sikerült');MOVEMETA[o.mid]=Object.assign({},MOVEMETA[o.mid],patch);if(m){m._ok=true;if(patch.n)m.name=patch.n}}
+      if(CMP.rev){const r=await fetch(`${fbUrl()}/privateChoreo/v1/${CMP.sid}/reviews/${CMP.rev}/${encodeURIComponent(o.o)}.json`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({state,ts,by:'admin'})});if(!r.ok)throw new Error(fbDenied(r.status))}
+      if(Number.isInteger(first)&&first>=0&&first!==CMP.first){CMP.first=first;if(CMP.perm&&CMP.perm.rights==='allowed'){const pp=Object.assign({},CMP.perm,{firstOne:first,ts});const r=await fetch(`${fbUrl()}/privateChoreo/v1/${CMP.sid}/perm.json`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(pp)});if(r.ok)CMP.perm=pp}}
+      o.st=state;toast(state==='approved'?'✓ Jóváhagyva':'✕ Elutasítva – kimarad a tanulásból');cmpNext(o)}
+    catch(e){toast('Nem sikerült menteni – a kijelölés marad: '+(e.message||e));cmpRender()}}
+  function cmpNext(o){const i=CMP.occ.indexOf(o),L=CMP.occ.slice(i+1).concat(CMP.occ.slice(0,i+1)),n=L.find(x=>x.st==='pending'&&x!==o);if(n)cmpGo(n);else{cmpRender();toast('Minden előfordulásról döntöttél.')}try{studioRender()}catch(e){}}
+  function cmpGo(o,quiet){CMP.cur=o;LPEND=SPEND.filter(x=>!x._drop);if(!cmpMove(o.mid)){cmpRender();return}startReview(o.mid);cmpClock();cmpLoopSet();cmpRender();if(!quiet)try{studioRender()}catch(e){}}
+  /* virtuális óra a review-futáshoz: szünet, sebesség, léptetés, nyolcas-ismétlés */
+  function cmpClock(){if(!run||!run.review||run._vc)return;const r=run;r._vc=1;r.vb=r.clock();r.vr=performance.now();r.vrate=CMP.rate;r.vp=false;
+    r.clock=()=>{let t=r.vb+(r.vp?0:(performance.now()-r.vr)/1000*r.vrate);if(CMP.loop&&r._ls!=null&&t>=r._ls+r._ll){t=r._ls+((t-r._ls)%r._ll);r.vb=t;r.vr=performance.now()}return t};
+    clearInterval(CMP.tm);CMP.tm=setInterval(cmpSync,120)}
+  const cmpSeg=()=>{if(!run||!run.review)return null;const t=run.clock(),si=segIndexAt(run.ch,Math.max(t,run.ch.segs[0].start));return si>=0?run.ch.segs[si]:null};
+  function cmpLoopSet(){if(!run||!run._vc)return;if(!CMP.loop){run._ls=null;return}const q=cmpSeg();if(q){run._ls=q.start;run._ll=8*q.bd}}
+  function cmpPause(){const r=run;if(!r||!r._vc)return;if(r.vp){r.vr=performance.now();r.vp=false}else{r.vb=r.clock();r.vp=true}cmpSync()}
+  function cmpRate(x){CMP.rate=x;const r=run;if(!r||!r._vc)return;r.vb=r.clock();r.vr=performance.now();r.vrate=x;cmpSync()}
+  function cmpStep(d){const r=run;if(!r||!r._vc)return;if(!r.vp){r.vb=r.clock();r.vp=true}const q=cmpSeg(),ratio=q?(60/(q.m.srcBpm||120))/q.bd:1;r.vb=Math.max(0,r.vb+d*(1/30)/ratio);cmpSync();cmpRender()}
+  function cmpYt(){const go=()=>{if(!window.YT||!YT.Player){setTimeout(go,500);return}const el=$('#cmp-yt');if(!el)return;
+      CMP.yt=new YT.Player(el,{videoId:CMP.src.yt,width:'100%',height:'100%',playerVars:{controls:0,rel:0,playsinline:1,modestbranding:1,disablekb:1},events:{onReady:()=>{CMP.ytOk=1;cmpSync()},onError:()=>{const w=$('#cmp-vw');if(w){w.innerHTML='';w.append(mkE('div','phint','A YouTube-videó nem játszható le itt – az összevetés hiányos.'))}CMP.yt=null}}})};
+    CMP.ytOk=0;try{loadYTApi()}catch(e){}go()}
+  function cmpSync(){if(run&&run.review&&!run._vc&&CMP.id)cmpClock();if(stTabCur!=='rev'||!run||!run.review||!run._vc){if(!run||!run.review){clearInterval(CMP.tm);cmpVid(null)}return}
+    const q=cmpSeg();if(!q)return;const t=run.clock(),m=q.m,oc=CMP.cur&&CMP.cur.mid===m.id?CMP.cur:CMP.occ.find(o=>o.mid===m.id);
+    const s0=oc?oc.ms/1000:(m.tSrc||null);if(s0==null){cmpVid(null);return}const ratio=(60/(m.srcBpm||120))/q.bd;
+    cmpVid({t:s0+Math.max(0,t-q.start)*ratio,rate:(run.vrate||1)*ratio,paused:!!run.vp})}
+  function cmpVid(o){const v=CMP.vid,p=CMP.yt&&CMP.ytOk?CMP.yt:null;
+    if(v){if(!o){v.pause();return}if(o.paused){v.pause();if(Math.abs(v.currentTime-o.t)>.04)v.currentTime=o.t;return}if(Math.abs(v.currentTime-o.t)>.3)v.currentTime=o.t;if(Math.abs(v.playbackRate-o.rate)>.01)v.playbackRate=o.rate;if(v.paused)v.play().catch(()=>{});return}
+    if(p){try{if(!o){if(p.getPlayerState()===1)p.pauseVideo();return}const ct=p.getCurrentTime();
+      if(o.paused){if(p.getPlayerState()===1)p.pauseVideo();if(Math.abs(ct-o.t)>.04)p.seekTo(o.t,true);return}
+      const R=(p.getAvailablePlaybackRates&&p.getAvailablePlaybackRates())||[.25,.5,.75,1],rr=R.reduce((a,b)=>Math.abs(b-o.rate)<Math.abs(a-o.rate)?b:a,1);
+      if(Math.abs(ct-o.t)>.35)p.seekTo(o.t,true);if(p.getPlaybackRate()!==rr)p.setPlaybackRate(rr);if(p.getPlayerState()!==1)p.playVideo()}catch(e){}}}
   async function studioJobDone(id){try{const u=fbUrl();await fetch(`${u}/mocap/${id}.json`,{method:'DELETE'});await fetch(`${u}/mocap_idx/${id}.json`,{method:'DELETE'})}catch(e){}if(stJob===id)stJob=null}
   async function initStudio(){tv.classList.add('studio');const pn=document.createElement('section');pn.id='studio';
     pn.innerHTML=`<h2>Tanulás Manager</h2><div id="st-lock"><p class="phint">Csak adminnak: Google-belépés vagy admin PIN-kód.</p><div id="st-lg"></div><div class="row"><input id="st-pin" type="password" inputmode="numeric" placeholder="PIN"><button class="btn" id="st-pin-b">Belépés</button></div></div>
@@ -4854,7 +4943,7 @@ function initTV(){
         <div id="mp-list"></div></div>
       <div class="st-step" data-t="prog"><b>2. Folyamatban és kész</b><div class="phint" id="st-alive"></div><div id="st-cj"><div class="phint">Betöltés…</div></div></div>
       <div class="st-step" id="st-lib" data-t="lib"><b>Lépéskönyvtár – minden lépés, forrás és stílus szerint</b><div id="st-libbox"><div class="phint">Betöltés…</div></div></div>
-      <div class="st-step" id="st-rev" data-t="rev"><b>3. Átnézés a 3D figurán</b> <small id="st-cnt"></small><div class="phint" id="st-src"></div><p class="phint">A figura egyenként, a saját tempójában táncolja a lépéseket (középen). ★ = osztályzat (1–2 csillag nem kerül a táncba, 4–5 gyakrabban jön), = törlés a játékból, = név mentése.</p><div id="st-list"></div></div>
+      <div class="st-step" id="st-rev" data-t="rev"><b>3. Átnézés a 3D figurán</b> <small id="st-cnt"></small><div class="phint" id="st-src"></div><div id="st-cmp"></div><details class="st-movel"><summary>Lépések listája (név, stílus, csillag, kizárás)</summary><p class="phint">A figura egyenként, a saját tempójában táncolja a lépéseket (középen). ★ = osztályzat (1–2 csillag nem kerül a táncba, 4–5 gyakrabban jön).</p><div id="st-list"></div></details></div>
       <div class="st-step" data-t="more"><b>Értesítés a telefonodra, ha kész</b><p class="phint">Telepítsd az ingyenes <b>ntfy</b> appot, nyomd meg a <b>＋</b> gombot, és iratkozz fel erre a témára: <b id="st-topic"></b> – a felhő minden kész tanításról küld egy értesítést (rákoppintva ide jössz).</p>
         <div class="row" style="flex-wrap:wrap"><a class="btn alt" target="_blank" rel="noopener" href="https://apps.apple.com/app/ntfy/id1625396347">iPhone</a><a class="btn alt" target="_blank" rel="noopener" href="https://play.google.com/store/apps/details?id=io.heckel.ntfy">Android</a><button class="btn alt" id="st-ntest">Próba-értesítés</button></div></div>
       <details class="st-step" data-t="more"><summary>Profi út: Google Colab + GVHMR (Drive-mappából) és kézi mozgásfájl</summary><div class="st-step"><b>Videók a Drive-ra, aztán egy kattintás</b><p class="phint">Tedd a táncvideókat a Google Drive-on a <b>„cutrug tanulás / 1 - ide tedd a videókat”</b> mappába (a fájlnév elején lehet a stílus, pl. „House - shuffle.mp4”), majd a Colabban: <b>Mindegyik futtatása</b>. A GVHMR 3D mozgáskövető a teljes testmozgást – az oldalra lépést is – kinyeri, ütemre bontja, és az eredmény magától ide érkezik.</p>
@@ -5011,7 +5100,7 @@ function initTV(){
   function clockRun(kind,ch){const r={kind,ch,ji:0,cd:0,start:performance.now(),pausedAt:0,end:ch.end+1,metro:true,lastBeat:-1};r.clock=()=>((r.pausedAt||performance.now())-r.start)/1000;return r}
   function startPractice(only){if(rateReq)closeRate();ZS.ev(only?'hibas_reszek_gyak':'gyakorlas');if(!choreo)return toast('Előbb elemezzük a dalt (vagy próbáld a Demót).');stopRun(true);resetPlayers();run=clockRun('practice',practiceChoreo(choreo,only instanceof Set?only:null));setState('practice')}
   function startDemo(){if(rateReq)closeRate();ZS.ev('demo');stopRun(true);resetPlayers();const ch=buildChoreo({vid:'demo',bpm:118,t0:2,duration:95,energy:2,level,style:'Pop'});run=clockRun('demo',ch);setState('demo')}
-  function togglePause(){if(!run)return;setTimeout(sendState,350);
+  function togglePause(){if(!run)return;setTimeout(sendState,350);if(run._vc){cmpPause();return}
     if(run.kind==='song'){if(run.cd)return;const st=player.getPlayerState();if(st===1){run.userPause=true;player.pauseVideo()}else{run.userPause=false;ensurePlay()}}   // 2026-12-06: a kért szünetet az önjavító újraindítás nem írja felül
     else{if(run.pausedAt){run.start+=performance.now()-run.pausedAt;run.pausedAt=0}else run.pausedAt=performance.now()}}
   /* ---- Értékelés: a dal végén vagy korai kilépéskor kihagyható 1–5 csillag; 3 vagy kevesebbnél gyors ok a felkínáltakból.
@@ -8461,10 +8550,21 @@ async function initEditor(){
   const css=el('style');css.textContent=`
 body.ed-page{overflow:hidden;background:#07060c}
 .ed{height:100vh;display:grid;gap:10px;padding:10px 14px 12px;box-sizing:border-box;color:#fff;font:14px/1.35 Inter,system-ui,sans-serif;
- grid-template-columns:clamp(250px,17vw,420px) minmax(0,1fr) clamp(320px,23vw,520px);grid-template-rows:auto minmax(0,1fr) clamp(160px,22vh,280px) clamp(240px,32vh,430px);
- grid-template-areas:"h h h" "s st i" "t t t" "l l l"}
+ grid-template-columns:clamp(250px,20.7vw,400px) minmax(0,1fr) clamp(270px,21vw,420px);grid-template-rows:auto minmax(0,1fr) clamp(150px,24vh,260px);
+ grid-template-areas:"h h h" "l st i" "t t t"}
+/* 2026-12-18 stúdió-terv: a dallista csak választáskor látszik (a dal címe nyitja), a mozdulattár balra került, így nagyobb az előnézet */
+.ed-songs{position:fixed;z-index:60;left:14px;top:62px;width:min(420px,calc(100vw - 28px));max-height:calc(100vh - 80px);display:none;box-shadow:0 18px 60px rgba(0,0,0,.7);background:#0b0a12}
+.ed.songs-open .ed-songs{display:flex}
+.ed-songbtn{max-width:min(36vw,520px);overflow:hidden;text-overflow:ellipsis;font-weight:800}
+.ed-lib .ed-lg{grid-template-columns:repeat(auto-fill,minmax(118px,1fr))}.ed-lib .ed-lg .ed-card{height:clamp(150px,19vh,210px)}
+.ed-cell .sec{display:block;font-size:10px;font-weight:700;color:var(--yel);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ed-cell.pv{border-color:#22e4ff;border-style:dashed;background:rgba(34,228,255,.08)}.ed-cell.pv .nm{color:#22e4ff;font-style:normal}
+.ed-pvbar{position:fixed;z-index:61;left:50%;transform:translateX(-50%);bottom:calc(clamp(150px,24vh,260px) + 22px);display:flex;gap:8px;align-items:center;background:#0b0a12;border:1px solid #22e4ff;border-radius:12px;padding:8px 12px;box-shadow:0 10px 40px rgba(0,0,0,.7);font-size:13px}
+@media (max-width:1279px){.ed{grid-template-columns:clamp(230px,24vw,300px) minmax(0,1fr) 0}.ed-info{position:fixed;z-index:55;right:10px;top:62px;bottom:calc(clamp(150px,24vh,260px) + 22px);width:min(330px,40vw);display:none;background:#0b0a12;box-shadow:0 18px 60px rgba(0,0,0,.7)}.ed.info-open .ed-info{display:flex}}
+@media (min-width:1280px){.ed-infobtn{display:none}}
 @media (min-width:2300px){.ed{grid-template-columns:clamp(300px,15vw,460px) minmax(0,1fr) clamp(400px,21vw,560px);font-size:15px}}
-@media (max-height:860px){.ed{grid-template-rows:auto minmax(0,1fr) 150px 230px}}
+@media (max-height:860px){.ed{grid-template-rows:auto minmax(0,1fr) 150px}}
+@media (max-height:640px){.ed{grid-template-rows:auto minmax(0,1fr) 120px;gap:6px;padding:6px 10px 8px}.ed-h .logoimg{height:30px}.ed-h h1{font-size:15px}.ed-cell canvas{display:none}}
 .ed *{box-sizing:border-box}
 .ed-h{grid-area:h;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .ed-h .logoimg{height:44px;width:auto}
@@ -8630,6 +8730,8 @@ body.ed-page{overflow:hidden;background:#07060c}
   const lvSel=el('select');for(const k of LV_KEYS)lvSel.appendChild(new Option('Szint: '+LV[k].name,k));lvSel.value=ED.lv;lvSel.title='Melyik szint koreográfiáját szerkeszted – minden szintnek külön koreográfiája van';
   lvSel.onchange=()=>{if(ED.dirty&&!confirm('Van mentetlen változás – eldobod?')){lvSel.value=ED.lv;return}ED.lv=lvSel.value;store.set('zk_ed_lv',ED.lv);if(ED.song)loadRec();renderAll();renderSongs()};H.appendChild(lvSel);
   const lockB=el('button','ed-b','🔓 Nincs lockolva');lockB.onclick=()=>toggleLock();H.appendChild(lockB);
+  const songB=el('button','ed-b ed-songbtn','🎵 Dal kiválasztása ▾');songB.title='Dalválasztó (a lista csak ilyenkor látszik)';songB.onclick=()=>{root.classList.toggle('songs-open');if(root.classList.contains('songs-open'))setTimeout(()=>{try{sIn.focus()}catch(e){}},30)};H.appendChild(songB);
+  const infoB=el('button','ed-b ed-infobtn','Tulajdonságok ⇥');infoB.onclick=()=>root.classList.toggle('info-open');H.appendChild(infoB);
   const saveB=el('button','btn alt','Piszkozat mentése (Ctrl+S)');saveB.title='Csak elmenti – a játékban NEM jelenik meg, amíg nem publikálod';H.appendChild(saveB);
   const pubB=el('button','btn','Publikálás');pubB.title='Élessé teszi: a játék ezt a koreót használja. Az előző publikált a Verziók közé kerül.';H.appendChild(pubB);
   const verB=el('button','ed-b','Verziók ▾');verB.title='Piszkozat, publikált és korábbi verziók visszatöltése';H.appendChild(verB);
@@ -8651,6 +8753,7 @@ body.ed-page{overflow:hidden;background:#07060c}
   const sq=el('div','ed-sq');const sIn=el('input');sIn.type='search';sIn.placeholder='Keresés a dalok között';sIn.oninput=()=>{ED.sq=sIn.value.toLowerCase();renderSongs()};sq.appendChild(sIn);P1.appendChild(sq);
   const sq2=el('div','ed-sq');const surl=el('input');surl.type='url';surl.placeholder='YouTube-link (új dal)';const sgo=el('button','ed-b','Megnyit');sq2.append(surl,sgo);P1.appendChild(sq2);
   const sl=el('div','ed-sl');P1.appendChild(sl);
+  root.classList.add('songs-open');   // induláskor a dalválasztó nyitva; dal választásakor bezáródik
   /* ---- új (még nem feldolgozott) dal: toplistából vagy YouTube-keresésből – az ütemet a stúdióban kell bemérni (tappolás, T) ---- */
   const sq3=el('div','ed-sq');const cs=el('select');cs.title='Toplista (ország / világ)';const cgo=el('button','ed-b','Toplista');sq3.append(cs,cgo);
   const sq4=el('div','ed-sq');const yq=el('input');yq.type='search';yq.placeholder='Dal keresése a YouTube-on';const ygo=el('button','ed-b','Keres');sq4.append(yq,ygo);
@@ -8788,6 +8891,7 @@ if(ED.song&&!songs.some(x=>x.id===ED.song.id))songs.push({id:ED.song.id,title:ED
     return{out,learned:M.n,pool:pool.length,scope:scope.empty?'':scopeTxt(),empty:!!scope.empty,wide:!!scope.wide,lvName:LV[ED.lv].name}}
   /* VIDEÓS KOREÓ-JAVASLAT (2026-12-18, Astra frázismodellje – tools/choreo/phrase_model.py): a felhős tanító az engedélyezett videók lépéssorából
      (átmenetek, ismétlések, 8/16/32-es frázisok) javaslatot ad ennek a dalnak az ütemrácsára. Csak előnézet: átvétel után a szokásos módon szerkeszthető / menthető. */
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'){root.classList.remove('songs-open','info-open')}});
   async function vidSuggest(){if(!ED.ready||!ED.song)return;if(!ADM){hint('Csak adminnak.');return}if(ED.lock){hint('🔒 Lockolt koreográfia – oldd fel a szerkesztéshez (felül).');return}
     try{const keys=Object.keys(await fbGet('privateChoreo/v1','shallow=true')||{});const P=await Promise.all(keys.map(k=>fbGet('privateChoreo/v1/'+k+'/perm').catch(()=>null)));
       const sids=keys.map((k,i)=>[k,P[i]]).filter(([k,p])=>p&&p.rights==='allowed').sort((a,b)=>(a[1].ts||0)-(b[1].ts||0)).map(x=>x[0]);
@@ -8806,8 +8910,13 @@ if(ED.song&&!songs.some(x=>x.id===ED.song.id))songs.push({id:ED.song.id,title:ED
         if(!d){const j=await fbGet('mocap_idx/r_'+rid).catch(()=>null);if(j&&j.n===-2){hint('🎬 '+(j.title||'A javaslat nem készült el.'));return}setTimeout(poll,20000);return}
         const L=(d.draft||[]).filter(x=>x&&x.moveId&&findMove(x.moveId));
         if(!L.length){const st=Object.entries(d.statuses||{}).map(([k,v])=>k+': '+v).join(', ');hint('🎬 Nincs használható javaslat'+(st?' ('+st+')':''));return}
-        if(!confirm(`🎬 Videós koreó-javaslat kész: ${L.length} nyolcas, ${new Set(L.map(x=>x.moveId)).size} különböző lépés, ${L.filter(x=>x.phraseBeats>8).length} hosszabb frázis.\n\nÁtveszed a szerkesztőbe? A már kézzel beállított nyolcasokat nem írja felül (Visszavonás: Ctrl+Z).`))return;
-        let n=0;change(()=>{for(const x of L){const i=Math.round(x.beatStart/8);if(i<0||i>=nSlots())continue;while(ED.SL.length<=i)ED.SL.push('');if(!ED.SL[i]){ED.SL[i]=x.moveId;n++}}});hint('🎬 Átvéve: '+n+' nyolcas.')};
+        const P={};for(const x of L){const i=Math.round(x.beatStart/8);if(i>=0&&i<nSlots()&&!ED.SL[i])P[i]=x.moveId}const n0=Object.keys(P).length;
+        if(!n0){hint('🎬 A javaslat minden helye foglalt (kézi nyolcasok) – nincs mit kitölteni.');return}
+        ED.prev=P;renderTimeline();document.querySelectorAll('.ed-pvbar').forEach(x=>x.remove());const bar=el('div','ed-pvbar');
+        bar.append(el('span',null,`🎬 Videós javaslat – előnézet: ${n0} üres blokk (szaggatott keret), ${new Set(Object.values(P)).size} különböző lépés, ${L.filter(x=>x.phraseBeats>8).length} hosszabb frázis. A kézi blokkok nem változnak.`));
+        const ok=el('button','btn','Átvétel'),no=el('button','btn alt','Elvetés');bar.append(ok,no);document.body.appendChild(bar);
+        no.onclick=()=>{ED.prev=null;bar.remove();renderTimeline()};
+        ok.onclick=()=>{let n=0;const Q=ED.prev||{};change(()=>{for(const k of Object.keys(Q)){const i=+k;while(ED.SL.length<=i)ED.SL.push('');if(!ED.SL[i]){ED.SL[i]=Q[k];n++}}});ED.prev=null;bar.remove();renderTimeline();hint('🎬 Átvéve: '+n+' nyolcas (Ctrl+Z: visszavonás). Mentés: Piszkozat / Publikálás.')}};
       setTimeout(poll,15000)}catch(e){hint('🎬 Videós javaslat: '+(e.message||e))}}
   function autoChoreo(){if(!ED.ready)return;if(ED.lock){hint('🔒 Lockolt koreográfia – oldd fel a szerkesztéshez (felül).');return}
     if(ED.SL.some(Boolean)&&!confirm('Az Automata koreó az egész dal koreográfiáját újraírja (a zene utáni rész marad). Visszavonható: Ctrl+Z. Mehet?'))return;
@@ -8824,7 +8933,8 @@ if(ED.song&&!songs.some(x=>x.id===ED.song.id))songs.push({id:ED.song.id,title:ED
     if(best.id!=='d'){const ak='arch'+Date.now().toString(36).slice(-4);ED.vars[ak]={off:true,ts:Date.now()};ED.SLs[ak]=ED.SLs.d.slice();ED.SLs.d=ED.SLs[best.id].slice();delete ED.vars[best.id];delete ED.SLs[best.id]}
     for(const k of Object.keys(ED.vars))if(!/^arch/.test(k))ED.vars[k].off=true;ED.vsel='d';ED.SL=ED.SLs.d.slice();
     try{await doSave(true);hint(`🏆 ${THR()}+ értékelés után a legjobb változat lett az alap (${best.avg.toFixed(2)} ★).`)}catch(e){}}
-  async function pickSong(id,title){const s0=songs.find(x=>x.id===id)||{};
+  async function pickSong(id,title){const s0=songs.find(x=>x.id===id)||{};root.classList.remove('songs-open');try{songB.textContent='🎵 '+String(title||s0.title||id).slice(0,70)+' ▾'}catch(e){}
+    ED.chz=((lib.get(id)||{}).chz)||s0.chz||(s0.fb&&s0.fb.chz)||null;ED.prev=null;
     Object.assign(ED,{song:{id,title:title||s0.title||id},style:s0.style?normStyle(s0.style):(title&&typeof guessStyle==='function'?normStyle(guessStyle(title)||''):''),bpm:+s0.bpm||(s0.fb&&+s0.fb.bpm)||120,
       t0:s0.t0!=null?+s0.t0:0,dur:0,sel:0,a:0,dirty:false,ready:false,timingKnown:s0.t0!=null,SL:[],SLs:{d:[]},vars:{},vsel:'d',saved:false,sugg:false,lock:false});
     loadRec();
@@ -8899,8 +9009,9 @@ if(ED.song&&!songs.some(x=>x.id===ED.song.id))songs.push({id:ED.song.id,title:ED
   function trimTail(){const n=nSlots();if(ED.SL.length<=n){hint('Nincs zene utáni rész.');return}if(!confirm(`Törlöd a zene vége utáni ${ED.SL.length-n} nyolcast?`))return;change(()=>{ED.SL.length=n;ED.sel=ED.a=Math.min(ED.sel,n-1)})}
   function renderTimeline(){tl.innerHTML='';if(!ED.song)return;if(!ED.ready){tl.appendChild(el('div','ed-tm','A zene betöltése…'));return}const[a,b]=range();
     const nS=nSlots();ED.SL.forEach((id,i)=>{const au=!id?ED.auto[i]:null,mv=id&&findMove(id),c=el('div','ed-cell'+(mv?' has':'')+(!id?' au':'')+(i>=a&&i<=b&&a!==b?' rng':'')+(i===ED.sel?' sel':'')+(i===ED.cur?' play':'')+(i>=nS?' tail':''));c.dataset.i=i;
-      c.appendChild(el('div','n',`${i+1}. · ${fmt(slotStart(i))}`));const cv=el('canvas');cv.width=96;cv.height=120;const am=au&&findMove(au.id),mm=mv||am||(au?{m:au.m}:null);drawFig(cv,mm&&mm.m?j3of(mm.m):null,2,isMir(id));c.appendChild(cv);
-      c.appendChild(el('div','nm',id?(mv?mv.name:'? '+id):au?(au.free?'auto · ':'')+au.name:'automatikus'));
+      c.appendChild(el('div','n',`${i+1}. · ${fmt(slotStart(i))}`));{const mid=slotStart(i)+p8()/2,inC=Array.isArray(ED.chz)&&ED.chz.some(x=>Array.isArray(x)&&mid>=x[0]&&mid<x[1]),lv=ED.lev&&ED.lev[i],nm=inC?'Refrén':lv==='break'?'Kiállás':lv==='calm'?'Halk rész':lv==='hot'?'Heves rész':i>=nS?'Zene után':'';if(nm)c.appendChild(el('span','sec',nm))}
+      if(!id&&ED.prev&&ED.prev[i]){c.classList.add('pv');const pm=findMove(ED.prev[i]);c.title='Videós javaslat: '+((pm&&pm.name)||ED.prev[i])}const cv=el('canvas');cv.width=96;cv.height=120;const am=au&&findMove(au.id),mm=mv||am||(au?{m:au.m}:null);drawFig(cv,mm&&mm.m?j3of(mm.m):null,2,isMir(id));c.appendChild(cv);
+      c.appendChild(el('div','nm',id?(mv?mv.name:'? '+id):ED.prev&&ED.prev[i]?'🎬 '+(((findMove(ED.prev[i])||{}).name)||ED.prev[i]):au?(au.free?'auto · ':'')+au.name:'automatikus'));
       {const lv=ED.lev&&ED.lev[i];if(lv&&lv!=='mid'){const m0=mv&&mv.m||au&&au.m,bad=m0&&!energyOK(m0,lv),t={break:'⏸ kiállás – csak nagyon lassú mozdulat',calm:'🌙 halk, dob nélküli rész – lassú mozdulat',hot:'🔥 heves rész'}[lv];c.appendChild(Object.assign(el('span','en'+(bad?' bad':''),(bad?'⚠ ':'')+{break:'⏸',calm:'🌙',hot:'🔥'}[lv]),{title:t+(bad?' – ez a mozdulat ehhez túl gyors/heves':'')}))}}{const e1=mv,m1=e1&&e1.m;if(m1&&m1.lv&&(ED.lv==='kid'?!kidOK(e1):!String(m1.lv).includes(LV[ED.lv].tag)))c.appendChild(Object.assign(el('span','lvx','⚠ '+LV[ED.lv].name+'?'),{title:'Ez a mozdulat nem a(z) '+LV[ED.lv].name+' szint saját, tervezett mozdulata – nehezebb lehet, mint amit a szint kér'}))}if(isMir(id))c.appendChild(el('span','mr','↔'));if(i>=nS)c.appendChild(el('div','tl','zene után'));
       c.draggable=true;c.ondragstart=e=>{const inR=i>=a&&i<=b;e.dataTransfer.setData('text/plain',inR&&a!==b?'rng:'+a+':'+b:'rng:'+i+':'+i);e.dataTransfer.effectAllowed='copyMove'};
       const side=e=>{const r=c.getBoundingClientRect();return e.clientX<r.left+r.width/2};
