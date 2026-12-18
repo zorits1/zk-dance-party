@@ -93,7 +93,7 @@ A közös `tools/` fájlokat (`learn_worker.py`, `mocap_to_moves.py`, `pro_moves
 | TASK_ID | OWNER | STATUS | INPUT_FILES | EXPECTED_OUTPUT | DEPENDENCIES | BRANCH | RESULT | REVIEW_REQUIRED |
 |---|---|---|---|---|---|---|---|---|
 | INT-001 | Claude | DONE | – | `tools/choreo/`, `tests/choreo/`, `data/choreo/`, `docs/choreo/` szerkezet, CI-workflow, `.gitignore` (videók kizárva), mérési adat az Astrának | – | `docs/astra-lead` | PR | Zori |
-| INT-002 | Claude | TODO | ASTRA-001 spec | Firebase-szabályok + tanító (`learn_worker.py`): az idővonal mentése | ASTRA-001 | – | – | Astra (spec-egyezés), Zori |
+| INT-002 | Claude | READY_FOR_REVIEW | ASTRA-001 spec | Firebase-szabályok + tanító (`learn_worker.py`): az idővonal mentése | ASTRA-001 | `feat/timeline-store` | `tools/timeline_store.py`, `privateChoreo/v1` szabályok + 15 emulátorteszt, 6 offline teszt | Astra (spec-egyezés), Zori |
 | INT-003 | Claude | TODO | ASTRA-003 eredmény | tiltás-javaslatok bemutatása Zorinak, jóváhagyás után `moveban` | ASTRA-003 | – | – | Zori |
 | INT-004 | Claude | TODO | – | mentett terv visszatöltésének javítása (`moveById` nem oldja fel az egyszerűsített / szabad / frázis-azonosítókat) | Zori döntése | – | – | Zori |
 | INT-005 | Claude | READY_FOR_REVIEW | `index.html` poseQ út, `PRO2RAW` | `docs/measurements/anatomy_ts_*.csv(.gz)`: idősoros anatómiai export a valódi játék-úton, JLIM BE/KI. Mezők: id, frame, beat, jlim, torsoPitch/Roll/Yaw, hipHeight, kneeL/R, elbowL/R, armTwistL/R (swing–twist), footHeightL/R, footSpeedL/R. Legalább 96 minta nyolcasonként, sűrűbben a lépések elején és végén | – | `chore/anatomy-ts` | 192 minta/nyolcas, 240 lépés × JLIM KI/BE, `docs/measurements/anatomy_ts_2026-12-18.*` | Astra |
@@ -149,6 +149,7 @@ node tools/asset_gate.mjs                      # licenc-jegyzék
 
 ## 9. Napló (fordított időrend)
 
+- 2026-12-18 19:00 – Claude · INT-002: a tanító (csak SAM-úton, sikeres lépésmentés után) privát idővonalat ment: `privateChoreo/v1/{src}/revisions/{rev}/payload` (egyszer írható), `activeRevision` ETag-es feltételes írással, `reviews/` a későbbi emberi döntéseknek. Csak admin olvas/ír; a játék nem tölti le. A moveId a fél ütésen belüli jelölthöz kerül, a reviewState marad `pending`, a rights `pending`. Hiba esetén a tanítás sikeres marad. `firstOne` egyelőre nincs (a zenei egyes nincs igazolva) → automatikus frázis nincs. Valódi videós próba még kell.
 - 2026-12-18 18:30 – Claude · INT-005 kész: `docs/measurements/anatomy_ts_2026-12-18.csv.gz` (+ `.md` leírás, `_summary.json`), eszköz: `tools/measure/`. Az ASTRA-003 indulhat. A régi „dőlés” a medencéé volt, az új `torsoPitch` a teljes gerincé (+ = előre).
 - 2026-12-18 17:20 – Claude: Astra véleményezte az ASTRA-003/004/005 tervet; javaslatai elfogadva. Sorrend: 1. ASTRA-004 · 2. INT-005 idősoros export · 3. INT-002 (1–3 párhuzamosan) · 4. ASTRA-003 · 5. javítási javaslatok · 6. ASTRA-005 · 7. integráció + TV-s A/B (Claude + Zori). Alapelv: a profi táncosok dinamikája, karaktere és stílusa megmarad; a túl szigorú korrekció robotikus mozgáshoz vezet.
 - 2026-12-18 14:30 – Claude: Zori döntése szerint az Astra a koreográfiai rendszer elsődleges fejlesztője; feladatlista (ASTRA-001…006, INT-001…004) és integrációs szerződés; `tools/choreo/`, `tests/choreo/`, `data/choreo/`, `docs/choreo/` + CI; videók kizárása a repóból.

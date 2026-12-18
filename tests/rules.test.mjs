@@ -273,4 +273,24 @@ await t('invites: visszavonás után a koreográfus nem küldhet', assertSucceed
   await t('plans: admin ad, a tulajdonos olvassa', assertSucceeds(adm.ref('plans/k1').set({ until: now + 1e9, p: 'plus' }).then(() => k1.ref('plans/k1').get())));
   await t('choreo: pro jelző engedett', assertSucceeds(adm.ref(`choreo/${V}/halado`).set({ v: 2, seq: 'a', pro: true })));}
 
+// --- privateChoreo (INT-002, 2026-12-18): a videós idővonal – csak admin; revízió egyszer írható; a játék kliense nem olvassa
+{ const R = 'a'.repeat(64), R2 = 'b'.repeat(64), B = 'privateChoreo/v1/src_1';
+  const PL = (sid, rev) => ({ meta: { schema: 'choreo_timeline_spec', version: 1 }, sourceId: sid, sourceRevision: rev, beatMs: [0, 500], rights: 'pending', tracker: 'sam3d', selected: ['s0_b0'] });
+  await t('privateChoreo: névtelen nem olvas', assertFails(anon.ref(B).get()));
+  await t('privateChoreo: belépett nem-admin nem olvas', assertFails(u1.ref(B).get()));
+  await t('privateChoreo: szerkesztő nem olvas', assertFails(ed.ref(B).get()));
+  await t('privateChoreo: nem-admin nem ír', assertFails(u1.ref(`${B}/revisions/${R}/payload`).set(PL('src_1', R))));
+  await t('privateChoreo: admin ír + olvas', assertSucceeds(adm.ref(`${B}/revisions/${R}/payload`).set(PL('src_1', R)).then(() => adm.ref(B).get())));
+  await t('privateChoreo: revízió nem írható felül', assertFails(adm.ref(`${B}/revisions/${R}/payload`).set(PL('src_1', R))));
+  await t('privateChoreo: rossz sourceId tiltva', assertFails(adm.ref(`${B}/revisions/${R2}/payload`).set(PL('masik', R2))));
+  await t('privateChoreo: rossz revízió-kulcs tiltva', assertFails(adm.ref(`${B}/revisions/${R2}/payload`).set(PL('src_1', R))));
+  await t('privateChoreo: aktív mutató csak létező revízióra', assertFails(adm.ref(`${B}/activeRevision`).set(R2)));
+  await t('privateChoreo: aktív mutató vált', assertSucceeds(adm.ref(`${B}/activeRevision`).set(R)));
+  await t('privateChoreo: nem-admin nem vált mutatót', assertFails(u1.ref(`${B}/activeRevision`).set(R)));
+  await t('privateChoreo: döntés mentése', assertSucceeds(adm.ref(`${B}/reviews/${R}/s0_b0`).set({ state: 'approved', ts: 1 })));
+  await t('privateChoreo: ismeretlen döntés tiltva', assertFails(adm.ref(`${B}/reviews/${R}/s0_b0`).set({ state: 'maybe', ts: 1 })));
+  await t('privateChoreo: ismeretlen mező tiltva', assertFails(adm.ref(`${B}/egyeb`).set(1)));
+  await t('privateChoreo: gyökér listázás tiltva', assertFails(adm.ref('privateChoreo').get()));
+}
+
 await env.cleanup(); process.exit(fail ? 1 : 0);
