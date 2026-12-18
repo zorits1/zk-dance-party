@@ -132,7 +132,9 @@ def extract(K, bpm0, style='Pop', title='', yt='', stride=2, maxn=12, t0=None, g
         cands.append(dict(st=st0, beat=b - stride, J=J, f=f, strict=strict, q=q, qi=qi, sc=(PM.score_teach(f) + .5 * (q - 3)) if strict else sc_ch - 1.5, sc_ch=sc_ch))
     choreo = sum(c['strict'] for c in cands) < 3          # alig van ismétlődő alaplépés → koreográfia-mód
     if recognition:
-        from choreo.recognition import choose
+        from choreo.recognition import choose, identify, reference_bank
+        ref_path = os.environ.get("CUTRUG_STEP_REFERENCES")
+        bank = reference_bank(ref_path) if ref_path else []
         picked = choose(cands, maxn)
     else:
         if choreo:
@@ -163,6 +165,9 @@ def extract(K, bpm0, style='Pop', title='', yt='', stride=2, maxn=12, t0=None, g
                         t=round(c['st'], 2), src=yt[:11], k=k, j3=PM.enc(J17), j3n=8 * PM.SPB))
         if recognition:
             res[-1]['occurrenceTimes'] = sorted(c['times'])
+            label = identify(J17, bank)
+            if label:
+                res[-1]['n'] = label + ' · ' + arm
     return dict(source=source, title=title, yt=yt, style=style, bpm=round(bpm, 2), choreo=bool(choreo), keys=['b', 'rU', 'rF', 'lU', 'lF', 'lean', 'rT', 'lT', 'rS', 'lS'],
                 spb=PM.SPB, candidates=len(cands), moves=res)
 
