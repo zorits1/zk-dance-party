@@ -70,6 +70,7 @@ A közös `tools/` fájlokat (`learn_worker.py`, `mocap_to_moves.py`, `pro_moves
 |---|---|---|---|
 | `docs/choreo/choreo_timeline_spec.md`, `tools/choreo/` | Astra | `astra/choreo-timeline` | 2026-12-18 |
 | `tools/choreo/timeline_build.py`, `tests/choreo/test_timeline.py` | Astra | `astra/timeline-build` | 2026-12-18 |
+| `tools/pro_moves.py`, `tools/choreo/pro_ids_v1.json`, `tests/choreo/test_pro_ids.py` | Astra | `astra/pro-moves-ids` | 2026-12-18 |
 | `index.html` | Claude | – | folyamatos |
 
 ## 5. Astra feladatlista
@@ -80,19 +81,20 @@ A közös `tools/` fájlokat (`learn_worker.py`, `mocap_to_moves.py`, `pro_moves
 |---|---|---|---|---|---|---|---|---|
 | ASTRA-001 | Astra | DONE | `tools/mocap_to_moves.py` (106–161), `tools/learn_worker.py` (527–589), `tools/hf_space/app.py`, `index.html` 8704–8710 | `docs/choreo/choreo_timeline_spec.md`: videós koreográfiai idővonal (eredeti sorrend, ismétlések, időzítés ms + ütem, frázisok 8/16/32, átmenetek, vágások mint megszakítás, tracker, jelölt vs. kiválasztott előfordulás; mezők: `sourceId, sourceRevision, occurrenceId, startMs, endMs, beatStart, beatCount, cutId, tracker, moveId, reviewState`), privát és verziózott Firebase-útvonal javaslat, migráció | – | `astra/choreo-timeline` | v1 spec + 8 offline teszt | Claude (integrálhatóság), Zori (cél) |
 | ASTRA-002 | Astra | DONE | ASTRA-001 spec, SAM Space kimenet (`.npz`: `kp3d`, `kp2d`, `camt`, `ok`, `cut`, `fps`) | `tools/choreo/timeline_build.py` + `tests/choreo/test_timeline.py`: SAM-kimenetből idővonal, determinisztikusan | ASTRA-001 | `astra/timeline-build` | offline SAM-idővonal + lista, 7 új teszt | Claude |
-| ASTRA-003 | Astra | TODO | `data/pro_moves.json`, `data/mixamo_moves.json`, `docs/measurements/anatomy_rot_2026-12-18.csv`, `docs/motion_graph_report.md` | `docs/choreo/move_audit.md` + `data/choreo/move_quality_v1.json` (lépésenként: megtartás / javítás / tiltás-javaslat, indoklással) | – | `astra/move-audit` | – | Claude; **a tiltásokról Zori dönt** |
-| ASTRA-004 | Astra | TODO | `tools/pro_moves.py` | egyedi azonosító-képzés (a zene-sorszám kimaradt → PMH05224/PWA08256 ütközött, #127) + teszt az egyediségre | – | `astra/pro-moves-ids` | – | Claude |
-| ASTRA-005 | Astra | TODO | `tools/build_motion_graph.py`, `docs/motion_graph_report.md`, `docs/koreo_d.md`, ASTRA-003 | Motion Graph v3 javaslat: előre dőlés / roskadás és felkar-csavarás a pontozásban; tükrözött folytatás kísérlet | ASTRA-003 | `astra/motion-graph-v3` | – | Claude (TV-teljesítmény), Zori (A/B) |
+| ASTRA-003 | Astra | TODO | `data/pro_moves.json`, `data/mixamo_moves.json`, INT-005 idősoros export | `docs/choreo/move_audit.md` + `data/choreo/move_quality_v1.json`; 4 kategória: KEEP / REPAIR / REVIEW / BAN_CANDIDATE. Időtartam- és stílusfüggő küszöbök (dőlés 25/40/55°), roskadás több jelből (dőlés + csípőmagasság + térd + visszatérés), csavarás swing–twist felbontással (±180° átfordulás nélkül). Automatikus tiltás nincs. A gráf 129 mérés nélküli lépésének külön kezelése | INT-005 | `astra/move-audit` | – | Claude; **a tiltásokról Zori dönt** |
+| ASTRA-004 | Astra | READY_FOR_REVIEW | `tools/pro_moves.py` | Stabil azonosítók kompatibilitási nyilvántartással: a meglévő azonosítók (a #127 `…b` is) változatlanok, az új kulcs a teljes forrásazonosítóból és a kezdőütésből készül, a feldolgozási sorrendtől független, ütközésnél a generálás hibával áll le. Teszt: egyediség, újragenerálási stabilitás, átrendezett bemenet, régi azonosítók változatlanok | – | `astra/pro-moves-ids` | 237 kompatibilis ID, 6 offline teszt | Claude |
+| ASTRA-005 | Astra | TODO | `tools/build_motion_graph.py`, `docs/motion_graph_report.md`, `docs/koreo_d.md`, ASTRA-003 | Motion Graph v3: külön mérőszám a lépés saját minőségére és az átmenetre. Induló átmenet-súlyok: testhelyzet 20, ízületi sebesség 18, lábkontaktus 18, súlypont 12, törzs 12, felkar-csavarás 10, intenzitás 5, ritmikai fázis 5 (%), csak összehasonlító mérés után véglegesítve. Ugyanaz az uint8 pontszám, a mátrix 732×732 ≈ 523 KiB marad. Később ritka gráf (32–64 legjobb folytatás, ismeretlenre semleges súly). Mérés a poseQ lejátszási úton, JLIM BE/KI, ismétlődés és változatosság | ASTRA-003 | `astra/motion-graph-v3` | – | Claude (TV-teljesítmény), Zori (A/B) |
 | ASTRA-006 | Astra | TODO | OpenAI dokumentáció: GitHub-webhookkal indítható ChatGPT Work feladatok | próba: egy PR / issue esemény elindít egy Astra-feladatot, és az eredmény PR-kommentként vagy commitként visszajön; leírás: `docs/choreo/automation.md` | – | – | csak sikeres, dokumentált próba után „működő” | Zori |
 
 ### Claude integrációs feladatai
 
 | TASK_ID | OWNER | STATUS | INPUT_FILES | EXPECTED_OUTPUT | DEPENDENCIES | BRANCH | RESULT | REVIEW_REQUIRED |
 |---|---|---|---|---|---|---|---|---|
-| INT-001 | Claude | READY_FOR_REVIEW | – | `tools/choreo/`, `tests/choreo/`, `data/choreo/`, `docs/choreo/` szerkezet, CI-workflow, `.gitignore` (videók kizárva), mérési adat az Astrának | – | `docs/astra-lead` | PR | Zori |
+| INT-001 | Claude | DONE | – | `tools/choreo/`, `tests/choreo/`, `data/choreo/`, `docs/choreo/` szerkezet, CI-workflow, `.gitignore` (videók kizárva), mérési adat az Astrának | – | `docs/astra-lead` | PR | Zori |
 | INT-002 | Claude | TODO | ASTRA-001 spec | Firebase-szabályok + tanító (`learn_worker.py`): az idővonal mentése | ASTRA-001 | – | – | Astra (spec-egyezés), Zori |
 | INT-003 | Claude | TODO | ASTRA-003 eredmény | tiltás-javaslatok bemutatása Zorinak, jóváhagyás után `moveban` | ASTRA-003 | – | – | Zori |
 | INT-004 | Claude | TODO | – | mentett terv visszatöltésének javítása (`moveById` nem oldja fel az egyszerűsített / szabad / frázis-azonosítókat) | Zori döntése | – | – | Zori |
+| INT-005 | Claude | TODO | `index.html` poseQ út, `PRO2RAW` | `docs/measurements/anatomy_ts_*.csv(.gz)`: idősoros anatómiai export a valódi játék-úton, JLIM BE/KI. Mezők: id, frame, beat, jlim, torsoPitch/Roll/Yaw, hipHeight, kneeL/R, elbowL/R, armTwistL/R (swing–twist), footHeightL/R, footSpeedL/R. Legalább 96 minta nyolcasonként, sűrűbben a lépések elején és végén | – | `chore/anatomy-ts` | – | Astra |
 
 ## 6. Technikai alapok
 
@@ -145,6 +147,7 @@ node tools/asset_gate.mjs                      # licenc-jegyzék
 
 ## 9. Napló (fordított időrend)
 
+- 2026-12-18 17:20 – Claude: Astra véleményezte az ASTRA-003/004/005 tervet; javaslatai elfogadva. Sorrend: 1. ASTRA-004 · 2. INT-005 idősoros export · 3. INT-002 (1–3 párhuzamosan) · 4. ASTRA-003 · 5. javítási javaslatok · 6. ASTRA-005 · 7. integráció + TV-s A/B (Claude + Zori). Alapelv: a profi táncosok dinamikája, karaktere és stílusa megmarad; a túl szigorú korrekció robotikus mozgáshoz vezet.
 - 2026-12-18 14:30 – Claude: Zori döntése szerint az Astra a koreográfiai rendszer elsődleges fejlesztője; feladatlista (ASTRA-001…006, INT-001…004) és integrációs szerződés; `tools/choreo/`, `tests/choreo/`, `data/choreo/`, `docs/choreo/` + CI; videók kizárása a repóból.
 - 2026-12-18 – Claude: #127, #128, #129, #130 élesítve. Anatómiai mérés a valódi játék-úton (az első mérés a szerkesztő pont-alapú útját mérte).
 - 2026-12-18 – Claude: együttműködési fájlok létrehozva; Astra audit ellenőrizve (minden pont helyes).
@@ -159,3 +162,6 @@ A tools/choreo/timeline_build.py playlist(ids, process, completed) hívása a st
 Az items megőrzi a sorrendet. A duplicate az első pozícióra mutat, a timelines csak egyszer tartalmazza a videót. Az előfordulások kulcsa együtt a sourceId, sourceRevision, occurrenceId. Két videó között tilos átmenetet tanítani. A poseHash pontos mintaazonosságot jelez, a deltaRmsMicro az egymást követő 3D koordináták eltérésének négyzetes középértéke milliószoros skálán. Ezek nem mozdulatnevek. A teljes ütemrács őrzi a tempót. Csak azonos videón belüli join használható a jóváhagyási és jogosultsági szűrés után.
 
 Tartós folytatáshoz minden sikeres videó után ments privát ellenőrzőpontot. A completed az adott feldolgozási verzió már kész dokumentumainak sourceId szerinti térképe, változott bemenetet érvényteleníts. A resumed újrahasználja a kész eredményt. Hozzáférési hibát a callback FileNotFoundError vagy PermissionError formában jelezzen (unavailable). Más hiba error, üres kiválasztás no_steps. Ezeket külön próbáld újra. Hosszú listánál a worker kapacitásához igazított adagok között is tartsd meg a sorrendet és az egyedi kulcsokat. A jelen teszt memóriában folytat, Firebase és valós YouTube-próba még szükséges.
+
+- 2026-12-18 – ASTRA-004 · astra/pro-moves-ids · a93ca5e, c33bb3d, 75d41ed. 237/237 kiadott kulcs megmaradt, a #127 két b utótagja is. 6/6 offline próba az ID-képzésen, teljes nyers AIST++ újragenerálás nélkül. A régi számozás a következő keresési pozíciót kódolta (+1 sBM, +2 sFM). A rögzített tools/choreo/pro_ids_v1.json a valódi kezdőütést tárolja. Új ID: P/F + műfaj + X + SHA-256 első 16 hex karaktere a típus, teljes forrásnév és kezdőütés alapján. Ütközéskor a generálás kiírás előtt leáll.
+- Claude ellenőrzése: a #135 után ellenőrizd a PR célágát, a generátor mellett a nyilvántartás elérhetőségét és a származtatott adatok fogyasztóit. Az új kulcsból ne olvass vissza ütésszámot. A kiadott adatokat, tiltásokat, mentéseket és gráfot ez a PR nem módosítja. Az INT-005 folytatható.
