@@ -1202,7 +1202,9 @@ body.ytl-on{overflow:hidden}
       <div class="phint">Mostani = a jóváhagyott motor (alapértelmezett). Új = Koreó B próba. D = átmenet-gráf próba. A TV megjegyzi, és azonnal életbe lép.</div>
       <div class="seg wrap full" id="p-koreo"><button data-v="a">Mostani</button><button data-v="b">Új</button><button data-v="d">D</button></div><div class="phint" id="p-koreo-s">Aktív a TV-n: –</div>
       <h3>Változatosság</h3><div class="phint">BE: dalról dalra több különböző lépés (a nemrég táncolt lépések háttérbe kerülnek). Bármelyik motorral működik.</div>
-      <div class="seg wrap full" id="p-vari"><button data-v="0">KI</button><button data-v="1">BE</button></div></div>
+      <div class="seg wrap full" id="p-vari"><button data-v="0">KI</button><button data-v="1">BE</button></div>
+      <h3>Ízület-korlát</h3><div class="phint">BE: a figura könyöke nem törhet hátrafelé (legfeljebb 5°). Próba – nézd meg KI és BE állásban is.</div>
+      <div class="seg wrap full" id="p-jlim"><button data-v="0">KI</button><button data-v="1">BE</button></div></div>
     <div><h3>Globális toplista (Firebase)</h3>
       <div class="phint">Realtime Database címe (pl. https://valami-default-rtdb.europe-west1.firebasedatabase.app)</div>
       <div class="row"><input id="p-fb" type="url" placeholder="https://…firebasedatabase.app"><button class="btn alt" id="b-fb">Mentés</button></div></div>
@@ -3323,6 +3325,11 @@ const MG={ok:false,off:false,ix:null,S:null,n:0,p:null};
    (stílus² × tempó-Gauss σ=.07 × sűrűség-Gauss × energia …) olyan éles, hogy egy adott stílus + tempó mellett mindig ugyanaz a néhány mozdulat nyer.
    BE állásban: (1) a súlyt gyököljük (a preferencia sorrendje marad, de a 2.–10. jelölt is esélyes), (2) az utóbbi 8 dalban (ezen a TV-n) már
    használt mozdulatok súlya dalonként ×0,45 (legfeljebb 3×). Bármelyik motorral (A/B/D) együtt működik; kisgyereknél nem. */
+/* ÍZÜLET-KORLÁT (2026-12-18, kapcsoló, alapból KI): a 3D-s mérés szerint 364 lépésből 36-nál a könyök >15°-kal hátrafelé törik a figurán
+   (főleg Jazz / Waacking / Locking freestyle). BE állásban a könyök legfeljebb 5°-ot hajolhat hátra – a figura alkarját visszaforgatjuk a felkar felé;
+   a kézfej világ-iránya nem változik. Csak a forgásos (profi) úton hat, a pontozást nem érinti. */
+let JLIM=(()=>{try{return localStorage.getItem('zk_jlim')==='1'}catch(e){return false}})();
+function jlimSet(on){JLIM=!!on;try{localStorage.setItem('zk_jlim',JLIM?'1':'0')}catch(e){}}
 let VARI=(()=>{try{return localStorage.getItem('zk_var')==='1'}catch(e){return false}})();
 function variSet(on){VARI=!!on;try{localStorage.setItem('zk_var',VARI?'1':'0')}catch(e){}}
 const moveBase=m=>String(m&&m.id||'').replace(/_a\d+g?\d*$/,'').replace(/p$/,'');
@@ -3971,7 +3978,7 @@ function initTV(){
   let lastAnSend=0;
   function sendState(){if(!(conn&&conn.open))return;try{const sv=curVid?lib.get(curVid):null;
     conn.send({t:'state',s:state,info:{title:prettyTitle(vidTitle||(sv&&sv.title)||''),vid:curVid,bpm:analysis?analysis.bpm:null,level,lvAt,style:curVid&&analysis?curStyle():null,styleSrc:sv&&sv.styleSrc,hasCh:!!choreo,
-      team:V3D.ok?V3D.team.map(e=>({n:e.a.name,th:e.a.thumb||''})):[],lead:V3D.leadFile||'',cmode:CMODE,koreo:KOREO,vari:VARI?1:0,backd:BACKD,rot:ROT,custom:!!(curVid&&CUSTOM[curVid]),lineup:run&&run.lineup?{n:run.lineup.seenN||0,ph:run.lineup.ph||''}:null,sync:!!(run&&run.sync&&!run.cd),locked:run&&run.locked||0,teamMode,photos:SKINS.filter(Boolean).length,calib:calibMs,auto:!!autoT,next:queue.length?(queue[0].title||queue[0].id):'',
+      team:V3D.ok?V3D.team.map(e=>({n:e.a.name,th:e.a.thumb||''})):[],lead:V3D.leadFile||'',cmode:CMODE,koreo:KOREO,vari:VARI?1:0,jlim:JLIM?1:0,backd:BACKD,rot:ROT,custom:!!(curVid&&CUSTOM[curVid]),lineup:run&&run.lineup?{n:run.lineup.seenN||0,ph:run.lineup.ph||''}:null,sync:!!(run&&run.sync&&!run.cd),locked:run&&run.locked||0,teamMode,photos:SKINS.filter(Boolean).length,calib:calibMs,auto:!!autoT,next:queue.length?(queue[0].title||queue[0].id):'',
       run:run?{kind:run.kind,paused:!!run.pausedAt||(run.kind==='song'&&!run.cd&&!!player&&player.getPlayerState()===2)}:null,
       an:state==='analyzing'?{step:$('#an-step').textContent,pct:parseFloat($('#an-bar').style.width)||0,title:$('#an-title').textContent}:null,
       res:state==='results'?players.filter(p=>p.n>0).map(p=>({i:p.i,nm:plName(p.i),score:p.score,pct:Math.round(100*p.raw/Math.max(1,p.max))})):null,
@@ -4217,7 +4224,8 @@ function initTV(){
       case'aud':{if(run&&run.kind==='song'&&!run.cd&&Array.isArray(d.c)&&d.c.length===12){run.audAt=performance.now();const a=run.aud||(run.aud=[]);a.push({t:run.clock()-AUD_LAT,c:d.c.map(v=>v/100),r:+d.r||0,p:+d.p||0});if(a.length>2400)a.splice(0,400)}break}
       case'mic':{const v=clamp(d.v*400,0,100);micPeak=Math.max(micPeak,d.v);$('#an-mic').style.width=v+'%';
         $('#an-mic-t').textContent=d.v<.004?'Szinte semmit nem hall – hangosítsd fel a TV-t, vagy tedd közelebb a telefont.':d.v<.02?'Halkan hallja – hangosabban jobb lenne.':'Jól hallja a zenét ✓';break}
-      case'cfg':if(d.vari===0||d.vari===1){variSet(d.vari===1);sendState();toast('Változatosság: '+(VARI?'BE':'KI'));if(typeof rebuild==='function'&&analysis&&curVid&&!run)rebuild()}
+      case'cfg':if(d.jlim===0||d.jlim===1){jlimSet(d.jlim===1);sendState();toast('Ízület-korlát: '+(JLIM?'BE':'KI'))}
+        if(d.vari===0||d.vari===1){variSet(d.vari===1);sendState();toast('Változatosság: '+(VARI?'BE':'KI'));if(typeof rebuild==='function'&&analysis&&curVid&&!run)rebuild()}
         if(d.koreo==='a'||KOREO_OK(d.koreo)){koreoSet(d.koreo);sendState();toast(d.koreo==='d'?'Koreó D: átmenet-gráf':d.koreo==='c'?'Koreó: új (nyelvtannal)':d.koreo==='b'?'Koreó: új':'Koreó: mostani');const rb=()=>{if(typeof rebuild==='function'&&analysis&&curVid&&!run)rebuild()};if(d.koreo==='d')mgLoad().then(ok=>{if(!ok)toast('Koreó D: az átmenet-gráf nem töltődött be – a mostani motor fut');rb()});else rb()}
         if(typeof d.fb==='string'&&(d.fb.trim()===''||fbOk(d.fb))){store.set('zk_fb',d.fb.trim());toast(d.fb.trim()?'Globális toplista bekapcsolva.':'Globális toplista kikapcsolva.')}break;
       case'cmd':
@@ -6561,7 +6569,8 @@ function initTV(){
       {const o=B.hips,SC=v=>.32*Math.tanh(v*.55/.32),lm=new T.Vector3(SC(F.root[0]*ratio),R.footY+F.root[1]*ratio,SC(F.root[2]*ratio)),pos=lm.add(R.hipsOff.clone().applyQuaternion(g0));R.grp.updateWorldMatrix(true,false);const wpos=R.grp.localToWorld(pos.clone());o.parent.updateWorldMatrix(true,false);o.position.copy(o.parent.worldToLocal(wpos));o.updateWorldMatrix(false,false)}
       {const UP=j=>G(j).slerp(g0,.35);   /* a törzs oldalra dőlése a csípő felé húzva */
       W('spine',UP(3));if(B.upperChest){W('chest',UP(6));W('upperChest',UP(9))}else W('chest',UP(6).slerp(UP(9),.5))}W('neck',12);W('head',15);
-      W('leftShoulder',13);W('rightShoulder',14);W('leftUpperArm',16);W('rightUpperArm',17);W('leftLowerArm',18);W('rightLowerArm',19);W('leftHand',20);W('rightHand',21);
+      W('leftShoulder',13);W('rightShoulder',14);W('leftUpperArm',16);W('rightUpperArm',17);W('leftLowerArm',18);W('rightLowerArm',19);
+      W('leftHand',20);W('rightHand',21);
       W('leftUpperLeg',1);W('rightUpperLeg',2);W('leftLowerLeg',4);W('rightLowerLeg',5);W('leftFoot',7);W('rightFoot',8);
       // talaj: a lejjebb lévő láb oda kerül, ahol a forrásban volt (ugrásnál a magasság megmarad) – ugyanaz a szabály, mint a mai úton
       if(B.leftFoot&&B.rightFoot){const lf=B.leftFoot.getWorldPosition(new T.Vector3()),rf=B.rightFoot.getWorldPosition(new T.Vector3()),gy=R.grp.position.y,sc=R.grp.scale.y;
@@ -6923,6 +6932,12 @@ function initTV(){
         const rel=dl.clone().multiply(qu.invert()),ax=rest[nl].d.clone().applyQuaternion(dl).normalize();
         let tw=2*Math.atan2(rel.x*ax.x+rel.y*ax.y+rel.z*ax.z,rel.w);tw=Math.atan2(Math.sin(tw),Math.cos(tw));const ex=tw-Math.max(-.8,Math.min(.8,tw));
         if(Math.abs(ex)>1e-3){const qh=hd?hd.getWorldQuaternion(new T.Quaternion()):null,fix=new T.Quaternion().setFromAxisAngle(ax,-ex);setW(nl,fix.clone().multiply(ql));if(hd)setW(sd+'Hand',fix.multiply(qh))}}
+      /* ÍZÜLET-KORLÁT (JLIM, kapcsoló, alapból KI – 2026-12-18): a könyök legfeljebb 5°-ot hajolhat hátra; az alkart (a kézfejjel együtt) a felkar felé forgatjuk vissza */
+      if(JLIM)for(const sd of['left','right']){const nu=sd+'UpperArm',nl=sd+'LowerArm',nh=sd+'Hand';if(!B[nu]||!B[nl]||!B[nh]||!rest[nu])continue;
+        B[nu].updateWorldMatrix(true,false);B[nl].updateWorldMatrix(false,false);const pa=B[nu].getWorldPosition(new T.Vector3()),pb=B[nl].getWorldPosition(new T.Vector3()),pc=B[nh].position.clone().applyMatrix4(B[nl].matrixWorld);
+        const du=pb.clone().sub(pa).normalize(),dl=pc.clone().sub(pb).normalize(),hinge=new T.Vector3(0,1,0).applyQuaternion(B[nu].getWorldQuaternion(new T.Quaternion()).multiply(rest[nu].q.clone().invert()));
+        const cr=new T.Vector3().crossVectors(du,dl),sn=Math.sign(cr.dot(hinge))*(sd==='left'?-1:1),ang=Math.acos(Math.max(-1,Math.min(1,du.dot(dl)))),LIM=.087;
+        if(sn<0&&ang>LIM&&cr.lengthSq()>1e-10){const fix=new T.Quaternion().setFromAxisAngle(cr.normalize(),-(ang-LIM)),ql=B[nl].getWorldQuaternion(new T.Quaternion()),qh=B[nh].getWorldQuaternion(new T.Quaternion());setW(nl,fix.clone().multiply(ql));setW(nh,fix.multiply(qh))}}
       W('leftUpperLeg',1);W('rightUpperLeg',2);W('leftLowerLeg',4);W('rightLowerLeg',5);W('leftFoot',7);W('rightFoot',8);
       // TALPZÁR + láb-IK
       if(this.footLock!==false&&B.leftFoot&&B.rightFoot)this.legLock(R,J,offX,offZ,k2,0,dt,tSec,new T.Vector3(0,0,1).applyQuaternion(g0));
@@ -7365,7 +7380,7 @@ function initPhone(){
     else if(st==='results'){const lvRow=()=>{const r=document.createElement('div');r.className='chipsel lvgrid';for(const k of LV_KEYS){const b=document.createElement('button');b.textContent=LV[k].name;b.className=k===i.level?'on':'';b.onclick=()=>{cmd('level',k);prof.lv=k;prof.lvAt=Date.now();if(prof.ok)profSave();renderProfRow()};r.appendChild(b)}A.appendChild(r)};
       btn('▶ Indulás újra',()=>cmd('again'),'wide');lvRow();if(i.next)btn('Következő: '+String(i.next).slice(0,28),()=>cmd('next'),'wide alt');btn('Kihívás küldése',()=>{try{window.ZKC&&ZKC.send()}catch(e){}});btn('↩ Másik dal',()=>cmd('back'))}   /* 2026-12-10: egy fő gomb, alatta két egyforma mellékgomb */
     // Tánc fül szinkronban a TV-vel
-    if(i.koreo&&window.koreoUI)window.koreoUI(i.koreo);if(i.vari!=null&&window.variUI)window.variUI(i.vari);
+    if(i.koreo&&window.koreoUI)window.koreoUI(i.koreo);if(i.vari!=null&&window.variUI)window.variUI(i.vari);if(i.jlim!=null&&window.jlimUI)window.jlimUI(i.jlim);
     {const cm=i.cmode||'raw';document.querySelectorAll('#p-cmode button').forEach(b=>{b.classList.toggle('on',b.dataset.v===cm);b.onclick=()=>cmd('cmode',b.dataset.v)});
       $('#p-cmdesc').textContent={cur:'Profi nyolcasok (AIST++) simított, visszafogott karral, ikonikus mozdulatokkal (Moonwalk, Thriller, profilos lépések).',raw:'Ugyanazok a profi táncos-felvételek, de VÁLTOZTATÁS NÉLKÜL: nincs karcsillapítás, nincs beszúrt tervezett mozdulat.',oct23:'Az október 23-i motor: 4 ütemes, mozgásrögzítésből vágott, ismételt hurkok (Dance Central-logika).'}[cm]}
     if(i.calib!=null&&document.activeElement!==$('#p-calib')){$('#p-calib').value=i.calib;$('#p-calv').textContent=i.calib}
@@ -8108,6 +8123,8 @@ function initPhone(){
   const KN={a:'Mostani (jóváhagyott)',b:'Új (Koreó B)',c:'Új + nyelvtan',d:'D (átmenet-gráf)'};
   window.koreoUI=v=>{document.querySelectorAll('#p-koreo button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));const s=$('#p-koreo-s');if(s)s.textContent='Aktív a TV-n: '+(KN[v]||'–')};
   document.querySelectorAll('#p-koreo button').forEach(b=>b.onclick=()=>{const v=b.dataset.v;psend({t:'cfg',koreo:v});window.koreoUI(v);toastP('Koreó-motor: '+KN[v]+' – elküldve a TV-nek');if(navigator.vibrate)try{navigator.vibrate(30)}catch(e){}});
+  window.jlimUI=v=>{document.querySelectorAll('#p-jlim button').forEach(b=>b.classList.toggle('on',+b.dataset.v===+v))};
+  document.querySelectorAll('#p-jlim button').forEach(b=>b.onclick=()=>{const v=+b.dataset.v;psend({t:'cfg',jlim:v});window.jlimUI(v);toastP('Ízület-korlát: '+(v?'BE':'KI')+' – elküldve a TV-nek');if(navigator.vibrate)try{navigator.vibrate(30)}catch(e){}});
   window.variUI=v=>{document.querySelectorAll('#p-vari button').forEach(b=>b.classList.toggle('on',+b.dataset.v===+v))};
   document.querySelectorAll('#p-vari button').forEach(b=>b.onclick=()=>{const v=+b.dataset.v;psend({t:'cfg',vari:v});window.variUI(v);toastP('Változatosság: '+(v?'BE':'KI')+' – elküldve a TV-nek');if(navigator.vibrate)try{navigator.vibrate(30)}catch(e){}});
   $('#b-fb').onclick=()=>{const u=$('#p-fb').value.trim();if(u&&!/^https:\/\/[\w.-]+\.(firebasedatabase\.app|firebaseio\.com)\/?$/.test(u)){camstat('Ez nem Firebase Realtime Database cím.');return}store.set('zk_fb_phone',u);psend({t:'cfg',fb:u});camstat(u?'Elküldve a TV-nek.':'Globális toplista kikapcsolva.')};
