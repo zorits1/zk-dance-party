@@ -8407,7 +8407,7 @@ function loadMoveBan() {
     return MOVEBAN;
   });
 }
-let CUSTOM = store.get("zk_custom", {}), MOVEMETA = store.get("zk_movemeta", {});
+let CUSTOM = store.get("zk_custom", {}), MOVEMETA = store.get("zk_movemeta", {}), MMFRESH = false, LFRESH = false;
 let CHOREO = store.get("zk_choreo", {});
 const CVSEL = {};
 function customFor(vid, level) {
@@ -11184,10 +11184,23 @@ function initTV() {
     if (!ch || ch.mgFb || ch.custom || ch.torna || !curVid2 || !analysis2 || !ch.segs || !ch.segs.length || !(vidDur > 0) || analysis2.t0 == null) return;
     const k = planKey(st), rec = lib.get(curVid2) || {}, pl = (rec.plans || {})[k], code = STY2[normStyle(st)] || "pop", tag = (LV[level] || LV.halado).tag;
     if (pl && pl.v === 1 && Array.isArray(pl.s) && pl.s.length) {
+      let bad = 0, wait = 0;
       const R = pl.s.map((a) => {
         const m = moveById(a[1], code, tag);
-        return m && m.k && m.k.length ? { start: a[0], m, mir: !!a[2], bd: a[3], sec: a[4] || "", off: a[5] || 0, nm: a[6] || void 0, free: !!a[7] } : null;
+        if (!m || !m.k || !m.k.length) {
+          wait++;
+          return null;
+        }
+        if (adminBanned(m.id, code) || adminBanned(moveBase(m), code)) {
+          bad++;
+          return null;
+        }
+        return { start: a[0], m, mir: !!a[2], bd: a[3], sec: a[4] || "", off: a[5] || 0, nm: a[6] || void 0, free: !!a[7] };
       });
+      if (!bad && wait && !(MMFRESH && LFRESH)) {
+        ch.planTmp = 1;
+        return;
+      }
       if (R.every(Boolean)) {
         R.forEach((q) => {
           if (!q.nm) delete q.nm;
@@ -13593,12 +13606,16 @@ function initTV() {
     const list = Object.entries(loc).map(([id, o]) => unpackMove(id, o));
     for (const [id, o] of Object.entries(mc)) if (!loc[id]) list.push(unpackMove(id, o));
     setLearned(list);
-    if (!fbUrl()) return;
+    if (!fbUrl()) {
+      MMFRESH = LFRESH = true;
+      return;
+    }
     Promise.all([fbGet("moves", "shallow=true"), fbGet("movemeta")]).then((_0) => __async(this, [_0], function* ([ids, mm]) {
       if (mm) {
         MOVEMETA = mm;
         store.set("zk_movemeta", mm);
       }
+      MMFRESH = true;
       const ok = (id) => !isCloudMove({ id }) || !!(mm && mm[id] && mm[id].ok === true);
       const want = Object.keys(ids || {}).filter((id) => !loc[id] && !mc[id] && ok(id)).slice(0, 80);
       const got = yield Promise.all(want.map((id) => fbGet("moves/" + encodeURIComponent(id)).then((o) => o ? [id, o] : null).catch(() => null)));
@@ -13620,7 +13637,10 @@ function initTV() {
         for (const [id, o] of Object.entries(mc)) if (!loc[id]) L2.push(unpackMove(id, o));
         setLearned(L2);
       }
+      LFRESH = true;
+      if (choreo && choreo.planTmp && analysis2 && !run) rebuild();
     })).catch(() => {
+      MMFRESH = LFRESH = true;
     });
   }
   function startLearn() {
