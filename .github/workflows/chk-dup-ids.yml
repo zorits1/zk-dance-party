@@ -1,0 +1,32 @@
+name: chk – duplikált lépés-ID-k hivatkozásai (csak olvas)
+on: { push: { branches: ['chk/dup-ids'] } }
+permissions: { contents: read }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Olvasás
+        env: { FB_ADMIN_EMAIL: '${{ secrets.FB_ADMIN_EMAIL }}', FB_ADMIN_PASSWORD: '${{ secrets.FB_ADMIN_PASSWORD }}' }
+        run: |
+          KEY=$(grep -o "FIREBASE_API_KEY='[^']*'" index.html | cut -d"'" -f2); DB=$(grep -o "FIREBASE_URL='[^']*'" index.html | cut -d"'" -f2)
+          TOK=$(curl -s "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=$KEY" -H 'Content-Type: application/json' -d "{\"email\":\"$FB_ADMIN_EMAIL\",\"password\":\"$FB_ADMIN_PASSWORD\",\"returnSecureToken\":true}" | python3 -c "import sys,json;print(json.load(sys.stdin).get('idToken',''))")
+          for P in moveban songs choreo custom adminlib movemeta learnmix; do
+            curl -s "$DB/$P.json?auth=$TOK" -o /tmp/$P.json; python3 - "$P" <<'PY'
+          import json,sys,re
+          p=sys.argv[1];t=open(f'/tmp/{p}.json').read()
+          print(p,'méret',len(t),'| PMH05224:',len(re.findall('PMH05224',t)),'PWA08256:',len(re.findall('PWA08256',t)))
+          if p=='moveban':
+              d=json.loads(t) or {}
+              print('  tiltások száma:',len(d) if isinstance(d,dict) else d, '| érintett kulcsok:',[k for k in (d if isinstance(d,dict) else {}) if 'PMH05224' in k or 'PWA08256' in k])
+          if p=='songs' and t not in ('null',''):
+              d=json.loads(t) or {}
+              hit=[]
+              for sid,s in d.items():
+                  for k,pl in ((s or {}).get('plans') or {}).items():
+                      ids=[a[1] for a in (pl or {}).get('s',[]) if isinstance(a,list) and len(a)>1]
+                      if any(i in('PMH05224','PWA08256','PMH05224p','PWA08256p') for i in ids): hit.append((sid,k))
+              print('  dalok tervekkel:',sum(1 for s in d.values() if (s or {}).get('plans')),'| érintett tervek:',len(hit),hit[:10])
+          PY
+          done
