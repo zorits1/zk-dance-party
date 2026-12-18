@@ -103,7 +103,7 @@ def xdirs(P):
     return o
 
 
-def extract(K, bpm0, style='Pop', title='', yt='', stride=2, maxn=12, t0=None, gap=6, vis=None, source='cutrug-mocap (GVHMR)'):
+def extract(K, bpm0, style='Pop', title='', yt='', stride=2, maxn=12, t0=None, gap=6, vis=None, source='cutrug-mocap (GVHMR)', recognition=False):
     """K: (L,17|23,3) cm, y fel, 30 kép/mp. vis: (L,) láthatóság képkockánként (ha van) – a gyengén látszó részek kimaradnak."""
     F = PM.seq_frame(K[:, :17])
     bpm, period, t0h = PM.beat_grid(F, bpm0, K.shape[0])
@@ -131,20 +131,26 @@ def extract(K, bpm0, style='Pop', title='', yt='', stride=2, maxn=12, t0=None, g
         sc_ch = 1.4 * min(1.0, f['armAmp'] / 1.1) + .8 * f['onbeat'] + .6 * min(1, f['legAct'] / .5) - .8 * max(0, f['glitch'] - .9) - .02 * max(0, y90 - 45) + .5 * (q - 3)
         cands.append(dict(st=st0, beat=b - stride, J=J, f=f, strict=strict, q=q, qi=qi, sc=(PM.score_teach(f) + .5 * (q - 3)) if strict else sc_ch - 1.5, sc_ch=sc_ch))
     choreo = sum(c['strict'] for c in cands) < 3          # alig van ismétlődő alaplépés → koreográfia-mód
-    if choreo:
-        for c in cands: c['sc'] = c['sc_ch']
-        gap = max(gap, 7.5)                                # egymás utáni, nem átfedő nyolcasok: a koreográfia sorban
-        maxn = min(maxn, 8)
+    if recognition:
+        from choreo.recognition import choose, identify, reference_bank
+        ref_path = os.environ.get("CUTRUG_STEP_REFERENCES")
+        bank = reference_bank(ref_path) if ref_path else []
+        picked = choose(cands, maxn)
     else:
-        cands = [c for c in cands if c['strict']]
-    cands.sort(key=lambda c: -c['sc'])
-    picked = []
-    for c in cands:                                   # különböző és nem átfedő nyolcasok
-        if any(abs(c['st'] - p['st']) < gap * period for p in picked): continue
-        if any(np.linalg.norm(PM.loopfix(c['J'][:, :17])[::12] - PM.loopfix(p['J'][:, :17])[::12], axis=-1).mean() < (.25 if choreo else .35) for p in picked): continue
-        picked.append(c)
-        if len(picked) >= maxn: break
-    picked.sort(key=lambda c: c['st'])
+        if choreo:
+            for c in cands: c['sc'] = c['sc_ch']
+            gap = max(gap, 7.5)                                # egymás utáni, nem átfedő nyolcasok: a koreográfia sorban
+            maxn = min(maxn, 8)
+        else:
+            cands = [c for c in cands if c['strict']]
+        cands.sort(key=lambda c: -c['sc'])
+        picked = []
+        for c in cands:                                   # különböző és nem átfedő nyolcasok
+            if any(abs(c['st'] - p['st']) < gap * period for p in picked): continue
+            if any(np.linalg.norm(PM.loopfix(c['J'][:, :17])[::12] - PM.loopfix(p['J'][:, :17])[::12], axis=-1).mean() < (.25 if choreo else .35) for p in picked): continue
+            picked.append(c)
+            if len(picked) >= maxn: break
+        picked.sort(key=lambda c: c['st'])
     code = STYLE_CODE.get(style, 'pop'); stl = style.split(' / ')[0]
     h = hashlib.md5((title + yt + str(bpm)).encode()).hexdigest()[:6]
     res = []
@@ -157,6 +163,11 @@ def extract(K, bpm0, style='Pop', title='', yt='', stride=2, maxn=12, t0=None, g
                         kind='m', st=code + ('' if code == 'pop' else ',pop'), e=e, bpm=round(bpm, 2), len=8, sc=round(c['sc'], 2), q=c['q'], qi=c['qi'],
                         per=round(f['armPer'], 2), amp=round(f['armAmp'], 2), jump=round(f['jump'], 2), trav=round(f['travel'], 2),
                         t=round(c['st'], 2), src=yt[:11], k=k, j3=PM.enc(J17), j3n=8 * PM.SPB))
+        if recognition:
+            res[-1]['occurrenceTimes'] = sorted(c['times'])
+            label = identify(J17, bank)
+            if label:
+                res[-1]['n'] = label + ' · ' + arm
     return dict(source=source, title=title, yt=yt, style=style, bpm=round(bpm, 2), choreo=bool(choreo), keys=['b', 'rU', 'rF', 'lU', 'lF', 'lean', 'rT', 'lT', 'rS', 'lS'],
                 spb=PM.SPB, candidates=len(cands), moves=res)
 

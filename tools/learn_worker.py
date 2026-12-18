@@ -23,6 +23,10 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pro_moves as PM
+
+RECOGNITION = os.environ.get('CUTRUG_RECOGNITION_V2') == '1'
+if RECOGNITION:
+    from choreo import recognition as recognition_v2
 from mocap_to_moves import resample, smooth, extract, STYLE_CODE
 
 FB = os.environ.get('FB_URL', 'https://zk-dance-party-default-rtdb.europe-west1.firebasedatabase.app').rstrip('/')
@@ -273,6 +277,7 @@ def select_person(cands, cut, W, H):
     így két táncos mozdulata sosem keveredik. Utána a bal-jobb felcserélések javítása (a felismerő néha felcseréli az oldalakat)."""
     L = len(cands); world = np.full((L, NJ, 3), np.nan); img = np.full((L, NJ, 3), np.nan); brk = np.array(cut, dtype=bool).copy()
     tgt, miss = None, 99
+    velocity = np.zeros(2)
     for t, cs in enumerate(cands):
         info = []
         for xs, ws in cs:
@@ -285,18 +290,36 @@ def select_person(cands, cut, W, H):
         if cut[t]: tgt = None
         if tgt is not None and miss <= 15:
             best = None
+            runner_up = float('inf')
             for ctr, size, xs, ws in info:
                 d = float(np.linalg.norm(ctr - tgt[0]))
-                if d < max(.55 * tgt[1], .03 * W) and abs(size - tgt[1]) < .35 * tgt[1] and (best is None or d < best[0]): best = (d, ctr, size, xs, ws)
-            if best: pick = best[1:]
+                if d < max(.55 * tgt[1], .03 * W) and abs(size - tgt[1]) < .35 * tgt[1]:
+                    score = recognition_v2.association(ctr, size, xs, tgt, velocity, miss) if RECOGNITION else d
+                    if best is None or score < best[0]:
+                        if best is not None: runner_up = best[0]
+                        best = (score, ctr, size, xs, ws)
+                    else:
+                        runner_up = min(runner_up, score)
+            if best:
+                if RECOGNITION and (runner_up - best[0] < .08 or best[0] > 1.0):
+                    brk[t] = True
+                else:
+                    pick = best[1:]
         if pick is None and (tgt is None or miss > 15) and info:
             ctr, size, xs, ws = max(info, key=lambda c: c[1] * 3 - abs(c[0][0] / W - .5) * .3 * H)
             pick = (ctr, size, xs, ws)
             if tgt is not None: brk[t] = True                         # másik táncos: itt megszakad a mozgás
         if pick is None: miss += 1; continue
-        ctr, size, xs, ws = pick; miss = 0
-        tgt = (ctr, size if tgt is None else .8 * tgt[1] + .2 * size)
+        ctr, size, xs, ws = pick
+        if RECOGNITION:
+            velocity = (np.zeros(2) if tgt is None or brk[t] else
+                        .5 * velocity + .5 * (ctr - tgt[0]) / (miss + 1))
+            shape = (xs[[11, 12, 23, 24, 25, 26], :2] - ctr) / max(size, 1)
+        miss = 0
+        tgt = (ctr, size if tgt is None else .8 * tgt[1] + .2 * size, shape if RECOGNITION else None)
         world[t] = to23(ws); img[t] = to23(xs)
+    if RECOGNITION:
+        return world, img, brk  # common 2D + 3D correction below
     # bal-jobb felcserélés javítása: ha a felcserélt változat sokkal közelebb van az előző képkockához, cseréljük
     perm = np.arange(NJ)
     for a, b in LR: perm[a], perm[b] = b, a
@@ -417,7 +440,7 @@ def to_kp(world, img, cut, W, H, fps=30.0):
     # 1) láthatóság-szűrés pontonként, rövid lyukak pótlása
     low = have[:, None] & (vis < VIS_MIN[None, :])
     J[low] = np.nan
-    g = max(2, int(round(fps / 3)))
+    g = max(2, int(round(fps * .12 if RECOGNITION else fps / 3)))
     for j in range(NJ):
         for a in range(3): fill_gaps(J[:, j, a], g, cut)
     # arc (0–4): ha nem látszik (elfordított fej), a vállközéphez képest az utolsó ismert helyén marad
@@ -425,6 +448,7 @@ def to_kp(world, img, cut, W, H, fps=30.0):
     for j in range(5):
         off = J[:, j] - shc; last = None
         for t in range(L):
+            if RECOGNITION and cut[t]: last = None
             if np.isnan(shc[t, 0]): last = None; continue
             if np.isnan(off[t, 0]):
                 if last is not None: J[t, j] = shc[t] + last
@@ -530,13 +554,21 @@ def ensure_style(style, title):
 
 def learn_tracks(world, img, cut, fps, W, H, bpm, t0, style, title, src, log=lambda m: None):
     """A követés eredményéből (23 pont / képkocka) lépések: 3D-visszaállítás → tisztítás → nyolcasok, minőségi osztályzattal."""
+    if RECOGNITION:
+        world, img, cut = recognition_v2.observations(world, img, cut, W, H, fps, BONES, LR)
+        if LAST_SAM.get('path'):
+            LAST_SAM['breaks_ms'] = [round(1000 * int(i) / fps) for i in np.flatnonzero(cut)]
+        log(f'Felismerés v2 · megszakítások: {int(cut.sum())}')
     K0, V = to_kp(world, img, cut, W, H, fps)
     log('nyers: ' + jitter_stats(K0))
     K = resample(clean(K0, fps), fps)
     Vr = resample(np.nan_to_num(V, nan=0.0)[:, None, None], fps)[:, 0, 0]
     log('tisztítva: ' + jitter_stats(K) + f' · használható képkocka: {float((~np.isnan(K[:, :17]).any(axis=(1, 2))).mean())*100:.0f}%')
     if not bpm: bpm = motion_bpm(K); log(f'tempó a mozgásból: {bpm:.1f} BPM')
-    out = extract(K, bpm, style, title, src, t0=t0, gap=4, vis=Vr, source='cutrug-felhő (MediaPipe, 23 pont)')   # fél nyolcasnyi átfedés megengedett: egy videóból több lépés
+    tracker = 'SAM 3D Body' if LAST_SAM.get('path') else 'MediaPipe'
+    out = extract(K, bpm, style, title, src, t0=t0, gap=4, vis=Vr,
+                  source=f'cutrug-felhő ({tracker}, 23 pont)',
+                  stride=1 if RECOGNITION else 2, recognition=RECOGNITION)   # fél nyolcasnyi átfedés megengedett: egy videóból több lépés
     return out
 
 
@@ -591,7 +623,8 @@ def process(yt, style, title, dry=False, work=None, path=None, src=None):
                     if e.code not in (401, 403): raise
                     mid = f'v{yt}{i:02d}{int(time.time()) % 100000:05d}'.replace('-', '_'); fb('PUT', f'moves/{mid}', pk)
                 saved += 1
-                saved_ids.append((mid, float(m.get('t') or 0)))
+                for occurrence in m.get('occurrenceTimes', [m.get('t') or 0]):
+                    saved_ids.append((mid, float(occurrence)))
                 # 2026-12-12: NINCS automatikus beemelés – a lépés „jóváhagyásra vár” (movemeta.ok hiányzik); a Tanulás Managerben Zori nézi meg 3D-ben és hagyja jóvá
                 try: fb('PUT', f'movemeta/{mid}', {'n': m['n'][:80]})
                 except Exception as e: print('osztályzat mentése sikertelen', mid, e)
@@ -609,6 +642,8 @@ def save_timeline(src, sam, nframes, fps, bpm, t0, saved_ids):
         if t0 is None and saved_ids: t0 = min(t for _, t in saved_ids)   # a lépések rácsa
         doc, n = TS.build(sam['path'], source_id=re.sub(r'[^A-Za-z0-9_-]', '_', str(src))[:128], created=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
                           duration_ms=int(round(1000 * nframes / fps)), bpm=float(bpm), t0=t0, tracker_version=str(sam.get('ver') or 'sam3d'), saved=saved_ids)
+        if RECOGNITION:
+            recognition_v2.align(doc, sam.get('breaks_ms', []))
         r = TS.save(lambda m, pth, d=None: fb(m, pth, d), lambda pth, v: TS.etag_put(_fb_url, pth, v), doc)
         note(f'{src}: idővonal ({r}): {len(doc["selected"])} előfordulás, {len(doc["candidates"])} jelölt, ebből {n} mentett lépéshez rendelve')
     except Exception as e:
