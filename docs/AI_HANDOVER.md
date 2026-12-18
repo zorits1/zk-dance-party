@@ -74,6 +74,7 @@ A közös `tools/` fájlokat (`learn_worker.py`, `mocap_to_moves.py`, `pro_moves
 | `tools/choreo/move_audit.py`, `tests/choreo/test_move_audit.py`, `data/choreo/move_quality_v1.json`, `docs/choreo/move_audit.md`, saját átadási sor | Astra | `astra/move-audit` | 2026-12-18 |
 | `tools/choreo/motion_graph_v3.py`, `tools/choreo/compare_v3.py`, `tests/choreo/test_graph_v3.py`, `data/choreo/motion_graph_v3.json`, `docs/choreo/motion_graph_v3.md`, saját átadás | Astra | `astra/motion-graph-v3` | 2026-12-18 |
 | `tools/choreo/phrase_model.py`, `tests/choreo/test_phrase_model.py`, `docs/choreo/phrase_model.md`, saját átadás | Astra | `astra/video-phrase-model` | 2026-12-18 |
+| `tools/learn_worker.py`, `tools/mocap_to_moves.py`, `tools/choreo/recognition.py`, `tools/choreo/timeline_build.py`, `tests/choreo/test_recognition.py`, `docs/choreo/recognition.md`, saját átadás | Astra | `astra/video-recognition` | 2026-12-18 |
 | `index.html` | Claude | – | folyamatos |
 
 ## 5. Astra feladatlista
