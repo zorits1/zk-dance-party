@@ -4706,7 +4706,7 @@ function initTV(){
     SPEND=L;$('#st-src').textContent=`„${String(j.title||label||'mozgásfájl').slice(0,60)}” · ${L.length} lépés · ${Math.round(+j.bpm||L[0].srcBpm)} BPM`;LPEND=L.slice();startReview();studioRender();toast(''+L.length+' lépés betöltve – a figura egyenként eltáncolja őket')}
   let stJob=null;
   async function studioJobs(){const box=$('#st-jobs');if(!box)return;let idx={};try{idx=await fbGet('mocap_idx')||{}}catch(e){box.innerHTML='<div class="phint">A Firebase most nem érhető el.</div>';return}
-    const L=Object.entries(idx).filter(([k,v])=>v&&v.title&&!/^[qh]_/.test(k)).sort((a,b)=>b[1].ts-a[1].ts);box.innerHTML='';
+    const L=Object.entries(idx).filter(([k,v])=>v&&v.title&&!/^[qhr]_/.test(k)).sort((a,b)=>b[1].ts-a[1].ts);box.innerHTML='';
     if(!L.length){box.innerHTML='<div class="phint">Még nincs feldolgozott videó – tedd a videót a Drive-mappába, és futtasd a Colabot.</div>';return}
     for(const[id,v]of L){const r=document.createElement('div');r.className='st-item'+(stJob===id?' cur':'');const t=document.createElement('b');t.textContent=v.title;
       const sm=document.createElement('small');sm.textContent=`${v.style||''} · ${v.n||'?'} lépés · ${Math.round(v.bpm||0)} BPM · ${new Date(v.ts).toLocaleString(window.ZK_LANG==='en'?'en-GB':'hu-HU',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}`;
@@ -4733,6 +4733,7 @@ function initTV(){
       const sm=document.createElement('small');sm.textContent=cloudStatus(j)+' · '+ago(j.ts)+(stage===3?' (egy 3 perces felvétel kb. 15 perc, egy 15 perces kb. 1 óra)':'');
       const bb=document.createElement('div');bb.className='st-b';const mk=(tx,c,f)=>{const b=document.createElement('button');b.className='btn '+c;b.textContent=tx;b.onclick=f;bb.appendChild(b)};
       if(j.n>0)mk('▶ Lépések átnézése ('+j.n+')','',()=>reviewCloud(j.id,j.title));
+      if(j.n>0)mk('🎞 Idővonal','alt',()=>tlPerm(j.id,j.title));   // INT-002/ASTRA: a videó lépéssora tanítóanyag lehet a videós koreó-javaslathoz
       const isUp=/^f[0-9a-z]{10}$/.test(j.id);   // saját feltöltés (nem YouTube)
       if(stage<0)mk('↻ Újrafeldolgozás','',async()=>{try{await fetch(`${fbUrl()}/mocap_idx/q_${j.id}.json`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({n:0,bpm:-1,title:isUp?'Saját videó':(j.title&&!/^Hiba|^Nem lett/.test(j.title)?j.title:j.id),ts:Date.now()})});toast('↻ Újra sorban – a felhő a javított eljárással dolgozza fel')}catch(e){toast(''+(e.message||e))}studioCloud()});
       if(((j.n===0&&!j.bpm)||stage<0)&&!isUp)mk(stage<0?'Új felvétel':'▶ Megtanítom',stage<0?'alt':'',async()=>{try{await cloudCapture(j.id,{title:stage<0?'':j.title,style:j.style})}catch(e){toast(''+(e.message||e))}studioCloud()});
@@ -4762,6 +4763,21 @@ function initTV(){
     const go=mkE('button','btn','Belépés'),msg=mkE('div','phint');
     go.onclick=async()=>{go.disabled=true;msg.textContent='Belépés…';try{await fbAdminLogin(em.value.trim(),pw.value);studioAuth();studioLib()}catch(e){msg.textContent='Nem sikerült: '+(e.message||e);go.disabled=false}};
     pw.addEventListener('keydown',e=>{if(e.key==='Enter')go.onclick()});b.append(em,pw,go,msg)}
+  /* VIDEÓS IDŐVONAL ENGEDÉLYE (2026-12-18): a felhős tanító a SAM-os videók eredeti lépéssorát privátan menti (privateChoreo/v1). A videós koreó-javaslat
+     (tools/choreo/phrase_model.py) csak akkor tanul belőle, ha az admin itt engedélyezi; a már jóváhagyott (movemeta.ok) lépések előfordulásait jelöljük jóváhagyottnak. */
+  async function tlPerm(id,title){if(!needAdmin())return;const sid=String(id).replace(/[^A-Za-z0-9_-]/g,'_').slice(0,128),base='privateChoreo/v1/'+sid;
+    try{const rev=await fbGet(base+'/activeRevision');if(!rev){toast('Ehhez a videóhoz nincs idővonal – csak az új (SAM-os) tanítás menti; tanítsd újra (↻).');return}
+      const[doc,perm]=await Promise.all([fbGet(base+'/revisions/'+rev+'/payload'),fbGet(base+'/perm')]);if(!doc){toast('Az idővonal nem olvasható.');return}
+      const sel=new Set(doc.selected||[]),C=(doc.candidates||[]).filter(c=>sel.has(c.occurrenceId)&&c.moveId);
+      const metas=await Promise.all(C.map(c=>fbGet('movemeta/'+encodeURIComponent(c.moveId)).catch(()=>null))),ok=C.filter((c,i)=>metas[i]&&metas[i].ok===true);
+      const on=perm&&perm.rights==='allowed'&&perm.revision===rev;
+      if(on&&!confirm(`„${String(title||id).slice(0,60)}”\nAz idővonal már engedélyezve (${ok.length} jóváhagyott lépés).\n\nOK = frissítés (az azóta jóváhagyott lépésekkel) · Mégse = tovább`)){if(confirm('Visszavonod az engedélyt? A videós javaslat ezután nem tanul ebből a videóból.')){await fetch(`${fbUrl()}/${base}/perm.json`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:rev,rights:'denied',ts:Date.now()})});toast('Engedély visszavonva.')}return}
+      if(!ok.length){toast(`Az idővonalon ${C.length} lépés van, de még egyik sincs jóváhagyva – előbb: ▶ Lépések átnézése.`);return}
+      if(!on&&!confirm(`„${String(title||id).slice(0,60)}”\nIdővonal: ${sel.size} nyolcas, ebből ${ok.length} jóváhagyott lépés.\n\nEngedélyezed, hogy a videós koreó-javaslat ebből a videóból tanuljon (sorrend, ismétlés, frázisok)? Csak a jóváhagyott lépések számítanak.`))return;
+      const first=ok.reduce((m,c)=>Math.min(m,c.beatStart),1e9),ts=Date.now();
+      for(const c of ok){const r=await fetch(`${fbUrl()}/${base}/reviews/${rev}/${encodeURIComponent(c.occurrenceId)}.json`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({state:'approved',ts,by:'admin'})});if(!r.ok)throw new Error(fbDenied(r.status))}
+      const r=await fetch(`${fbUrl()}/${base}/perm.json`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:rev,rights:'allowed',firstOne:first,ts})});if(!r.ok)throw new Error(fbDenied(r.status));
+      toast(`✓ Idővonal engedélyezve: ${ok.length} lépés – a koreográfia-szerkesztőben: 🎬 Videós javaslat.`)}catch(e){toast('Idővonal: '+(e.message||e))}}
   const needAdmin=()=>{if(isAdminFb())return true;toast('Előbb lépj be adminként (a Manager tetején).');try{$('#st-auth').scrollIntoView({behavior:'smooth'})}catch(e){}return false};
   const mvSrc=m=>{const id=String(m.id);return/^MX/.test(id)?'mx':/^[PF][A-Z]{2}[\dX]/.test(id)?'aist':/^v[\w]{11}/.test(id)?'vid':'other'};
   const mvSty=m=>String(m.st||'').split(',').map(t=>{const[c,w]=t.split(':');return[(c||'').trim(),+w||1]}).filter(a=>a[0]).sort((a,b)=>b[1]-a[1]);
@@ -8768,6 +8784,27 @@ if(ED.song&&!songs.some(x=>x.id===ED.song.id))songs.push({id:ED.song.id,title:ED
       let r=Math.random()*tot,k=0;for(;k<ws.length-1;k++){r-=ws[k];if(r<=0)break}
       out.push(pool[k].id)}
     return{out,learned:M.n,pool:pool.length,scope:scope.empty?'':scopeTxt(),empty:!!scope.empty,wide:!!scope.wide,lvName:LV[ED.lv].name}}
+  /* VIDEÓS KOREÓ-JAVASLAT (2026-12-18, Astra frázismodellje – tools/choreo/phrase_model.py): a felhős tanító az engedélyezett videók lépéssorából
+     (átmenetek, ismétlések, 8/16/32-es frázisok) javaslatot ad ennek a dalnak az ütemrácsára. Csak előnézet: átvétel után a szokásos módon szerkeszthető / menthető. */
+  async function vidSuggest(){if(!ED.ready||!ED.song)return;if(!ADM){hint('Csak adminnak.');return}if(ED.lock){hint('🔒 Lockolt koreográfia – oldd fel a szerkesztéshez (felül).');return}
+    try{const keys=Object.keys(await fbGet('privateChoreo/v1','shallow=true')||{});const P=await Promise.all(keys.map(k=>fbGet('privateChoreo/v1/'+k+'/perm').catch(()=>null)));
+      const sids=keys.map((k,i)=>[k,P[i]]).filter(([k,p])=>p&&p.rights==='allowed').sort((a,b)=>(a[1].ts||0)-(b[1].ts||0)).map(x=>x[0]);
+      if(!sids.length){hint('Nincs engedélyezett videós idővonal – Tanulás Manager → kész videó → 🎞 Idővonal.');return}
+      const p=60/ED.bpm,beatMs=[];for(let k=0;;k++){const b=Math.round((ED.t0+k*p)*1000);if(b>ED.dur*1000)break;if(b>=0&&(!beatMs.length||b>beatMs[beatMs.length-1]))beatMs.push(b)}
+      if(beatMs.length<9){hint('A dal ütemrácsa túl rövid.');return}
+      const rid='r'+Date.now().toString(36),ts=Date.now(),style=STY2[normStyle(ED.style||'')]||'';
+      const put=(path,o)=>fetch(`${fbUrl()}/${path}.json`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)}).then(r=>{if(!r.ok)throw new Error('mentés: '+r.status)});
+      await put('privateChoreo/req/'+rid,{vid:ED.song.id,sids,beatMs,firstOne:0,style,seed:Math.abs(hashStr(ED.song.id))%1000000,ts});
+      await put('mocap_idx/r_'+rid,{title:('Koreó-javaslat: '+(ED.song.title||ED.song.id)).slice(0,150),n:0,bpm:-5,ts});
+      hint(`🎬 Elküldve a felhőnek (${sids.length} videóból tanul). Ha a felhő épp alszik, a következő ébredésekor készül el – az eredmény itt jelenik meg.`);
+      const vid=ED.song.id,t0=Date.now();
+      const poll=async()=>{if(!ED.song||ED.song.id!==vid||Date.now()-t0>3*3600e3)return;let d=null;try{d=await fbGet('privateChoreo/draft/'+rid)}catch(e){}
+        if(!d){const j=await fbGet('mocap_idx/r_'+rid).catch(()=>null);if(j&&j.n===-2){hint('🎬 '+(j.title||'A javaslat nem készült el.'));return}setTimeout(poll,20000);return}
+        const L=(d.draft||[]).filter(x=>x&&x.moveId&&findMove(x.moveId));
+        if(!L.length){const st=Object.entries(d.statuses||{}).map(([k,v])=>k+': '+v).join(', ');hint('🎬 Nincs használható javaslat'+(st?' ('+st+')':''));return}
+        if(!confirm(`🎬 Videós koreó-javaslat kész: ${L.length} nyolcas, ${new Set(L.map(x=>x.moveId)).size} különböző lépés, ${L.filter(x=>x.phraseBeats>8).length} hosszabb frázis.\n\nÁtveszed a szerkesztőbe? A már kézzel beállított nyolcasokat nem írja felül (Visszavonás: Ctrl+Z).`))return;
+        let n=0;change(()=>{for(const x of L){const i=Math.round(x.beatStart/8);if(i<0||i>=nSlots())continue;while(ED.SL.length<=i)ED.SL.push('');if(!ED.SL[i]){ED.SL[i]=x.moveId;n++}}});hint('🎬 Átvéve: '+n+' nyolcas.')};
+      setTimeout(poll,15000)}catch(e){hint('🎬 Videós javaslat: '+(e.message||e))}}
   function autoChoreo(){if(!ED.ready)return;if(ED.lock){hint('🔒 Lockolt koreográfia – oldd fel a szerkesztéshez (felül).');return}
     if(ED.SL.some(Boolean)&&!confirm('Az Automata koreó az egész dal koreográfiáját újraírja (a zene utáni rész marad). Visszavonható: Ctrl+Z. Mehet?'))return;
     let g;try{g=genChoreo()}catch(e){console.error(e);hint('Az automata koreó most nem sikerült: '+(e&&e.message||e));return}
@@ -8873,6 +8910,7 @@ if(ED.song&&!songs.some(x=>x.id===ED.song.id))songs.push({id:ED.song.id,title:ED
     {const w=el('label','ed-tm','Motor (a rendszer javaslatához): ');const sl=el('select','ed-b');for(const[v,t]of[['a','Mostani (stabil)'],['b','Új (Koreó B)'],['c','Új + nyelvtan'],['d','Koreó D (átmenet-gráf)'],['e','Koreó D3 (v3 gráf)']]){const o=el('option',null,t);o.value=v;sl.appendChild(o)}sl.value=KOREO;
       sl.title='Csak az ÁTMENETI összehasonlításhoz: a szürke „automatikus” nyolcasok a kiválasztott motorral épülnek újra. Nem módosítja a játékot.';
       sl.onchange=async()=>{koreoMem(sl.value);let ok=true;if(sl.value==='d'||sl.value==='e')ok=await mgLoad();computeAuto();renderAll();hint('Motor: '+sl.options[sl.selectedIndex].text+(ok?'':' – az átmenet-gráf nem töltődött be, ezért a mostani motor fut')+' – az automatikus nyolcasok újraépültek (összehasonlításhoz; a játék alapja nem változott).')};w.appendChild(sl);selBar.appendChild(w)}
+    if(ADM)B('🎬 Videós javaslat',vidSuggest,'A felhő az engedélyezett, tanított videók lépéssorából (átmenetek, ismétlések, frázisok) javaslatot készít erre a dalra. Csak előnézet – átvétel után szerkeszthető.');
     B('✨ Automata koreó'+(scopeTxt()?' – csak: '+scopeTxt():''),autoChoreo,'A rendszer a TE koreográfiáidból tanulva új koreót ajánl ehhez a dalhoz – csak abból, amit a mozdulattárban kiválasztottál (stílus-chip, forrás, lista). Visszavonható: Ctrl+Z; újra megnyomva új változat','pri');
     B('▶ Meghallgatom',()=>seek(slotStart(a)-60/ED.bpm*2,true));B('◀',()=>move(-1,false),'Előző');B('▶',()=>move(1,false),'Következő');
     B('↔ Tükrözés',toggleMir,'A kijelölt mozdulat(ok) tükrözése (M) – ha a kéz/láb rossz oldalra mutat',isMir(id)?'on':'');

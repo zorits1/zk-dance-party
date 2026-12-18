@@ -293,4 +293,18 @@ await t('invites: visszavonás után a koreográfus nem küldhet', assertSucceed
   await t('privateChoreo: gyökér listázás tiltva', assertFails(adm.ref('privateChoreo').get()));
 }
 
+// --- privateChoreo: engedély, javaslatkérés, javaslat (videós koreó-javaslat, 2026-12-18)
+{ const R = 'a'.repeat(64), B = 'privateChoreo/v1/src_1';
+  await t('privateChoreo/perm: admin engedélyez', assertSucceeds(adm.ref(`${B}/perm`).set({ revision: R, rights: 'allowed', firstOne: 0, ts: 1 })));
+  await t('privateChoreo/perm: ismeretlen jog tiltva', assertFails(adm.ref(`${B}/perm`).set({ revision: R, rights: 'maybe', ts: 1 })));
+  await t('privateChoreo/perm: nem-admin nem engedélyez', assertFails(u1.ref(`${B}/perm`).set({ revision: R, rights: 'allowed', ts: 1 })));
+  await t('privateChoreo/v1: admin listázhat (shallow)', assertSucceeds(adm.ref('privateChoreo/v1').get()));
+  await t('privateChoreo/v1: nem-admin nem listáz', assertFails(u1.ref('privateChoreo/v1').get()));
+  await t('privateChoreo/req: admin kér', assertSucceeds(adm.ref('privateChoreo/req/r1').set({ vid: 'x', sids: ['src_1'], beatMs: [0, 500], ts: 1 })));
+  await t('privateChoreo/req: nem-admin nem kér', assertFails(u1.ref('privateChoreo/req/r2').set({ vid: 'x', sids: ['src_1'], beatMs: [0, 500], ts: 1 })));
+  await t('privateChoreo/draft: nem-admin nem olvas', assertFails(u1.ref('privateChoreo/draft/r1').get()));
+  await t('privateChoreo/draft: admin ír + olvas', assertSucceeds(adm.ref('privateChoreo/draft/r1').set({ vid: 'x', draft: [] , ts: 1}).then(() => adm.ref('privateChoreo/draft/r1').get())));
+  await t('mocap_idx: koreó-javaslat jelző', assertSucceeds(adm.ref('mocap_idx/r_r1').set({ title: 'Koreó-javaslat', n: 0, bpm: -5, ts: 1 })));
+}
+
 await env.cleanup(); process.exit(fail ? 1 : 0);

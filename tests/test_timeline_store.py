@@ -76,5 +76,40 @@ class T(unittest.TestCase):
             TS.build(npz(), source_id='a/b', created='c', duration_ms=10000, bpm=120, t0=0, tracker_version='v', saved=[])
 
 
+class PhraseJob(unittest.TestCase):
+    """A stúdió-kérés → frázismodell → privát javaslat út (hamis Firebase)."""
+    def setUp(self):
+        import phrase_job
+        self.PJ = phrase_job
+        saved = [(f'vabc{i:02d}', 0.0 + 4.0 * i) for i in range(4)]   # 4 egymást követő nyolcas, 120 BPM
+        self.doc, _ = TS.build(npz(n=600), source_id='abc', created='c', duration_ms=20000, bpm=120, t0=0, tracker_version='v', saved=saved)
+        self.fb = FakeFB(); TS.save(self.fb, self.fb.etag, self.doc)
+        rev = self.doc['sourceRevision']; self.rev = rev
+        sel = [c for c in self.doc['candidates'] if c['occurrenceId'] in self.doc['selected'] and c.get('moveId')]
+        self.assertGreaterEqual(len(sel), 3)
+        for c in sel:
+            self.fb('PUT', f'privateChoreo/v1/abc/reviews/{rev}/{c["occurrenceId"]}', {'state': 'approved', 'ts': 1})
+            self.fb('PUT', f'movemeta/{c["moveId"]}', {'n': 'x', 'ok': True})
+        self.first = sel[0]['beatStart']
+        self.fb('PUT', 'privateChoreo/req/r1', {'vid': 'song', 'sids': ['abc'], 'beatMs': [i * 500 for i in range(41)], 'firstOne': 0, 'ts': 1})
+
+    def test_needs_permission(self):
+        n = self.PJ.run(self.fb, 'r1', note=lambda m: None)
+        self.assertEqual(n, 0)
+        self.assertEqual(self.fb.d['privateChoreo']['draft']['r1']['statuses'], {'abc': 'permission_required'})
+
+    def test_allowed_gives_draft(self):
+        self.fb('PUT', 'privateChoreo/v1/abc/perm', {'revision': self.rev, 'rights': 'allowed', 'firstOne': self.first, 'ts': 1})
+        n = self.PJ.run(self.fb, 'r1', note=lambda m: None)
+        d = self.fb.d['privateChoreo']['draft']['r1']
+        self.assertEqual(d['statuses'], {'abc': 'learned'})
+        self.assertGreater(n, 0); self.assertFalse(d['approved'])
+        self.assertTrue(all(x['moveId'].startswith('vabc') and x['beatStart'] % 8 == 0 for x in d['draft']))
+
+    def test_denied(self):
+        self.fb('PUT', 'privateChoreo/v1/abc/perm', {'revision': self.rev, 'rights': 'denied', 'ts': 1})
+        self.assertEqual(self.PJ.run(self.fb, 'r1', note=lambda m: None), 0)
+
+
 if __name__ == '__main__':
     unittest.main()
