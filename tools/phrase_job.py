@@ -44,6 +44,22 @@ def move_cache(fb, sids, perms):
     return out
 
 
+def audio(req):
+    """A dal hangtérképe (másodpercenként e = hangerő, p = ütősség) – ha a stúdió küldte."""
+    a = req.get('audio')
+    if not isinstance(a, dict): return None
+    out = {k: [float(x) for x in a.get(k) or [] if isinstance(x, (int, float))][:3600] for k in ('e', 'p')}
+    return out if out['e'] else None
+
+
+def chorus(req):
+    """A refrén [kezdés, vég] időpárjai másodpercben (a játék chz-je)."""
+    out = []
+    for x in req.get('chorus') or []:
+        if isinstance(x, (list, tuple)) and len(x) == 2 and all(isinstance(v, (int, float)) for v in x) and x[1] > x[0]: out.append((float(x[0]), float(x[1])))
+    return out[:64]
+
+
 def run(fb, rid, note=print):
     req = fb('GET', f'privateChoreo/req/{rid}', None)
     if not isinstance(req, dict): raise RuntimeError('a kérés nem olvasható')
@@ -52,7 +68,7 @@ def run(fb, rid, note=print):
     perms = permissions(fb, sids)
     moves = move_cache(fb, sids, perms)
     res = from_worker(fb, sids, perms, beats, first_one=int(req.get('firstOne') or 0), style=req.get('style') or None,
-                      seed=int(req.get('seed') or 0), moves=moves or None)   # üres tár = nincs 3D-összevetés (különben minden jelölt kiesne)
+                      seed=int(req.get('seed') or 0), moves=moves or None, audio=audio(req), chorus=chorus(req))   # üres tár = nincs 3D-összevetés (különben minden jelölt kiesne)
     out = dict(vid=str(req.get('vid') or '')[:40], ts=int(time.time() * 1000), statuses=dict(zip(sids, res['statuses'])), draft=res['draft'],
                remainingBeats=res['remainingBeats'], motionCompared=res['motionCompared'], energyMatched=res['energyMatched'], approved=False)
     fb('PUT', f'privateChoreo/draft/{rid}', out)

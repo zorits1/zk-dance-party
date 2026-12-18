@@ -307,4 +307,9 @@ await t('invites: visszavonás után a koreográfus nem küldhet', assertSucceed
   await t('mocap_idx: koreó-javaslat jelző', assertSucceeds(adm.ref('mocap_idx/r_r1').set({ title: 'Koreó-javaslat', n: 0, bpm: -5, ts: 1 })));
 }
 
+// --- cfg/learn/v2: a videófeldolgozás V1/V2 kapcsolója (csak admin, csak logikai érték)
+await t('cfg/learn: admin kapcsol', assertSucceeds(adm.ref('cfg/learn/v2').set(false)));
+await t('cfg/learn: nem logikai érték tiltva', assertFails(adm.ref('cfg/learn/v2').set('ki')));
+await t('cfg/learn: nem-admin nem kapcsol', assertFails(u1.ref('cfg/learn/v2').set(true)));
+
 await env.cleanup(); process.exit(fail ? 1 : 0);
