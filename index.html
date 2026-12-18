@@ -580,7 +580,7 @@ body.sheet-open{overflow:hidden}
 .lf-th{width:96px;height:54px;border-radius:6px;overflow:hidden;background:rgba(255,255,255,.06);display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:.8em}
 .lf-th img{width:100%;height:100%;object-fit:cover;display:block}
 .lf-t{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lf-row small{display:block;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.lf-row.ok{border-color:#22c55e;opacity:.8}.lf-row.bad{border-color:#ef4444}.lf-row.bad small{color:#fca5a5;white-space:normal}
+.lf-row.ok{border-color:#22c55e;opacity:.8}.lf-row.dup{opacity:.55;border-style:dashed}.lf-row>.btn{grid-column:3;justify-self:start;margin:0}.lf-row.bad{border-color:#ef4444}.lf-row.bad small{color:#fca5a5;white-space:normal}
 @media(min-width:900px){
   #studio{width:min(62vw,1080px);top:13.5vh;bottom:4vh}
   #studio[data-tab="rev"],#studio[data-tab="lib"]{width:min(40vw,640px)}
@@ -2174,8 +2174,8 @@ const LINK_BLOCK=/(^|\.)(tiktok\.com|instagram\.com|facebook\.com|fb\.watch|vime
 function linkProblem(url){let h='';try{const x=new URL(url);if(!/^https?:$/.test(x.protocol))return 'Ez nem webes link.';h=x.hostname}catch(e){return 'Ez nem érvényes link.'}
   if(LINK_BLOCK.test(h))return 'Erről az oldalról nem tölthetünk le (TikTok, Instagram, Facebook, Vimeo). Kérd el a videófájlt a táncostól, tedd Google Drive-ra vagy Dropboxra, és annak a linkjét másold ide.';
   return ''}
-async function cloudLink(url,style,title,prov){const p=linkProblem(url);if(p)throw new Error(p);const u=fbUrl();if(!u)throw new Error('Nincs beállítva a Firebase.');
-  const id=('l'+Date.now().toString(36).slice(-6)+Math.random().toString(36).slice(2,6)).padEnd(11,'0').slice(0,11);
+async function cloudLink(url,style,title,prov,ytid){const p=linkProblem(url);if(p)throw new Error(p);const u=fbUrl();if(!u)throw new Error('Nincs beállítva a Firebase.');
+  const id=/^[\w-]{11}$/.test(ytid||'')&&!/^f[0-9a-z]{10}$/.test(ytid)?ytid:('l'+Date.now().toString(36).slice(-6)+Math.random().toString(36).slice(2,6)).padEnd(11,'0').slice(0,11);
   await cloudProv(u,id,Object.assign({url:String(url).trim().slice(0,600)},prov));
   const r=await fetch(`${u}/mocap_idx/q_${id}.json`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:String(title||'Videó linkről').slice(0,150),style:String(style||'').slice(0,30),n:0,bpm:-1,ts:Date.now()})});
   if(!r.ok)throw new Error('A Firebase nem fogadta el ('+r.status+')');return id}
@@ -2200,30 +2200,34 @@ function learnForm(after){const el=(t,c,x)=>{const e=document.createElement(t);i
     let items=[];
     const host=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return''}};
     const sel=()=>items.filter(it=>it.cb&&it.cb.checked&&!it.done);
-    const upd=()=>{const n=sel().length;bGo.textContent=n?`Kijelöltek tanítása (${n})`:'Kijelöltek tanítása';bGo.disabled=!n;bAll.hidden=bNone.hidden=bGo.hidden=!items.length};
+    const upd=()=>{const n=sel().length,tot=items.filter(it=>!it.err).length;bGo.textContent=n?`Kijelöltek tanítása (${n} / ${tot})`:'Kijelöltek tanítása';bGo.disabled=!n;bAll.hidden=bNone.hidden=bGo.hidden=!items.length};
     function row(it){const r=el('label','lf-row');it.cb=el('input');it.cb.type='checkbox';it.cb.checked=!it.err;it.cb.disabled=!!it.err;it.cb.onchange=upd;
       const th=el('div','lf-th');if(it.id){const im=el('img');im.loading='lazy';im.alt='';im.src='https://i.ytimg.com/vi/'+it.id+'/mqdefault.jpg';th.append(im)}else th.textContent=it.err?'!':'link';
       const tx=el('div','lf-tx');it.tEl=el('div','lf-t',it.title||(it.id?'Cím betöltése…':it.url));it.sEl=el('small',null,it.err||(it.id?'youtube.com · '+it.id:host(it.url)));tx.append(it.tEl,it.sEl);
-      r.append(it.cb,th,tx);if(it.err)r.classList.add('bad');it.row=r;return r}
+      r.append(it.cb,th,tx);if(it.err)r.classList.add(it.dup?'dup':'bad');it.row=r;return r}
     bRead.onclick=async()=>{const raw=ta.value.trim();if(!raw){st2.textContent='Másold be a linkeket vagy a lejátszási lista linkjét.';return}
       bRead.disabled=true;st2.textContent='Beolvasás…';const seen=new Set(items.map(it=>it.url)),add=[];
       try{for(const tok of raw.split(/[\s,;]+/).filter(Boolean)){const h=host(tok);
           if(/(^|\.)(youtube\.com|youtu\.be)$/i.test(h)||/^[\w-]{11}$/.test(tok)){let ids=[];try{ids=await ytIdsFromText(tok,t=>{st2.textContent=t})}catch(e){add.push({url:tok,err:''+(e.message||e)});continue}
             if(!ids.length){add.push({url:tok,err:'Ebben a linkben nem találtam YouTube-videót.'});continue}
-            for(const id of ids){const url='https://www.youtube.com/watch?v='+id;if(!seen.has(url)){seen.add(url);add.push({id,url,title:''})}}}
-          else{const p=linkProblem(tok);if(!seen.has(tok)){seen.add(tok);add.push(p?{url:tok,err:p}:{url:tok,title:decodeURIComponent((tok.split(/[?#]/)[0].split('/').pop()||'').replace(/\.[^.]+$/,'')).slice(0,80)||'Videó linkről'})}}}
+            for(const id of ids){const url='https://www.youtube.com/watch?v='+id;if(!seen.has(url)){seen.add(url);add.push({id,url,title:''})}else{const f0=items.concat(add).findIndex(x=>x.url===url&&!x.dup);add.push({id,url,title:'',dup:f0+1,err:'Ismétlődő videó – lásd a(z) '+(f0+1)+'. sort (egyszer számít)'})}}}
+          else{const p=linkProblem(tok);if(seen.has(tok)){const f0=items.concat(add).findIndex(x=>x.url===tok&&!x.dup);add.push({url:tok,dup:f0+1,err:'Ismétlődő link – lásd a(z) '+(f0+1)+'. sort (egyszer számít)'})}else{seen.add(tok);add.push(p?{url:tok,err:p}:{url:tok,title:decodeURIComponent((tok.split(/[?#]/)[0].split('/').pop()||'').replace(/\.[^.]+$/,'')).slice(0,80)||'Videó linkről'})}}}
         items=items.concat(add);for(const it of add)list.append(row(it));ta.value='';
         const ny=add.filter(it=>it.id).length,nb=add.filter(it=>it.err).length;st2.textContent=`${add.length-nb} videó beolvasva${ny?` (YouTube: ${ny})`:''}${nb?` · ${nb} hibás link`:''}. Jelöld ki, melyik menjen, és nyomd meg a „Kijelöltek tanítása” gombot.`;upd();
         for(const it of add)if(it.id&&!it.title){const t=await ytTitleG(it.id);if(t)it.title=t;it.tEl.textContent=t||'YouTube-videó'}}
       catch(e){st2.textContent=''+(e.message||e)}finally{bRead.disabled=false}};
     bAll.onclick=()=>{items.forEach(it=>{if(it.cb&&!it.err&&!it.done)it.cb.checked=true});upd()};
     bNone.onclick=()=>{items.forEach(it=>{if(it.cb&&!it.done)it.cb.checked=false});upd()};
+    const send1=async(it,pv,force)=>{const t=it.title||(it.id?'YouTube-videó '+it.id:'Videó linkről');
+      if(it.id&&!force){const ex=await fbGet('mocap_idx/q_'+it.id).catch(()=>null);if(ex&&(ex.n>0||ex.n===-1||(ex.n===0&&ex.bpm===-1))){it.done=true;it.cb.checked=false;it.cb.disabled=true;it.row.classList.add('ok');it.sEl.textContent=ex.n>0?'Már megtanulva ('+ex.n+' lépés) – kihagyva, nincs dupla súly':'Már a sorban – kihagyva';return'skip'}}
+      await cloudLink(it.url,ss.value||cloudStyle(t),t,pv,it.id);it.done=true;it.cb.checked=false;it.cb.disabled=true;it.row.classList.remove('bad');it.row.classList.add('ok');it.sEl.textContent='Beküldve – a felhő feldolgozza';if(it.rb)it.rb.remove();return'ok'};
     bGo.onclick=async()=>{let pv;try{pv=prov()}catch(e){st2.textContent=e.message;return}const L=sel();if(!L.length)return;
-      bGo.disabled=bRead.disabled=true;let k=0,bad=0;
-      for(const it of L){st2.textContent=`Beküldés: ${k+1} / ${L.length}…`;const t=it.title||(it.id?'YouTube-videó '+it.id:'Videó linkről');
-        try{await cloudLink(it.url,ss.value||cloudStyle(t),t,pv);it.done=true;it.cb.checked=false;it.cb.disabled=true;it.row.classList.add('ok');it.sEl.textContent='Beküldve – a felhő letölti és megtanulja';k++}
-        catch(e){bad++;it.row.classList.add('bad');it.sEl.textContent=''+(e.message||e)}}
-      st2.textContent=`${k} videó beküldve${bad?`, ${bad} nem sikerült`:''}. A felhő sorban letölti és megtanulja őket (videónként 10–30 perc) – az állapotuk a Folyamat fülön látszik.`;
+      bGo.disabled=bRead.disabled=true;let k=0,bad=0,skip=0;
+      for(const it of L){st2.textContent=`Beküldés: ${k+skip+bad+1} / ${L.length}…`;
+        try{(await send1(it,pv))==='skip'?skip++:k++}
+        catch(e){bad++;it.row.classList.add('bad');it.sEl.textContent=''+(e.message||e);if(!it.rb){it.rb=el('button','btn alt','↻ Újra');it.rb.onclick=async ev=>{ev.preventDefault();let p2;try{p2=prov()}catch(x){st2.textContent=x.message;return}it.rb.disabled=true;try{await send1(it,p2,true);after()}catch(x){it.sEl.textContent=''+(x.message||x);it.rb.disabled=false}};it.row.append(it.rb)}}}
+      if(skip)st2.textContent+=` · ${skip} már megtanult / sorban lévő videó kihagyva`;
+      st2.textContent=`${k} videó beküldve${skip?`, ${skip} kihagyva (már megvan)`:''}${bad?`, ${bad} nem sikerült – a sor végén ↻ Újra`:''}. A felhő sorban letölti és megtanulja őket (videónként 10–30 perc) – az állapotuk a Folyamat fülön látszik.`;
       bRead.disabled=false;upd();if(k)after()};
     /* 3. saját videófájl feltöltése */
     const c3=el('div','lf-card lf-c');c3.append(el('b',null,'3. Saját videófájl'),el('p','phint','A gépeden lévő videót közvetlenül feltöltheted.'));
@@ -4856,8 +4860,8 @@ function initTV(){
         if(doc){CMP.rev=rev;CMP.perm=perm||null;const sel=new Set(doc.selected||[]);
           CMP.occ=(doc.candidates||[]).filter(c=>sel.has(c.occurrenceId)&&c.moveId).sort((a,b)=>a.startMs-b.startMs).map(c=>({o:c.occurrenceId,mid:c.moveId,ms:c.startMs,end:c.endMs,beat:c.beatStart,st:(rv&&rv[c.occurrenceId]&&rv[c.occurrenceId].state)||'pending'}));
           CMP.first=perm&&typeof perm.firstOne==='number'?perm.firstOne:(CMP.occ[0]?CMP.occ[0].beat:0)}}}catch(e){CMP.err='Az idővonal nem olvasható: '+(e.message||e)}
-    if(/^[\w-]{11}$/.test(id)&&!/^f[0-9a-z]{10}$/.test(id))CMP.src={yt:id};
-    else{try{const p=await fbGet('mocap/p_'+id);const j=typeof p==='string'?JSON.parse(p):p;const u=j&&j.url;if(u&&ytIdOf(u))CMP.src={yt:ytIdOf(u)};else if(u&&/^https:\/\//.test(u))CMP.src={url:u}}catch(e){}}
+    try{const p=await fbGet('mocap/p_'+id);const j=typeof p==='string'?JSON.parse(p):p;const u=j&&j.url;if(u&&ytIdOf(u))CMP.src={yt:ytIdOf(u)};else if(u&&/^https:\/\//.test(u))CMP.src={url:u}}catch(e){}
+    if(!CMP.src&&/^[\w-]{11}$/.test(id)&&!/^[fl][0-9a-z]{10}$/.test(id))CMP.src={yt:id};   // régi YouTube-feladat: a kulcs maga a videóazonosító
     cmpRender();const first=CMP.occ.find(o=>o.st==='pending')||CMP.occ[0];if(first)cmpGo(first,true)}
   const cmpMove=mid=>SPEND.find(m=>m.id===mid);
   const cmpT=ms=>{const s=ms/1000;return Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0')};
