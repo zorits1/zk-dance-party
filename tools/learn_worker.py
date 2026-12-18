@@ -24,9 +24,10 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pro_moves as PM
 
-RECOGNITION = os.environ.get('CUTRUG_RECOGNITION_V2') == '1'
-if RECOGNITION:
-    from choreo import recognition as recognition_v2
+# Felismerés V2 (Astra, #146): 2026-12-18 óta az ALAP. Kikapcsolás: a Tanulás Managerben „Régi feldolgozás” (Firebase cfg/learn/v2 = false),
+# vagy a környezetben CUTRUG_RECOGNITION_V2=0. Feladatonként frissen olvassuk (learn_mode).
+RECOGNITION = os.environ.get('CUTRUG_RECOGNITION_V2', '1') != '0'
+from choreo import recognition as recognition_v2
 from mocap_to_moves import resample, smooth, extract, STYLE_CODE
 
 FB = os.environ.get('FB_URL', 'https://zk-dance-party-default-rtdb.europe-west1.firebasedatabase.app').rstrip('/')
@@ -686,8 +687,42 @@ def run_draft(key, v):
         set_status(key, n=-2, title=('Koreó-javaslat hiba: ' + str(e))[:150], ts=int(time.time() * 1000))
 
 
+_REFS = {'t': 0, 'path': '', 'n': 0}
+
+
+def learn_mode():
+    """V2 be/ki a Firebase-ből (cfg/learn/v2); ha jóváhagyott lépések vannak, privát mintatár a név szerinti felismeréshez."""
+    global RECOGNITION
+    try: flag = fb('GET', 'cfg/learn/v2')
+    except Exception: flag = None
+    RECOGNITION = os.environ.get('CUTRUG_RECOGNITION_V2', '1') != '0' and flag is not False
+    if RECOGNITION and time.time() - _REFS['t'] > 1800:
+        try: build_refs()
+        except Exception as e: note(f'mintatár: nem épült fel ({str(e)[:120]}) – név szerinti felismerés nélkül')
+    note('feldolgozás: ' + (f'felismerés V2' + (f', mintatár: {_REFS["n"]} jóváhagyott lépés' if _REFS['n'] else '') if RECOGNITION else 'régi (V1)'))
+
+
+def build_refs():
+    """Privát referenciatár a jóváhagyott (movemeta.ok) videós lépésekből – csak a tanító ideiglenes mappájában, a repóba nem kerül."""
+    meta = fb('GET', 'movemeta') or {}
+    rows = []
+    for mid, m in sorted(meta.items()):
+        if not (isinstance(m, dict) and m.get('ok') is True): continue
+        try: mv = fb('GET', f'moves/{mid}')
+        except Exception: continue
+        if not isinstance(mv, dict) or not isinstance(mv.get('j3'), str): continue
+        name = str(m.get('n') or mv.get('n') or '').split(' · ')[0].strip()[:48]
+        if name: rows.append({'name': name, 'j3': mv['j3'], 'approved': True, 'rights': 'allowed'})
+    path = os.path.join(tempfile.gettempdir(), 'cutrug_step_refs.json')
+    with open(path, 'w', encoding='utf8') as f: json.dump(rows, f)
+    if rows: os.environ['CUTRUG_STEP_REFERENCES'] = path
+    else: os.environ.pop('CUTRUG_STEP_REFERENCES', None)
+    _REFS.update(t=time.time(), path=path, n=len(rows))
+
+
 def run_job(key, v):
     if key.startswith('r_'): return run_draft(key, v)
+    learn_mode()
     yt = key[2:]
     if not re.fullmatch(r'[\w-]{11}', yt): set_status(key, n=-2, title='Hibás videóazonosító'); return
     t0 = v.get('title') or yt

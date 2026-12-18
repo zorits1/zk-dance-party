@@ -110,6 +110,14 @@ class PhraseJob(unittest.TestCase):
         self.fb('PUT', 'privateChoreo/v1/abc/perm', {'revision': self.rev, 'rights': 'denied', 'ts': 1})
         self.assertEqual(self.PJ.run(self.fb, 'r1', note=lambda m: None), 0)
 
+    def test_audio_and_chorus_passed(self):
+        self.fb('PUT', 'privateChoreo/v1/abc/perm', {'revision': self.rev, 'rights': 'allowed', 'firstOne': self.first, 'ts': 1})
+        req = self.fb('GET', 'privateChoreo/req/r1'); req['audio'] = {'e': [0.5] * 20, 'p': [0.4] * 20}; req['chorus'] = [[4.0, 12.0], 'rossz']
+        self.fb('PUT', 'privateChoreo/req/r1', req)
+        self.assertEqual(self.PJ.chorus(req), [(4.0, 12.0)])
+        self.assertGreater(self.PJ.run(self.fb, 'r1', note=lambda m: None), 0)
+        self.assertTrue(self.fb.d['privateChoreo']['draft']['r1']['energyMatched'] in (True, False))
+
 
 if __name__ == '__main__':
     unittest.main()
