@@ -3,7 +3,7 @@
 Ezt a fájlt **Claude és az Astra (GPT-6.3) is olvassa és frissíti**. A `CLAUDE.md` és az `AGENTS.md` erre a fájlra hivatkozik.
 Minden munka elején olvasd el, minden munka végén frissítsd (aktív fejlesztés, lefoglalt fájlok, ág, commit, teszteredmény, következő lépés).
 
-Utolsó frissítés: 2026-12-18 – Claude
+Utolsó frissítés: 2026-12-18 (délután) – Claude
 
 ---
 
@@ -54,10 +54,8 @@ CI: „Szabály- és pontozási tesztek”, „Koreográfia-minőségkapu” –
 
 | Feladat | Felelős | Ág | Lefoglalt fájlok | Állapot |
 |---|---|---|---|---|
-| Együttműködési fájlok | Claude | `docs/ai-collab` | `CLAUDE.md`, `AGENTS.md`, `docs/AI_HANDOVER.md` | PR folyamatban |
-| Duplikált lépés-ID-k (PMH05224, PWA08256) javítása + gráf újraszámolás | Claude | `fix/dup-move-ids` | `data/pro_moves.json`, `data/pro_rot.*`, `data/motion_graph_v1.*`, `tools/build_motion_graph.py`, `docs/motion_graph_report.md` | folyamatban |
-| Mentett tervek (lockPlan) ellenőrzése: tiltás, jóváhagyás | Claude | `fix/plan-validate` | `index.html` | folyamatban |
-| Anatómiai mérés (kitört könyök, roskadás) mind a 366 lépésen | Claude | – (helyi mérés) | – | fut |
+| Ízület-korlát (JLIM) kapcsoló mögött, alapból KI | Claude | `feat/joint-limits` | `index.html` | PR – Zori TV-s A/B-re vár |
+| Mentett tervek visszatöltése szinte sosem működik (egyszerűsített / szabad / frázis-azonosítók nem oldódnak fel) | Claude | – | `index.html` | felmérve, javítás Zori döntésére vár |
 | **Videós koreográfiai idővonal adatformátuma** | **Astra** | `astra/choreo-timeline` (javasolt) | új: `docs/choreo_timeline_spec.md`, új `tools/` fájlok | **első feladat** |
 
 ## 5. Az Astra első feladata – videós koreográfiai idővonal (2026-12-18)
@@ -76,8 +74,9 @@ Kimenet: `docs/choreo_timeline_spec.md` (formátum, Firebase-útvonal javaslat �
 
 ## 6. Nyitott hibák / ismert kockázatok (Astra audit, Claude által ellenőrizve 2026-12-18)
 
-- **P0** Mentett terv visszatöltésekor nincs tiltás-/jóváhagyás-ellenőrzés → a kitiltott lépés a régi dalokban marad. (javítás: `fix/plan-validate`)
-- **P0** `data/pro_moves.json`-ban 2 azonosító kétszer szerepel, **különböző** mozdulattal → gráf, tiltás, értékelés, mentett terv keveredik. (javítás: `fix/dup-move-ids`)
+- ~~P0 mentett terv tiltás/jóváhagyás~~ – javítva (#128). Mellékfelfedezés: a `lockPlan` visszatöltése a gyakorlatban szinte sosem sikerül, mert a `moveById` nem oldja fel az egyszerűsített (`…_aNNg`), a szabad (`F…p`) és a frázis (`X…_n`) azonosítókat → minden indításkor friss terv készül (a tiltások ezért eddig is érvényesültek). Javítása régi tervek visszatérését okozhatja – külön döntés.
+- ~~P0 duplikált azonosítók~~ – javítva (#127): `PMH05224b`, `PWA08256b`; az első példány eddig a második forgásadatával animált. Gráf v2, D-tervkulcs `t8d_g2`. A `tools/pro_moves.py` azonosító-képzése (a zene-sorszám kimarad) okozta – **Astra/`tools`: a generátorban egyedivé kell tenni**, különben újragenerálásnál visszajön.
+- Anatómia (valódi játék-út, 237 profi lépés, 3D figura): könyök >15° hátra 66 lépésnél (>30°: 16, legrosszabb 90°), előre dőlés >25° 30 lépésnél, felkar-csavarás >140° 21-nél. JLIM BE: könyök >15° → 10, >30° → 0, csavarás >140° → 6. A dőlés még nyitott.
 - **P1** Koreó D nem tükröz (szándékos); a tükrözött folytatás külön kísérlet.
 - **P1** A Motion Graph hatását a **végleges** koreón (energyFit, tanult beillesztés után, hangtérképpel) is mérni kell; A vs D objektív összevetés.
 - **P1** Hugging Face hiba esetén a tanítás leáll, nincs MediaPipe-tartalék; tracker-felirat hibás.
@@ -96,6 +95,10 @@ Kimenet: `docs/choreo_timeline_spec.md` (formátum, Firebase-útvonal javaslat �
 | #122, #123 | Változatosság kapcsoló (alapból KI), minőségi tényezők teljes erővel, tervkulcs `v2` | 70 dalos változatosság-mérés, A-paritás |
 | #124 | Nyugodt álló póz visszaszámláláskor | 3D fej-rázkódás 13,5 → 0,7 mm |
 | #125 | Tanulás Manager laptopra + YouTube-lejátszási listák (másik Claude-munkamenet) | – |
+| #126 | CLAUDE.md, AGENTS.md, docs/AI_HANDOVER.md | – |
+| #127 | Duplikált azonosítók + Motion Graph v2 | koreók lépésre azonosak, tervhash szándékosan újramentve |
+| #128 | Mentett terv ellenőrzése (tiltás, jóváhagyás) | tiltás-teszt böngészőben, tervhash RENDBEN |
+| #129 | Licenc-jegyzék: CLAUDE.md, AGENTS.md (CI-javítás) | asset-kapu RENDBEN |
 
 ## 8. Következő feladatok (Zori sorrendje, 2026-12-18)
 
@@ -108,4 +111,5 @@ Kimenet: `docs/choreo_timeline_spec.md` (formátum, Firebase-útvonal javaslat �
 
 ## 9. Napló (fordított időrend)
 
+- 2026-12-18 – Claude: #127, #128, #129 élesítve (Zori: „belátásod szerint”). Ízület-korlát PR kapcsoló mögött. Anatómiai mérés a valódi játék-úton (az első mérés a szerkesztő pont-alapú útját mérte – tanulság: profi lépésnél `PRO2RAW` + forgásadat a játék útja).
 - 2026-12-18 – Claude: együttműködési fájlok létrehozva; Astra audit ellenőrizve (minden pont helyes); munkamegosztás Zori által jóváhagyva.
