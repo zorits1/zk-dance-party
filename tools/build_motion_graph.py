@@ -32,7 +32,7 @@ import argparse, base64, hashlib, json, math, os, sys
 import numpy as np
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-VERSION = 1
+VERSION = 2   # 2026-12-18: v2 – a pro_moves.json két duplikált azonosítója (PMH05224, PWA08256) javítva; a gráf egyedi azonosítókat követel
 PAIRS = [(1, 2), (3, 4), (5, 6), (7, 8), (9, 10), (11, 12), (13, 14), (15, 16)]   # ugyanaz, mint index.html PAIRS (bal ↔ jobb)
 LSH, RSH, LHIP, RHIP, LANK, RANK = 5, 6, 11, 12, 15, 16
 SPB = 12   # kép / ütem
@@ -72,6 +72,10 @@ def load_moves(root=ROOT):
             moves += m['moves']
     except Exception:
         pass
+    import collections
+    dup = [k for k, v in collections.Counter(o['id'] for o in moves if o.get('j3')).items() if v > 1]
+    if dup:
+        raise SystemExit(f'HIBA: duplikált mozdulat-azonosító a forrásadatban: {dup} – a gráf csak egyedi azonosítókkal építhető')
     out = []
     for o in moves:
         if not o.get('j3'):
