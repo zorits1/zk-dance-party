@@ -4759,7 +4759,7 @@ function initTV(){
     go.onclick=async()=>{go.disabled=true;msg.textContent='Belépés…';try{await fbAdminLogin(em.value.trim(),pw.value);studioAuth();studioLib()}catch(e){msg.textContent='Nem sikerült: '+(e.message||e);go.disabled=false}};
     pw.addEventListener('keydown',e=>{if(e.key==='Enter')go.onclick()});b.append(em,pw,go,msg)}
   const needAdmin=()=>{if(isAdminFb())return true;toast('Előbb lépj be adminként (a Manager tetején).');try{$('#st-auth').scrollIntoView({behavior:'smooth'})}catch(e){}return false};
-  const mvSrc=m=>{const id=String(m.id);return/^MX/.test(id)?'mx':/^[PF][A-Z]{2}\d/.test(id)?'aist':/^v[\w]{11}/.test(id)?'vid':'other'};
+  const mvSrc=m=>{const id=String(m.id);return/^MX/.test(id)?'mx':/^[PF][A-Z]{2}[\dX]/.test(id)?'aist':/^v[\w]{11}/.test(id)?'vid':'other'};
   const mvSty=m=>String(m.st||'').split(',').map(t=>{const[c,w]=t.split(':');return[(c||'').trim(),+w||1]}).filter(a=>a[0]).sort((a,b)=>b[1]-a[1]);
   const SRC_LBL={vid:'Videóból tanult',aist:'AIST++ (profi felvételek)',mx:'Mixamo',other:'Egyéb mentett / importált'};
   let libSrc='all',libSty='',libOpen={};
