@@ -1,0 +1,27 @@
+name: Koreó-algoritmusok (Astra) tesztjei
+# 2026-12-18 (INT-001): minden PR-on, amely az Astra területét érinti – Python-tesztek (hálózat nélkül) + licenc-jegyzék.
+on:
+  pull_request:
+    paths: ['tools/choreo/**', 'tests/choreo/**', 'data/choreo/**', 'docs/choreo/**']
+  push:
+    branches: [main]
+    paths: ['tools/choreo/**', 'tests/choreo/**', 'data/choreo/**']
+permissions: { contents: read }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Függőségek
+        run: |
+          python -m pip install --upgrade pip
+          if [ -f tools/choreo/requirements.txt ]; then pip install -r tools/choreo/requirements.txt; else pip install numpy; fi
+      - name: Tesztek
+        run: python -m unittest discover -s tests/choreo -v
+      - name: Licenc-jegyzék
+        run: node tools/asset_gate.mjs
