@@ -14237,6 +14237,25 @@ function initTV() {
         if (a) {
           a.innerHTML = "";
           a.append(alive ? "A felhő most figyel – a feltöltött videókat azonnal feldolgozza." : wait ? "A felhő most alszik – a feltöltött videókat a következő ébredésekor dolgozza fel (a GitHub időzítője ébreszti: ez lehet pár perc, de néha több óra). Azonnal: " : "A felhő pihen – feltöltés után magától ébred (a GitHub időzítőjével).");
+          {
+            const v2 = (yield fbGet("cfg/learn/v2").catch(() => null)) !== false, bt = document.createElement("button");
+            bt.className = "btn alt";
+            bt.style.marginLeft = ".6em";
+            bt.textContent = v2 ? "Feldolgozás: új felismerés (V2) ✓ · vissza a régire" : "Feldolgozás: RÉGI (V1) · vissza az újra (V2)";
+            bt.onclick = () => __async(this, null, function* () {
+              if (!needAdmin()) return;
+              if (!confirm(v2 ? "Visszaváltasz a régi videófeldolgozásra (V1)? Az új tanításokra vonatkozik." : "Visszakapcsolod az új felismerést (V2)?")) return;
+              try {
+                const r = yield fetch(`${fbUrl()}/cfg/learn/v2.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(!v2) });
+                if (!r.ok) throw new Error(fbDenied(r.status));
+                toast(v2 ? "Régi feldolgozás (V1) – a következő videótól." : "Új felismerés (V2) – a következő videótól.");
+              } catch (e) {
+                toast("" + (e.message || e));
+              }
+              studioCloud();
+            });
+            a.append(" ", bt);
+          }
           if (!alive && wait) {
             const l = document.createElement("a");
             l.href = "https://github.com/zorits1/zk-dance-party/actions/workflows/learn-video.yml";
@@ -30118,9 +30137,17 @@ body.ed-page{overflow:hidden;background:#07060c}
           const put2 = (path, o) => fetch(`${fbUrl()}/${path}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(o) }).then((r) => {
             if (!r.ok) throw new Error("mentés: " + r.status);
           });
-          yield put2("privateChoreo/req/" + rid, { vid: ED.song.id, sids, beatMs, firstOne: 0, style, seed: Math.abs(hashStr(ED.song.id)) % 1e6, ts });
+          const sg = lib.get(ED.song.id) || {};
+          let M = sg.map, chz = sg.chz;
+          if (!M || !chz) {
+            const f = yield fbGet("songs/" + encodeURIComponent(ED.song.id)).catch(() => null);
+            M = M || f && f.map;
+            chz = chz || f && f.chz;
+          }
+          const audio = M && Array.isArray(M.e) ? { e: M.e.slice(0, 3600).map((x) => +(+x).toFixed(3)), p: (Array.isArray(M.p) ? M.p : M.e).slice(0, 3600).map((x) => +(+x).toFixed(3)) } : null, chorus = Array.isArray(chz) ? chz.filter((x) => Array.isArray(x) && x.length === 2).slice(0, 64) : [];
+          yield put2("privateChoreo/req/" + rid, __spreadProps(__spreadValues({ vid: ED.song.id, sids, beatMs, firstOne: 0, style, seed: Math.abs(hashStr(ED.song.id)) % 1e6, ts }, audio ? { audio } : {}), { chorus }));
           yield put2("mocap_idx/r_" + rid, { title: ("Koreó-javaslat: " + (ED.song.title || ED.song.id)).slice(0, 150), n: 0, bpm: -5, ts });
-          hint(`🎬 Elküldve a felhőnek (${sids.length} videóból tanul). Ha a felhő épp alszik, a következő ébredésekor készül el – az eredmény itt jelenik meg.`);
+          hint(`🎬 Elküldve a felhőnek (${sids.length} videóból tanul${audio ? ", hangtérképpel" : ""}${chorus.length ? ", " + chorus.length + " refrénnel" : ""}). Ha a felhő épp alszik, a következő ébredésekor készül el – az eredmény itt jelenik meg.`);
           const vid = ED.song.id, t0 = Date.now();
           const poll = () => __async(this, null, function* () {
             if (!ED.song || ED.song.id !== vid || Date.now() - t0 > 3 * 36e5) return;
