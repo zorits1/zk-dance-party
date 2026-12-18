@@ -634,11 +634,25 @@ def pending():
     try: idx = fb('GET', 'mocap_idx') or {}
     except Exception as e: print('A sor nem olvasható:', e); return []
     q = sorted([(k, v) for k, v in idx.items() if k.startswith('q_') and isinstance(v, dict) and v.get('n', 0) == 0 and v.get('bpm') == -1], key=lambda kv: kv[1].get('ts', 0))
+    drafts = [(k, v) for k, v in idx.items() if k.startswith('r_') and isinstance(v, dict) and v.get('n', 0) == 0 and v.get('bpm') == -5]   # videós koreó-javaslat kérése (phrase_job)
     stale = [(k, v) for k, v in idx.items() if k.startswith('q_') and isinstance(v, dict) and v.get('n') == -1 and time.time() * 1000 - v.get('ts', 0) > 3 * 3600e3]
-    return q + stale                                               # 3 óránál régebbi, félbemaradt feldolgozás: újra
+    return drafts + q + stale                                      # a javaslat gyors (mp-ek), előre; 3 óránál régebbi, félbemaradt feldolgozás: újra
+
+
+def run_draft(key, v):
+    rid = key[2:]
+    set_status(key, n=-1, ts=int(time.time() * 1000))
+    try:
+        import phrase_job
+        n = phrase_job.run(fb, rid, note=note)
+        set_status(key, n=n if n > 0 else -2, title=(v.get('title') or 'Koreó-javaslat')[:150] if n > 0 else 'Koreó-javaslat: nincs jóváhagyott, engedélyezett videós lépés', ts=int(time.time() * 1000))
+    except Exception as e:
+        note(f'koreó-javaslat {rid}: hiba: {str(e)[:200]}')
+        set_status(key, n=-2, title=('Koreó-javaslat hiba: ' + str(e))[:150], ts=int(time.time() * 1000))
 
 
 def run_job(key, v):
+    if key.startswith('r_'): return run_draft(key, v)
     yt = key[2:]
     if not re.fullmatch(r'[\w-]{11}', yt): set_status(key, n=-2, title='Hibás videóazonosító'); return
     t0 = v.get('title') or yt
