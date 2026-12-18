@@ -13,7 +13,7 @@ Bemenet: az export_aist_raw.py kimenete (műfajonkénti npz, 30 kép/mp, cm).  K
 
 Használat:  python tools/pro_moves.py <npz_könyvtár> <kimeneti_json> [--sheet <json a rajzhoz>]
 """
-import base64, json, math, os, sys
+import base64, hashlib, json, math, os, sys
 import numpy as np
 
 FPS = 30.0
@@ -187,6 +187,46 @@ def describe(J, f, genre):
     return leg, arm
 
 
+# Frozen #127 mapping: [kind, full source name, zero-based window start, published ID].
+# The pre-v1 exporter encoded the NEXT search beat (+1 sBM, +2 sFM).
+# Never rebuild this table from a newly selected set of windows.
+ID_REGISTRY = os.path.join(os.path.dirname(__file__), 'choreo', 'pro_ids_v1.json')
+
+
+def new_move_id(kind, name, beat):
+    raw = json.dumps([kind, name, beat], ensure_ascii=False, separators=(',', ':'))
+    return ('P' if kind == 'm' else 'F') + name[1:3] + 'X' + hashlib.sha256(
+        raw.encode('utf-8')).hexdigest()[:16]
+
+
+class MoveIds:
+    """One allocator per export. Reserve even legacy IDs absent from this run."""
+
+    def __init__(self, path=ID_REGISTRY):
+        with open(path, encoding='utf-8') as file:
+            rows = json.load(file)
+        self.legacy = {}
+        self.owners = {}
+        self.emitted = set()
+        for kind, name, beat, mid in rows:
+            key = (kind, name, beat)
+            if key in self.legacy or mid in self.owners:
+                raise ValueError(f'duplicate registry entry: {key} / {mid}')
+            self.legacy[key] = mid
+            self.owners[mid] = key
+
+    def allocate(self, kind, name, beat):
+        if kind not in ('m', 'f') or not name or type(beat) is not int or beat < 0:
+            raise ValueError('invalid move key')
+        key = (kind, name, beat)
+        mid = self.legacy.get(key) or new_move_id(*key)
+        if mid in self.emitted or self.owners.get(mid, key) != key:
+            raise ValueError(f'duplicate move ID {mid}: {self.owners.get(mid)} / {key}')
+        self.emitted.add(mid)
+        self.owners[mid] = key
+        return mid
+
+
 def main():
     src, out = sys.argv[1], sys.argv[2]
     sheet = sys.argv[sys.argv.index('--sheet') + 1] if '--sheet' in sys.argv else None
@@ -206,7 +246,8 @@ def main():
             ch = parts[-1]
             b = 0
             while True:
-                st0 = t0 + b * period
+                start_beat = b
+                st0 = t0 + start_beat * period
                 if st0 + 8 * period > kp.shape[0] / FPS - .05: break
                 w = window(kp, F, st0, period)
                 b += 1 if situ == 'sBM' else 2
@@ -215,7 +256,7 @@ def main():
                 if not mirror_check(J): J[..., 0] *= -1
                 f = features(J, yaw)
                 if not ok_basic(f): continue
-                item = dict(g=g, name=name, situ=situ, ch=ch, bpm=round(bpm, 2), beat=b, f=f, J=J)
+                item = dict(g=g, name=name, situ=situ, ch=ch, bpm=round(bpm, 2), beat=start_beat, f=f, J=J)
                 if situ == 'sBM':
                     item['sc'] = score_teach(f)
                     groups.setdefault(ch, []).append(item)
@@ -241,6 +282,7 @@ def main():
             free.append(it)
             if sum(1 for x in free if x['g'] == g) >= 12: break
     res = []
+    ids = MoveIds()
     for kind, lst in (('m', moves), ('f', free)):
         for it in lst:
             J = loopfix(it['J'])
@@ -251,7 +293,7 @@ def main():
             lab = LABEL[it['g']]
             nm = f'{lab} {leg.lower()} · {arm}' if kind == 'm' else f'{lab} freestyle'
             tip = f'{leg}, {arm} – egy profi {GEN[it["g"]][0]}-táncos mozdulata. Kövesd tükörként!' if kind == 'm' else 'Szabad tánc – nem kell utánozni, érezd a zenét!'
-            res.append(dict(id=('P' if kind == 'm' else 'F') + it['g'][1:] + it['ch'][-2:] + it['name'].split('_')[3][1:] + str(it['beat']),
+            res.append(dict(id=ids.allocate(kind, it['name'], it['beat']),
                             n=nm, tip=tip, arm=arm, kind=kind, g=it['g'], st=GEN[it['g']][1], e=e, bpm=it['bpm'], len=8, sc=round(it['sc'], 2),
                             per=round(f['armPer'], 2), amp=round(f['armAmp'], 2), jump=round(f['jump'], 2), trav=round(f['travel'], 2),
                             src=it['name'], k=k, j3=enc(J), j3n=8 * SPB))
