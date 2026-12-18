@@ -14135,7 +14135,7 @@ function initTV() {
         box.innerHTML = '<div class="phint">A Firebase most nem érhető el.</div>';
         return;
       }
-      const L = Object.entries(idx).filter(([k, v]) => v && v.title && !/^[qh]_/.test(k)).sort((a, b) => b[1].ts - a[1].ts);
+      const L = Object.entries(idx).filter(([k, v]) => v && v.title && !/^[qhr]_/.test(k)).sort((a, b) => b[1].ts - a[1].ts);
       box.innerHTML = "";
       if (!L.length) {
         box.innerHTML = '<div class="phint">Még nincs feldolgozott videó – tedd a videót a Drive-mappába, és futtasd a Colabot.</div>';
@@ -14296,6 +14296,7 @@ function initTV() {
           bb.appendChild(b);
         };
         if (j.n > 0) mk("▶ Lépések átnézése (" + j.n + ")", "", () => reviewCloud(j.id, j.title));
+        if (j.n > 0) mk("🎞 Idővonal", "alt", () => tlPerm(j.id, j.title));
         const isUp = /^f[0-9a-z]{10}$/.test(j.id);
         if (stage < 0) mk("↻ Újrafeldolgozás", "", () => __async(this, null, function* () {
           try {
@@ -14440,6 +14441,55 @@ function initTV() {
       if (e.key === "Enter") go.onclick();
     });
     b.append(em, pw, go, msg);
+  }
+  function tlPerm(id, title) {
+    return __async(this, null, function* () {
+      if (!needAdmin()) return;
+      const sid = String(id).replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 128), base = "privateChoreo/v1/" + sid;
+      try {
+        const rev = yield fbGet(base + "/activeRevision");
+        if (!rev) {
+          toast("Ehhez a videóhoz nincs idővonal – csak az új (SAM-os) tanítás menti; tanítsd újra (↻).");
+          return;
+        }
+        const [doc, perm] = yield Promise.all([fbGet(base + "/revisions/" + rev + "/payload"), fbGet(base + "/perm")]);
+        if (!doc) {
+          toast("Az idővonal nem olvasható.");
+          return;
+        }
+        const sel = new Set(doc.selected || []), C = (doc.candidates || []).filter((c) => sel.has(c.occurrenceId) && c.moveId);
+        const metas = yield Promise.all(C.map((c) => fbGet("movemeta/" + encodeURIComponent(c.moveId)).catch(() => null))), ok = C.filter((c, i) => metas[i] && metas[i].ok === true);
+        const on = perm && perm.rights === "allowed" && perm.revision === rev;
+        if (on && !confirm(`„${String(title || id).slice(0, 60)}”
+Az idővonal már engedélyezve (${ok.length} jóváhagyott lépés).
+
+OK = frissítés (az azóta jóváhagyott lépésekkel) · Mégse = tovább`)) {
+          if (confirm("Visszavonod az engedélyt? A videós javaslat ezután nem tanul ebből a videóból.")) {
+            yield fetch(`${fbUrl()}/${base}/perm.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ revision: rev, rights: "denied", ts: Date.now() }) });
+            toast("Engedély visszavonva.");
+          }
+          return;
+        }
+        if (!ok.length) {
+          toast(`Az idővonalon ${C.length} lépés van, de még egyik sincs jóváhagyva – előbb: ▶ Lépések átnézése.`);
+          return;
+        }
+        if (!on && !confirm(`„${String(title || id).slice(0, 60)}”
+Idővonal: ${sel.size} nyolcas, ebből ${ok.length} jóváhagyott lépés.
+
+Engedélyezed, hogy a videós koreó-javaslat ebből a videóból tanuljon (sorrend, ismétlés, frázisok)? Csak a jóváhagyott lépések számítanak.`)) return;
+        const first = ok.reduce((m, c) => Math.min(m, c.beatStart), 1e9), ts = Date.now();
+        for (const c of ok) {
+          const r2 = yield fetch(`${fbUrl()}/${base}/reviews/${rev}/${encodeURIComponent(c.occurrenceId)}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ state: "approved", ts, by: "admin" }) });
+          if (!r2.ok) throw new Error(fbDenied(r2.status));
+        }
+        const r = yield fetch(`${fbUrl()}/${base}/perm.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ revision: rev, rights: "allowed", firstOne: first, ts }) });
+        if (!r.ok) throw new Error(fbDenied(r.status));
+        toast(`✓ Idővonal engedélyezve: ${ok.length} lépés – a koreográfia-szerkesztőben: 🎬 Videós javaslat.`);
+      } catch (e) {
+        toast("Idővonal: " + (e.message || e));
+      }
+    });
   }
   const needAdmin = () => {
     if (isAdminFb()) return true;
@@ -30035,6 +30085,88 @@ body.ed-page{overflow:hidden;background:#07060c}
       }
       return { out, learned: M.n, pool: pool.length, scope: scope.empty ? "" : scopeTxt(), empty: !!scope.empty, wide: !!scope.wide, lvName: LV[ED.lv].name };
     }
+    function vidSuggest() {
+      return __async(this, null, function* () {
+        if (!ED.ready || !ED.song) return;
+        if (!ADM) {
+          hint("Csak adminnak.");
+          return;
+        }
+        if (ED.lock) {
+          hint("🔒 Lockolt koreográfia – oldd fel a szerkesztéshez (felül).");
+          return;
+        }
+        try {
+          const keys = Object.keys((yield fbGet("privateChoreo/v1", "shallow=true")) || {});
+          const P6 = yield Promise.all(keys.map((k) => fbGet("privateChoreo/v1/" + k + "/perm").catch(() => null)));
+          const sids = keys.map((k, i) => [k, P6[i]]).filter(([k, p2]) => p2 && p2.rights === "allowed").sort((a, b) => (a[1].ts || 0) - (b[1].ts || 0)).map((x) => x[0]);
+          if (!sids.length) {
+            hint("Nincs engedélyezett videós idővonal – Tanulás Manager → kész videó → 🎞 Idővonal.");
+            return;
+          }
+          const p = 60 / ED.bpm, beatMs = [];
+          for (let k = 0; ; k++) {
+            const b = Math.round((ED.t0 + k * p) * 1e3);
+            if (b > ED.dur * 1e3) break;
+            if (b >= 0 && (!beatMs.length || b > beatMs[beatMs.length - 1])) beatMs.push(b);
+          }
+          if (beatMs.length < 9) {
+            hint("A dal ütemrácsa túl rövid.");
+            return;
+          }
+          const rid = "r" + Date.now().toString(36), ts = Date.now(), style = STY2[normStyle(ED.style || "")] || "";
+          const put2 = (path, o) => fetch(`${fbUrl()}/${path}.json`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(o) }).then((r) => {
+            if (!r.ok) throw new Error("mentés: " + r.status);
+          });
+          yield put2("privateChoreo/req/" + rid, { vid: ED.song.id, sids, beatMs, firstOne: 0, style, seed: Math.abs(hashStr(ED.song.id)) % 1e6, ts });
+          yield put2("mocap_idx/r_" + rid, { title: ("Koreó-javaslat: " + (ED.song.title || ED.song.id)).slice(0, 150), n: 0, bpm: -5, ts });
+          hint(`🎬 Elküldve a felhőnek (${sids.length} videóból tanul). Ha a felhő épp alszik, a következő ébredésekor készül el – az eredmény itt jelenik meg.`);
+          const vid = ED.song.id, t0 = Date.now();
+          const poll = () => __async(this, null, function* () {
+            if (!ED.song || ED.song.id !== vid || Date.now() - t0 > 3 * 36e5) return;
+            let d = null;
+            try {
+              d = yield fbGet("privateChoreo/draft/" + rid);
+            } catch (e) {
+            }
+            if (!d) {
+              const j = yield fbGet("mocap_idx/r_" + rid).catch(() => null);
+              if (j && j.n === -2) {
+                hint("🎬 " + (j.title || "A javaslat nem készült el."));
+                return;
+              }
+              setTimeout(poll, 2e4);
+              return;
+            }
+            const L = (d.draft || []).filter((x) => x && x.moveId && findMove(x.moveId));
+            if (!L.length) {
+              const st = Object.entries(d.statuses || {}).map(([k, v]) => k + ": " + v).join(", ");
+              hint("🎬 Nincs használható javaslat" + (st ? " (" + st + ")" : ""));
+              return;
+            }
+            if (!confirm(`🎬 Videós koreó-javaslat kész: ${L.length} nyolcas, ${new Set(L.map((x) => x.moveId)).size} különböző lépés, ${L.filter((x) => x.phraseBeats > 8).length} hosszabb frázis.
+
+Átveszed a szerkesztőbe? A már kézzel beállított nyolcasokat nem írja felül (Visszavonás: Ctrl+Z).`)) return;
+            let n = 0;
+            change(() => {
+              for (const x of L) {
+                const i = Math.round(x.beatStart / 8);
+                if (i < 0 || i >= nSlots()) continue;
+                while (ED.SL.length <= i) ED.SL.push("");
+                if (!ED.SL[i]) {
+                  ED.SL[i] = x.moveId;
+                  n++;
+                }
+              }
+            });
+            hint("🎬 Átvéve: " + n + " nyolcas.");
+          });
+          setTimeout(poll, 15e3);
+        } catch (e) {
+          hint("🎬 Videós javaslat: " + (e.message || e));
+        }
+      });
+    }
     function autoChoreo() {
       if (!ED.ready) return;
       if (ED.lock) {
@@ -30581,6 +30713,7 @@ body.ed-page{overflow:hidden;background:#07060c}
         w.appendChild(sl2);
         selBar.appendChild(w);
       }
+      if (ADM) B("🎬 Videós javaslat", vidSuggest, "A felhő az engedélyezett, tanított videók lépéssorából (átmenetek, ismétlések, frázisok) javaslatot készít erre a dalra. Csak előnézet – átvétel után szerkeszthető.");
       B("✨ Automata koreó" + (scopeTxt() ? " – csak: " + scopeTxt() : ""), autoChoreo, "A rendszer a TE koreográfiáidból tanulva új koreót ajánl ehhez a dalhoz – csak abból, amit a mozdulattárban kiválasztottál (stílus-chip, forrás, lista). Visszavonható: Ctrl+Z; újra megnyomva új változat", "pri");
       B("▶ Meghallgatom", () => seek(slotStart(a) - 60 / ED.bpm * 2, true));
       B("◀", () => move(-1, false), "Előző");
