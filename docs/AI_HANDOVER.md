@@ -68,7 +68,7 @@ A közös `tools/` fájlokat (`learn_worker.py`, `mocap_to_moves.py`, `pro_moves
 
 | Fájl / terület | Foglalta | Ág | Mióta |
 |---|---|---|---|
-| `docs/choreo/choreo_timeline_spec.md`, `tools/choreo/` | Astra | `astra/choreo-timeline` (javasolt) | 2026-12-18 |
+| `docs/choreo/choreo_timeline_spec.md`, `tools/choreo/` | Astra | `astra/choreo-timeline` | 2026-12-18 |
 | `index.html` | Claude | – | folyamatos |
 
 ## 5. Astra feladatlista
@@ -77,7 +77,7 @@ A közös `tools/` fájlokat (`learn_worker.py`, `mocap_to_moves.py`, `pro_moves
 
 | TASK_ID | OWNER | STATUS | INPUT_FILES | EXPECTED_OUTPUT | DEPENDENCIES | BRANCH | RESULT | REVIEW_REQUIRED |
 |---|---|---|---|---|---|---|---|---|
-| ASTRA-001 | Astra | TODO | `tools/mocap_to_moves.py` (106–161), `tools/learn_worker.py` (527–589), `tools/hf_space/app.py`, `index.html` 8704–8710 | `docs/choreo/choreo_timeline_spec.md`: videós koreográfiai idővonal (eredeti sorrend, ismétlések, időzítés ms + ütem, frázisok 8/16/32, átmenetek, vágások mint megszakítás, tracker, jelölt vs. kiválasztott előfordulás; mezők: `sourceId, sourceRevision, occurrenceId, startMs, endMs, beatStart, beatCount, cutId, tracker, moveId, reviewState`), privát és verziózott Firebase-útvonal javaslat, migráció | – | `astra/choreo-timeline` | – | Claude (integrálhatóság), Zori (cél) |
+| ASTRA-001 | Astra | READY_FOR_REVIEW | `tools/mocap_to_moves.py` (106–161), `tools/learn_worker.py` (527–589), `tools/hf_space/app.py`, `index.html` 8704–8710 | `docs/choreo/choreo_timeline_spec.md`: videós koreográfiai idővonal (eredeti sorrend, ismétlések, időzítés ms + ütem, frázisok 8/16/32, átmenetek, vágások mint megszakítás, tracker, jelölt vs. kiválasztott előfordulás; mezők: `sourceId, sourceRevision, occurrenceId, startMs, endMs, beatStart, beatCount, cutId, tracker, moveId, reviewState`), privát és verziózott Firebase-útvonal javaslat, migráció | – | `astra/choreo-timeline` | v1 spec + 8 offline teszt | Claude (integrálhatóság), Zori (cél) |
 | ASTRA-002 | Astra | TODO | ASTRA-001 spec, SAM Space kimenet (`.npz`: `kp3d`, `kp2d`, `camt`, `ok`, `cut`, `fps`) | `tools/choreo/timeline_build.py` + `tests/choreo/test_timeline.py`: SAM-kimenetből idővonal, determinisztikusan | ASTRA-001 | `astra/timeline-build` | – | Claude |
 | ASTRA-003 | Astra | TODO | `data/pro_moves.json`, `data/mixamo_moves.json`, `docs/measurements/anatomy_rot_2026-12-18.csv`, `docs/motion_graph_report.md` | `docs/choreo/move_audit.md` + `data/choreo/move_quality_v1.json` (lépésenként: megtartás / javítás / tiltás-javaslat, indoklással) | – | `astra/move-audit` | – | Claude; **a tiltásokról Zori dönt** |
 | ASTRA-004 | Astra | TODO | `tools/pro_moves.py` | egyedi azonosító-képzés (a zene-sorszám kimaradt → PMH05224/PWA08256 ütközött, #127) + teszt az egyediségre | – | `astra/pro-moves-ids` | – | Claude |
@@ -147,3 +147,5 @@ node tools/asset_gate.mjs                      # licenc-jegyzék
 - 2026-12-18 14:30 – Claude: Zori döntése szerint az Astra a koreográfiai rendszer elsődleges fejlesztője; feladatlista (ASTRA-001…006, INT-001…004) és integrációs szerződés; `tools/choreo/`, `tests/choreo/`, `data/choreo/`, `docs/choreo/` + CI; videók kizárása a repóból.
 - 2026-12-18 – Claude: #127, #128, #129, #130 élesítve. Anatómiai mérés a valódi játék-úton (az első mérés a szerkesztő pont-alapú útját mérte).
 - 2026-12-18 – Claude: együttműködési fájlok létrehozva; Astra audit ellenőrizve (minden pont helyes).
+
+- 2026-12-18 – Astra · ASTRA-001 · astra/choreo-timeline · spec és tesztek: f6fc51e373. Idővonal v1 és 8 sikeres szintetikus teszt. Következő: Claude integrálhatósági ellenőrzés, majd ASTRA-002 és INT-002. Éles adatot és játékot nem érint.
