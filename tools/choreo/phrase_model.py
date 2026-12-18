@@ -43,13 +43,15 @@ def load_source(get, sid, permission, catalog, bans, style):
         raise ValueError('duplicate occurrence')
     joins = {(a, b) for a, b, state in doc.get('transitions', []) if state == 'join'}
     runs = []
+    last_end = 0
     prev = None
     for oid in selected:
         c = candidates[oid]
         i, mid = c['beatStart'], c.get('moveId')
-        if (type(i) is not int or not 0 <= i < len(beats)-8 or c['beatCount'] != 8
+        if (type(i) is not int or not last_end <= i < len(beats)-8 or c['beatCount'] != 8
                 or (c['startMs'], c['endMs']) != (beats[i], beats[i+8])):
             raise ValueError('candidate outside beat grid')
+        last_end = i + 8
         ban = bans.get(mid) or {}
         codes = ban.get('codes') or {}
         if (i < one or (i-one) % 8 or not mid or not c.get('poseHash')
@@ -59,6 +61,13 @@ def load_source(get, sid, permission, catalog, bans, style):
                 or ban.get('all') or codes.get(style) or (not style and any(codes.values()))):
             prev = None
             continue
+        # Validate before aggregation so a corrupt late occurrence cannot
+        # leave partial counts or abort processing the remaining videos.
+        pose = c['poseHash']
+        if (not isinstance(pose, str) or len(pose) != 64
+                or any(ch not in '0123456789abcdef' for ch in pose)):
+            raise ValueError('invalid SAM pose fingerprint')
+        key(c['cutId'])
         if not (prev and (prev['occurrenceId'], oid) in joins
                 and prev['cutId'] == c['cutId'] and prev['endMs'] == c['startMs']):
             runs.append([])
