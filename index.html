@@ -1204,13 +1204,9 @@ body.ytl-on{overflow:hidden}
     <div><h3>YouTube-keresés</h3>
       <div class="phint">A YouTube-on belüli kereséshez ingyenes YouTube Data API-kulcs kell (console.cloud.google.com → YouTube Data API v3 → Kulcs). Csak ezen a telefonon tárolódik.</div>
       <div class="row"><input id="p-ytkey" type="text" placeholder="API-kulcs"><button class="btn alt" id="b-ytkey">Mentés</button></div></div>
-    <div><h3>Koreó-motor (A/B próba)</h3>
-      <div class="phint">Mostani = a jóváhagyott motor (alapértelmezett). Új = Koreó B próba. D = átmenet-gráf próba, D3 = ugyanez az új (v3) gráffal. A TV megjegyzi, és azonnal életbe lép.</div>
-      <div class="seg wrap full" id="p-koreo"><button data-v="a">Mostani</button><button data-v="b">Új</button><button data-v="d">D</button><button data-v="e">D3</button></div><div class="phint" id="p-koreo-s">Aktív a TV-n: –</div>
-      <h3>Változatosság</h3><div class="phint">BE: dalról dalra több különböző lépés (a nemrég táncolt lépések háttérbe kerülnek). Bármelyik motorral működik.</div>
-      <div class="seg wrap full" id="p-vari"><button data-v="0">KI</button><button data-v="1">BE</button></div>
-      <h3>Ízület-korlát</h3><div class="phint">BE: a figura könyöke nem törhet hátrafelé (legfeljebb 5°). Próba – nézd meg KI és BE állásban is.</div>
-      <div class="seg wrap full" id="p-jlim"><button data-v="0">KI</button><button data-v="1">BE</button></div></div>
+    <div><h3>Tánc-motor</h3>
+      <div class="phint">Új = az átdolgozott lépésválasztás (v3 átmenet-gráf) és a figura könyöke nem törik hátra. Korábbi = a régi motor, ha vissza akarsz váltani.</div>
+      <div class="seg wrap full" id="p-mode"><button data-v="uj">Új (alap)</button><button data-v="regi">Korábbi</button></div></div>
     <div><h3>Globális toplista (Firebase)</h3>
       <div class="phint">Realtime Database címe (pl. https://valami-default-rtdb.europe-west1.firebasedatabase.app)</div>
       <div class="row"><input id="p-fb" type="url" placeholder="https://…firebasedatabase.app"><button class="btn alt" id="b-fb">Mentés</button></div></div>
@@ -3315,12 +3311,13 @@ const KID_MX_IDS=['MXe0f4c600','MX343eaf00','MX852afa00','MX343eaf00v3','MX766a4
 /* Koreó-motor (2026-12-13, Zori döntése): 'a' = MOSTANI, stabil motor (ALAP) · 'b' = új (Koreó B: simított fej, dalszerkezet) · 'c' = új + nyelvtan.
    Az alap a mostani; az újat a Koreográfia-stúdióban (Motor-választó) és a telefonos Régi/Új gombbal lehet kipróbálni. Új tároló-kulcs (zk_koreo2): a régi kulcsban megmaradt érték ne kapcsolja be az újat. */
 const KOREO_OK=v=>v==='b'||v==='c'||v==='d'||v==='e';
-let KOREO=(()=>{try{const v=localStorage.getItem('zk_koreo2');return KOREO_OK(v)?v:'a'}catch(e){return'a'}})();
+/* 2026-12-18 (Zori): az ALAP a D3 (v3 átmenet-gráf) + ízület-korlát; a telefonon egy gombbal vissza lehet váltani a korábbira (A, korlát nélkül). */
+let KOREO=(()=>{try{const v=localStorage.getItem('zk_koreo3');return v==='a'||KOREO_OK(v)?v:'e'}catch(e){return'e'}})();
 function koreoUj(){return KOREO==='b'||KOREO==='c'}   // Koreó B / C módosításai – a D NEM örökli őket (2026-12-16)
 function koreoD(){return KOREO==='d'||KOREO==='e'}   // 'e' = D3: ugyanez a v3 gráffal (ASTRA-005, data/choreo/motion_graph_v3.json – törzsdőlés + felkar-csavarás, 2026-12-18)
 const mgVer=()=>KOREO==='e'?3:2;   // 'd' = az A motor + Motion Graph átmeneti súlyozás (data/motion_graph_v1.*)
 function koreoNyelvtan(){return KOREO==='c'}   // 'c' = új motor + koreográfiai nyelvtan (versszak A–A′–B–A, felvezetés B–B′) – TV-s A/B próbán
-function koreoSet(v){KOREO=KOREO_OK(v)?v:'a';try{localStorage.setItem('zk_koreo2',KOREO)}catch(e){}}
+function koreoSet(v){KOREO=KOREO_OK(v)?v:'a';try{localStorage.setItem('zk_koreo3',KOREO)}catch(e){}}
 function koreoMem(v){KOREO=KOREO_OK(v)?v:'a'}
 /* KOREÓ D – MOTION GRAPH (2026-12-16, Zori jóváhagyásával, kapcsoló mögött; az alap az 'a'): a tools/build_motion_graph.py offline kiszámolta minden mozdulatpár
    fizikai átmeneti kompatibilitását (0–100; tükrözéssel 4 kombináció). A D motor UGYANAZ, mint az A, csak a mozdulatválasztás súlyát szorozza azzal, hogy
@@ -3335,8 +3332,8 @@ const MG={ok:false,off:false,ix:null,S:null,n:0,p:null,v:0};
 /* ÍZÜLET-KORLÁT (2026-12-18, kapcsoló, alapból KI): a 3D-s mérés szerint 364 lépésből 36-nál a könyök >15°-kal hátrafelé törik a figurán
    (főleg Jazz / Waacking / Locking freestyle). BE állásban a könyök legfeljebb 5°-ot hajolhat hátra – a figura alkarját visszaforgatjuk a felkar felé;
    a kézfej világ-iránya nem változik. Csak a forgásos (profi) úton hat, a pontozást nem érinti. */
-let JLIM=(()=>{try{return localStorage.getItem('zk_jlim')==='1'}catch(e){return false}})();
-function jlimSet(on){JLIM=!!on;try{localStorage.setItem('zk_jlim',JLIM?'1':'0')}catch(e){}}
+let JLIM=(()=>{try{return localStorage.getItem('zk_jlim2')!=='0'}catch(e){return true}})();
+function jlimSet(on){JLIM=!!on;try{localStorage.setItem('zk_jlim2',JLIM?'1':'0')}catch(e){}}
 let VARI=(()=>{try{return localStorage.getItem('zk_var')==='1'}catch(e){return false}})();
 function variSet(on){VARI=!!on;try{localStorage.setItem('zk_var',VARI?'1':'0')}catch(e){}}
 const moveBase=m=>String(m&&m.id||'').replace(/_a\d+g?\d*$/,'').replace(/p$/,'');
@@ -4236,9 +4233,10 @@ function initTV(){
       case'aud':{if(run&&run.kind==='song'&&!run.cd&&Array.isArray(d.c)&&d.c.length===12){run.audAt=performance.now();const a=run.aud||(run.aud=[]);a.push({t:run.clock()-AUD_LAT,c:d.c.map(v=>v/100),r:+d.r||0,p:+d.p||0});if(a.length>2400)a.splice(0,400)}break}
       case'mic':{const v=clamp(d.v*400,0,100);micPeak=Math.max(micPeak,d.v);$('#an-mic').style.width=v+'%';
         $('#an-mic-t').textContent=d.v<.004?'Szinte semmit nem hall – hangosítsd fel a TV-t, vagy tedd közelebb a telefont.':d.v<.02?'Halkan hallja – hangosabban jobb lenne.':'Jól hallja a zenét ✓';break}
-      case'cfg':if(d.jlim===0||d.jlim===1){jlimSet(d.jlim===1);sendState();toast('Ízület-korlát: '+(JLIM?'BE':'KI'))}
+      case'cfg':if(d.mode==='uj'||d.mode==='regi'){const u=d.mode==='uj';jlimSet(u);d.koreo=u?'e':'a';d.jlim=undefined;d.quiet=u?'Tánc-motor: új':'Tánc-motor: korábbi'}
+        if(d.jlim===0||d.jlim===1){jlimSet(d.jlim===1);sendState();toast('Ízület-korlát: '+(JLIM?'BE':'KI'))}
         if(d.vari===0||d.vari===1){variSet(d.vari===1);sendState();toast('Változatosság: '+(VARI?'BE':'KI'));if(typeof rebuild==='function'&&analysis&&curVid&&!run)rebuild()}
-        if(d.koreo==='a'||KOREO_OK(d.koreo)){koreoSet(d.koreo);sendState();toast(d.koreo==='e'?'Koreó D3: átmenet-gráf v3':d.koreo==='d'?'Koreó D: átmenet-gráf':d.koreo==='c'?'Koreó: új (nyelvtannal)':d.koreo==='b'?'Koreó: új':'Koreó: mostani');const rb=()=>{if(typeof rebuild==='function'&&analysis&&curVid&&!run)rebuild()};if(d.koreo==='d'||d.koreo==='e')mgLoad().then(ok=>{if(!ok)toast('Koreó D: az átmenet-gráf nem töltődött be – a mostani motor fut');rb()});else rb()}
+        if(d.koreo==='a'||KOREO_OK(d.koreo)){koreoSet(d.koreo);sendState();toast(d.quiet?d.quiet:d.koreo==='e'?'Koreó D3: átmenet-gráf v3':d.koreo==='d'?'Koreó D: átmenet-gráf':d.koreo==='c'?'Koreó: új (nyelvtannal)':d.koreo==='b'?'Koreó: új':'Koreó: mostani');const rb=()=>{if(typeof rebuild==='function'&&analysis&&curVid&&!run)rebuild()};if(d.koreo==='d'||d.koreo==='e')mgLoad().then(ok=>{if(!ok)toast('Koreó D: az átmenet-gráf nem töltődött be – a mostani motor fut');rb()});else rb()}
         if(typeof d.fb==='string'&&(d.fb.trim()===''||fbOk(d.fb))){store.set('zk_fb',d.fb.trim());toast(d.fb.trim()?'Globális toplista bekapcsolva.':'Globális toplista kikapcsolva.')}break;
       case'cmd':
         if(d.c==='cmode'&&['dc','cur','raw','oct23'].includes(d.v)){CMODE=d.v;store.set('zk_cmode4',CMODE);if(analysis&&curVid&&!run){rebuild();if(state==='ready')showReady()}toast({dc:'Koreográfia: Dance Central (alaplépések, taps, forgás)',cur:'Koreográfia: jelenlegi',raw:'Koreográfia: eredeti profi felvétel (változtatás nélkül)',oct23:'Koreográfia: október 23-i motor'}[CMODE]);sendState()}
@@ -7392,7 +7390,7 @@ function initPhone(){
     else if(st==='results'){const lvRow=()=>{const r=document.createElement('div');r.className='chipsel lvgrid';for(const k of LV_KEYS){const b=document.createElement('button');b.textContent=LV[k].name;b.className=k===i.level?'on':'';b.onclick=()=>{cmd('level',k);prof.lv=k;prof.lvAt=Date.now();if(prof.ok)profSave();renderProfRow()};r.appendChild(b)}A.appendChild(r)};
       btn('▶ Indulás újra',()=>cmd('again'),'wide');lvRow();if(i.next)btn('Következő: '+String(i.next).slice(0,28),()=>cmd('next'),'wide alt');btn('Kihívás küldése',()=>{try{window.ZKC&&ZKC.send()}catch(e){}});btn('↩ Másik dal',()=>cmd('back'))}   /* 2026-12-10: egy fő gomb, alatta két egyforma mellékgomb */
     // Tánc fül szinkronban a TV-vel
-    if(i.koreo&&window.koreoUI)window.koreoUI(i.koreo);if(i.vari!=null&&window.variUI)window.variUI(i.vari);if(i.jlim!=null&&window.jlimUI)window.jlimUI(i.jlim);
+    if(i.koreo&&window.koreoUI)window.koreoUI(i.koreo);if(i.vari!=null&&window.variUI)window.variUI(i.vari);if(i.jlim!=null&&window.jlimUI)window.jlimUI(i.jlim);if(i.koreo&&i.jlim!=null&&window.modeUI)window.modeUI(i.koreo,!!i.jlim);
     {const cm=i.cmode||'raw';document.querySelectorAll('#p-cmode button').forEach(b=>{b.classList.toggle('on',b.dataset.v===cm);b.onclick=()=>cmd('cmode',b.dataset.v)});
       $('#p-cmdesc').textContent={cur:'Profi nyolcasok (AIST++) simított, visszafogott karral, ikonikus mozdulatokkal (Moonwalk, Thriller, profilos lépések).',raw:'Ugyanazok a profi táncos-felvételek, de VÁLTOZTATÁS NÉLKÜL: nincs karcsillapítás, nincs beszúrt tervezett mozdulat.',oct23:'Az október 23-i motor: 4 ütemes, mozgásrögzítésből vágott, ismételt hurkok (Dance Central-logika).'}[cm]}
     if(i.calib!=null&&document.activeElement!==$('#p-calib')){$('#p-calib').value=i.calib;$('#p-calv').textContent=i.calib}
@@ -8135,6 +8133,8 @@ function initPhone(){
   const KN={a:'Mostani (jóváhagyott)',b:'Új (Koreó B)',c:'Új + nyelvtan',d:'D (átmenet-gráf)',e:'D3 (átmenet-gráf v3)'};
   window.koreoUI=v=>{document.querySelectorAll('#p-koreo button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));const s=$('#p-koreo-s');if(s)s.textContent='Aktív a TV-n: '+(KN[v]||'–')};
   document.querySelectorAll('#p-koreo button').forEach(b=>b.onclick=()=>{const v=b.dataset.v;psend({t:'cfg',koreo:v});window.koreoUI(v);toastP('Koreó-motor: '+KN[v]+' – elküldve a TV-nek');if(navigator.vibrate)try{navigator.vibrate(30)}catch(e){}});
+  window.modeUI=(k,j)=>{const m=k==='e'&&j?'uj':k==='a'&&!j?'regi':'';document.querySelectorAll('#p-mode button').forEach(b=>b.classList.toggle('on',b.dataset.v===m))};
+  document.querySelectorAll('#p-mode button').forEach(b=>b.onclick=()=>{const v=b.dataset.v;psend({t:'cfg',mode:v});window.modeUI(v==='uj'?'e':'a',v==='uj');toastP('Tánc-motor: '+(v==='uj'?'új':'korábbi')+' – elküldve a TV-nek');if(navigator.vibrate)try{navigator.vibrate(30)}catch(e){}});
   window.jlimUI=v=>{document.querySelectorAll('#p-jlim button').forEach(b=>b.classList.toggle('on',+b.dataset.v===+v))};
   document.querySelectorAll('#p-jlim button').forEach(b=>b.onclick=()=>{const v=+b.dataset.v;psend({t:'cfg',jlim:v});window.jlimUI(v);toastP('Ízület-korlát: '+(v?'BE':'KI')+' – elküldve a TV-nek');if(navigator.vibrate)try{navigator.vibrate(30)}catch(e){}});
   window.variUI=v=>{document.querySelectorAll('#p-vari button').forEach(b=>b.classList.toggle('on',+b.dataset.v===+v))};
