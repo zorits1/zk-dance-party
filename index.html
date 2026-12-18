@@ -3333,7 +3333,7 @@ function recentPut(vid,segs){if(!vid||!segs||!segs.length)return;const ids=[...n
 function mgLoad(){if(MG.p)return MG.p;
   MG.p=Promise.all([fetch('data/motion_graph_v1.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null),fetch('data/motion_graph_v1.bin',{cache:'no-cache'}).then(r=>r.ok?r.arrayBuffer():null)])
     .then(([j,b])=>{if(!j||!b||!Array.isArray(j.ids))return false;const n=j.ids.length*2;if(b.byteLength!==n*n)return false;
-      MG.ix=new Map(j.ids.map((id,i)=>[id,i]));MG.S=new Uint8Array(b);MG.n=n;MG.ok=true;return true}).catch(e=>{console.warn('motion graph',e);return false});return MG.p}
+      MG.ix=new Map(j.ids.map((id,i)=>[id,i]));if(MG.ix.size!==j.ids.length){console.warn('motion graph: duplikált azonosító – nem használjuk');MG.ix=null;return false}MG.S=new Uint8Array(b);MG.n=n;MG.ok=true;return true}).catch(e=>{console.warn('motion graph',e);return false});return MG.p}
 function mgOn(){return koreoD()&&MG.ok&&!MG.off}
 function mgIdx(m){if(!m||!MG.ix)return -1;const id=String(m.id||'');let i=MG.ix.get(id);if(i==null&&id.endsWith('p'))i=MG.ix.get(id.slice(0,-1));if(i==null){const b=id.replace(/_a\d+g?\d*$/,'');if(b!==id)i=MG.ix.get(b)}return i==null?-1:i}
 /* a → b átmenet pontszáma (0–100) vagy -1 (ismeretlen); ma/mb = tükrözött-e */
@@ -3991,7 +3991,7 @@ function initTV(){
   /* ÁLLANDÓ KOREOGRÁFIA (2026-12-05): a dal terve az első összeállításkor elmentődik (lib + Firebase songs/<id>/plans), és onnantól MINDEN lejátszásnál
      ugyanaz marad – nem változik, ha új mozdulat kerül a könyvtárba (korábban a tervező magja a mozdulatkészlet méretétől függött). A kulcs: szint, stílus,
      tempó, első ütem, hossz; ha ezek változnak (pl. újramért ütem), új terv készül. Ha egy mentett mozdulat már nem létezik, friss terv készül. */
-  function planKey(st){return [level,st||'',Math.round((analysis&&analysis.bpm)||0),Math.round(((analysis&&analysis.t0)||0)*50),Math.round(vidDur),'m'+Math.min(3,(((lib.get(curVid)||{}).map)||{}).n||0),(mgOn()?'t8d_g1':koreoNyelvtan()?'t7h':koreoUj()?'t7g':'t6')+(VARI&&level!=='kid'?'v2':''),mapFp((lib.get(curVid)||{}).map,analysis&&analysis.t0,analysis&&analysis.bpm,vidDur)].join('_').replace(/[^\w]/g,'_')+(planPv(curVid)?'_p'+planPv(curVid):'')}
+  function planKey(st){return [level,st||'',Math.round((analysis&&analysis.bpm)||0),Math.round(((analysis&&analysis.t0)||0)*50),Math.round(vidDur),'m'+Math.min(3,(((lib.get(curVid)||{}).map)||{}).n||0),(mgOn()?'t8d_g2':koreoNyelvtan()?'t7h':koreoUj()?'t7g':'t6')+(VARI&&level!=='kid'?'v2':''),mapFp((lib.get(curVid)||{}).map,analysis&&analysis.t0,analysis&&analysis.bpm,vidDur)].join('_').replace(/[^\w]/g,'_')+(planPv(curVid)?'_p'+planPv(curVid):'')}
   function lockPlan(ch,st){if(!ch||ch.mgFb||ch.custom||ch.torna||!curVid||!analysis||!ch.segs||!ch.segs.length||!(vidDur>0)||analysis.t0==null)return;
     const k=planKey(st),rec=lib.get(curVid)||{},pl=(rec.plans||{})[k],code=STY2[normStyle(st)]||'pop',tag=(LV[level]||LV.halado).tag;
     if(pl&&pl.v===1&&Array.isArray(pl.s)&&pl.s.length){
