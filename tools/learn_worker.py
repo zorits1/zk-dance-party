@@ -335,6 +335,9 @@ def mhr_to23(a):
     return o
 
 
+LAST_SAM = {}
+
+
 def space_track(path):
     """Videó → (world, img, cut, fps, W, H) a SAM 3D Body Space-szel – ugyanabban a formában, mint a MediaPipe-út (select_person kimenete)."""
     from huggingface_hub import HfApi
@@ -345,6 +348,7 @@ def space_track(path):
     except TypeError: cl = Client(sid, hf_token=HF_TOKEN, verbose=False)   # régebbi
     out = cl.predict(handle_file(path), api_name='/analyze')
     z = np.load(out if isinstance(out, str) else out['path'])
+    LAST_SAM.update(path=out if isinstance(out, str) else out['path'], ver=sid)   # INT-002: a privát idővonalhoz (törlés előtt)
     ok = z['ok'].astype(bool); L = len(ok)
     k3 = mhr_to23(z['kp3d']); k2 = mhr_to23(z['kp2d'])
     hip = (k3[:, 11] + k3[:, 12]) / 2
@@ -546,6 +550,7 @@ def process(yt, style, title, dry=False, work=None, path=None, src=None):
     bpm, t0 = music_grid(vid)
     note(f'{yt}: zene: ' + (f'{bpm:.1f} BPM, első ütem {t0 if t0 is None else round(t0, 2)} mp' if bpm else 'nincs használható hang – a tempót a mozgásból mérem'))
     t = time.time()
+    LAST_SAM.clear()
     if HF_TOKEN:
         try: world, img, cut, fps, W, H = space_track(vid)
         except Exception as e: raise RuntimeError(f'a mozgáskövető (Hugging Face) most nem érhető el – próbáld később újra (↻): {str(e)[:160]}')
@@ -560,6 +565,7 @@ def process(yt, style, title, dry=False, work=None, path=None, src=None):
     note(f'{yt}: {len(mv)} lépés (jelölt: {out["candidates"]}, {"koreográfia" if out["choreo"] else "alaplépések"}), {out["bpm"]} BPM: ' + ' | '.join(f"{m['n']} ★{m['q']}" for m in mv[:12]))
     if not mv: raise RuntimeError('nem találtam elég tiszta, ütemes nyolcast (jó videó: egy táncos, tetőtől talpig, szemből, álló kamera)')
     saved = 0
+    saved_ids = []   # INT-002: (moveId, kezdés mp) a privát idővonalhoz
     if not dry:
         # újrafeldolgozás: a videó KORÁBBI lépései (régi eljárással) 1 csillagot kapnak → a játék nem használja őket (kivéve, amit az admin 4–5 csillagra értékelt)
         try:
@@ -585,12 +591,29 @@ def process(yt, style, title, dry=False, work=None, path=None, src=None):
                     if e.code not in (401, 403): raise
                     mid = f'v{yt}{i:02d}{int(time.time()) % 100000:05d}'.replace('-', '_'); fb('PUT', f'moves/{mid}', pk)
                 saved += 1
+                saved_ids.append((mid, float(m.get('t') or 0)))
                 # 2026-12-12: NINCS automatikus beemelés – a lépés „jóváhagyásra vár” (movemeta.ok hiányzik); a Tanulás Managerben Zori nézi meg 3D-ben és hagyja jóvá
                 try: fb('PUT', f'movemeta/{mid}', {'n': m['n'][:80]})
                 except Exception as e: print('osztályzat mentése sikertelen', mid, e)
             except urllib.error.HTTPError as e:
                 print('mentés sikertelen', mid, e.code, e.read()[:200])
+    if not dry and saved_ids and LAST_SAM.get('path'):
+        save_timeline(yt if src is None else src, LAST_SAM, len(world), fps, out['bpm'], t0, saved_ids)
     return dict(title=title, style=style, bpm=out['bpm'], n=saved if not dry else len(mv), top=sum(1 for m in mv if m['q'] >= 4))
+
+
+def save_timeline(src, sam, nframes, fps, bpm, t0, saved_ids):
+    """INT-002: a videó eredeti lépéssorrendje privát idővonalként (privateChoreo/v1, csak admin). Hiba esetén a tanítás attól még sikeres."""
+    try:
+        import timeline_store as TS
+        if t0 is None and saved_ids: t0 = min(t for _, t in saved_ids)   # a lépések rácsa
+        doc, n = TS.build(sam['path'], source_id=re.sub(r'[^A-Za-z0-9_-]', '_', str(src))[:128], created=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+                          duration_ms=int(round(1000 * nframes / fps)), bpm=float(bpm), t0=t0, tracker_version=str(sam.get('ver') or 'sam3d'), saved=saved_ids)
+        r = TS.save(lambda m, pth, d=None: fb(m, pth, d), lambda pth, v: TS.etag_put(_fb_url, pth, v), doc)
+        note(f'{src}: idővonal ({r}): {len(doc["selected"])} előfordulás, {len(doc["candidates"])} jelölt, ebből {n} mentett lépéshez rendelve')
+    except Exception as e:
+        note(f'{src}: az idővonal mentése nem sikerült (a lépések megvannak): {str(e)[:160]}')
+
 
 
 NTFY = os.environ.get('NTFY_TOPIC', 'cutrug-683683966fb7')   # értesítés a telefonra: ntfy app → feliratkozás erre a témára
