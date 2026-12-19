@@ -76,6 +76,7 @@ A közös `tools/` fájlokat (`learn_worker.py`, `mocap_to_moves.py`, `pro_moves
 | `tools/choreo/phrase_model.py`, `tests/choreo/test_phrase_model.py`, `docs/choreo/phrase_model.md`, saját átadás | Astra | `astra/video-phrase-model` | 2026-12-18 |
 | `tools/learn_worker.py`, `tools/mocap_to_moves.py`, `tools/choreo/recognition.py`, `tests/choreo/test_recognition.py`, `docs/choreo/recognition.md`, saját átadás | Astra | `astra/video-recognition` | 2026-12-18 |
 | `tools/choreo/phrase_model.py`, `tests/choreo/test_phrase_model.py`, saját átadás | Astra | `astra/timeline-source-isolation` | 2026-12-18 |
+| Katalógusgráf, movement_selector, benchmark, kapcsolódó tesztek és dokumentáció | Astra | `astra/movement-catalog-v1` | 2026-12-19 |
 | `index.html` | Claude | – | folyamatos |
 
 ## 5. Astra feladatlista
@@ -84,6 +85,8 @@ A közös `tools/` fájlokat (`learn_worker.py`, `mocap_to_moves.py`, `pro_moves
 
 | TASK_ID | OWNER | STATUS | INPUT_FILES | EXPECTED_OUTPUT | DEPENDENCIES | BRANCH | RESULT | REVIEW_REQUIRED |
 |---|---|---|---|---|---|---|---|---|
+| ASTRA-007 · átmenetek | Astra → Claude | INTEGRATION_REQUIRED | 547 egyedi 3D-klip | [Gráf és mérés](choreo/movement_profiles.md) | TV és stúdió, külön próba | astra/movement-catalog-v1 | 11 Python-teszt és JS rendben, bokaeltérés −5,0%, ismétlés +16 a katalógushoz képest | Claude + Zori |
+| ASTRA-007 · közös katalógus | Astra → Claude | INTEGRATION_REQUIRED | 3 mozgásfájl, címkék, TV-tárak | [Katalógus és mérés](choreo/movement_profiles.md) | TV és stúdió | astra/movement-catalog-v1 | 416 szimulált profil, 141 → 276 külön lépés | Claude + Zori |
 | ASTRA-007 · változatosság | Astra → Claude | INTEGRATION_REQUIRED | index.html | [Javítás és teszt](choreo/variety_default.md) | Claude alkalmazza | astra/variety-default-on | 5/5 izolált próba | TV + telefon |
 | ASTRA-001 | Astra | DONE | `tools/mocap_to_moves.py` (106–161), `tools/learn_worker.py` (527–589), `tools/hf_space/app.py`, `index.html` 8704–8710 | `docs/choreo/choreo_timeline_spec.md`: videós koreográfiai idővonal (eredeti sorrend, ismétlések, időzítés ms + ütem, frázisok 8/16/32, átmenetek, vágások mint megszakítás, tracker, jelölt vs. kiválasztott előfordulás; mezők: `sourceId, sourceRevision, occurrenceId, startMs, endMs, beatStart, beatCount, cutId, tracker, moveId, reviewState`), privát és verziózott Firebase-útvonal javaslat, migráció | – | `astra/choreo-timeline` | v1 spec + 8 offline teszt | Claude (integrálhatóság), Zori (cél) |
 | ASTRA-002 | Astra | DONE | ASTRA-001 spec, SAM Space kimenet (`.npz`: `kp3d`, `kp2d`, `camt`, `ok`, `cut`, `fps`) | `tools/choreo/timeline_build.py` + `tests/choreo/test_timeline.py`: SAM-kimenetből idővonal, determinisztikusan | ASTRA-001 | `astra/timeline-build` | offline SAM-idővonal + lista, 7 új teszt | Claude |
@@ -155,6 +158,8 @@ node tools/asset_gate.mjs                      # licenc-jegyzék
 | #130 | Ízület-korlát kapcsoló (alapból KI) | 237 lépés 3D-mérés: könyök >15° 66 → 10 |
 
 ## 9. Napló (fordított időrend)
+
+- 2026-12-19 – Astra, `astra/movement-catalog-v1`. Az alapból BE változat már a `63d5ad1` főágon van. Közös választó, öt forrás, offline profilok és energiacserék. 3 teszt zöld. Claude következő feladata a [bekötés és eszközpróba](choreo/movement_profiles.md).
 
 - 2026-12-19 – Astra, `astra/variety-default-on`, `7414270`. Zori kérésére alapból BE. Claude alkalmazza a [diffet](choreo/variety_default.md), ellenőrizze a TV-t és a telefont. A közös katalógus és a stílusillesztés külön fejlesztés.
 
