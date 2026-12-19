@@ -5,7 +5,7 @@ const variant=process.argv[3]||'on';
 const html=variant==='old'?read('index.html'):require('node:child_process').execFileSync(
   process.env.PYTHON||'python',['tools/choreo/progression_patch.py','--preview'],{encoding:'utf8',maxBuffer:8000000});
 const part=(start,end)=>html.slice(html.indexOf(start),html.indexOf(end,html.indexOf(start)));
-const context={assert,window:{addEventListener(){}},location:{search:''},setTimeout:()=>0,document:{getElementById:()=>null,querySelector:()=>null,addEventListener(){}},fetch:async p=>({ok:fs.existsSync(p),json:async()=>JSON.parse(read(p)),arrayBuffer:async()=>Uint8Array.from(fs.readFileSync(p)).buffer})};
+const context={assert,variant,window:{addEventListener(){}},location:{search:''},setTimeout:()=>0,document:{getElementById:()=>null,querySelector:()=>null,addEventListener(){}},fetch:async p=>({ok:fs.existsSync(p),json:async()=>JSON.parse(read(p)),arrayBuffer:async()=>Uint8Array.from(fs.readFileSync(p)).buffer})};
 const ls=new Map();context.localStorage={getItem:k=>ls.get(k)||null,setItem:(k,v)=>ls.set(k,v)};
 context.window.fetch=context.fetch;
 let src=part('const $=s=>document.querySelector(s);','function poseAt(ch,t)')+part('const PAIRS=[[1,2]', '  const SKEL0=');
@@ -46,7 +46,7 @@ new Function(...Object.keys(context),src+'\nreturn (async()=>{zkGateOpen();await
 
 function bulk(){
   const styles=['House','Deep House','Techno','EDM','Hip-hop / Rap','Trap','R&B','Pop','Rock','Metal','Latin / Reggaeton','Disco / Funk','Retro'];
-  const res={};
+  const res={},paired=new Map();
   for(const level of Object.keys(Difficulty.targets)){
    let n=0,above=0,longest=0,failed=[],counts=[0,0,0,0,0],beats=0,alt=0,mx=new Set();
    for(const style of styles)for(let i=0;i<6;i++){
@@ -54,6 +54,11 @@ function bulk(){
    const ch=buildChoreo1(a);
    if(!ch||ch.diffBlocked){failed.push([style,i]);continue}
    const y=Difficulty.audit(ch.segs,level);assert.ok(ch.difficulty);n++;beats+=y.beats;above+=y.above+y.unknown;longest=Math.max(longest,y.longest);
+   if(level==='junior'||level==='senior'){
+     const key=style+':'+i;
+     if(!paired.has(key))paired.set(key,{});
+     paired.get(key)[level]=y.mean;
+   }
    y.counts.forEach((v,j)=>counts[j]+=v);if(ch.diffAlt)alt++;
    for(const s of ch.segs)if(!s.free&&s.m.role==='main')mx.add(s.m.id);
    }
@@ -64,7 +69,16 @@ function bulk(){
     assert.equal(r.above,0);
     assert.ok(r.longest<=(level==='profi'?48:24));
   }
-  return res;
+  const gaps=[...paired].map(([key,v])=>({key,gap:v.junior-v.senior}));
+  assert.equal(gaps.length,78);
+  assert.ok(gaps.every(v=>Number.isFinite(v.gap)));
+  const mean=gaps.reduce((sum,v)=>sum+v.gap,0)/gaps.length;
+  const exceptions=gaps.filter(v=>v.gap<=0);
+  // Compare with the pre-change #156 sample, independently of the browser gate.
+  if(variant==='on'){
+    assert.ok(mean>3.1 && exceptions.length<17,JSON.stringify({mean,exceptions}));
+  }
+  return {...res,comparison:{mean,exceptions}};
 }
 
 function seams(){

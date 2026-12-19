@@ -1,5 +1,6 @@
 """Generate a reviewable patch for Claude's #155 host. Never write the host file."""
 import difflib
+import hashlib
 from pathlib import Path
 import sys
 
@@ -8,7 +9,18 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def render(html):
     module = (ROOT / 'tools/choreo/progression.js').read_text(encoding='utf8').strip()
+    old_key = "useProgression9({level})?'df9'"
+    new_key = "useProgression9({level})?(['junior','senior'].includes(level)?'df9js':'df9')"
     if 'function clipTime9(' in html:
+        # Only upgrade the exact #156 module. Preserve unrelated host changes.
+        start = html.index('// ASTRA-009. Companion')
+        end = html.index('function useProgression9(', start)
+        previous = html[start:end].strip()
+        if (hashlib.sha256(previous.encode()).hexdigest() == 'e6b0dcb239a245a802314e70cbfecb33c644665bab625645d4b6b7546e3dd9e5'
+                and html.count(old_key) == 1 and html.count(previous) == 1):
+            html = html.replace(previous, module).replace(old_key, new_key)
+        if html.count(new_key) != 1:
+            raise ValueError('Unexpected progression plan key')
         if module not in html or 'function progressionHost9(' not in html:
             raise ValueError('Different ASTRA-009 integration already present')
         return html
@@ -45,7 +57,7 @@ def render(html):
     change("return{start:a[0],m,mir:!!a[2],bd:a[3],sec:a[4]||'',off:a[5]||0,nm:a[6]||undefined,free:!!a[7]}",
            "return verified9?{...fresh}:{start:a[0],m,mir:!!a[2],bd:a[3],sec:a[4]||'',off:a[5]||0,nm:a[6]||undefined,free:!!a[7]}")
     change('if(VARI&&ch&&!ch.custom&&!ch.torna&&a&&a.level', 'if(VARI&&ch&&!ch.diffFail&&!ch.custom&&!ch.torna&&a&&a.level')
-    return html
+    return html.replace(old_key, new_key)
 
 
 BRIDGE = r"""
