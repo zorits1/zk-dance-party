@@ -61,7 +61,11 @@ JS = r"""async ([songs,levels])=>{
   const HARD=[['halado','House',99],['halado','House',117],['halado','House',135],['profi','House',99],['profi','House',117],['profi','House',135],['halado','Deep House',99],['halado','Deep House',117],['profi','Deep House',135],['halado','Techno',117],['halado','Techno',135],['kid','Rock',108]],HR=[];
   for(const[lv,st,bpm]of HARD)for(const seed of['a','b']){let ch=null;try{ch=buildChoreo({vid:'qh'+seed+lv+st.length+bpm,bpm,t0:1.2,duration:150,energy:2,level:lv,style:st,chz:null,map:null})}catch(e){}
     const A=ch&&typeof Difficulty!=='undefined'?Difficulty.audit(ch.segs||[],lv):null;HR.push({lv,st,bpm,seed,res:!ch?'hiba':ch.diffFail?'nem indul':ch.diffFallback?ch.diffFallback:ch.diffAlt?'alt'+ch.diffAlt:'ok',above:A?A.above:-1})}
-  out.diff=DF;out.hard=HR;return out}"""
+  /* a tartaléklánc kikényszerítve (teszt-kapcsoló): egyszerűsített → alapmozdulatos → nem indul; mindegyik eredménye plafon alatt kell legyen */
+  const FB=[];for(const fz of['simple','basic','fail'])for(const lv of['kid','junior','senior','halado','profi'])for(let k=0;k<3;k++){window.__zkDiffForce=fz;let ch=null;
+    try{const[st,bpm]=songs[k];ch=buildChoreo({vid:'qf'+fz[0]+lv+k,bpm,t0:1.2,duration:150,energy:2,level:lv,style:st,chz:null,map:null})}catch(e){}finally{window.__zkDiffForce=null}
+    const A=ch&&!ch.diffFail?Difficulty.audit(ch.segs||[],lv):null;FB.push({fz,lv,res:!ch?'hiba':ch.diffFail?'nem indul':ch.diffFallback||'?',above:A?A.above+A.unknown:0})}
+  out.diff=DF;out.hard=HR;out.fb=FB;return out}"""
 
 
 def serve():
@@ -93,7 +97,7 @@ async def measure(extra=''):
 def main():
     r, errs = asyncio.run(measure(os.environ.get('QA_QS', '')))
     for lv, v in r.items():
-        if lv not in ('diff', 'hard'): print(lv.ljust(7), json.dumps(v))
+        if lv not in ('diff', 'hard', 'fb'): print(lv.ljust(7), json.dumps(v))
     D = r.get('diff') or {}
     if D:
         print('NEHÉZSÉG szintenként (0–20 / 21–40 / 41–60 / 61–80 / 81–100 % ütem · átlag · koordináció · egymás utáni ismétlés · leghosszabb nehéz sor · plafon felett · sikertelen terv)')
@@ -108,6 +112,14 @@ def main():
             for h in H:
                 if h['res'] != 'ok': print(f"  {h['lv']} {h['st']} {h['bpm']} ({h['seed']}): {h['res']}")
                 if h['res'] not in ('nem indul', 'hiba') and h['above'] != 0: print(f"✘ {h['lv']} {h['st']} {h['bpm']}: {h['above']} ütem a plafon felett"); errs.append('plafon')
+        F = r.get('fb') or []
+        if F:
+            from collections import Counter
+            for fz in ('simple', 'basic', 'fail'):
+                print(f"TARTALÉKLÁNC kikényszerítve ({fz}):", dict(Counter(f"{h['lv']}:{h['res']}" for h in F if h['fz'] == fz)))
+            for h in F:
+                if h['above']: print(f"✘ tartalék {h['fz']} {h['lv']}: {h['above']} ütem plafon felett / ismeretlen"); errs.append('tartalek-plafon')
+                if h['fz'] == 'fail' and h['res'] != 'nem indul': print(f"✘ tartalék fail {h['lv']}: elindulna ({h['res']})"); errs.append('tartalek-fail')
         if 'halado' in D and 'junior' in D: print(f"  Haladó–Junior: {round(D['halado']['mean'] - D['junior']['mean'], 1)} · Profi–Haladó: {round(D.get('profi', {}).get('mean', 0) - D['halado']['mean'], 1)} pont")
     for lv, v in (r.get('plan') or {}).items():
         if not v.get('segs'):
@@ -125,7 +137,7 @@ def main():
             if cur.get('hash') != v.get('hash'):
                 print(f'✘ {lv} tervhash: {cur.get("hash")} ≠ {v.get("hash")} (a koreográfia megváltozott; szándékosnál --save)'); ok = False
         for lv, v in base.items():
-            if lv in ('plan', 'diff', 'hard'): continue
+            if lv in ('plan', 'diff', 'hard', 'fb'): continue
             for k in LOWER_BETTER:
                 cur, ref = r.get(lv, {}).get(k), v.get(k)
                 if cur is None or ref is None: continue

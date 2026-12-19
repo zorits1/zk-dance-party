@@ -1,14 +1,16 @@
 // Offline comparison on the #155 host. Only transforms an in-memory copy.
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const read=f=>fs.readFileSync(f,'utf8');
-let html=read('index.html');
+const variant=process.argv[3]||'on';
+const html=variant==='old'?read('index.html'):require('node:child_process').execFileSync(
+  process.env.PYTHON||'python',['tools/choreo/progression_patch.py','--preview'],{encoding:'utf8',maxBuffer:8000000});
 const part=(start,end)=>html.slice(html.indexOf(start),html.indexOf(end,html.indexOf(start)));
 const context={assert,window:{addEventListener(){}},location:{search:''},setTimeout:()=>0,document:{getElementById:()=>null,querySelector:()=>null,addEventListener(){}},fetch:async p=>({ok:fs.existsSync(p),json:async()=>JSON.parse(read(p)),arrayBuffer:async()=>Uint8Array.from(fs.readFileSync(p)).buffer})};
 const ls=new Map();context.localStorage={getItem:k=>ls.get(k)||null,setItem:(k,v)=>ls.set(k,v)};
 context.window.fetch=context.fetch;
 let src=part('const $=s=>document.querySelector(s);','function poseAt(ch,t)')+part('const PAIRS=[[1,2]', '  const SKEL0=');
 let qa=read('tests/browser/choreo_qa.py').split('JS = r"""')[1].split('"""')[0];
-const mode=process.argv[2]||'qa',variant=process.argv[3]||'on';
+const mode=process.argv[2]||'qa';
 assert.ok(['qa','bench','seam','guard'].includes(mode));
 assert.ok(['on','mx','old'].includes(variant));
 assert.ok(variant!=='old'||mode==='qa');
@@ -16,18 +18,17 @@ let test='return ('+qa+')([[["Pop",118],["Hip-hop / Rap",96],["Latin / Reggaeton
 if(mode==='bench')test=bulk.toString().slice(bulk.toString().indexOf('{')+1,-1);
 if(mode==='seam')test=seams.toString().slice(seams.toString().indexOf('{')+1,-1);
 if(mode==='guard')test=guards.toString().slice(guards.toString().indexOf('{')+1,-1);
-if(variant!=='old'){
-  src=src.replace('function buildChoreo1(a){','function legacyFit9(a){')
-    .replace('function buildChoreo0({vid,bpm,t0,duration,energy,level,style,chz,map}', 'function buildChoreo0({vid,bpm,t0,duration,energy,level,style,chz,map,alt}')
-    .replace('return buildPro({vid,bpm,t0,duration,energy,level,style,chz})','return buildPro({vid,bpm,t0,duration,energy,level,style,chz,alt})')
-    .replace('function segCyc3(ch,s,t){const lb=(t-s.start)/s.bd;', 'function segCyc3(ch,s,t){const lb=clipTime9(s,(t-s.start)/s.bd);')
-    .replace('function segRot(ch,s,t){let m=s.m,l=(t-s.start)/s.bd+', 'function segRot(ch,s,t){let m=s.m,l=clipTime9(s,(t-s.start)/s.bd)+')
-    +'\n'+read('tools/choreo/progression.js')+'\nfunction buildChoreo1(a){return buildChoreo9(a)}';
-  if(variant==='mx')src+='\nKAT.mainMx=true;';
-}
+if(variant==='mx')src+='\nKAT.mainMx=true;';
+if(mode==='guard')src+='\nfunction storage9(lib,level,curVid,analysis,vidDur,learnApproved,MMFRESH,LFRESH){const planKey=()=>"test9",fbUrl=()=>null;'+
+  part('function lockPlan(ch,st){','// lejátszás garantálása:')+'\nreturn lockPlan}';
 new Function(...Object.keys(context),src+'\nreturn (async()=>{zkGateOpen();await Promise.all([loadPro2(),loadPro(),katLoad(),mgLoad()]);assert.ok(await loadProRot());assert.ok(await loadProPhrases());assert.ok(MG.ok&&KAT.ok);'+test+'})()')(...Object.values(context)).then(x=>{
   console.log(JSON.stringify(x));
   if(mode==='qa'&&variant!=='old'){
+    assert.equal(x.fb.length,45);
+    for(const f of x.fb){
+      assert.equal(f.above,0);
+      assert.equal(f.res,f.fz==='fail'?'nem indul':f.fz);
+    }
     const base=JSON.parse(read('tests/choreo_qa_baseline.json'));
     for(const trial of x.hard||[])assert.ok(trial.above===0&&trial.res==='ok',JSON.stringify(trial));
     for(const [lv,d] of Object.entries(x.diff)){
@@ -106,6 +107,28 @@ function guards(){
   const one=buildChoreo9(a);
   assert.ok(one&&one.difficulty&&!one.difficulty.after.above);
   assert.equal(sig(one),sig(buildChoreo9(a)));
+  const accepted=buildChoreo1(a);
+  assert.ok(accepted.progression9&&accepted.noLive);
+  let saved=null;
+  const store={get:()=>saved,put:r=>{saved=r}};
+  const lock=ok=>storage9(store,a.level,a.vid,a,a.duration,ok,true,true);
+  lock(()=>true)(accepted,a.style);
+  assert.ok(saved.plans.test9);
+  const loaded=buildChoreo1(a);
+  lock(()=>true)(loaded,a.style);
+  assert.ok(loaded.locked&&loaded.segs.every(s=>s.seam9));
+  assert.equal(sig(loaded),sig(accepted));
+  const revoked=buildChoreo1(a);
+  let checked=0;
+  lock(()=>{checked++;return false})(revoked,a.style);
+  assert.ok(checked>0&&!revoked.locked);
+  saved.plans.test9.s[0][1]='bogus';
+  const corrupt=buildChoreo1(a);
+  lock(()=>true)(corrupt,a.style);
+  assert.ok(!corrupt.locked&&corrupt.segs[0].m.id!=='bogus');
+  qs.set('progression','0');
+  assert.equal(useProgression9(a),false);
+  qs.delete('progression');
   const banned=one.segs.find(s=>!s.free).m.id;
   MOVEBAN[banned]={all:true};
   const other=buildChoreo9(a);

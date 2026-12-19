@@ -4044,12 +4044,13 @@ function buildChoreo(a){const ch=buildChoreo2(a);try{if(VARI&&ch&&!ch.custom&&!c
 function buildChoreo2(a){if(mgOn()){try{return buildChoreo1(a)}catch(e){console.warn('Koreó D hiba – az A motor fut',e);MG.off=true;try{const ch=buildChoreo1(a);if(ch)ch.mgFb=1;return ch}finally{MG.off=false}}}return buildChoreo1(a)}
 function buildChoreo1(a){const ch=buildChoreo1b(a);if(!ch||!diffOn(a))return ch;
   let r=null;try{r=fitDifficulty(ch,a,DIFF_POOL.get(ch))}catch(e){console.warn('nehézség',e);r={blocked:true,err:1,unresolved:[],after:null}}
-  if(!r)return ch;ch.noLive=true;if(!r.blocked)return ch;
+  if(!r)return ch;ch.noLive=true;const FZ=typeof window!=='undefined'&&window.__zkDiffForce;if(FZ&&r&&!r.blocked)r={blocked:true,after:r.after,unresolved:[]};   // csak a minőségkapu teszt-kapcsolója (a tartaléklánc kipróbálása)
+  if(!r.blocked)return ch;
   /* Sikertelen illesztés – Zori sorrendje (2026-12-19): 1. három másik terv · 2. azonos szintű, egyszerűsített tartalék · 3. ellenőrzött alapmozdulatos koreó · 4. nem indul, másik zenét / szintet ajánl. */
-  for(let k=1;k<=3;k++){let c2=null,r2=null;try{c2=buildChoreo1b(Object.assign({},a,{alt:k}));r2=c2&&fitDifficulty(c2,a,DIFF_POOL.get(c2))}catch(e){r2=null}
+  if(!FZ)for(let k=1;k<=3;k++){let c2=null,r2=null;try{c2=buildChoreo1b(Object.assign({},a,{alt:k}));r2=c2&&fitDifficulty(c2,a,DIFF_POOL.get(c2))}catch(e){r2=null}
     if(c2&&r2&&!r2.blocked){c2.noLive=true;c2.diffAlt=k;return c2}}
-  try{const c3=diffFallback(ch,a,'simple');if(c3)return c3}catch(e){console.warn('nehézség: egyszerűsített tartalék',e)}
-  try{const c4=diffFallback(ch,a,'basic');if(c4)return c4}catch(e){console.warn('nehézség: alapmozdulatos tartalék',e)}
+  if(FZ!=='basic'&&FZ!=='fail')try{const c3=diffFallback(ch,a,'simple');if(c3)return c3}catch(e){console.warn('nehézség: egyszerűsített tartalék',e)}
+  if(FZ!=='fail')try{const c4=diffFallback(ch,a,'basic');if(c4)return c4}catch(e){console.warn('nehézség: alapmozdulatos tartalék',e)}
   ch.diffFail={above:(r.after&&r.after.above)||0,unresolved:(r.unresolved||[]).length,err:!!r.err};ch.diffBlocked=ch.diffFail;console.warn('NEHÉZSÉG: nincs ellenőrzött koreó',a.vid,a.level,ch.diffFail);return ch}
 /* tartalék-koreó: csak a szint plafonja feletti / ismeretlen nehézségű nyolcasokat cseréli; a refrén-ismétlés megmarad (azonos eredeti → azonos csere); ellenőrzés: Difficulty.audit */
 function diffFallback(ch,a,mode){const lvl=a.level,T=Difficulty.targets[lvl];if(!T||!ch||!ch.segs||!ch.segs.length||!ch.pro2)return null;const cap=T.reduce((x,v,i)=>v?i:x,0),code=ch.code||STY2[normStyle(a.style)]||'pop',tag=LV[lvl].tag;
