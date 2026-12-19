@@ -99,7 +99,7 @@ function progression9(ch,a,pool){
   }
   const options=[...byId.values()],segs=[],uses=new Map(),hooks=new Map();
   const before=Difficulty.audit(ch.segs,level);
-  let total=0,run=0,changes=0,reserve=0,prev=null,chorus=0;
+  let seniorPoints=0,total=0,run=0,changes=0,reserve=0,prev=null,chorus=0;
   const counts=targets.map(()=>0),limit=tag==='p'?48:24;
   const lo=spQ(.5),hi=spQ(.8);
   for(const s of ch.segs){
@@ -119,6 +119,8 @@ function progression9(ch,a,pool){
       const x=Difficulty.score(s.m,tempo);
       if(x!==null&&x<=max)extras.push({m:s.m,id:original,x,b:Difficulty.band(x),speed:moveSp(s.m),tie:0});
     }
+    // Gradually ease the next choice if Senior has averaged above band one.
+    const relief=senior&&total?Math.min(1,Math.max(0,(seniorPoints/total-20)/5)):0;
     for(const c of options.concat(extras)){
       const {id,m,b,x,speed}=c;
       if(speed>speedLimit||b>=3&&run+8>limit)continue;
@@ -129,6 +131,9 @@ function progression9(ch,a,pool){
       const deficit=(total+8)*targets[b]/100-counts[b];
       const repeat=prev&&idOf(ch.segs[segs.length-1].m)===original;
       let v=-deficit*.55+c.tie*.8+count*(junior?3.5:1.45)+.6*(recent.get(moveBase(m))||0);
+      // Prefer opposite quartiles within a band without changing the quota or score.
+      if(junior||senior)v+=Math.abs(x-20*b-(junior?15:5))*(junior ? .18 : .32);
+      if(relief)v+=relief*x*.25;
       if(!matches)v+=24;
       if(!targets[b])v+=15;
       if(first||ending)v+=x/23;
@@ -154,6 +159,7 @@ function progression9(ch,a,pool){
     if(!energyOK(m,energy))reserve++;
     if(key>=0&&!hook)hooks.set(key,id);
     uses.set(id,(uses.get(id)||0)+1);
+    if(senior)seniorPoints+=8*x;
     counts[b]+=8;total+=8;run=x>60?run+8:0;
     if(m!==s.m)changes++;
     prev={...s,m,nm:m._nm2||m.name,off:0};
