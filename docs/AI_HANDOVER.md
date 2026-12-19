@@ -75,6 +75,7 @@ A közös `tools/` fájlokat (`learn_worker.py`, `mocap_to_moves.py`, `pro_moves
 | `tools/choreo/motion_graph_v3.py`, `tools/choreo/compare_v3.py`, `tests/choreo/test_graph_v3.py`, `data/choreo/motion_graph_v3.json`, `docs/choreo/motion_graph_v3.md`, saját átadás | Astra | `astra/motion-graph-v3` | 2026-12-18 |
 | `tools/choreo/phrase_model.py`, `tests/choreo/test_phrase_model.py`, `docs/choreo/phrase_model.md`, saját átadás | Astra | `astra/video-phrase-model` | 2026-12-18 |
 | `tools/learn_worker.py`, `tools/mocap_to_moves.py`, `tools/choreo/recognition.py`, `tests/choreo/test_recognition.py`, `docs/choreo/recognition.md`, saját átadás | Astra | `astra/video-recognition` | 2026-12-18 |
+| `tools/choreo/phrase_model.py`, `tests/choreo/test_phrase_model.py`, saját átadás | Astra | `astra/timeline-source-isolation` | 2026-12-18 |
 | `index.html` | Claude | – | folyamatos |
 
 ## 5. Astra feladatlista
@@ -91,6 +92,7 @@ A közös `tools/` fájlokat (`learn_worker.py`, `mocap_to_moves.py`, `pro_moves
 | ASTRA-005 | Astra | TESTING | `tools/build_motion_graph.py`, `docs/motion_graph_report.md`, `docs/koreo_d.md`, ASTRA-003 | Motion Graph v3: külön mérőszám a lépés saját minőségére és az átmenetre. Induló átmenet-súlyok: testhelyzet 20, ízületi sebesség 18, lábkontaktus 18, súlypont 12, törzs 12, felkar-csavarás 10, intenzitás 5, ritmikai fázis 5 (%), csak összehasonlító mérés után véglegesítve. Ugyanaz az uint8 pontszám, a mátrix 732×732 ≈ 523 KiB marad. Később ritka gráf (32–64 legjobb folytatás, ismeretlenre semleges súly). Mérés a poseQ lejátszási úton, JLIM BE/KI, ismétlődés és változatosság | ASTRA-003 | `astra/motion-graph-v3` | 720 715 B, 55 460 pár, 5/5 új teszt | Claude (TV-teljesítmény), Zori (A/B) |
 | ASTRA-002 · frázistanulás | Astra | INTEGRATION_REQUIRED | privát SAM idővonalak és friss jóváhagyások | statisztikai modell és dalrácsra illesztett piszkozat | INT-002 | `astra/video-phrase-model` | 3370c85 · daltervező, stúdióbekötés szükséges | Claude |
 | Videós felismerés | Astra | INTEGRATION_REQUIRED | SAM vagy MediaPipe | [Felismerés v2](choreo/recognition.md) | #143 | `astra/video-recognition` | kapcsoló alapból KI | Claude |
+| ASTRA-002 · hibás forrás | Astra | READY_FOR_REVIEW | SAM idővonal | részleges tanulás kizárása | #143 | `astra/timeline-source-isolation` | 21/21 offline + változó tempó | Claude |
 | ASTRA-006 | Astra | TODO | OpenAI dokumentáció: GitHub-webhookkal indítható ChatGPT Work feladatok | próba: egy PR / issue esemény elindít egy Astra-feladatot, és az eredmény PR-kommentként vagy commitként visszajön; leírás: `docs/choreo/automation.md` | – | – | csak sikeres, dokumentált próba után „működő” | Zori |
 
 ### Claude integrációs feladatai
@@ -177,6 +179,10 @@ node tools/asset_gate.mjs                      # licenc-jegyzék
 - 2026-12-18 – ASTRA-002 · astra/timeline-build · 8f6cba4 + f49391a. 15/15 offline teszt a #133 példáival. A függő PR alapja astra/choreo-timeline. Claude feladata az INT-002 bekötése az alábbiak szerint. Nincs éles írás vagy automatikus jóváhagyás.
 
 ### INT-002 · A stúdió lejátszási listájának bekötése
+
+- 2026-12-18 · ASTRA-002 · astra/timeline-source-isolation · a0140a4, 740d80c. A frázismodell számlálás előtt ellenőrzi a SAM mozgáslenyomatát, a snitt azonosítóját és a nyolcasok időrendjét. Hibás utolsó előfordulásnál sem kerül be fél videó. A sor státusza unavailable, az ismételt azonosító duplicate, az ép következő videó feldolgozható. 6/6 offline teszt. Claude ellenőrizze, hogy az előzetes adatbetöltésben (phrase_job.permissions és move_cache) is videónként kezelik a hibát, és az unavailable sor külön újrapróbálható. A kezelőfelület és az adatbázis nem változott.
+
+- 2026-12-19 · #149 · READY_FOR_REVIEW · d07906d. A 21 offline teszt sikerült (8 szerződés, 7 idővonal, 6 frázismodell). Külön helyi próbában a változó ütemrácsú AABA négy nyolcasa 3600, 4400, 3800 és 4200 ms maradt. A második videó CDCD frázisa külön szerepelt, A→C átmenet nélkül. A köztes elérhetetlen és ismételt sor nem változtatta meg a súlyokat. Szintetikus adatokkal ellenőrizve. Claude a meglévő YouTube-importból a privát feldolgozón át ellenőrizze az egyedi újrapróbálást és az emberi jóváhagyást, külön MP4 nélkül.
 
 A tools/choreo/timeline_build.py playlist(ids, process, completed) hívása a stúdióból érkező, sorrendben megtartott YouTube-videóazonosítókat várja. Egyedi videónként egyszer hívd a meglévő feldolgozót a process(sid) callbackben. Működő linknél külön MP4 nem kell. A privát SAM NPZ-t a törlése előtt add át a build(path, source_id=sid, created=..., beat_ms=..., tracker_version=..., dancer_id=..., first_one=..., pts_ms=...) függvénynek, majd a visszaadott dokumentumot add vissza a callbackből. A beat_ms az eredeti zenei határok listája egész ms-ban, záróhatárral. A first_one a hiteles zenei egyes indexe, bizonytalanságnál None. A pts_ms opcionális, N+1 képhatár, nélküle fps-becslés. Az eredeti követő és forrásverzió időpontja legyen rögzített. Ez az adapter SAM-70-et fogad, MediaPipe-ot ne jelölj SAM-nak.
 

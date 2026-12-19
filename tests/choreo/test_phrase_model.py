@@ -37,6 +37,22 @@ class VideoLearning(unittest.TestCase):
             k: {'state': 'approved', 'ts': 1} for k in doc['selected']}
         self.access[sid] = dict(revision=rev, rights='allowed', firstOne=0)
 
+    def test_corrupt_source_is_atomic(self):
+        rev = self.access['one']['revision']
+        doc = self.db[f'privateChoreo/v1/one/revisions/{rev}/payload']
+        last = next(c for c in doc['candidates'] if c['occurrenceId'] == doc['selected'][-1])
+        for bad in ({'poseHash': ['broken']}, {'cutId': None},
+                    {'beatStart': 0, 'startMs': 0, 'endMs': 4000}):
+            with self.subTest(field=next(iter(bad))):
+                saved = last.copy()
+                last.update(bad)
+                result = model.train(self.db.get, ['one', 'one', 'two'], self.access)
+                self.assertEqual(result['statuses'], ['unavailable', 'duplicate', 'learned'])
+                self.assertEqual(result['transitions'], {('C','D'): 2, ('D','C'): 1})
+                self.assertEqual(set(result['variants']), {'C', 'D'})
+                self.assertEqual(sum(result['phrases'].values()), 8)
+                last.update(saved)
+
     def test_batch(self):
         m = model.train(self.db.get, ['one', 'lost', 'one', 'two'], self.access)
         self.assertEqual(m['statuses'], ['learned', 'unavailable', 'duplicate', 'learned'])
