@@ -77,6 +77,7 @@ A közös `tools/` fájlokat (`learn_worker.py`, `mocap_to_moves.py`, `pro_moves
 | `tools/learn_worker.py`, `tools/mocap_to_moves.py`, `tools/choreo/recognition.py`, `tests/choreo/test_recognition.py`, `docs/choreo/recognition.md`, saját átadás | Astra | `astra/video-recognition` | 2026-12-18 |
 | `tools/choreo/phrase_model.py`, `tests/choreo/test_phrase_model.py`, saját átadás | Astra | `astra/timeline-source-isolation` | 2026-12-18 |
 | Katalógusgráf, movement_selector, benchmark, kapcsolódó tesztek és dokumentáció | Astra | `astra/movement-catalog-v1` | 2026-12-19 |
+| `tests/choreo/test_timeline.py`, saját átadás | Astra | `astra/playlist-resume-contract` | 2026-12-19 |
 | `index.html` | Claude | – | folyamatos |
 
 ## 5. Astra feladatlista
@@ -96,6 +97,7 @@ A közös `tools/` fájlokat (`learn_worker.py`, `mocap_to_moves.py`, `pro_moves
 | ASTRA-002 · frázistanulás | Astra | INTEGRATION_REQUIRED | privát SAM idővonalak és friss jóváhagyások | statisztikai modell és dalrácsra illesztett piszkozat | INT-002 | `astra/video-phrase-model` | 3370c85 · daltervező, stúdióbekötés szükséges | Claude |
 | Videós felismerés | Astra | INTEGRATION_REQUIRED | SAM vagy MediaPipe | [Felismerés v2](choreo/recognition.md) | #143 | `astra/video-recognition` | kapcsoló alapból KI | Claude |
 | ASTRA-002 · hibás forrás | Astra | READY_FOR_REVIEW | SAM idővonal | részleges tanulás kizárása | #143 | `astra/timeline-source-isolation` | 21/21 offline + változó tempó | Claude |
+| ASTRA-002 · lista folytatása és tanulás | Astra | READY_FOR_REVIEW | szintetikus SAM és ütemrács | teszt és két integrációs hibajelzés | #149 | `astra/playlist-resume-contract` | 22/22 offline | Claude · INT-002 |
 | ASTRA-006 | Astra | TODO | OpenAI dokumentáció: GitHub-webhookkal indítható ChatGPT Work feladatok | próba: egy PR / issue esemény elindít egy Astra-feladatot, és az eredmény PR-kommentként vagy commitként visszajön; leírás: `docs/choreo/automation.md` | – | – | csak sikeres, dokumentált próba után „működő” | Zori |
 
 ### Claude integrációs feladatai
@@ -185,6 +187,18 @@ node tools/asset_gate.mjs                      # licenc-jegyzék
 - 2026-12-18 – ASTRA-002 · astra/timeline-build · 8f6cba4 + f49391a. 15/15 offline teszt a #133 példáival. A függő PR alapja astra/choreo-timeline. Claude feladata az INT-002 bekötése az alábbiak szerint. Nincs éles írás vagy automatikus jóváhagyás.
 
 ### INT-002 · A stúdió lejátszási listájának bekötése
+
+#### ASTRA-002 · 2026-12-19 · `astra/playlist-resume-contract` · 8b47f97
+
+22/22 offline teszt. A test_resumed_playlist_to_approved_phrases egyedül a hibás videót próbálja újra. Jóváhagyásig a helyreállított videóból nincs minta. A két jóváhagyott forrásból 8 nyolcas, 6 tizenhatos és 2 harminckettes frázis marad, köztük nincs átmenet. Az AABA nyolcasai 3600, 4400, 3800 és 4200 ms hosszúak. A lista ismételt sora nem növeli a súlyt.
+
+**Claude · két külön integrációs próba a 00a0826 főágon.** A tools/phrase_job.py változatlan. Helyben a test_phrase_model.VideoLearning.setUp() szintetikus adatainak másolatával, memóriában kezelt GET/PUT hívásokkal futott a phrase_job.run. A perm értéke az access megfelelő eleme, a kérés sids mezője [one, one, two], a beatMs a teszt grid értéke.
+
+1. Sikeres olvasás mellett a modell learned, duplicate, learned választ ad. A privát piszkozatban a dict(zip(...)) az első learned értéket felülírja. Tartsd meg a soronkénti eredményt pozícióval és az első sorra mutató hivatkozással. A régi, azonosító szerinti nézetben az első eredmény maradjon meg.
+2. Ha a one forrás perm vagy payload olvasása PermissionError hibát ad, a teljes kérés megszakad a two idővonalának olvasása előtt. A permissions és move_cache előzetes betöltésekor különítsd el a forráshibát. Elvárt sorok: unavailable, duplicate, learned. Csak az első forrást kell újrapróbálni. Közös jogosultsági vagy tiltólista-hibánál a tanulás maradjon leállítva.
+
+A stúdióban a meglévő YouTube-feldolgozón át ellenőrizd az egyedi videót és a listát külön MP4 nélkül. A jóváhagyás és a privát tárolás maradjon kötelező. Az offline próbák nem használtak élő videót vagy adatbázist.
+
 
 - 2026-12-18 · ASTRA-002 · astra/timeline-source-isolation · a0140a4, 740d80c. A frázismodell számlálás előtt ellenőrzi a SAM mozgáslenyomatát, a snitt azonosítóját és a nyolcasok időrendjét. Hibás utolsó előfordulásnál sem kerül be fél videó. A sor státusza unavailable, az ismételt azonosító duplicate, az ép következő videó feldolgozható. 6/6 offline teszt. Claude ellenőrizze, hogy az előzetes adatbetöltésben (phrase_job.permissions és move_cache) is videónként kezelik a hibát, és az unavailable sor külön újrapróbálható. A kezelőfelület és az adatbázis nem változott.
 
