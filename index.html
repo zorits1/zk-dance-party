@@ -3338,7 +3338,7 @@ function koreoMem(v){KOREO=KOREO_OK(v)?v:'a'}
    ismeretlen pár (tanult / tervezett / gyerek mozdulat) ×1,00. Csak D esetén töltődik le (≈610 kB); a TV játék közben semmit nem számol belőle.
    Ha a gráf nem töltődött be, vagy a D építése hibát dob, az A motor fut (a terv kulcsa ilyenkor az A-é). */
 const MG={ok:false,off:false,ix:null,S:null,n:0,p:null,v:0};
-/* VÁLTOZATOSSÁG (2026-12-17, kapcsoló, alapból KI): Zori észrevétele – minden dalba szinte ugyanaz a 10–30 lépés kerül. Ok: a választási súly
+/* VÁLTOZATOSSÁG (alapból BE, csak a mentett KI kapcsolja ki): Zori észrevétele – minden dalba szinte ugyanaz a 10–30 lépés kerül. Ok: a választási súly
    (stílus² × tempó-Gauss σ=.07 × sűrűség-Gauss × energia …) olyan éles, hogy egy adott stílus + tempó mellett mindig ugyanaz a néhány mozdulat nyer.
    BE állásban: (1) a súlyt gyököljük (a preferencia sorrendje marad, de a 2.–10. jelölt is esélyes), (2) az utóbbi 8 dalban (ezen a TV-n) már
    használt mozdulatok súlya dalonként ×0,45 (legfeljebb 3×). Bármelyik motorral (A/B/D) együtt működik; kisgyereknél nem. */
@@ -3347,7 +3347,7 @@ const MG={ok:false,off:false,ix:null,S:null,n:0,p:null,v:0};
    a kézfej világ-iránya nem változik. Csak a forgásos (profi) úton hat, a pontozást nem érinti. */
 let JLIM=(()=>{try{return localStorage.getItem('zk_jlim2')!=='0'}catch(e){return true}})();
 function jlimSet(on){JLIM=!!on;try{localStorage.setItem('zk_jlim2',JLIM?'1':'0')}catch(e){}}
-let VARI=(()=>{try{return localStorage.getItem('zk_var')==='1'}catch(e){return false}})();
+let VARI=(()=>{try{return localStorage.getItem('zk_var')!=='0'}catch(e){return true}})();   // 2026-12-19 (Zori, Astra #150): alapból BE, csak a mentett KI kapcsolja ki
 function variSet(on){VARI=!!on;try{localStorage.setItem('zk_var',VARI?'1':'0')}catch(e){}}
 const moveBase=m=>String(m&&m.id||'').replace(/_a\d+g?\d*$/,'').replace(/p$/,'');
 function recentL(){try{const j=JSON.parse(localStorage.getItem('zk_recent_mv')||'[]');return Array.isArray(j)?j:[]}catch(e){return[]}}
