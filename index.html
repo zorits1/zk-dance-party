@@ -3496,11 +3496,11 @@ function mgIdx(m){if(!m||!MG.ix)return -1;const id=String(m.id||'');let i=MG.ix.
 /* a → b átmenet pontszáma (0–100) vagy -1 (ismeretlen); ma/mb = tükrözött-e */
 function mgScore(a,b,ma,mb){const ia=mgIdx(a),ib=mgIdx(b);if(ia<0||ib<0||ia===ib)return -1;const v=MG.S[(2*ia+(ma?1:0))*MG.n+2*ib+(mb?1:0)];return v===255?-1:v}
 function mgMul(a,b){if(!a)return 1;const v=mgScore(a,b,false,false);return v<0?1:v>=56?1.3:v>=49?1.15:v>=38?1:v>=30?.75:v>=16?.4:.1}   // csak ideiglenes (stúdió-összehasonlítás), nem tárolódik
-function buildPro0({vid,bpm,t0,duration,energy,level,style,chz},RAW,DC){
+function buildPro0({vid,bpm,t0,duration,energy,level,style,chz,alt},RAW,DC){
   const L=LV[level]||LV.halado,tag=L.tag,p=60/bpm;let code=STY2[normStyle(style)]||'pop';for(const m of PRO2)delete m._nm2;
   const weak=typeof analysis!=='undefined'&&!!analysis&&typeof curVid!=='undefined'&&curVid===vid&&analysis.styleSrc==='alap';
   if(code==='pop'&&bpm>=118&&bpm<=132&&!/gyerek|kids/i.test(style||''))code='house';   // 118–132 BPM-es pop = dance-pop / house: house-táncosok mozdulatai (nem jazz)
-  const pv0=planPv(vid),R=rng(hashStr(vid+'|'+Math.round(bpm)+'|'+level+'|'+(style||'')+'|v3'+(pv0?'|p'+pv0:'')));
+  const pv0=planPv(vid),R=rng(hashStr(vid+'|'+Math.round(bpm)+'|'+level+'|'+(style||'')+'|v3'+(pv0?'|p'+pv0:'')+(alt?'|alt'+alt:'')));
   const f=bpm>=Math.min(tag==='k'?118:tag==='j'?130:L.ht,142)?2:1,bd=p*f,dbpm=60/bd;   // gyors dalnál fél tempóban táncolunk (juniornál már 130 BPM-től)
   const tfit=m=>{const r=Math.log(dbpm/m.bpm);return Math.exp(-r*r/(2*.07*.07))};   /* 2026-12-04: szigorúbb – a felvétel tempója minél közelebb a dalhoz (kevesebb gyorsítás / lassítás, élőbb mozgás) */   // a mozdulat eredeti tempója közel a dalhoz (nincs lassú–gyors váltakozás)
   /* BELÉPŐ / KILÉPŐ SZEREP (2026-12-05): a role='intro' / 'outro' lépések (breakdance „Ready”, fagyasztás, záró póz) NEM kerülnek a normál készletbe –
@@ -3685,10 +3685,290 @@ let tot=0;const ws=c.map(m=>{const w=Math.pow(r2StyleW(m,code)+.05,2)*(.3+(tag==
     if(a){segs[0].m=a;segs[0].nm=a.name;segs[0].role='intro';segs[0].free=true;if(bsegs[0])bsegs[0].m=a;info.in=a.id}
     if(z){const k=segs.length-1;segs[k].m=z;segs[k].nm=z.name;segs[k].role='outro';segs[k].free=true;if(bsegs[k])bsegs[k].m=z;info.out=z.id}
     return info})();
-  const ch=finalizeChoreo({segs,bd,p,t0,bpm,level,pro2:true,plan,chorusNames:C.map(m=>m._nm2||m.name)});ch.entryExit=entryExit;
+  const ch=finalizeChoreo({segs,bd,p,t0,bpm,level,pro2:true,plan,chorusNames:C.map(m=>m._nm2||m.name)});ch.entryExit=entryExit;try{DIFF_POOL.set(ch,teach)}catch(e){}
   ch.pal={C,N:V2.concat(B),FR,ci:0,ni:0};ch.code=code;   // élő refrén-felismeréshez: ezekből cseréljük a következő nyolcast
   ch.back=backTrack(ch,bsegs);return ch;
 }
+
+/* ===== NEHÉZSÉG ÖT SZINTEN (ASTRA-008, #154; bekötés: Claude 2026-12-19) =====
+   A Difficulty és a fitDifficulty a tools/choreo/difficulty.js és difficulty_host.js PONTOS másolata (egyezés: tests/test_movement_inline.py).
+   Az „Új” tánc-motorban mind az öt szinten fut (teszteléshez alapból BE; a „Korábbi” kikapcsolja). A szintek arányaihoz NEM nyúltunk (Zori teszteli).
+   Sikertelen illesztésnél (blocked) legfeljebb 3 másik tervváltozatot próbálunk; ha egyik sem felel meg, a terv NEM menthető ellenőrzöttként (lockPlan kihagyja),
+   a TV és a telefon jól láthatóan jelzi (⚠ szintkorlát), és a stúdió is kiírja – a szintkorlát így nem kerülhető meg észrevétlenül. Az élő refréncsere ilyenkor KI. */
+// ASTRA-008. Pure planning code, no renderer or network dependencies.
+const Difficulty = (() => {
+  const targets = {
+    kid:[90,10,0,0,0], junior:[45,40,15,0,0], senior:[50,40,10,0,0],
+    halado:[5,30,45,20,0], profi:[0,10,25,45,20]
+  };
+  const ceiling=t=>t.reduce((a,x,i)=>x?i:a,0);
+  const weights=[20,20,15,10,10,10,10,5];
+  const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+  const cache=new WeakMap(),rated=new WeakMap();
+  const base=m=>String(m.id).replace(/_a\d+g?$/,'');
+  const band=x=>Math.max(0,Math.ceil(x/20)-1);
+  function features(m) {
+    if(cache.has(m)) return cache.get(m);
+    const J=m.j3,n=m.j3n,L=m.len||8;
+    if (!J || n<4 || J.length!==51*n || !Number.isInteger(n)) return null;
+    const stride=Math.max(1,Math.round(n/(4*L))),dt=stride*L/n;
+    const at=(i,k,d)=>J[i*51+3*k+d];
+    const mid=(i,k,d)=>(at(i,k,d)+at(i,k+1,d))/2;
+    const dist=(x,y,z)=>Math.sqrt(x*x+y*y+z*z);
+    let scale=0,floor=Infinity;
+    for(let i=0;i<n;i+=stride){
+      const diff=d=>mid(i,5,d)-mid(i,11,d);
+      scale+=dist(diff(0),diff(1),diff(2));
+      floor=Math.min(floor,at(i,15,1),at(i,16,1));
+    }
+    scale/=Math.ceil(n/stride);
+    if(!(scale>0))return null;
+    const rel=(i,k,d)=>(at(i,k,d)-mid(i,11,d))/scale;
+    const pose=i=>[9,10,15,16].flatMap(k=>[rel(i,k,0),rel(i,k,1),rel(i,k,2)]);
+    const support=i=>clamp((at(i,16,1)-at(i,15,1))/scale*5,-1,1);
+    const yaw=i=>Math.atan2(at(i,5,2)-at(i,6,2),at(i,5,0)-at(i,6,0));
+    let feet=0,coord=0,off=0,speed=0,balance=0,turn=0,jump=0,novel=0,count=0;
+    for(let i=stride;i<n;i+=stride){
+      const prev=i-stride;
+      const travel=(k,j)=>{const d=a=>rel(i,k,a)-rel(j,k,a);return dist(d(0),d(1),d(2))};
+      const v=k=>travel(k,prev)/dt;
+      const a=v(9),b=v(10),l=v(15),r=v(16),f=(l+r)/2,h=(a+b)/2;
+      feet+=f+.35*Math.abs(support(i)-support(prev));
+      coord+=Math.min(f,h)+.25*(Math.abs(a-b)+Math.abs(l-r));
+      const pulse=f+h;
+      off+=pulse*(1-Math.cos(2*Math.PI*(i-stride/2)*L/n))/2;
+      speed+=pulse;
+      balance+=Math.abs((mid(i,15,0)-mid(i,11,0))/scale)+.25*Math.abs(support(i));
+      turn+=Math.abs(Math.sin((yaw(i)-yaw(prev))/2))*2/dt;
+      jump=Math.max(jump,(Math.min(at(i,15,1),at(i,16,1))-floor)/scale);
+      const lag=Math.round(2*n/L);
+      if(i>=lag)novel+=(travel(9,i-lag)+travel(10,i-lag)+travel(15,i-lag)+travel(16,i-lag))/4;
+      count++;
+    }
+    const raw=[feet/count,coord/count,speed?off/speed:0,speed/count,balance/count,turn/count,jump,novel/count];
+    if(!raw.every(Number.isFinite))return null;
+    const out={raw,first:pose(0),last:pose(n-1),start:support(0),end:support(n-1)};
+    cache.set(m,out);
+    return out;
+  }
+  // Approximation for the legacy 2D keyframe library only.
+  function angles(m) {
+    if(!Array.isArray(m.k)||m.k.length<2)return null;
+    let foot=0,arm=0,turn=0,shift=0,off=0;
+    for(let i=1;i<m.k.length;i++){
+      const [beat,q]=m.k[i],p=m.k[i-1][1];
+      const change=k=>Math.abs((q[k]||0)-(p[k]||0));
+      const f=change('lT')+change('rT')+change('lS')+change('rS');
+      const h=change('lU')+change('rU')+change('lF')+change('rF');
+      foot+=f;arm+=h;turn+=change('lean');shift+=change('x');
+      if(beat%1)off+=f+h;
+    }
+    const L=m.len||8;
+    return [foot/L/110,Math.min(foot,arm)/L/110,off/(arm+foot||1),
+      (arm+foot)/L/125,shift/L,turn/L/45,m.jump||0,1-(m.per??.65)];
+  }
+  // Common anchors across all levels. Effective tempo already includes half-time.
+  function score(m,bpm) {
+    if(!Number.isFinite(bpm)||bpm<=0)return null;
+    const old=rated.get(m);
+    if(old&&old.bpm===bpm)return old.score;
+    const f=features(m),raw=f?f.raw:angles(m);
+    if(!raw||!raw.every(Number.isFinite))return null;
+    const lo=[.14,.16,.42,.4,.06,.07,.02,.12],hi=[1.6,1.55,.61,3.35,.42,1,.48,.72];
+    const parts=raw.map((v,i)=>clamp((v-lo[i])/(hi[i]-lo[i])));
+    const sum=parts.reduce((s,v,i)=>s+v*weights[i],0);
+    const value=Math.round(clamp((sum-43)*1.32+45+18*Math.log2(bpm/110),0,100));
+    rated.set(m,{bpm,score:value});
+    return value;
+  }
+  function edge(a,b) {
+    if(!a||!b||a.free||b.free||a.start+a.bd*a.m.len<b.start-.02)return 0;
+    const x=features(a.m),y=features(b.m);
+    if(!x||!y)return 0;
+    const flip=!!a.mir!==!!b.mir;
+    let gap=0;
+    for(let k=0;k<12;k++){
+      const j=flip?3*(Math.floor(k/3)^1)+k%3:k;
+      gap+=(x.last[k]-y.first[j]*(flip&&k%3===0?-1:1))**2;
+    }
+    return clamp((Math.sqrt(gap/4)*.65+Math.abs(x.end-(flip?-y.start:y.start))*.18)*.55/b.bd);
+  }
+  function audit(segs,level) {
+    const target=targets[level],counts=[0,0,0,0,0],seen=new Set();
+    let beats=0,points=0,unknown=0,above=0,run=0,longest=0,combination=0,prev;
+    for(const s of segs){
+      if(s.free){prev=null;run=0;continue}
+      const x=score(s.m,60/s.bd),n=s.m.len;
+      if(x==null){unknown+=n;prev=null;run=0;continue}
+      const b=band(x),id=base(s.m);
+      counts[b]+=n;beats+=n;points+=x*n;
+      if(b>ceiling(target))above+=n;
+      run=b>=3?run+n:0;longest=Math.max(longest,run);
+      combination+=n*clamp(x+10*edge(prev,s)+(seen.has(id)?0:4)+Math.max(0,run/8-2)*2,0,100);
+      seen.add(id);prev=s;
+    }
+    const pct=counts.map(n=>beats?100*n/beats:0);
+    return {counts,beats,pct,unknown,above,longest,unique:seen.size,
+      mean:beats?points/beats:null,complexity:beats?combination/beats:null,
+      deviation:beats?pct.reduce((s,v,i)=>s+Math.abs(v-target[i]),0)/2:null};
+  }
+  // Group repeated cues, including mirrored versions and simplified teaching passes.
+  // Never expand the host-approved pool. Return a new plan for the host to finalize.
+  function plan(ch,options){
+    const {level}=ch,target=targets[level];
+    if(!target||ch.torna||ch.custom||!ch.segs.length||ch.segs.some(s=>s.own))return null;
+    const {pool,allowed,adapt,compatible}=options;
+    const segs=ch.segs.map(s=>({...s})),groups=new Map();
+    const before=audit(segs,level),max=ceiling(target);
+    const goal=target.map(v=>v*before.beats/100),used=goal.map(()=>0),seen=new Set();
+    const charge=s=>{const x=score(s.m,60/s.bd);if(x!=null)used[band(x)]+=s.m.len;seen.add(base(s.m))};
+    segs.forEach((s,i)=>{
+      if(s.free)return;
+      const over=score(s.m,60/s.bd)>20*(max+1);
+      if(s.m.phrase||s.role||s.m.learned||s.m.x3||(!over&&(s.m.story||s.m.prop||s.m.nx||s.m.pv))){
+        charge(s);return;
+      }
+      const key=base(s.m)+'/'+s.m.len;
+      if(!groups.has(key))groups.set(key,[]);
+      groups.get(key).push(i);
+    });
+    let changes=0,unresolved=[],rescued=0;
+    for(const ids of groups.values()){
+      const first=ids[0],orig=segs[first],stage=first/segs.length;
+      let best=null;
+      for(const candidate of [null,...pool]){
+        if(candidate && (candidate.len!==orig.m.len||candidate.nx||candidate.pv))continue;
+        const id=base(candidate||orig.m);
+        const add=[0,0,0,0,0],moves=[];
+        let penalty=candidate?(seen.has(id)?2.4:.38):0,valid=true;
+        for(const i of ids){
+          const s=segs[i],m=candidate?adapt(candidate,s):s.m;
+          if(!m||m.len!==s.m.len||!allowed(m,s,!!candidate)){valid=false;break}
+          const x=score(m,60/s.bd);
+          if(x==null||band(x)>max){valid=false;break}
+          const t={...s,m},prev=ids[moves.length-1]===i-1?moves[moves.length-1]:segs[i-1];
+          if(candidate&&!compatible(prev,t,segs[i+1])){valid=false;break}
+          add[band(x)]+=m.len;
+          penalty+=.38*edge(prev,t)+.25*edge(t,segs[i+1]);
+          if(!target[band(x)])penalty+=4;
+          if(level==='profi'&&band(x)>=3&&goal[band(x)]>used[band(x)])
+            penalty-=band(x)===4?1.9:1.15;
+          if((level==='junior'||level==='senior')&&band(x)===2)penalty+=.65;
+          if(i<segs.length*.18||s.sec==='outro')penalty+=x/45;
+          if(i>=2&&band(x)>=3){
+            const last=moves[moves.length-1];
+            const prior=last&&last.start===segs[i-1].start?last:segs[i-1];
+            if(!prior.free&&score(prior.m,60/prior.bd)>60&&score(segs[i-2].m,60/segs[i-2].bd)>60)
+              penalty+=level==='profi'?1.1:4;
+          }
+          moves.push(t);
+        }
+        if(!valid)continue;
+        for(let b=0;b<5;b++){
+          const deficit=goal[b]-used[b];
+          penalty+=(Math.abs(deficit-add[b])-Math.abs(deficit))/8;
+          penalty-=.8*Math.min(add[b],Math.max(0,deficit))/Math.max(8,before.beats)*10;
+          if(stage<.25)penalty+=add[b]*b*.035;
+        }
+        if(!best||penalty<best.penalty)best={penalty,moves};
+      }
+      // If the same replacement cannot serve all repetitions, prioritize the level limit.
+      if(!best){
+        for(const i of ids){
+          const s=segs[i],x=score(s.m,60/s.bd);
+          if(x!==null&&band(x)<=max&&allowed(s.m,s,false)){charge(s);continue}
+          let choice=null,lowest=Infinity;
+          for(const m of pool){
+            if(m.len!==s.m.len||m.nx||m.pv||!allowed(m,s,true,true))continue;
+            const y=score(m,60/s.bd);
+            if(y===null||band(y)>max||!compatible(segs[i-1],{...s,m},segs[i+1],true))continue;
+            const cost=y+10*edge(segs[i-1],{...s,m})+(seen.has(base(m))?8:0);
+            if(cost<lowest){lowest=cost;choice=m}
+          }
+          if(choice){s.m=choice;s.nm=choice.name;s.off=0;changes++;rescued++}
+          else unresolved.push(i);
+          charge(s);
+        }
+        continue;
+      }
+      ids.forEach((i,j)=>{
+        const s=segs[i],m=best.moves[j].m;
+        if(s.m!==m){s.m=m;s.nm=m._nm2||m.name;s.off=0;changes++}
+        charge(s);
+      });
+    }
+    return {segs,before,after:audit(segs,level),changes,unresolved,rescued};
+  }
+  return {features,targets,band,score,edge,audit,plan};
+})();
+// Include next to buildChoreo1, with Difficulty and the game's own helpers in scope.
+function fitDifficulty(ch,a,pool) {
+  if(!ch||!pool||!ch.pro2||ch.cmode==='dc'||!ch.segs.length)return null;
+  const tag=LV[a.level].tag,code=ch.code,ep=a.map?energyProfile(a.map):null;
+  const banned=id=>adminBanned(id,code)||!!(MOVEBAN[id]&&(MOVEBAN[id].all||(MOVEBAN[id].codes||{})[code]));
+  const designed=new Set();
+  const valid=m=>{
+    if(!m.k||!m.k.length||m.learned||m.x3||m.story||m.prop||m.phrase)return false;
+    const id=m.id.replace(/_a\d+g?$/,'');
+    if(banned(m.id)||banned(id)||m.g==='gJB'||(GENRE_BAN[code]||[]).includes(m.g))return false;
+    if(tag==='k')return !!(m.kid||m.designed&&String(m.lv).includes('k'));
+    if(!String(m.lv).includes(tag))return false;
+    if(!m.designed&&j3Stand(m.simple?Object.getPrototypeOf(m):m)!==1)return false;
+    if(designed.has(m))return true;
+    if(tag==='j'&&!(m.jump<.3&&m.trav<.9&&m.e<=2&&m.per>=.5&&m.amp>=.8))return false;
+    if(tag==='s'&&!(m.jump<.25&&m.trav<1.3&&m.e<=2))return false;
+    return true;
+  };
+  const eligible=pool.filter(m=>valid(m)&&!m.nx&&!m.pv&&
+    (tag==='k'||r2StyleW(m,code)>0&&(!m.bpm||Math.abs(Math.log(m.bpm*ch.bd/60))<=Math.log(1.35))));
+  // The host's own low-impact adaptations, restricted to the same style family.
+  if(tag==='j'||tag==='s'){
+    for(const src of MOVES2){
+      if(!src.lv.includes(tag)||src.e>2||src.travel||src.story||src.fin||src.prop||
+          src.len!==8||banned(src.id)||r2StyleW(src,code)<=0)continue;
+      const m=r2Inst(src,code,tag);
+      designed.add(m);
+      if(valid(m)&&Difficulty.score(m,60/ch.bd)<=40)eligible.push(m);
+    }
+  }
+  const energies=new Map();
+  const canRamp=(x,y)=>!x||!y||x.free||y.free||Math.abs(x.start+x.bd*x.m.len-y.start)>.02||
+    moveSp(y.m)<=Math.max(spQ(.5),moveSp(x.m)*(energy(y)==='hot'?3:1.7));
+  const energy=s=>{
+    if(!ep)return 'mid';
+    if(!energies.has(s.start))energies.set(s.start,ep(s.start,s.start+s.bd*s.m.len));
+    return energies.get(s.start);
+  };
+  const fit=Difficulty.plan(ch,{
+    pool:eligible,
+    allowed:(m,s,swap,rescue)=>valid(m)&&(!swap||(energyOK(m,energy(s))||rescue&&energy(s)==='hot')&&
+      (energy(s)!=='hot'||moveSp(m)<=spQ(.8))),
+    adapt:(m,s)=>s.m.simple&&!designed.has(m)?simpleOf(m,Math.round(s.m.simple*5)/5,' – alap',1.4):m,
+    compatible:(x,y,z,rescue)=>canRamp(x,y)&&(canRamp(y,z)||
+      rescue&&z&&Difficulty.score(z.m,60/z.bd)>(tag==='k'?40:60))
+  });
+  if(!fit)return null;
+  // Do not install an unverified plan. The caller must handle a blocked result.
+  if(fit.after.above||fit.after.unknown||fit.unresolved.length){
+    return {blocked:true,before:fit.before,after:fit.after,unresolved:fit.unresolved,changes:0};
+  }
+  const back=ch.back&&ch.back.segs.map(s=>({...s}));
+  if(fit.changes){
+    fit.segs.forEach((s,i)=>{
+      const old=ch.segs[i];
+      if(old.m===s.m||!back)return;
+      const b=back.find(x=>Math.abs(x.start-s.start)<.02);
+      if(b&&b.m===old.m){b.m=s.m;b.off=0}
+    });
+    const main=finalizeChoreo({...ch,segs:fit.segs,_groups:null,_pictos:null});
+    if(back)main.back=finalizeChoreo({...ch.back,segs:back,_groups:null,_pictos:null});
+    Object.assign(ch,main);
+  }
+  ch.difficulty={before:fit.before,after:fit.after,changes:fit.changes,unresolved:fit.unresolved,rescued:fit.rescued};
+  return ch.difficulty;
+}
+const DIFF_POOL=new WeakMap();
+const diffOn=a=>KOREO!=='a'&&!!a&&a.level!=='torna'&&!!LV[a.level];
 /* ---------- Koreográfia-generátor ---------- */
 function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function hashStr(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
@@ -3760,10 +4040,260 @@ function trimQuiet(ch,a){const Z=ch&&a&&a.map?quietEnds(a.map,a.t0||0,a.bpm):nul
   const keep=q=>q.start>=Z.a-.02&&q.start+q.m.len*q.bd<=Z.b+.02,n0=ch.segs.length;ch.segs=ch.segs.filter(keep);
   if(ch.back)ch.back.segs=ch.back.segs.filter(keep);if(ch.segs.length===n0||!ch.segs.length)return ch;
   finalizeChoreo(ch);ch._groups=ch._pictos=null;if(ch.back)finalizeChoreo(ch.back);ch.quiet={a:+Z.a.toFixed(1),b:Z.b<1e9?+Z.b.toFixed(1):null,cut:n0-ch.segs.length};return ch}
-function buildChoreo(a){const ch=buildChoreo2(a);try{if(VARI&&ch&&!ch.custom&&!ch.torna&&a&&a.level!=='kid')recentPut(a.vid,ch.segs)}catch(e){}return ch}
+function buildChoreo(a){const ch=buildChoreo2(a);try{if(VARI&&ch&&!ch.diffFail&&!ch.custom&&!ch.torna&&a&&a.level!=='kid')recentPut(a.vid,ch.segs)}catch(e){}return ch}
 function buildChoreo2(a){if(mgOn()){try{return buildChoreo1(a)}catch(e){console.warn('Koreó D hiba – az A motor fut',e);MG.off=true;try{const ch=buildChoreo1(a);if(ch)ch.mgFb=1;return ch}finally{MG.off=false}}}return buildChoreo1(a)}
-function buildChoreo1(a){const ch=buildChoreo0(a);try{if(ch&&a&&a.map&&!ch.torna&&!(ch.segs||[]).some(q=>q.own))energyFit(ch,a)}catch(e){console.warn('energia-illesztés',e)}try{if(ch&&!(ch.segs||[]).some(q=>q.own))rampFit(ch,a)}catch(e){console.warn('fokozatos energia',e)}try{if(ch&&!ch.torna&&!(ch.segs||[]).some(q=>q.own))trimQuiet(ch,a)}catch(e){console.warn('csendes szakasz',e)}return ch}
-function buildChoreo0({vid,bpm,t0,duration,energy,level,style,chz,map}){
+// ASTRA-009. Companion to Difficulty. Install only on the experimental path.
+// Source time for both position and rotation tracks, never for music or scoring.
+// Ease into the first / last real sample instead of looping through frame zero.
+function clipTime9(s,beat) {
+  const m=s.m;
+  if(!s.seam9 || s.off || !m.j3n || m.j3n<8)return beat;
+  const dt=m.len/m.j3n,last=m.len-dt;
+  // Quintic endpoint easing. Slope is 0 outside the clip, 1 in the interior.
+  const ease=x=>x<=0?0:x>=1?x:x*x*x*(6+x*(-8+3*x));
+  const w=Math.min(.52,m.len/5);
+  if(!s.joinPrev9&&beat<w+dt)return dt+w*ease((beat-dt)/w);
+  if(!s.joinNext9&&beat>last-dt-w)return last-dt-w*ease((last-dt-beat)/w);
+  return beat;
+}
+
+function buildChoreo9(a) {
+  if(!diffOn(a)||!Difficulty.targets[a.level])return buildChoreo1b(a);
+  const variants=new Set();
+  for(let alt=0;alt<4;alt++){
+    const ch=buildChoreo0({...a,alt});
+    if(!ch||ch.custom||ch.torna||ch.segs.some(s=>s.own))return ch;
+    const pool=DIFF_POOL.get(ch);
+    if(ch.cmode==='dc')return buildChoreo1b(a);
+    if(!pool)return null;
+    trimQuiet(ch,a);
+    const key=ch.segs.map(s=>s.m.id).join('|');
+    if(variants.has(key))continue;
+    variants.add(key);
+    const out=progression9(ch,a,pool);
+    if(out){out.diffAlt=alt;return out}
+  }
+  // No playable object crosses this boundary on failure.
+  return null;
+}
+
+function progression9(ch,a,pool){
+  const level=a.level,tag=LV[level].tag,kid=tag==='k',junior=tag==='j',senior=tag==='s';
+  const code=ch.code,targets=Difficulty.targets[level],max=20*(targets.length-[...targets].reverse().findIndex(x=>x>0));
+  const endpoints=new WeakMap();
+  function sample(m){
+    if(endpoints.has(m))return endpoints.get(m);
+    const j=m.j3,n=m.j3n;
+    let slide=0,support=0;
+    for(let i=1;i<n;i++){
+      const offset=51*i;
+      if(Math.abs(j[offset+46]-j[offset+49])<.06)continue;
+      const k=offset+(j[offset+46]<j[offset+49]?45:48);
+      slide+=Math.hypot(j[k]-j[k-51],j[k+2]-j[k-49]);support++;
+    }
+    const value={slide:slide*n/Math.max(1,support)/m.len,first:j.subarray(51,102),last:j.subarray(51*(n-2),51*(n-1))};
+    endpoints.set(m,value);return value;
+  }
+  function distance(left,m,mir){
+    if(!left.m.j3||!m.j3)return 0;
+    const a=sample(left.m).last,b=sample(m).first;
+    let d=0;
+    for(let j=0;j<51;j++){
+      const k=Math.floor(j/3),flip=!!left.mir!==!!mir;
+      const l=flip&&k?j+(k%2?3:-3):j;
+      d+=(a[j]-(flip&&j%3===0?-b[l]:b[l]))**2;
+    }
+    return Math.sqrt(d);
+  }
+  const ep=a.map?energyProfile(a.map):null,tempo=60/ch.bd;
+  const recent=VARI&&!kid?recentCount(a.vid):new Map();
+  const random=rng(hashStr(a.vid+'|'+level+'|'+a.bpm));
+  const byId=new Map(),designed=new Set();
+  const alias=id=>KAT.prof?.moves?.[id]?.base||id;
+  const idOf=m=>alias(String(m.id).replace(/_a\d+g?$/,'').replace(/^(F\w*\d)p$/,'$1'));
+  const banned=id=>adminBanned(id,code)||MOVEBAN[id]?.all||MOVEBAN[id]?.codes?.[code];
+  const denied=new Set(Object.keys(MOVEBAN).filter(banned).map(alias));
+  function legal(m){
+    if(!m||!m.id||!m.j3||m.j3.length!==51*m.j3n||!m.k?.length||!m.j3n||m.len!==8||m.learned||m.x3||m.phrase||
+        banned(m.id)||banned(idOf(m))||denied.has(idOf(m))||m.g==='gJB'||
+        (GENRE_BAN[code]||[]).includes(m.g))return false;
+    if(kid)return !!(m.designed&&m.lv?.includes('k'));
+    if(!m.lv?.includes(tag)||j3Stand(m)!==1)return false;
+    if(designed.has(m))return true;
+    if(junior&&!(m.jump<.3&&m.trav<.9&&m.e<=2&&m.per>=.5&&m.amp>=.8))return false;
+    if(senior&&!(m.jump<.25&&m.trav<1.3&&m.e<=2))return false;
+    return true;
+  }
+  function include(m){
+    if(!legal(m)||m.story||m.prop||m.nx||m.pv||m.role&&m.role!=='main')return;
+    if(!kid&&!(r2StyleW(m,code)>0))return;
+    if(m.bpm&&Math.abs(Math.log(m.bpm/tempo))>Math.log(1.35))return;
+    const x=Difficulty.score(m,tempo);
+    if(x===null||x>max)return;
+    const id=idOf(m);
+    if(!byId.has(id))byId.set(id,{m,id,x,b:Difficulty.band(x),speed:moveSp(m),tie:random()});
+  }
+  for(const m of pool)include(m);
+  // Only level-specific, adapted steps may fill shortages. No all-level PRO2 fallback.
+  if(!kid)for(const src of MOVES2){
+    if(!src.lv.includes(tag)||src.story||src.fin||src.prop||src.travel||src.e>2||
+        src.len!==8||banned(src.id)||r2StyleW(src,code)<=0)continue;
+    const m=r2Inst(src,code,tag);
+    designed.add(m);include(m);
+  }
+  const options=[...byId.values()],segs=[],uses=new Map(),hooks=new Map();
+  const before=Difficulty.audit(ch.segs,level);
+  let total=0,run=0,changes=0,reserve=0,prev=null,chorus=0;
+  const counts=targets.map(()=>0),limit=tag==='p'?48:24;
+  const lo=spQ(.5),hi=spQ(.8);
+  for(const s of ch.segs){
+    if(s.free){segs.push({...s});prev=null;run=0;continue}
+    if(s.m.len!==8||s.bd!==ch.bd)return null;
+    const energy=ep?ep(s.start,s.start+8*s.bd):'mid';
+    const ramp=prev?Math.max(lo,moveSp(prev.m)*(energy==='hot'?3:1.7)):Infinity;
+    const speedLimit=energy==='hot'?Math.min(ramp,hi):ramp;
+    const original=idOf(s.m);
+    const key=s.sec==='chorus'?chorus++%4:-1;
+    if(key<0)chorus=0;
+    const hook=hooks.get(key);
+    const first=total<16,ending=s.sec==='outro';
+    let best=null,cost=Infinity;
+    const extras=[];
+    if(legal(s.m)&&(!s.m.nx&&!s.m.pv||kid)&&(!s.m.role||s.m.role==='main')){
+      const x=Difficulty.score(s.m,tempo);
+      if(x!==null&&x<=max)extras.push({m:s.m,id:original,x,b:Difficulty.band(x),speed:moveSp(s.m),tie:0});
+    }
+    for(const c of options.concat(extras)){
+      const {id,m,b,x,speed}=c;
+      if(speed>speedLimit||b>=3&&run+8>limit)continue;
+      const matches=energyOK(m,energy);
+      if(!matches&&(energy!=='hot'||x>40))continue;
+      const count=uses.get(id)||0;
+      const same=prev&&idOf(prev.m)===id;
+      const deficit=(total+8)*targets[b]/100-counts[b];
+      const repeat=prev&&idOf(ch.segs[segs.length-1].m)===original;
+      let v=-deficit*.55+c.tie*.8+count*(junior?3.5:1.45)+.6*(recent.get(moveBase(m))||0);
+      if(!matches)v+=24;
+      if(!targets[b])v+=15;
+      if(first||ending)v+=x/23;
+      if(b>=3)v+=run/12;
+      if(m===s.m)v-=m.story||m.prop?30:3;
+      if(hook===id)v-=10;
+      const pair=(junior||senior||tag==='p')&&total%16===8;
+      if(same)v+=pair&&count<=2?-12:repeat&&count<2&&!junior?-3:10;
+      else if(pair&&prev&&count<2)v+=1;
+      if(tag==='p')v+=3*sample(m).slide;
+      if(tag==='h'&&!count)v-=7.5;
+      if(designed.has(m)&&!junior&&!senior)v+=2;
+      if(prev){
+        v+=Difficulty.edge(prev,{...s,m});
+        v+=distance(prev,m,s.mir)*(junior?3.5:tag==='p'?3:1.55);
+        const g=mgOn()?mgScore(prev.m,m,prev.mir,s.mir):-1;
+        if(g>=0)v+=(50-g)*.04;
+      }
+      if(v<cost){best=c;cost=v}
+    }
+    if(!best)return null;
+    const {id,m,x,b}=best;
+    if(!energyOK(m,energy))reserve++;
+    if(key>=0&&!hook)hooks.set(key,id);
+    uses.set(id,(uses.get(id)||0)+1);
+    counts[b]+=8;total+=8;run=x>60?run+8:0;
+    if(m!==s.m)changes++;
+    prev={...s,m,nm:m._nm2||m.name,off:0};
+    segs.push(prev);
+  }
+  const after=Difficulty.audit(segs,level);
+  if(!after.beats||after.unknown||after.above||after.longest>limit)return null;
+  const back=ch.back?.segs.map(s=>({...s}));
+  for(let i=0;i<segs.length;i++){
+    const s=segs[i],old=ch.segs[i];
+    s.seam9=true;
+    const left=segs[i-1];
+    if(left&&left.m.nx===s.m&&!!left.mir===!!s.mir&&
+       Math.abs(left.start+left.m.len*left.bd-s.start)<.02){
+      left.joinNext9=true;s.joinPrev9=true;
+    }
+    if(back&&old.m!==s.m){
+      const b=back.find(x=>Math.abs(x.start-s.start)<.02);
+      if(b&&b.m===old.m){b.m=s.m;b.off=0;b.seam9=true}
+    }
+  }
+  const main=finalizeChoreo({...ch,segs,noLive:true,_groups:null,_pictos:null});
+  if(back)main.back=finalizeChoreo({...ch.back,segs:back,_groups:null,_pictos:null});
+  main.difficulty={before,after,changes,reserve,unresolved:[]};
+  main.chorusNames=segs.filter(s=>s.sec==='chorus').slice(0,4).map(s=>s.nm||s.m.name);
+  if(main.pal)main.pal={...main.pal,C:segs.filter(s=>s.sec==='chorus').slice(0,4).map(s=>s.m),
+    N:segs.filter(s=>!s.free&&s.sec!=='chorus').map(s=>s.m)};
+  return main;
+}
+
+function useProgression9(a){
+  return diffOn(a)&&!!Difficulty.targets[a.level]&&qs.get('progression')!=='0'&&
+    (CMODE!=='dc'||a.level==='kid')&&CMODE!=='oct23'&&!qs.has('oldchoreo')&&!qs.has('designed')&&PRO2.length>20;
+}
+function progressionHost9(a){
+  const force=window.__zkDiffForce;
+  let ch=null;
+  try{ch=buildChoreo9(a)}catch(e){console.warn('ASTRA-009',e)}
+  if(ch&&(ch.custom||ch.torna||ch.segs.some(s=>s.own)))return ch;
+  if(ch&&!force){ch.progression9=true;return ch}
+  // Preserve the host's ordered fallback chain. Never hand off an unchecked plan.
+  if(!ch){ch=buildChoreo0(a);if(!ch)return null;trimQuiet(ch,a)}
+  ch.noLive=true;
+  const code=ch.code||STY2[normStyle(a.style)]||'pop';
+  const banned=id=>adminBanned(id,code)||MOVEBAN[id]?.all||MOVEBAN[id]?.codes?.[code];
+  for(const mode of ['simple','basic']){
+    if(force==='fail'||(force==='basic'&&mode==='simple'))continue;
+    const trial={...ch,segs:ch.segs.map(s=>({...s}))};
+    DIFF_POOL.set(trial,DIFF_POOL.get(ch)||[]);
+    try{
+      const out=diffFallback(trial,a,mode);
+      if(!out)continue;
+      const audit=Difficulty.audit(out.segs,a.level);
+      if(!audit.beats||audit.above||audit.unknown||audit.longest>(a.level==='profi'?48:24))continue;
+      if(out.segs.some(s=>banned(s.m.id)||banned(moveBase(s.m))||!learnApproved(s.m)))continue;
+      out.progression9=true;
+      return out;
+    }catch(e){console.warn('ASTRA-009 fallback',mode,e)}
+  }
+  const rejected=Difficulty.audit(ch.segs,a.level);
+  ch.diffFail={above:rejected.above,unknown:rejected.unknown,unresolved:1};
+  ch.diffBlocked=ch.diffFail;
+  return ch;
+}
+
+function buildChoreo1(a){if(useProgression9(a))return progressionHost9(a);const ch=buildChoreo1b(a);if(!ch||!diffOn(a))return ch;
+  let r=null;try{r=fitDifficulty(ch,a,DIFF_POOL.get(ch))}catch(e){console.warn('nehézség',e);r={blocked:true,err:1,unresolved:[],after:null}}
+  if(!r)return ch;ch.noLive=true;const FZ=typeof window!=='undefined'&&window.__zkDiffForce;if(FZ&&r&&!r.blocked)r={blocked:true,after:r.after,unresolved:[]};   // csak a minőségkapu teszt-kapcsolója (a tartaléklánc kipróbálása)
+  if(!r.blocked)return ch;
+  /* Sikertelen illesztés – Zori sorrendje (2026-12-19): 1. három másik terv · 2. azonos szintű, egyszerűsített tartalék · 3. ellenőrzött alapmozdulatos koreó · 4. nem indul, másik zenét / szintet ajánl. */
+  if(!FZ)for(let k=1;k<=3;k++){let c2=null,r2=null;try{c2=buildChoreo1b(Object.assign({},a,{alt:k}));r2=c2&&fitDifficulty(c2,a,DIFF_POOL.get(c2))}catch(e){r2=null}
+    if(c2&&r2&&!r2.blocked){c2.noLive=true;c2.diffAlt=k;return c2}}
+  if(FZ!=='basic'&&FZ!=='fail')try{const c3=diffFallback(ch,a,'simple');if(c3)return c3}catch(e){console.warn('nehézség: egyszerűsített tartalék',e)}
+  if(FZ!=='fail')try{const c4=diffFallback(ch,a,'basic');if(c4)return c4}catch(e){console.warn('nehézség: alapmozdulatos tartalék',e)}
+  ch.diffFail={above:(r.after&&r.after.above)||0,unresolved:(r.unresolved||[]).length,err:!!r.err};ch.diffBlocked=ch.diffFail;console.warn('NEHÉZSÉG: nincs ellenőrzött koreó',a.vid,a.level,ch.diffFail);return ch}
+/* tartalék-koreó: csak a szint plafonja feletti / ismeretlen nehézségű nyolcasokat cseréli; a refrén-ismétlés megmarad (azonos eredeti → azonos csere); ellenőrzés: Difficulty.audit */
+function diffFallback(ch,a,mode){const lvl=a.level,T=Difficulty.targets[lvl];if(!T||!ch||!ch.segs||!ch.segs.length||!ch.pro2)return null;const cap=T.reduce((x,v,i)=>v?i:x,0),code=ch.code||STY2[normStyle(a.style)]||'pop',tag=LV[lvl].tag;
+  const sc=s=>Difficulty.score(s.m,60/s.bd),bad=s=>{if(s.free)return false;const x=sc(s);return x==null||Difficulty.band(x)>cap};
+  const banned=id=>adminBanned(id,code)||!!(MOVEBAN[id]&&(MOVEBAN[id].all||(MOVEBAN[id].codes||{})[code]));
+  const okB=(m,bd)=>{const x=Difficulty.score(m,60/bd);return x!=null&&Difficulty.band(x)<=cap};
+  let pick;
+  if(mode==='simple')pick=(s)=>{for(const amp of[.7,.55,.4]){const m2=simpleOf(s.m,amp,' – alap',1.4);if(m2&&okB(m2,s.bd))return m2}return null};
+  else{const bd=ch.bd,B=[];const seen=new Set();
+    const add=m=>{if(!m||seen.has(m.id)||banned(m.id)||banned(moveBase(m))||!m.k||!m.k.length||(m.len||8)!==8)return;if(tag==='k'?!(m.kid||String(m.lv||'').includes('k')):!String(m.lv||'').includes(tag))return;if(!okB(m,bd))return;seen.add(m.id);B.push(m)};
+    for(const src of MOVES2){if(!src.lv||!src.lv.includes(tag)||src.story||src.fin||src.prop||src.len!==8||src.travel&&tag!=='h'&&tag!=='p'||r2StyleW(src,code)<=0&&tag!=='k')continue;try{add(r2Inst(src,tag==='k'?'kids':code,tag))}catch(e){}}
+    for(const m of DIFF_POOL.get(ch)||[])add(m);
+    B.sort((x,y)=>Difficulty.score(x,60/bd)-Difficulty.score(y,60/bd));const L=B.slice(0,Math.max(4,Math.min(8,B.length)));if(!L.length)return null;let k=0;const map=new Map();
+    pick=(s)=>{const key=moveBase(s.m);if(!map.has(key))map.set(key,L[(k++)%L.length]);return map.get(key)}}
+  const segs=ch.segs.map(s=>({...s})),swapped=new Map();let n=0;
+  for(const s of segs){if(!bad(s))continue;const key=moveBase(s.m);let m2=swapped.has(key)&&mode!=='simple'?swapped.get(key):pick(s);if(!m2)return null;swapped.set(key,m2);s.m=m2;s.mir=false;s.off=0;n++}
+  const A=Difficulty.audit(segs,lvl);if(A.above||A.unknown)return null;
+  const back=ch.back&&ch.back.segs.map(x=>({...x}));if(back)ch.segs.forEach((o,i)=>{if(o.m===segs[i].m)return;const b=back.find(x=>Math.abs(x.start-o.start)<.02);if(b&&b.m===o.m){b.m=segs[i].m;b.off=0}});
+  const main=finalizeChoreo({...ch,segs,_groups:null,_pictos:null});if(back)main.back=finalizeChoreo({...ch.back,segs:back,_groups:null,_pictos:null});Object.assign(ch,main);
+  ch.noLive=true;ch.diffFallback=mode;ch.difficulty={after:A,changes:n,fallback:mode};delete ch.diffBlocked;return ch}
+function buildChoreo1b(a){const ch=buildChoreo0(a);try{if(ch&&a&&a.map&&!ch.torna&&!(ch.segs||[]).some(q=>q.own))energyFit(ch,a)}catch(e){console.warn('energia-illesztés',e)}try{if(ch&&!(ch.segs||[]).some(q=>q.own))rampFit(ch,a)}catch(e){console.warn('fokozatos energia',e)}try{if(ch&&!ch.torna&&!(ch.segs||[]).some(q=>q.own))trimQuiet(ch,a)}catch(e){console.warn('csendes szakasz',e)}return ch}
+function buildChoreo0({vid,bpm,t0,duration,energy,level,style,chz,map,alt}){
   if(!buildChoreo.noCustom){const cf=customFor(vid,level);if(cf){try{const c=buildCustom({vid,bpm,t0,duration,energy,level,style,chz,map},cf.rec);if(c){c.cvar=cf.cvar;return c}}catch(e){console.warn('admin-koreográfia',e)}}}   // a te koreográfiád elsőbbséget kap
   const L=LV[level]||LV.halado,p=60/bpm,f=bpm>=L.ht?2:1,bd=p*f;
   const R=rng(hashStr(vid+'|'+Math.round(bpm)+'|'+level+'|'+(style||'')+'|'+LEARNED.length+'|'+PRO.length));
@@ -3786,7 +4316,7 @@ function buildChoreo0({vid,bpm,t0,duration,energy,level,style,chz,map}){
     return finalizeChoreo({segs,bd,p,t0,bpm,torna:true});
   }
   // új motor: megtervezett mozdulatok, dalszerkezettel (a régi, mozgásrögzítésből vágott hurkos változat: ?oldchoreo)
-  if(!qs.has('oldchoreo')&&CMODE!=='oct23'){if(!qs.has('designed')&&PRO2.length>20)return buildPro({vid,bpm,t0,duration,energy,level,style,chz});/* Kisgyereknél (dc is) a tervezett gyerekmozdulatok: taps, lassú pörgés, szökdelés – az AIST-lépések nekik túl nehezek */return buildDesigned({vid,bpm,t0,duration,energy,level,style,chz})}
+  if(!qs.has('oldchoreo')&&CMODE!=='oct23'){if(!qs.has('designed')&&PRO2.length>20)return buildPro({vid,bpm,t0,duration,energy,level,style,chz,alt});/* Kisgyereknél (dc is) a tervezett gyerekmozdulatok: taps, lassú pörgés, szökdelés – az AIST-lépések nekik túl nehezek */return buildDesigned({vid,bpm,t0,duration,energy,level,style,chz})}
   // stílus szerint súlyozott választás; a tanult (videóból) mozdulatok előnyt kapnak
   style=normStyle(style);const er=STYLE_E[style];if(er)energy=clamp(energy||2,er[0],er[1]);
   // Dance Central-logika: dalonként kevés, megnevezett, RÖVID (4 ütemes) mozdulat, amely egymás után többször ismétlődik (×2, ×4),
@@ -4137,7 +4667,7 @@ function initTV(){
   let lastAnSend=0;
   function sendState(){if(!(conn&&conn.open))return;try{const sv=curVid?lib.get(curVid):null;
     conn.send({t:'state',s:state,info:{title:prettyTitle(vidTitle||(sv&&sv.title)||''),vid:curVid,bpm:analysis?analysis.bpm:null,level,lvAt,style:curVid&&analysis?curStyle():null,styleSrc:sv&&sv.styleSrc,hasCh:!!choreo,
-      team:V3D.ok?V3D.team.map(e=>({n:e.a.name,th:e.a.thumb||''})):[],lead:V3D.leadFile||'',cmode:CMODE,koreo:KOREO,vari:VARI?1:0,jlim:JLIM?1:0,backd:BACKD,rot:ROT,custom:!!(curVid&&CUSTOM[curVid]),lineup:run&&run.lineup?{n:run.lineup.seenN||0,ph:run.lineup.ph||''}:null,sync:!!(run&&run.sync&&!run.cd),locked:run&&run.locked||0,teamMode,photos:SKINS.filter(Boolean).length,calib:calibMs,auto:!!autoT,next:queue.length?(queue[0].title||queue[0].id):'',
+      team:V3D.ok?V3D.team.map(e=>({n:e.a.name,th:e.a.thumb||''})):[],lead:V3D.leadFile||'',cmode:CMODE,koreo:KOREO,vari:VARI?1:0,diffBlk:choreo&&choreo.diffFail?1:0,jlim:JLIM?1:0,backd:BACKD,rot:ROT,custom:!!(curVid&&CUSTOM[curVid]),lineup:run&&run.lineup?{n:run.lineup.seenN||0,ph:run.lineup.ph||''}:null,sync:!!(run&&run.sync&&!run.cd),locked:run&&run.locked||0,teamMode,photos:SKINS.filter(Boolean).length,calib:calibMs,auto:!!autoT,next:queue.length?(queue[0].title||queue[0].id):'',
       run:run?{kind:run.kind,paused:!!run.pausedAt||(run.kind==='song'&&!run.cd&&!!player&&player.getPlayerState()===2)}:null,
       an:state==='analyzing'?{step:$('#an-step').textContent,pct:parseFloat($('#an-bar').style.width)||0,title:$('#an-title').textContent}:null,
       res:state==='results'?players.filter(p=>p.n>0).map(p=>({i:p.i,nm:plName(p.i),score:p.score,pct:Math.round(100*p.raw/Math.max(1,p.max))})):null,
@@ -4157,8 +4687,8 @@ function initTV(){
   /* ÁLLANDÓ KOREOGRÁFIA (2026-12-05): a dal terve az első összeállításkor elmentődik (lib + Firebase songs/<id>/plans), és onnantól MINDEN lejátszásnál
      ugyanaz marad – nem változik, ha új mozdulat kerül a könyvtárba (korábban a tervező magja a mozdulatkészlet méretétől függött). A kulcs: szint, stílus,
      tempó, első ütem, hossz; ha ezek változnak (pl. újramért ütem), új terv készül. Ha egy mentett mozdulat már nem létezik, friss terv készül. */
-  function planKey(st){return [level,st||'',Math.round((analysis&&analysis.bpm)||0),Math.round(((analysis&&analysis.t0)||0)*50),Math.round(vidDur),'m'+Math.min(3,(((lib.get(curVid)||{}).map)||{}).n||0),(mgOn()?(MG.v===3?'t8e_g3':'t8d_g2'):koreoNyelvtan()?'t7h':koreoUj()?'t7g':'t6')+(VARI&&level!=='kid'?'v2':'')+(katOn((LV[level]||LV.halado).tag)?KAT.ver:''),mapFp((lib.get(curVid)||{}).map,analysis&&analysis.t0,analysis&&analysis.bpm,vidDur)].join('_').replace(/[^\w]/g,'_')+(planPv(curVid)?'_p'+planPv(curVid):'')}
-  function lockPlan(ch,st){if(!ch||ch.mgFb||ch.custom||ch.torna||!curVid||!analysis||!ch.segs||!ch.segs.length||!(vidDur>0)||analysis.t0==null)return;
+  function planKey(st){return [level,st||'',Math.round((analysis&&analysis.bpm)||0),Math.round(((analysis&&analysis.t0)||0)*50),Math.round(vidDur),'m'+Math.min(3,(((lib.get(curVid)||{}).map)||{}).n||0),(mgOn()?(MG.v===3?'t8e_g3':'t8d_g2'):koreoNyelvtan()?'t7h':koreoUj()?'t7g':'t6')+(VARI&&level!=='kid'?'v2':'')+(katOn((LV[level]||LV.halado).tag)?KAT.ver:'')+(useProgression9({level})?'df9':diffOn({level})?'df1':''),mapFp((lib.get(curVid)||{}).map,analysis&&analysis.t0,analysis&&analysis.bpm,vidDur)].join('_').replace(/[^\w]/g,'_')+(planPv(curVid)?'_p'+planPv(curVid):'')}
+  function lockPlan(ch,st){if(!ch||ch.mgFb||ch.diffBlocked||ch.custom||ch.torna||!curVid||!analysis||!ch.segs||!ch.segs.length||!(vidDur>0)||analysis.t0==null)return;
     const k=planKey(st),rec=lib.get(curVid)||{},pl=(rec.plans||{})[k],code=STY2[normStyle(st)]||'pop',tag=(LV[level]||LV.halado).tag;
     if(pl&&pl.v===1&&Array.isArray(pl.s)&&pl.s.length){
       /* 2026-12-18 (Astra audit P0, Claude): a mentett terv minden lépése ugyanazokon a feltételeken menjen át, mint egy friss tervé –
@@ -4166,9 +4696,18 @@ function initTV(){
          Végleges ok (tiltás, visszavont jóváhagyás friss adattal) → a friss terv felülírja a mentettet; ha csak a metaadat / tanult lépések nem töltődtek még be →
          a friss terv csak ideiglenes (nem mentjük), és a betöltés után újraépül. */
       let bad=0,wait=0;
-      const R=pl.s.map(a=>{const m=moveById(a[1],code,tag);if(!m||!m.k||!m.k.length){wait++;return null}
-        if(adminBanned(m.id,code)||adminBanned(moveBase(m),code)){bad++;return null}   // az egyszerűsített változat (…_a59g) az alaplépés tiltását örökliif(!learnApproved(m)){if(MMFRESH)bad++;else wait++;return null}
-        return{start:a[0],m,mir:!!a[2],bd:a[3],sec:a[4]||'',off:a[5]||0,nm:a[6]||undefined,free:!!a[7]}});
+      const verified9=!!ch.progression9;
+      const R=pl.s.map((a,i)=>{
+        const fresh=verified9&&ch.segs[i];
+        if(verified9&&(!Array.isArray(a)||pl.s.length!==ch.segs.length||!fresh||
+          a[1]!==fresh.m.id||a[0]!==+fresh.start.toFixed(3)||a[3]!==+fresh.bd.toFixed(4)||
+          !!a[2]!==!!fresh.mir||!!a[7]!==!!fresh.free||a[4]!==(fresh.sec||'')||a[5]!==(fresh.off||0))){
+          bad++;return null
+        }
+        const m=verified9?fresh.m:moveById(a[1],code,tag);if(!m||!m.k||!m.k.length){wait++;return null}
+        if(adminBanned(m.id,code)||adminBanned(moveBase(m),code)){bad++;return null}   // az egyszerűsített változat (…_a59g) az alaplépés tiltását örökli
+        if(!learnApproved(m)){if(MMFRESH)bad++;else wait++;return null}
+        return verified9?{...fresh}:{start:a[0],m,mir:!!a[2],bd:a[3],sec:a[4]||'',off:a[5]||0,nm:a[6]||undefined,free:!!a[7]}});
       if(!bad&&wait&&!(MMFRESH&&LFRESH)){ch.planTmp=1;return}
       if(R.every(Boolean)){R.forEach(q=>{if(!q.nm)delete q.nm;if(!q.off)delete q.off;if(!q.sec)delete q.sec});ch.segs=R;finalizeChoreo(ch);ch._groups=ch._pictos=null;ch.locked=1;return}}
     const S=ch.segs.map(q=>[+q.start.toFixed(3),q.m.id,q.mir?1:0,+q.bd.toFixed(4),q.sec||'',q.off||0,q.nm||'',q.free?1:0]);
@@ -5215,6 +5754,8 @@ function initTV(){
     cx.globalAlpha=1;cx.fillStyle='rgba(255,255,255,.55)';cx.font=`600 ${H*.018}px Inter,sans-serif`;cx.fillText('A kamera magától felismer – nem kell tapsolni · a létszám a dal végéig rögzül',LX,H*.895,LW*.9);cx.restore()}
   function startGame(ev,from){ZS.ev('tanc_inditas');
     if(!choreo)return toast(curVid?'Előbb elemezzük a dalt.':'Előbb válassz dalt.');
+    if(choreo.diffFail){const alt=Object.keys(LV).filter(v=>v!==level&&v!=='torna').filter(v=>{try{const c=buildChoreo({vid:curVid,bpm:analysis.bpm,t0:analysis.t0,duration:vidDur,energy:analysis.energy||2,level:v,style:curStyle(),chz:(lib.get(curVid)||{}).chz||null,map:(lib.get(curVid)||{}).map||null});return c&&!c.diffFail}catch(e){return false}});
+      toast('Ehhez a dalhoz ezen a szinten most nem tudok jó koreót összeállítani. '+(alt.length?'Próbáld ezen a szinten: '+alt.map(v=>LV[v].name).join(', ')+' – vagy válassz másik dalt.':'Válassz másik dalt.'));sendState();return}
     from=+from||0;stopRun(true);player.seekTo(from,true);player.unMute();player.setVolume(100);resetPlayers();
     // valódi kattintásnál (gesztus) „megnyitjuk” a lejátszót, hogy a visszaszámlálás után biztosan legyen hang
     if(ev&&ev.isTrusted)player.playVideo();else player.pauseVideo();
@@ -5287,7 +5828,7 @@ function initTV(){
     if(q.sec==='chorus'&&sec!=='chorus')q.wasC=1;q.m=m;q.sec=sec;q.nm=m._nm2;q.mir=false;q.off=0;q.auto=1;finalizeChoreo(ch);ch._groups=ch._pictos=null;
     if(ch.back){const b=ch.back.segs.find(x=>Math.abs(x.start-q.start)<.02);if(b){b.m=sec==='chorus'||!P.FR?m:P.FR[(P.ni+i)%P.FR.length];b.sec=sec;finalizeChoreo(ch.back)}}
     let ji=ch.judges.findIndex(j=>j.t+.45>=tc);r.ji=ji<0?ch.judges.length:ji;return true}
-  function chorusTick(r,ch,tc){if(!r||r.kind!=='song'||!ch.pal||!ch.segs.length)return;const si=segIndexAt(ch,tc);if(si<0)return;const s=ch.segs[si],lb=(tc-s.start)/s.bd;
+  function chorusTick(r,ch,tc){if(!r||r.kind!=='song'||!ch.pal||ch.noLive||!ch.segs.length)return;const si=segIndexAt(ch,tc);if(si<0)return;const s=ch.segs[si],lb=(tc-s.start)/s.bd;
     if(lb<6||r.chEval===si)return;r.chEval=si;const ct=r.ct||(r.ct={S:[],E:[],state:null,lab:{},refs:[],man:[]});
     if(ct.manual===si){ct.lab[si]='c';ct.state='c'}
     else{const fr=(r.aud||[]).filter(f=>f.t>=s.start&&f.t<s.start+6*s.bd);if(fr.length<6)return;
@@ -5775,7 +6316,7 @@ function initTV(){
     const o=xAt(m,lb+(s.off||0));if(!s.mir)return o;const q=new Float32Array(12);for(let v=0;v<4;v++){const w=v^1;q[v*3]=-o[w*3];q[v*3+1]=o[w*3+1];q[v*3+2]=o[w*3+2]}return q}
   /* vágatlan szakasz darabja: a darab végén túl a következő, az elején innen az előző darab folytatja (nem körbe ismétel) */
   function phRes(m,lb){let g=0;while(lb>=m.len&&m.nx&&g++<8){lb-=m.len;m=m.nx}while(lb<0&&m.pv&&g++<16){lb+=m.len;m=m.pv}return[m,lb]}
-  function segCyc3(ch,s,t){const lb=(t-s.start)/s.bd;
+  function segCyc3(ch,s,t){const lb=clipTime9(s,(t-s.start)/s.bd);
     if(s.m.j3){const[m,l]=s.m.nx||s.m.pv?phRes(s.m,lb+(s.off||0)):[s.m,lb+(s.off||0)];const p=j3At(m,l);return s.mir?mirror3(p):p}
     return fk3(addGroove(cycPose(s,lb),ch,t,s))}
   /* két póz keverése (mozdulatváltásnál): a törzs és a láb helye lineárisan, a KAROK viszont irány szerint (gömbi) – így a könyök nem „megy át”
@@ -5826,7 +6367,7 @@ function initTV(){
   function slerpQ(a,b,w){const o=new Float32Array(80);for(let q=0;q<80;q+=4){let d=a[q]*b[q]+a[q+1]*b[q+1]+a[q+2]*b[q+2]+a[q+3]*b[q+3],sg=1;if(d<0){d=-d;sg=-1}
       let k0=1-w,k1=w*sg;if(d<.9995){const th=Math.acos(d),si=Math.sin(th);k0=Math.sin((1-w)*th)/si;k1=Math.sin(w*th)/si*sg}
       let n=0;for(let k=0;k<4;k++){o[q+k]=a[q+k]*k0+b[q+k]*k1;n+=o[q+k]*o[q+k]}n=1/Math.sqrt(n||1);for(let k=0;k<4;k++)o[q+k]*=n}return o}
-  function segRot(ch,s,t){let m=s.m,l=(t-s.start)/s.bd+(s.off||0);if(m.nx||m.pv)[m,l]=phRes(m,l);if(!m.rq||!m.rqn)return null;const q=rqAt(m,l);return{q:s.mir?mirQ(q):q,w:1,ls:m.legS||2.1}}
+  function segRot(ch,s,t){let m=s.m,l=clipTime9(s,(t-s.start)/s.bd)+(s.off||0);if(m.nx||m.pv)[m,l]=phRes(m,l);if(!m.rq||!m.rqn)return null;const q=rqAt(m,l);return{q:s.mir?mirQ(q):q,w:1,ls:m.legS||2.1}}
   const mixR=(a,b,w)=>!a&&!b?null:!a?{q:b.q,w:b.w*w,ls:b.ls}:!b?{q:a.q,w:a.w*(1-w),ls:a.ls}:{q:slerpQ(a.q,b.q,w),w:a.w+(b.w-a.w)*w,ls:a.ls+(b.ls-a.ls)*w};
   function rot3dRaw(ch,t){const S=ch&&ch.segs,XF=1;if(!ROT||!PROROT||!S||!S.length)return null;const i=segIndexAt(ch,t);let p;
     if(i<0){const f=S[0];p=mixR(null,segRot(ch,f,t),smoother(1-(f.start-t)/(f.bd*1.5)))}
@@ -7634,6 +8175,7 @@ function initPhone(){
     else if(st==='results'){const lvRow=()=>{const r=document.createElement('div');r.className='chipsel lvgrid';for(const k of LV_KEYS){const b=document.createElement('button');b.textContent=LV[k].name;b.className=k===i.level?'on':'';b.onclick=()=>{cmd('level',k);prof.lv=k;prof.lvAt=Date.now();if(prof.ok)profSave();renderProfRow()};r.appendChild(b)}A.appendChild(r)};
       btn('▶ Indulás újra',()=>cmd('again'),'wide');lvRow();if(i.next)btn('Következő: '+String(i.next).slice(0,28),()=>cmd('next'),'wide alt');btn('Kihívás küldése',()=>{try{window.ZKC&&ZKC.send()}catch(e){}});btn('↩ Másik dal',()=>cmd('back'))}   /* 2026-12-10: egy fő gomb, alatta két egyforma mellékgomb */
     // Tánc fül szinkronban a TV-vel
+    if(i.diffBlk&&!window.__dbw){window.__dbw=1;try{toastP('Ehhez a dalhoz ezen a szinten most nincs jó koreó – válassz másik szintet vagy dalt.')}catch(e){}}else if(!i.diffBlk)window.__dbw=0;
     if(i.koreo&&window.koreoUI)window.koreoUI(i.koreo);if(i.vari!=null&&window.variUI)window.variUI(i.vari);if(i.jlim!=null&&window.jlimUI)window.jlimUI(i.jlim);if(i.koreo&&i.jlim!=null&&window.modeUI)window.modeUI(i.koreo,!!i.jlim);
     {const cm=i.cmode||'raw';document.querySelectorAll('#p-cmode button').forEach(b=>{b.classList.toggle('on',b.dataset.v===cm);b.onclick=()=>cmd('cmode',b.dataset.v)});
       $('#p-cmdesc').textContent={cur:'Profi nyolcasok (AIST++) simított, visszafogott karral, ikonikus mozdulatokkal (Moonwalk, Thriller, profilos lépések).',raw:'Ugyanazok a profi táncos-felvételek, de VÁLTOZTATÁS NÉLKÜL: nincs karcsillapítás, nincs beszúrt tervezett mozdulat.',oct23:'Az október 23-i motor: 4 ütemes, mozgásrögzítésből vágott, ismételt hurkok (Dance Central-logika).'}[cm]}
@@ -9015,14 +9557,27 @@ if(ED.song&&!songs.some(x=>x.id===ED.song.id))songs.push({id:ED.song.id,title:ED
     let pool=scoped.filter(x=>lvOK(x)||(!strict&&M.uni[x.id]));
     if(pool.length<8){if(strict){const wide=uniq(ALL.filter(x=>okM(x)&&lvOK(x)));if(wide.length>pool.length){pool=wide;scope.wide=1}}else pool=scoped}
     if(!pool.length){pool=ALL.filter(okM);scope.empty=1}
-    const EP=energyProfile(fb.map);const fitw=x=>.25+swx(x,sty);const nmMap=new Map(ALL.map(y=>[y.id,y.name])),nmOf=id=>nmMap.get(id);
+    /* 2026-12-19 (Zori: a stúdió is a TELJES közös választómotort használja): a jelöltek a MovementSelector.candidates kapuin mennek át (stílusillesztés a mozgásprofilból,
+       tempó, energia, tiltás aliasokkal, műfajtiltás, jóváhagyás), az alap-súly az ő súlya; a nehézségi plafon (Difficulty) előre szűr; az átmenet ugyanaz, mint a játékban
+       (D3: v3 gráf, máskor a katalógus-gráf). A saját koreográfiáidból tanult szorzók (M.st / M.uni / M.bi) ugyanúgy hatnak. „Korábbi” motorban a régi súlyozás. */
+    const KSEL=typeof MovementSelector!=='undefined'&&KAT.ok&&KOREO!=='a'&&(tag==='j'||tag==='h'||tag==='p'||tag==='s'),dbpmE=ED.bpm>=(LV[ED.lv]||LV.halado).ht?ED.bpm/2:ED.bpm,codeE=STY2[sty]||'pop';
+    if(typeof Difficulty!=='undefined'&&KOREO!=='a'&&Difficulty.targets[ED.lv]){const T=Difficulty.targets[ED.lv],cap=T.reduce((a,x,i)=>x?i:a,0),p2=pool.filter(x=>{const v=x.m&&Difficulty.score(x.m,dbpmE);return v!=null&&Difficulty.band(v)<=cap});if(p2.length>=4)pool=p2;else scope.capFew=1}
+    const kW=[null,null,null,null];if(KSEL){const rows=pool.map(x=>katRow(x.m)),byM=new Map(pool.map(x=>[x.m,x]));
+      for(const e of[1,2,3]){let P=[];try{P=MovementSelector.candidates(rows,{tag,style:codeE,bpm:dbpmE,energy:e,length:8,role:'main',related:STY_REL,genreBan:GENRE_BAN,recent:null,novelty:false,
+        approved:m=>!!learnApproved(m)&&learnQ(m)>2,banned:(id,st)=>!!adminBanned(id,st)||!!(MOVEBAN[id]&&(MOVEBAN[id].all||(MOVEBAN[id].codes||{})[st])),allowed:()=>true})}catch(err){P=[]}
+        if(P.length>=4){const mx=Math.max(...P.map(q=>q.weight))||1;kW[e]=new Map(P.map(q=>[byM.get(q.row.m),q.weight/mx]))}}}
+    const kTr=KSEL?(mgOn()?((a,b)=>mgMul(a.m,b.m)):KAT.tr):null;const byId=new Map(pool.map(x=>[x.id,x]));
+    const EP=energyProfile(fb.map);const fitw0=x=>.25+swx(x,sty);let fitw=fitw0;const nmMap=new Map(ALL.map(y=>[y.id,y.name])),nmOf=id=>nmMap.get(id);
     const nSl=nSlots(),out=[];
     for(let i=0;i<nSl;i++){const prev=out[i-1]||'';let tot=0;
       const lev=EP?EP(slotStart(i),slotStart(i)+8*60/ED.bpm):'mid',okA=pool.map(x=>energyOK(x.m,lev)),anyOK=okA.some(Boolean);
-      const ws=pool.map((x,ix)=>{let w=fitw(x);const u=((M.st[sty]&&M.st[sty][x.id])||0)*2+(M.uni[x.id]||0);if(u>0)w=Math.max(w,2.2);w*=1+Math.min(16,u*2);
-        if(prev&&M.bsum[prev])w*=1+12*((M.bi[prev+'>'+x.id]||0)/M.bsum[prev]);
+      const KMc=kW[lev==='hot'?3:lev==='calm'||lev==='break'?1:2];fitw=KMc?(x=>KMc.has(x)?.05+KMc.get(x):0):fitw0;const px=prev&&byId.get(prev);
+      const ws=pool.map((x,ix)=>{if(KMc&&!KMc.has(x)){return 0}let w=fitw(x);   // a közös választó kapuja kötelező – a tanult szorzó sem hozhat be kiszűrt mozdulatot
+        const u=((M.st[sty]&&M.st[sty][x.id])||0)*2+(M.uni[x.id]||0);if(u>0)w=Math.max(w,2.2);w*=1+Math.min(16,u*2);
+        if(prev&&M.bsum[prev])w*=1+12*((M.bi[prev+'>'+x.id]||0)/M.bsum[prev]);if(kTr&&px&&w>0){try{w*=kTr(katRow(px.m),katRow(x.m))}catch(e){}}
         const ri=(()=>{for(let q=out.length-1;q>=0;q--)if(out[q]===x.id||nmOf(out[q])===x.name)return q;return-1})();if(ri>=0){const d=i-ri;w*=d<=4?.02:d<=10?.25:.7}
         if(anyOK&&!okA[ix])w=0;if(x.id===prev)w=0;tot+=w;return w});
+      if(!(tot>0)){const au=ED.auto[i];out.push(au&&!au.free?au.id:'');continue}   // nincs a kapun átmenő jelölt: a játék motorjának (ellenőrzött) lépése, vagy üres (auto)
       let r=Math.random()*tot,k=0;for(;k<ws.length-1;k++){r-=ws[k];if(r<=0)break}
       out.push(pool[k].id)}
     return{out,learned:M.n,pool:pool.length,scope:scope.empty?'':scopeTxt(),empty:!!scope.empty,wide:!!scope.wide,lvName:LV[ED.lv].name}}
@@ -9058,9 +9613,12 @@ if(ED.song&&!songs.some(x=>x.id===ED.song.id))songs.push({id:ED.song.id,title:ED
   function autoChoreo(){if(!ED.ready)return;if(ED.lock){hint('🔒 Lockolt koreográfia – oldd fel a szerkesztéshez (felül).');return}
     if(ED.SL.some(Boolean)&&!confirm('Az Automata koreó az egész dal koreográfiáját újraírja (a zene utáni rész marad). Visszavonható: Ctrl+Z. Mehet?'))return;
     let g;try{g=genChoreo()}catch(e){console.error(e);hint('Az automata koreó most nem sikerült: '+(e&&e.message||e));return}
+    /* 2026-12-19: ugyanaz a nehézségi motor – a szint plafonja feletti nyolcast a játék motorja által illesztett (ED.auto) lépésre cseréljük */
+    let dFix=0,dLeft=0;try{if(typeof Difficulty!=='undefined'&&KOREO!=='a'&&ED.lv!=='torna'){const T=Difficulty.targets[ED.lv],cap=T?T.reduce((a,x,i)=>x?i:a,0):4,bpm=ED.bpm>=(LV[ED.lv]||LV.halado).ht?ED.bpm/2:ED.bpm;
+      g.out=g.out.map((id,i)=>{const mv=id&&findMove(id);if(!mv||!mv.m)return id;const sc=Difficulty.score(mv.m,bpm);if(sc==null||Difficulty.band(sc)<=cap)return id;const au=ED.auto[i];if(au&&!au.free&&au.m){const s2=Difficulty.score(au.m,bpm);if(s2!=null&&Difficulty.band(s2)<=cap){dFix++;return au.id}}dLeft++;return id})}}catch(e){console.warn('nehézség (stúdió)',e)}
     change(()=>{ED.SL=g.out.concat(ED.SL.slice(g.out.length));ED.sel=ED.a=0});
     if(g.empty){hint('A kiválasztott szűrőben ('+scopeTxt()+') nincs mozdulat – az egész tárból dolgoztam. Válassz másik stílust vagy listát.');return}
-    hint('✨ Kész'+(g.scope?' – csak ebből: '+g.scope+' ('+g.pool+' mozdulat)':'')+(g.learned?' · '+g.learned+' saját koreográfiádból tanulva':' · még nincs saját koreográfiád, amiből tanulhatna')+(g.wide?' · ebben a szűrőben kevés '+g.lvName+' szintű mozdulat van, ezért az összes '+g.lvName+' szintűből dolgoztam':'')+(g.pool<8?' · kevés '+g.lvName+' szintű mozdulat van, ezért ismétlődik':'')+'. Nem tetszik? Nyomd meg újra, vagy Ctrl+Z.')}
+    hint((dLeft?`⚠ Szintkorlát: ${dLeft} nyolcas nehezebb a szintnél (nincs megfelelő csere) – nézd át! `:'')+(dFix?`(${dFix} túl nehéz nyolcas a szintnek megfelelőre cserélve) `:'')+'✨ Kész'+(g.scope?' – csak ebből: '+g.scope+' ('+g.pool+' mozdulat)':'')+(g.learned?' · '+g.learned+' saját koreográfiádból tanulva':' · még nincs saját koreográfiád, amiből tanulhatna')+(g.wide?' · ebben a szűrőben kevés '+g.lvName+' szintű mozdulat van, ezért az összes '+g.lvName+' szintűből dolgoztam':'')+(g.pool<8?' · kevés '+g.lvName+' szintű mozdulat van, ezért ismétlődik':'')+'. Nem tetszik? Nyomd meg újra, vagy Ctrl+Z.')}
   function suggest(){if(ED.saved||ED.SL.some(Boolean)||!ED.auto.length)return;let sl=null;try{const g=genChoreo(true);if(g.learned>0)sl=g.out}catch(e){console.warn('learn',e)}
     ED.SL=sl?sl.concat(ED.SL.slice(sl.length)):ED.auto.map(a=>a&&!a.free?a.id:'');ED.SLs.d=ED.SL.slice();ED.sugg=true;ED.dirty=false}
   /* ha minden aktív változat összegyűjtötte a küszöbnyi értékelést, a legjobb átlagú lesz az alapértelmezett, a többi kikapcsol */
@@ -9093,7 +9651,7 @@ if(ED.song&&!songs.some(x=>x.id===ED.song.id))songs.push({id:ED.song.id,title:ED
   /* a JÁTÉK SAJÁT (automatikus) koreográfiája erre a dalra és szintre – az üres nyolcasokban ez megy */
   function computeAuto(){ED.auto=[];ED.lev=[];if(!ED.song||!ED.dur)return;const fb=fbOf();let ch=null;{const EP=energyProfile(fb.map);if(EP)for(let i=0;i<nSlots();i++)ED.lev[i]=EP(slotStart(i),slotStart(i)+8*60/ED.bpm)}
     buildChoreo.noCustom=true;try{ch=buildChoreo({vid:ED.song.id,bpm:ED.bpm,t0:ED.t0,duration:ED.dur,energy:fb.energy||2,level:ED.lv,style:ED.style||(fb.style?normStyle(fb.style):'Pop'),map:fb.map||null,chz:chzOf(fb)})}catch(e){console.warn('auto',e)}finally{buildChoreo.noCustom=false}
-    if(!ch||!ch.segs)return;for(let i=0;i<nSlots();i++){const t=slotStart(i)+.05,sg=ch.segs.find(q=>t>=q.start-1e-3&&t<q.start+(q.m.len||8)*q.bd);ED.auto[i]=sg?{id:String(sg.m.id).replace(/_a\d+g?$/,'').replace(/p$/,''),name:sg.nm||sg.m.name,m:sg.m,free:!!sg.free}:null}}
+    if(!ch||!ch.segs)return;ED.diffBlocked=ch.diffFail||null;if(ch.diffFail)setTimeout(()=>hint('⚠ Ennél a dalnál ezen a szinten a gép nem talált ellenőrzött koreót – a dőlt (auto) cellák nem ellenőrzöttek; a játékban ez a dal ezen a szinten nem indul.'),400);else if(ch.diffFallback)setTimeout(()=>hint('ℹ A gép ennél a dalnál '+(ch.diffFallback==='simple'?'egyszerűsített':'alapmozdulatos')+' tartalék-koreót használ, hogy a szintnek megfeleljen.'),400);for(let i=0;i<nSlots();i++){const t=slotStart(i)+.05,sg=ch.segs.find(q=>t>=q.start-1e-3&&t<q.start+(q.m.len||8)*q.bd);ED.auto[i]=sg?{id:String(sg.m.id).replace(/_a\d+g?$/,'').replace(/p$/,''),name:sg.nm||sg.m.name,m:sg.m,free:!!sg.free}:null}}
   function slotMove(i){const id=ED.SL[i];if(id)return{a:findMove(id)||null,k:i,id:bid(id),mir:isMir(id)};const au=ED.auto[i];return au?{a:findMove(au.id)||{name:au.name,m:au.m,src:'auto'},k:i,id:au.id,auto:1}:null}
   const vis=new Set();const io=new IntersectionObserver(es=>{for(const e of es){if(e.isIntersecting)vis.add(e.target);else vis.delete(e.target)}});
   let lastT=0;
