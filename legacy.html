@@ -9072,6 +9072,146 @@ function koreoSet(v) {
 function koreoMem(v) {
   KOREO = KOREO_OK(v) ? v : "a";
 }
+const MovementSelector = /* @__PURE__ */ (() => {
+  const sources = ["PRO2", "PRO", "MOVES2", "DANCE", "LEARNED"];
+  const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  function catalog(libraries, profiles) {
+    if (profiles.meta.schema !== "movement_profiles" || profiles.meta.version !== 1)
+      throw Error("Unsupported motion profiles");
+    const rows = [], keys = /* @__PURE__ */ new Set(), aliases = /* @__PURE__ */ new Map();
+    for (const source of sources) for (const m of libraries[source] || []) {
+      const key = source + "/" + m.id;
+      if (!m.id || keys.has(key)) throw Error("Invalid or duplicate key " + key);
+      keys.add(key);
+      const measured = source === "PRO2" || source === "PRO";
+      const profile = measured && own(profiles.moves, m.id) ? profiles.moves[m.id] : null;
+      const base = profile ? "capture/" + profile.base : key;
+      if (!aliases.has(base)) aliases.set(base, /* @__PURE__ */ new Set());
+      aliases.get(base).add(m.id);
+      if (profile) aliases.get(base).add(profile.base);
+      const styles = /* @__PURE__ */ Object.create(null);
+      if (profile) Object.assign(styles, profile.styles);
+      else for (const tag of String(m.st || "").split(",")) {
+        const [code, value] = tag.trim().split(":");
+        if (code) styles[code] = Math.min(100, 20 * Number(value || 3));
+      }
+      const role = m.story ? "story" : m.fin ? "outro" : source === "PRO2" && m.role ? m.role : m.kind === "f" || m.kind === "r" ? "free" : "main";
+      rows.push({ source, m, key, base, role, styles, aliases: aliases.get(base) });
+    }
+    return rows;
+  }
+  function candidates(rows, q) {
+    const best = /* @__PURE__ */ new Map();
+    if (!["j", "h", "p", "s"].includes(q.tag) || !q.style || !(q.bpm > 0)) return [];
+    for (const row of rows) {
+      const { source, m, role, styles, base } = row;
+      if (role !== (q.role || "main") || (m.len || 8) !== q.length || !String(m.lv || "").includes(q.tag)) continue;
+      if (source === "LEARNED" && q.approved(m) !== true) continue;
+      if ([...row.aliases].some((id) => q.banned(id, q.style)) || q.allowed(row, q) !== true) continue;
+      if (m.g === "gJB" || (q.genreBan[q.style] || []).includes(m.g)) continue;
+      let fit = styles[q.style] || 0;
+      for (const [k, v] of Object.entries(q.related[q.style] || {}))
+        fit = Math.max(fit, (styles[k] || 0) * v);
+      if (!(fit >= 30)) continue;
+      const bpm = m.bpm || m.srcBpm;
+      const delta = bpm ? Math.abs(Math.log(bpm / q.bpm)) : 0;
+      if (!(delta <= Math.log(1.35))) continue;
+      const tempo = bpm ? Math.exp(-0.5 * (delta / 0.14) ** 2) : 0.65;
+      const energy = 1 / (1 + Math.abs((m.e || 2) - q.energy));
+      const count = q.recent ? q.recent.get(base) || 0 : 0;
+      if (m.g === "gFN" && q.novelty !== true) continue;
+      const direct = (styles[q.style] || 0) >= 30 && String(m.st || "").split(",").some((t) => t.split(":")[0] === q.style);
+      const weight = (direct ? 1 : 0.05) * (fit / 100) ** 2 * tempo * energy * 0.45 ** Math.min(3, count);
+      if (weight > 0 && (!best.has(base) || best.get(base).weight < weight))
+        best.set(base, { row, fit, weight });
+    }
+    return [...best.values()];
+  }
+  function pick(pool, random, used, previous, transition) {
+    let total = 0;
+    const runners = [];
+    for (const x of pool) {
+      if (used.has(x.row.base)) continue;
+      const w = x.weight * (previous && transition ? transition(previous, x.row) : 1);
+      if (!(w > 0 && Number.isFinite(w))) continue;
+      total += w;
+      runners.push([total, x.row]);
+    }
+    const cut = random() * total;
+    for (const [end, row] of runners) if (cut < end) {
+      used.add(row.base);
+      return row;
+    }
+    return null;
+  }
+  function replacement(rows, query, energyOK2, random, used, previous, transition) {
+    const pool = candidates(rows, query).filter((x) => energyOK2(x.row.m) === true);
+    return pick(pool, random, used, previous, transition);
+  }
+  function graph(data, profiles) {
+    const neutral = () => 1;
+    if (!data || !data.meta || data.meta.schema !== "catalog_graph" || data.meta.version !== 1 || !data.meta.sourceHash || data.meta.sourceHash !== profiles.meta.sourceHash || !Array.isArray(data.ids) || typeof data.scores !== "string") return neutral;
+    const n = data.ids.length, ix = /* @__PURE__ */ new Map(), expected = /* @__PURE__ */ new Set();
+    for (const p of Object.values(profiles.moves)) expected.add(p.base);
+    if (!n || n !== expected.size || data.scores.length !== 4 * Math.ceil(n * n / 3)) return neutral;
+    for (const id of data.ids) {
+      if (!expected.delete(id)) return neutral;
+      ix.set("capture/" + id, ix.size);
+    }
+    let bytes;
+    try {
+      bytes = atob(data.scores);
+    } catch (_) {
+      return neutral;
+    }
+    if (bytes.length !== n * n) return neutral;
+    const weights = Array.from({ length: 16 }, (_, i) => Math.max(0.35, Math.min(1.8, Math.exp((i - 7) * 0.22))));
+    return (a, b, mirrorA = false, mirrorB = false) => {
+      if (!a || !b || a.base === b.base) return 1;
+      const i = ix.get(a.base), j = ix.get(b.base);
+      if (i === void 0 || j === void 0) return 1;
+      const packed = bytes.charCodeAt(i * n + j);
+      return weights[packed >> (!!mirrorA === !!mirrorB ? 0 : 4) & 15];
+    };
+  }
+  return { catalog, candidates, pick, replacement, graph };
+})();
+const KAT = { ok: false, mainMx: false, p: null, prof: null, graph: null, tr: null, ver: "", rows: /* @__PURE__ */ new WeakMap() };
+function katLoad() {
+  if (KAT.p) return KAT.p;
+  KAT.p = Promise.all([fetch("data/choreo/movement_profiles_v1.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : null), fetch("data/choreo/catalog_graph_v1.json", { cache: "no-cache" }).then((r) => r.ok ? r.json() : null).catch(() => null)]).then(([pf, gr]) => {
+    if (!pf || !pf.meta || pf.meta.schema !== "movement_profiles" || pf.meta.version !== 1 || !pf.moves) return false;
+    KAT.prof = pf;
+    KAT.graph = gr;
+    try {
+      KAT.tr = MovementSelector.graph(gr, pf);
+    } catch (e) {
+      KAT.tr = () => 1;
+    }
+    KAT.ver = "k1" + String(pf.meta.sourceHash || "").slice(0, 6) + (gr && gr.meta && gr.meta.sourceHash === pf.meta.sourceHash ? "g1" : "");
+    KAT.ok = true;
+    return true;
+  }).catch((e) => {
+    console.warn("mozgástár", e);
+    return false;
+  });
+  return KAT.p;
+}
+const katOn = (lvTag) => KAT.ok && KOREO !== "a" && (lvTag === "h" || lvTag === "p");
+function katRow(m) {
+  let r = KAT.rows.get(m);
+  if (r) return r;
+  const id = String(m.id || ""), src = m.learned || isCloudMove(m) ? "LEARNED" : PRO2.includes(m) || m.pro && !m.mocap ? "PRO2" : PRO.includes(m) ? "PRO" : m.r2 || m.kind === "m" && m.icon ? "MOVES2" : "DANCE";
+  const pf = (src === "PRO2" || src === "PRO") && KAT.prof.moves[id] ? KAT.prof.moves[id] : null, base = pf ? "capture/" + pf.base : src + "/" + id, styles = /* @__PURE__ */ Object.create(null);
+  if (pf) Object.assign(styles, pf.styles);
+  else for (const t of String(m.st || "").split(",")) {
+    const [c, v] = t.trim().split(":");
+    if (c) styles[c] = Math.min(100, 20 * Number(v || 3));
+  }
+  r = { source: src, m, key: src + "/" + id, base, role: "main", styles, aliases: new Set([id, moveBase(m)].concat(pf ? [pf.base] : [])) };
+  KAT.rows.set(m, r);
+  return r;
+}
 const MG = { ok: false, off: false, ix: null, S: null, n: 0, p: null, v: 0 };
 let JLIM = (() => {
   try {
@@ -9213,7 +9353,8 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
     return Math.exp(-r * r / (2 * 0.07 * 0.07));
   };
   const ENTRY = PRO2.filter((m) => m.role === "intro"), EXIT = PRO2.filter((m) => m.role === "outro");
-  let teach = PRO2.filter((m) => m.kind === "m" && !m.role), free = PRO2.filter((m) => m.kind === "f" && !m.role);
+  const KT = typeof katOn === "function" && katOn(tag) && !DC;
+  let teach = PRO2.filter((m) => m.kind === "m" && (!m.role || KT && KAT.mainMx && m.role === "main")), free = PRO2.filter((m) => m.kind === "f" && !m.role);
   {
     const ban = new Set(GENRE_BAN[code] || ["gJB"]);
     ban.add("gJB");
@@ -9348,7 +9489,58 @@ function buildPro0({ vid, bpm, t0, duration, energy, level, style, chz }, RAW, D
   };
   const MGD = mgOn() && !DC && tag !== "k";
   const VR = VARI && tag !== "k" && !DC, rcnt = VR ? recentCount(vid) : null;
+  const teachK = teach, katUsed = /* @__PURE__ */ new Set(), katTr = !KT ? null : mgOn() ? (a, b) => mgMul(a.m, b.m) : KAT.tr;
+  let katN = 0, katMiss = 0;
+  const katPick = (pool, eT, prev) => {
+    if (!KT || pool !== teachK) return null;
+    const rows = pool.filter((m) => !usedI.has(m.id)).map(katRow), rec = /* @__PURE__ */ new Map();
+    if (rcnt) for (const r2 of rows) rec.set(r2.base, rcnt.get(moveBase(r2.m)) || 0);
+    const q = {
+      tag,
+      style: code,
+      bpm: dbpm,
+      energy: eT,
+      length: 8,
+      role: "main",
+      related: STY_REL,
+      genreBan: GENRE_BAN,
+      recent: rec,
+      novelty: false,
+      approved: (m) => !!learnApproved(m) && learnQ(m) > 2,
+      banned: (id, st) => !!adminBanned(id, st) || !!(MOVEBAN[id] && (MOVEBAN[id].all || (MOVEBAN[id].codes || {})[st])),
+      allowed: () => true
+    };
+    let P2;
+    try {
+      P2 = MovementSelector.candidates(rows, q);
+    } catch (e) {
+      katMiss++;
+      return null;
+    }
+    if (P2.length < 3) {
+      katMiss++;
+      return null;
+    }
+    for (const x of P2) x.weight *= fbw(x.row.m);
+    let r = MovementSelector.pick(P2, R, katUsed, prev ? katRow(prev) : null, katTr);
+    if (!r) {
+      katUsed.clear();
+      r = MovementSelector.pick(P2, R, katUsed, prev ? katRow(prev) : null, katTr);
+    }
+    if (!r) {
+      katMiss++;
+      return null;
+    }
+    katN++;
+    usedI.add(r.m.id);
+    if (r.m.fam) usedF.add(r.m.fam);
+    return r.m;
+  };
   const pickFrom = (pool, eT, sigW, uniq, prev) => {
+    {
+      const km = uniq !== false ? katPick(pool, eT, prev) : null;
+      if (km) return km;
+    }
     const pv = MGD ? prev : null;
     const tiers = [(m) => r2StyleW(m, code) >= 0.55, (m) => r2StyleW(m, code) >= 0.35, (m) => r2StyleW(m, code) >= 0.15, () => true];
     for (const ok of tiers) for (const famOk of [true, false]) {
@@ -11285,7 +11477,7 @@ function initTV() {
     return choreo;
   }
   function planKey(st) {
-    return [level, st || "", Math.round(analysis2 && analysis2.bpm || 0), Math.round((analysis2 && analysis2.t0 || 0) * 50), Math.round(vidDur), "m" + Math.min(3, ((lib.get(curVid2) || {}).map || {}).n || 0), (mgOn() ? MG.v === 3 ? "t8e_g3" : "t8d_g2" : koreoNyelvtan() ? "t7h" : koreoUj() ? "t7g" : "t6") + (VARI && level !== "kid" ? "v2" : ""), mapFp((lib.get(curVid2) || {}).map, analysis2 && analysis2.t0, analysis2 && analysis2.bpm, vidDur)].join("_").replace(/[^\w]/g, "_") + (planPv(curVid2) ? "_p" + planPv(curVid2) : "");
+    return [level, st || "", Math.round(analysis2 && analysis2.bpm || 0), Math.round((analysis2 && analysis2.t0 || 0) * 50), Math.round(vidDur), "m" + Math.min(3, ((lib.get(curVid2) || {}).map || {}).n || 0), (mgOn() ? MG.v === 3 ? "t8e_g3" : "t8d_g2" : koreoNyelvtan() ? "t7h" : koreoUj() ? "t7g" : "t6") + (VARI && level !== "kid" ? "v2" : "") + (katOn((LV[level] || LV.halado).tag) ? KAT.ver : ""), mapFp((lib.get(curVid2) || {}).map, analysis2 && analysis2.t0, analysis2 && analysis2.bpm, vidDur)].join("_").replace(/[^\w]/g, "_") + (planPv(curVid2) ? "_p" + planPv(curVid2) : "");
   }
   function lockPlan(ch, st) {
     if (!ch || ch.mgFb || ch.custom || ch.torna || !curVid2 || !analysis2 || !ch.segs || !ch.segs.length || !(vidDur > 0) || analysis2.t0 == null) return;
@@ -11736,6 +11928,9 @@ function initTV() {
     dataGate().then(() => {
       if (koreoD()) mgLoad().then((ok) => {
         if (ok && choreo && analysis2 && !run) rebuild();
+      });
+      katLoad().then((ok) => {
+        if (ok && choreo && analysis2 && !run && katOn((LV[level] || LV.halado).tag)) rebuild();
       });
       loadLearned();
       fbkLoadRemote();
@@ -29424,7 +29619,7 @@ body.ed-page{overflow:hidden;background:#07060c}
       document.body.appendChild(h);
       setTimeout(() => h.remove(), 2600);
     };
-    yield Promise.all([loadPro2().catch(() => 0), loadPro().catch(() => 0), loadMoveBan().catch(() => 0)]);
+    yield Promise.all([loadPro2().catch(() => 0), loadPro().catch(() => 0), loadMoveBan().catch(() => 0), katLoad().catch(() => 0)]);
     if (koreoD()) yield mgLoad();
     let LM = [];
     {
