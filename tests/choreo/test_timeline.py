@@ -88,3 +88,62 @@ class TimelineBuild(unittest.TestCase):
         retry = playlist(ids, process, out["timelines"])
         self.assertEqual(calls, ["missing", "bad"])
         self.assertEqual(retry["items"][4]["status"], "resumed")
+
+    def test_resumed_playlist_to_approved_phrases(self):
+        from tools.choreo.phrase_model import train
+
+        ids = ["one", "lost", "one", "two"]
+        steps = {"one": "AABA", "lost": "EEEE", "two": "CDCD"}
+        beats = [0]
+        for interval in (450, 550, 475, 525):
+            for _ in range(8):
+                beats.append(beats[-1] + interval)
+
+        standard = list(range(0, 16001, 500))
+
+        def process(sid):
+            if sid == "lost":
+                raise PermissionError
+            return sample(sid, beat_ms=beats if sid == "one" else standard)
+
+        first = playlist(ids, process)
+        self.assertEqual([r["status"] for r in first["items"]],
+                         ["processed", "unavailable", "duplicate", "processed"])
+        calls = []
+
+        def retry(sid):
+            calls.append(sid)
+            return sample(sid, beat_ms=standard)
+
+        batch = playlist(ids, retry, first["timelines"])
+        self.assertEqual(calls, ["lost"])
+        self.assertEqual([r["sourceId"] for r in batch["items"]], ids)
+        self.assertEqual(batch["items"][2]["original"], 0)
+
+        db = {"movemeta": {m: {"ok": True} for m in "ABCDE"}}
+        permissions = {}
+        for sid, doc in batch["timelines"].items():
+            rev = doc["sourceRevision"]
+            root = f"privateChoreo/v1/{sid}"
+            permissions[sid] = dict(revision=rev, rights="allowed")
+            db[root + "/activeRevision"] = rev
+            db[f"{root}/revisions/{rev}/payload"] = doc
+            by_id = {c["occurrenceId"]: c for c in doc["candidates"]}
+            for oid, move in zip(doc["selected"], steps[sid]):
+                by_id[oid]["moveId"] = move
+            # Retrying the download does not approve any occurrence.
+            if sid != "lost":
+                db[f"{root}/reviews/{rev}"] = {
+                    oid: {"state": "approved"} for oid in doc["selected"]}
+
+        result = train(db.get, ids, permissions)
+        self.assertEqual(result["statuses"],
+                         ["learned", "no_approved_steps", "duplicate", "learned"])
+        phrases = result["phrases"]
+        self.assertEqual(phrases[tuple("AABA"), (3600, 4400, 3800, 4200)], 1)
+        self.assertEqual(phrases[tuple("CDCD"), (4000,) * 4], 1)
+        self.assertEqual([sum(n for (moves, _), n in phrases.items() if len(moves) == size)
+                          for size in (1, 2, 4)], [8, 6, 2])
+        self.assertEqual(result["transitions"], {
+            ("A", "A"): 1, ("A", "B"): 1, ("B", "A"): 1, ("C", "D"): 2, ("D", "C"): 1})
+        self.assertEqual(sum(result["variants"]["A"].values()), 3)
