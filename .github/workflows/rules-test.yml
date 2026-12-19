@@ -4,7 +4,7 @@ on:
     branches: [main]
     paths: ['firebase-rules.json', 'firebase.json', 'tests/**', 'index.html', '.github/workflows/rules-test.yml', 'assets-manifest.json', 'tools/asset_gate.mjs', 'avatars/**', 'data/**', 'vendor/**', 'v1/**', 'proto/**', '*.mp4', '*.jpg', '*.png']
   pull_request:
-    paths: ['firebase-rules.json', 'firebase.json', 'tests/**', 'index.html', 'tools/timeline_store.py', 'tools/learn_worker.py', 'tools/choreo/**', 'assets-manifest.json', 'tools/asset_gate.mjs', 'avatars/**', 'data/**', 'vendor/**', 'v1/**', 'proto/**', '*.mp4', '*.jpg', '*.png']
+    paths: ['firebase-rules.json', 'firebase.json', 'tests/**', 'index.html', 'tools/timeline_store.py', 'tools/learn_worker.py', 'tools/choreo/**', 'data/choreo/**', 'assets-manifest.json', 'tools/asset_gate.mjs', 'avatars/**', 'data/**', 'vendor/**', 'v1/**', 'proto/**', '*.mp4', '*.jpg', '*.png']
   workflow_dispatch:
 jobs:
   test:
@@ -26,6 +26,7 @@ jobs:
         run: |
           pip install --quiet numpy
           python3 -m unittest tests/test_timeline_store.py
+          python3 -m unittest tests/test_movement_inline.py
       - name: Firebase Emulator Suite – szabályok
         run: |
           mkdir -p /tmp/rt && cd /tmp/rt && npm init -y >/dev/null && npm i --no-save @firebase/rules-unit-testing firebase firebase-tools >/dev/null
