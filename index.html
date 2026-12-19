@@ -3455,7 +3455,7 @@ const MovementSelector = (() => {
   }
   return {catalog,candidates,pick,replacement,graph};
 })();
-const KAT={ok:false,p:null,prof:null,graph:null,tr:null,ver:'',rows:new WeakMap()};
+const KAT={ok:false,mainMx:false/* 2026-12-19: a main szerepű Mixamo a minőségkapun 4× rángást adott a lépéshatáron – egyelőre ki */,p:null,prof:null,graph:null,tr:null,ver:'',rows:new WeakMap()};
 function katLoad(){if(KAT.p)return KAT.p;KAT.p=Promise.all([fetch('data/choreo/movement_profiles_v1.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null),fetch('data/choreo/catalog_graph_v1.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null)])
   .then(([pf,gr])=>{if(!pf||!pf.meta||pf.meta.schema!=='movement_profiles'||pf.meta.version!==1||!pf.moves)return false;KAT.prof=pf;KAT.graph=gr;try{KAT.tr=MovementSelector.graph(gr,pf)}catch(e){KAT.tr=()=>1}
     KAT.ver='k1'+String(pf.meta.sourceHash||'').slice(0,6)+(gr&&gr.meta&&gr.meta.sourceHash===pf.meta.sourceHash?'g1':'');KAT.ok=true;return true}).catch(e=>{console.warn('mozgástár',e);return false});return KAT.p}
@@ -3506,7 +3506,7 @@ function buildPro0({vid,bpm,t0,duration,energy,level,style,chz},RAW,DC){
   /* BELÉPŐ / KILÉPŐ SZEREP (2026-12-05): a role='intro' / 'outro' lépések (breakdance „Ready”, fagyasztás, záró póz) NEM kerülnek a normál készletbe –
      csak a tánc legelső / legutolsó nyolcasába (addEntryExit), hogy a táncos belépjen és kilépjen. */
   const ENTRY=PRO2.filter(m=>m.role==='intro'),EXIT=PRO2.filter(m=>m.role==='outro');
-  const KT=typeof katOn==='function'&&katOn(tag)&&!DC;let teach=PRO2.filter(m=>m.kind==='m'&&(!m.role||(KT&&m.role==='main'))),free=PRO2.filter(m=>m.kind==='f'&&!m.role);   // ASTRA-007: a 75 „main” szerepű Mixamo-felvétel is a főrészbe kerülhet
+  const KT=typeof katOn==='function'&&katOn(tag)&&!DC;let teach=PRO2.filter(m=>m.kind==='m'&&(!m.role||(KT&&KAT.mainMx&&m.role==='main'))),free=PRO2.filter(m=>m.kind==='f'&&!m.role);   // ASTRA-007: a 75 „main” szerepű Mixamo-felvétel is a főrészbe kerülhet
   // EGY stílus egy dalon belül: csak a dal stílusához tartozó profi táncosok mozdulatai (House-ra house, nem jazz vagy krump) – inkább ismétlünk, mint hogy stílust váltsunk
   /* A visszajelzések NEM tiltanak ki semmit automatikusan: az admin oldalon (index.html?admin) jelennek meg, és ott te döntöd el, mit zársz ki.
      Itt csak a statikus stílus-szabály (pl. balett nem megy House-ra) és az admin által kizárt mozdulatok számítanak. */
