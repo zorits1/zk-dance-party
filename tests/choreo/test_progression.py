@@ -17,7 +17,11 @@ class Progression(unittest.TestCase):
         self.assertIn('if(useProgression9(a))return progressionHost9(a);', out)
         self.assertIn('clipTime9(s,(t-s.start)/s.bd)', out)
         self.assertIn('return buildPro({vid,bpm,t0,duration,energy,level,style,chz,alt})', out)
-        self.assertIn("useProgression9({level})?'df9'", out)
+        self.assertIn("useProgression9({level})?(['junior','senior'].includes(level)?'df9js':'df9')", out)
+        with self.assertRaises(ValueError):
+            render(out.replace('if(relief)', 'if(false)'))
+        with self.assertRaises(ValueError):
+            render(out.replace("'df9js'", "'stale'"))
         self.assertNotIn('örökliif(!learnApproved', out)
         self.assertIn('if(!learnApproved(m)){if(MMFRESH)', out)
         if 'function clipTime9(' not in html:
