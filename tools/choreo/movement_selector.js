@@ -83,6 +83,32 @@ const MovementSelector = (() => {
     const pool = candidates(rows,query).filter(x=>energyOK(x.row.m) === true);
     return pick(pool,random,used,previous,transition);
   }
-  return {catalog,candidates,pick,replacement};
+  // Build once when loading data. Unknown or invalid pairs have neutral weight.
+  function graph(data, profiles) {
+    const neutral = () => 1;
+    if (!data || !data.meta || data.meta.schema !== 'catalog_graph' ||
+        data.meta.version !== 1 || !data.meta.sourceHash ||
+        data.meta.sourceHash !== profiles.meta.sourceHash || !Array.isArray(data.ids) ||
+        typeof data.scores !== 'string') return neutral;
+    const n = data.ids.length, ix = new Map(), expected = new Set();
+    for (const p of Object.values(profiles.moves)) expected.add(p.base);
+    if (!n || n !== expected.size || data.scores.length !== 4*Math.ceil(n*n/3)) return neutral;
+    for (const id of data.ids) {
+      if (!expected.delete(id)) return neutral;
+      ix.set('capture/'+id,ix.size);
+    }
+    let bytes;
+    try { bytes = atob(data.scores); } catch (_) { return neutral; }
+    if (bytes.length !== n*n) return neutral;
+    const weights = Array.from({length:16},(_,i)=>Math.max(.35,Math.min(1.8,Math.exp((i-7)*.22))));
+    return (a,b,mirrorA=false,mirrorB=false) => {
+      if (!a || !b || a.base === b.base) return 1;
+      const i=ix.get(a.base), j=ix.get(b.base);
+      if (i===undefined || j===undefined) return 1;
+      const packed=bytes.charCodeAt(i*n+j);
+      return weights[(packed >> (!!mirrorA === !!mirrorB ? 0 : 4)) & 15];
+    };
+  }
+  return {catalog,candidates,pick,replacement,graph};
 })();
 if (typeof module !== 'undefined') module.exports = MovementSelector;

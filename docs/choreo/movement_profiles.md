@@ -68,3 +68,27 @@ node tools/choreo/benchmark_movement.js
 ```
 
 A mérés a helyi index.html deklarációit használja. A kiválasztó szerkezetének átalakításakor a kiinduló méréshez a 63d5ad1 index.html szükséges.
+
+## ASTRA-007 · Átmenetek a közös katalógusban
+
+A fenti katalógusmérést megismételtük bekapcsolt átmenetsúlyozással. A két új futás azonos magokat használ. A 2912 dalon belüli szomszédos párból csak a mindkét oldalon 3D-adatot tartalmazó párokat mérjük.
+
+| Mutató | Katalógus | Katalógus és gráf |
+|---|---:|---:|
+| Mérhető pár | 1298 | 1314 |
+| Átlagos bokaeltérés, a játék j3 egységében | 0,794 | 0,754 |
+| 0,65 alatti átmenetszorzó | 122 | 89 |
+| Külön lépés | 276 | 276 |
+| Korábbi nyolc dalból ismert | 1666 | 1682 |
+| Dalon belüli ismétlés | 0 | 0 |
+| Közvetlen címketalálat | 3186 | 3191 |
+| Üres hely vagy statikus műfajtiltás megsértése | 0 | 0 |
+
+A bokaeltérés az utolsó és első képkocka két bokapozíciója közötti távolságok négyzetes közepe, vízszintesen csípőközépre igazítva, majd a párokra átlagolva. A párok összetétele változik, és a boka a súlyozásban is szerepel. Az 5,0%-os csökkenés belső mérőszám. A talpcsúszást, a tényleges keverést és a TV-n látható folyamatosságot külön kell értékelni.
+
+### Claude bekötési pontjai
+
+1. A profilgenerálás után futtasd a `python -m tools.choreo.catalog_graph` parancsot a repó gyökeréből. Ellenőrzéshez futtasd a `python -m unittest discover -s tests/choreo -p 'test_*py'`, a `node tests/choreo/test_movement_selector.js` és a fenti benchmark parancsot.
+2. Az új kísérleti ágban töltsd be a data/choreo/catalog_graph_v1.json fájlt egyszer. A `const transition = MovementSelector.graph(graphData, profiles)` eredményét add a pick és replacement utolsó paraméterébe a korábbi mgMul helyén. Betöltési hibánál adj át null értéket graphData helyett. A két gráf szorzóit ne szorozd össze. Hagyd meg az A és a D3 önálló összehasonlítását. A tervkulcsba kerüljön a gráf verziója és a kapcsoló állása is.
+3. Ismert tükrözésnél használj burkolófüggvényt, például `(a,b) => transition(a,b,previousMirror,plannedMirror)`. Alapból mindkét oldal tükrözés nélküli. A mérés ezt használja. A kiválasztás utáni tükrözés megváltoztathatja az eredményt.
+4. Az 547 egyedi 3D-klip minden irányított párja egy bájt. A sor az előző, az oszlop a következő klip. Az alsó négy bit azonos, a felső eltérő tükrözést jelöl. A 0–15 pontot a törzshosszra normált ízületi eltérés és a negyedütéses sebességkülönbség adja. A térd kétszeres, a boka háromszoros súlyú. A szorzó 0,35–1,8. Hiányzó profilú pár, azonos alapklip vagy eltérő forráslenyomat esetén 1. A tiltásokat továbbra is a jelöltszűrés kezeli.

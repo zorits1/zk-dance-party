@@ -32,3 +32,18 @@ assert.equal(S.replacement(all,q,()=>false,()=>0,new Set()),null);
 assert.equal(S.pick(S.candidates(all,q),()=>0,new Set(),{},()=>0),null);
 assert.equal(S.candidates(all,{...q,recent:new Map([['DANCE/0',1]])})[0].weight,.45);
 console.log('Selection and replacement checks passed');
+const graphData = require('../../data/choreo/catalog_graph_v1.json');
+const graph = S.graph(graphData,profiles);
+const [a,b] = graphData.ids.map(id=>({base:'capture/'+id}));
+assert.equal(graph(a,a),1);
+assert.equal(graph(a,{base:'MOVES2/'+graphData.ids[1]}),1);
+assert.equal(graph(a,b,true,true),graph(a,b));
+assert.equal(graph(a,b,true,false),graph(a,b,false,true));
+for(const bad of [null,{...graphData,scores:'bad'},{...graphData,meta:{...graphData.meta,sourceHash:'bad'}},
+  {...graphData,ids:graphData.ids.map(()=>graphData.ids[0])}])
+  assert.equal(S.graph(bad,profiles)(a,b),1);
+const toy={meta:graphData.meta,ids:['a','b'],scores:btoa(String.fromCharCode(0,240,15,0))};
+const mul=S.graph(toy,{meta:profiles.meta,moves:{a:{base:'a'},b:{base:'b'}}});
+const left={base:'capture/a'},right={base:'capture/b'};
+assert.ok(mul(left,right)<1 && mul(right,left)>1 && mul(left,right,false,true)>1);
+console.log('Graph checks passed');

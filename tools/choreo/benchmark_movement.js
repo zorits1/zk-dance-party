@@ -39,10 +39,11 @@ const PRO = read('moves_aist').moves.map(m=>({...m,...game.decodeJ3(m.j3)}));
 const rows = S.catalog({...game,PRO2,PRO},profiles);
 const base = m => profiles.moves[m.id]?.base || m.id;
 const styles = ['House','Deep House','Techno','EDM','Hip-hop / Rap','Trap','R&B','Pop','Rock','Metal','Latin / Reggaeton','Disco / Funk','Retro'];
+const transition = S.graph(read('choreo/catalog_graph_v1'),profiles);
 const totals = {};
-for (const mode of ['old','variety','catalog']) {
+for (const mode of ['old','variety','catalog','graph']) {
   const mains = new Set(), unique = new Set(), sources = {}, history = [];
-  let repeated=0, slots=0, missing=0, same=0, direct=0, mismatches=0;
+  let pairs=0, gap=0, weak=0, repeated=0, slots=0, missing=0, same=0, direct=0, mismatches=0;
   for (const style of styles) {
     history.length=0;
     for (let i=0;i<32;i++) {
@@ -60,7 +61,7 @@ for (const mode of ['old','variety','catalog']) {
         sources[source]=(sources[source]||0)+1;
         ids.add(id);unique.add(id);
       }
-      if (mode!=='catalog') {
+      if (mode==='old'||mode==='variety') {
         const picked=game.sample(PRO2,{vid,bpm,style,level:'halado',energy},mode==='variety'?counts:null);
         for (const m of picked) record(base(m),m,'PRO2');
       } else {
@@ -69,18 +70,35 @@ for (const mode of ['old','variety','catalog']) {
           banned:()=>false,approved:()=>false,allowed:({m})=>!!m.k?.length && game.j3Stand(m)===1,
           related:game.STY_REL,genreBan:game.GENRE_BAN,recent});
         const used=new Set(), random=game.rng(game.hashStr(vid));
+        let previous;
         for (let j=0;j<8;j++) {
           if (used.size===pool.length) used.clear();
-          const x=S.pick(pool,random,used);
+          const x=S.pick(pool,random,used,previous,mode==="graph"?transition:null);
           if (!x) {missing++;continue}
+          if(previous && previous.base.startsWith('capture/') && x.base.startsWith('capture/')){
+            const a=previous.m.j3,b=x.m.j3;
+            // Raw 3D ankle gap after horizontal hip alignment.
+            function ankle(frame,offset,k){
+              return frame[offset+k]-(k%3===1?0:(frame[offset+33+k%3]+frame[offset+36+k%3])/2);
+            }
+            let d=0;
+            for(let k=45;k<51;k++) d+=(ankle(a,a.length-51,k)-ankle(b,0,k))**2;
+            gap+=Math.sqrt(d/2);pairs++;
+            if(transition(previous,x)<.65) weak++;
+          }
+          previous=x;
           record(x.base.replace(/^capture\//,''),x.m,x.source);
         }
       }
       history.push(ids);if(history.length>8)history.shift();
     }
   }
-  totals[mode]={unique:unique.size,mains:mains.size,slots,missing,repeated,same,direct,mismatches,sources};
+  totals[mode]={unique:unique.size,mains:mains.size,slots,missing,repeated,same,direct,mismatches,sources,pairs,weak,ankleGap:pairs?gap/pairs:null};
 }
-assert.equal(totals.catalog.mismatches,0);
+for(const t of [totals.catalog,totals.graph]){
+  assert.equal(t.mismatches+t.missing,0);
+  assert.equal(t.slots,3328);
+}
+assert.ok(totals.graph.pairs>0 && totals.graph.ankleGap<totals.catalog.ankleGap);
 console.log(JSON.stringify({entries:rows.length,rawIds:new Set(rows.map(r=>r.m.id)).size,
   bases:new Set(rows.map(r=>r.base)).size,totals},null,2));
