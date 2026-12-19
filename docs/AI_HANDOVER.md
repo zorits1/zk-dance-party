@@ -76,6 +76,7 @@ A közös `tools/` fájlokat (`learn_worker.py`, `mocap_to_moves.py`, `pro_moves
 | `tools/choreo/phrase_model.py`, `tests/choreo/test_phrase_model.py`, `docs/choreo/phrase_model.md`, saját átadás | Astra | `astra/video-phrase-model` | 2026-12-18 |
 | `tools/learn_worker.py`, `tools/mocap_to_moves.py`, `tools/choreo/recognition.py`, `tests/choreo/test_recognition.py`, `docs/choreo/recognition.md`, saját átadás | Astra | `astra/video-recognition` | 2026-12-18 |
 | `tools/choreo/phrase_model.py`, `tests/choreo/test_phrase_model.py`, saját átadás | Astra | `astra/timeline-source-isolation` | 2026-12-18 |
+| ASTRA-009 · progression.js, benchmark_progression.js, test_progression.py, progression.md | Astra | `astra/progression-v1` | 2026-12-19 |
 | Nehézségi modul, adapter, mérés, tesztek, difficulty.md | Astra | `astra/difficulty-v1` | 2026-12-19 |
 | Katalógusgráf, movement_selector, benchmark, kapcsolódó tesztek és dokumentáció | Astra | `astra/movement-catalog-v1` | 2026-12-19 |
 | `index.html` | Claude | – | folyamatos |
@@ -86,6 +87,7 @@ A közös `tools/` fájlokat (`learn_worker.py`, `mocap_to_moves.py`, `pro_moves
 
 | TASK_ID | OWNER | STATUS | INPUT_FILES | EXPECTED_OUTPUT | DEPENDENCIES | BRANCH | RESULT | REVIEW_REQUIRED |
 |---|---|---|---|---|---|---|---|---|
+| ASTRA-009 · nehézség és folytonosság | Astra → Claude | INTEGRATION_REQUIRED | #155 | [Bekötés, tesztek, Mixamo-kivételek](choreo/progression.md) | Külön kapcsoló, Mixamo főrész KI | astra/progression-v1 | 390/390, gyerek jerkB 3,329, Junior uniq 0,578, Haladó rotB 1,399 | Claude + Zori |
 | ASTRA-008 · nehézség | Astra → Claude | INTEGRATION_REQUIRED | 680 bejegyzés, 5 szint | [Bekötés és letiltott esetek](choreo/difficulty.md) | Külön stúdiópróba | astra/difficulty-v1 | 375/390 elfogadott terv, 15 blokkolt, kiadás előtt javítandó | Claude + Zori |
 | ASTRA-007 · átmenetek | Astra → Claude | INTEGRATION_REQUIRED | 547 egyedi 3D-klip | [Gráf és mérés](choreo/movement_profiles.md) | TV és stúdió, külön próba | astra/movement-catalog-v1 | 11 Python-teszt és JS rendben, bokaeltérés −5,0%, ismétlés +16 a katalógushoz képest | Claude + Zori |
 | ASTRA-007 · közös katalógus | Astra → Claude | INTEGRATION_REQUIRED | 3 mozgásfájl, címkék, TV-tárak | [Katalógus és mérés](choreo/movement_profiles.md) | TV és stúdió | astra/movement-catalog-v1 | 416 szimulált profil, 141 → 276 külön lépés | Claude + Zori |
