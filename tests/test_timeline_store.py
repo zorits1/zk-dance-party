@@ -119,5 +119,56 @@ class PhraseJob(unittest.TestCase):
         self.assertTrue(self.fb.d['privateChoreo']['draft']['r1']['energyMatched'] in (True, False))
 
 
+class PlaylistRows(unittest.TestCase):
+    """Astra #157 (INT-002) két integrációs hibájának javítása: [one, one, two] lista."""
+    def setUp(self):
+        import phrase_job
+        self.PJ = phrase_job
+        self.fb = FakeFB()
+        for sid, base in (('one', 'vone'), ('two', 'vtwo')):
+            doc, _ = TS.build(npz(n=600), source_id=sid, created='c', duration_ms=20000, bpm=120, t0=0, tracker_version='v',
+                              saved=[(f'{base}{i:02d}', 4.0 * i) for i in range(4)])
+            TS.save(self.fb, self.fb.etag, doc)
+            rev = doc['sourceRevision']
+            sel = [c for c in doc['candidates'] if c['occurrenceId'] in doc['selected'] and c.get('moveId')]
+            for c in sel:
+                self.fb('PUT', f'privateChoreo/v1/{sid}/reviews/{rev}/{c["occurrenceId"]}', {'state': 'approved', 'ts': 1})
+                self.fb('PUT', f'movemeta/{c["moveId"]}', {'n': 'x', 'ok': True})
+            self.fb('PUT', f'privateChoreo/v1/{sid}/perm', {'revision': rev, 'rights': 'allowed', 'firstOne': sel[0]['beatStart'], 'ts': 1})
+        self.fb('PUT', 'privateChoreo/req/r9', {'vid': 'song', 'sids': ['one', 'one', 'two'], 'beatMs': [i * 500 for i in range(41)], 'firstOne': 0, 'ts': 1})
+
+    def draft(self):
+        return self.fb.d['privateChoreo']['draft']['r9']
+
+    def test_duplicate_keeps_first_row(self):
+        self.PJ.run(self.fb, 'r9', note=lambda m: None)
+        d = self.draft()
+        self.assertEqual([r['status'] for r in d['rows']], ['learned', 'duplicate', 'learned'])
+        self.assertEqual(d['rows'][1]['original'], 0)
+        self.assertEqual(d['statuses'], {'one': 'learned', 'two': 'learned'})   # az első eredmény marad
+
+    def test_source_error_isolated(self):
+        real = self.fb.__call__
+        class Boom(FakeFB): pass
+        fb = self.fb
+        def call(m, path, data=None):
+            if m == 'GET' and path.startswith('privateChoreo/v1/one/'): raise PermissionError('nincs')
+            return real(m, path, data)
+        n = self.PJ.run(call, 'r9', note=lambda m: None)
+        d = fb.d['privateChoreo']['draft']['r9']
+        self.assertEqual([r['status'] for r in d['rows']], ['unavailable', 'duplicate', 'learned'])
+        self.assertTrue(d['rows'][0]['retry']); self.assertNotIn('retry', d['rows'][2])
+        self.assertGreater(n, 0)   # a második videóból tanul
+        self.assertTrue(all(x['moveId'].startswith('vtwo') for x in d['draft']))
+
+    def test_common_ban_error_stops(self):
+        real = self.fb.__call__
+        def call(m, path, data=None):
+            if m == 'GET' and path == 'moveban': raise PermissionError('tiltólista')
+            return real(m, path, data)
+        with self.assertRaises(PermissionError): self.PJ.run(call, 'r9', note=lambda m: None)
+        self.assertNotIn('draft', self.fb.d.get('privateChoreo', {}))
+
+
 if __name__ == '__main__':
     unittest.main()

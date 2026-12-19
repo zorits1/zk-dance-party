@@ -9046,12 +9046,16 @@ if(ED.song&&!songs.some(x=>x.id===ED.song.id))songs.push({id:ED.song.id,title:ED
       const poll=async()=>{if(!ED.song||ED.song.id!==vid||Date.now()-t0>3*3600e3)return;let d=null;try{d=await fbGet('privateChoreo/draft/'+rid)}catch(e){}
         if(!d){const j=await fbGet('mocap_idx/r_'+rid).catch(()=>null);if(j&&j.n===-2){hint('🎬 '+(j.title||'A javaslat nem készült el.'));return}setTimeout(poll,20000);return}
         const L=(d.draft||[]).filter(x=>x&&x.moveId&&findMove(x.moveId));
-        if(!L.length){const st=Object.entries(d.statuses||{}).map(([k,v])=>k+': '+v).join(', ');hint('🎬 Nincs használható javaslat'+(st?' ('+st+')':''));return}
+        /* soronkénti eredmény (INT-002): a lista sorrendjében, ismételt sor az elsőre mutat, a nem olvasható videó külön újrapróbálható */
+        const RW=Array.isArray(d.rows)?d.rows:Object.entries(d.statuses||{}).map(([k,v],i)=>({i,sourceId:k,status:v})),HU={learned:'tanult',duplicate:'ismétlődő – egyszer számít',unavailable:'nem olvasható',permission_required:'nincs engedélyezve',no_approved_steps:'nincs jóváhagyott lépés'};
+        const bad=RW.filter(r=>r.status==='unavailable'),rowTxt=RW.map(r=>(r.i+1)+'. '+(HU[r.status]||r.status)+(r.original!=null?' (lásd '+(r.original+1)+'.)':'')).join(' · ');
+        const retryB=()=>{const b=el('button','btn alt','↻ Nem olvasható videó újra ('+bad.length+')');b.onclick=()=>{document.querySelectorAll('.ed-pvbar').forEach(x=>x.remove());vidSuggest()};return b};
+        if(!L.length){hint('🎬 Nincs használható javaslat – források: '+rowTxt);if(bad.length){document.querySelectorAll('.ed-pvbar').forEach(x=>x.remove());const bar=el('div','ed-pvbar');bar.append(el('span',null,'🎬 '+bad.length+' videó most nem olvasható.'),retryB());const no=el('button','btn alt','Bezár');no.onclick=()=>bar.remove();bar.append(no);document.body.appendChild(bar)}return}
         const P={};for(const x of L){const i=Math.round(x.beatStart/8);if(i>=0&&i<nSlots()&&!ED.SL[i])P[i]=x.moveId}const n0=Object.keys(P).length;
         if(!n0){hint('🎬 A javaslat minden helye foglalt (kézi nyolcasok) – nincs mit kitölteni.');return}
         ED.prev=P;renderTimeline();document.querySelectorAll('.ed-pvbar').forEach(x=>x.remove());const bar=el('div','ed-pvbar');
         bar.append(el('span',null,`🎬 Videós javaslat – előnézet: ${n0} üres blokk (szaggatott keret), ${new Set(Object.values(P)).size} különböző lépés, ${L.filter(x=>x.phraseBeats>8).length} hosszabb frázis. A kézi blokkok nem változnak.`));
-        const ok=el('button','btn','Átvétel'),no=el('button','btn alt','Elvetés');bar.append(ok,no);document.body.appendChild(bar);
+        const ok=el('button','btn','Átvétel'),no=el('button','btn alt','Elvetés');bar.append(ok,no);if(bad.length)bar.append(retryB());bar.title='Források: '+rowTxt;document.body.appendChild(bar);
         no.onclick=()=>{ED.prev=null;bar.remove();renderTimeline()};
         ok.onclick=()=>{let n=0;const Q=ED.prev||{};change(()=>{for(const k of Object.keys(Q)){const i=+k;while(ED.SL.length<=i)ED.SL.push('');if(!ED.SL[i]){ED.SL[i]=Q[k];n++}}});ED.prev=null;bar.remove();renderTimeline();hint('🎬 Átvéve: '+n+' nyolcas (Ctrl+Z: visszavonás). Mentés: Piszkozat / Publikálás.')}};
       setTimeout(poll,15000)}catch(e){hint('🎬 Videós javaslat: '+(e.message||e))}}
