@@ -25,7 +25,7 @@ JS = r"""async ([songs,levels])=>{
   const P3=window.__zkP3,S3=window.__zkS3,R3=window.__zkR3,out={};
   const ang=(a,b,j)=>{const d=Math.abs(a[j]*b[j]+a[j+1]*b[j+1]+a[j+2]*b[j+2]+a[j+3]*b[j+3]);return 2*Math.acos(Math.min(1,d))};
   const DF={};   // 2026-12-19: szintenkénti nehézség (ASTRA-008 Difficulty.audit) – tényleges eloszlás, átlag, koordináció, szintplafon, ismétlődés
-  for(const lv of levels){const acc={bnd:[],spike:[],jerkB:[],rotB:[],skate:[],uniq:[]},dfa={beats:0,cnt:[0,0,0,0,0],pts:0,cx:0,above:0,unknown:0,blocked:0,plans:0,longest:0,rep:[]};
+  for(const lv of levels){const acc={bnd:[],spike:[],jerkB:[],rotB:[],skate:[],uniq:[]},dfa={beats:0,cnt:[0,0,0,0,0],pts:0,cx:0,above:0,unknown:0,blocked:0,fallback:0,plans:0,longest:0,rep:[]};
     for(let k=0;k<songs.length;k++){const[st,bpm]=songs[k];
       for(const seed of['a','b']){const ch=buildChoreo({vid:'qa'+seed+lv+k+'xxxx'.slice(0,8-lv.length),bpm,t0:1.2,duration:150,energy:2,level:lv,style:st,chz:null,map:null});
       const S=ch.segs;if(!S||S.length<4)continue;   // két véletlen mag dalonként (stabilabb átlag)
@@ -45,9 +45,9 @@ JS = r"""async ([songs,levels])=>{
         acc.spike.push(m/ref);acc.jerkB.push(mj/refJ);if(refR>1e-6)acc.rotB.push(mr/refR)}
       {let sum=0,n=0;for(let i=1;i<P.length;i++){const yl=P[i][46],yr=P[i][49];if(Math.abs(yl-yr)<.06)continue;const A=yl<yr?15:16,B=P[i-1];sum+=Math.hypot(P[i][A*3]-B[A*3],P[i][A*3+2]-B[A*3+2])/dt;n++}if(n)acc.skate.push(sum/n)}   // a lejjebb lévő (támasz-) láb vízszintes sebessége
       acc.uniq.push(new Set(S.map(s=>s.m.id)).size/S.length);
-      if(typeof Difficulty!=='undefined'){const A=Difficulty.audit(S,lv);dfa.plans++;if(ch.diffBlocked)dfa.blocked++;else dfa.above+=A.above;dfa.unknown+=A.unknown;if(A.beats){dfa.beats+=A.beats;for(let i=0;i<5;i++)dfa.cnt[i]+=A.counts[i];dfa.pts+=A.mean*A.beats;dfa.cx+=A.complexity*A.beats}dfa.longest=Math.max(dfa.longest,A.longest);
+      if(typeof Difficulty!=='undefined'){const A=Difficulty.audit(S,lv);dfa.plans++;if(ch.diffFail)dfa.blocked++;else dfa.above+=A.above;if(ch.diffFallback||ch.diffAlt)dfa.fallback++;dfa.unknown+=A.unknown;if(A.beats){dfa.beats+=A.beats;for(let i=0;i<5;i++)dfa.cnt[i]+=A.counts[i];dfa.pts+=A.mean*A.beats;dfa.cx+=A.complexity*A.beats}dfa.longest=Math.max(dfa.longest,A.longest);
         {const M=S.filter(q=>!q.free).map(q=>String(q.m.id).replace(/_a\d+g?$/,''));let r=0;for(let i=1;i<M.length;i++)if(M[i]===M[i-1])r++;dfa.rep.push(M.length>1?r/(M.length-1):0)}}}}
-    if(dfa.plans)DF[lv]={mean:+(dfa.pts/(dfa.beats||1)).toFixed(1),cx:+(dfa.cx/(dfa.beats||1)).toFixed(1),pct:dfa.cnt.map(n=>+(100*n/(dfa.beats||1)).toFixed(1)),above:dfa.above,unknown:dfa.unknown,blocked:dfa.blocked,plans:dfa.plans,longestHard:dfa.longest,rep:+(dfa.rep.reduce((a,b)=>a+b,0)/(dfa.rep.length||1)).toFixed(3)};
+    if(dfa.plans)DF[lv]={mean:+(dfa.pts/(dfa.beats||1)).toFixed(1),cx:+(dfa.cx/(dfa.beats||1)).toFixed(1),pct:dfa.cnt.map(n=>+(100*n/(dfa.beats||1)).toFixed(1)),above:dfa.above,unknown:dfa.unknown,blocked:dfa.blocked,fallback:dfa.fallback,plans:dfa.plans,longestHard:dfa.longest,rep:+(dfa.rep.reduce((a,b)=>a+b,0)/(dfa.rep.length||1)).toFixed(3)};
     const mean=A=>A.length?A.reduce((a,b)=>a+b,0)/A.length:0,p90=A=>{const B=A.slice().sort((x,y)=>x-y);return B.length?B[Math.floor(.9*(B.length-1))]:0};
     out[lv]={bnd:+mean(acc.bnd).toFixed(3),bnd90:+p90(acc.bnd).toFixed(3),spike:+mean(acc.spike).toFixed(3),spike90:+p90(acc.spike).toFixed(3),jerkB:+mean(acc.jerkB).toFixed(3),rotB:+mean(acc.rotB).toFixed(3),rotB90:+p90(acc.rotB).toFixed(3),skate:+mean(acc.skate).toFixed(3),uniq:+mean(acc.uniq).toFixed(3),n:acc.bnd.length}}
   {const H=s=>{let h=2166136261>>>0;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return h.toString(16).padStart(8,'0')};
@@ -95,7 +95,7 @@ def main():
         print('NEHÉZSÉG szintenként (0–20 / 21–40 / 41–60 / 61–80 / 81–100 % ütem · átlag · koordináció · egymás utáni ismétlés · leghosszabb nehéz sor · plafon felett · sikertelen terv)')
         for lv in LEVELS:
             d = D.get(lv)
-            if d: print(f"  {lv.ljust(7)} {' / '.join(f'{x:4.1f}' for x in d['pct'])} · átlag {d['mean']} · koord. {d['cx']} · ismétlés {d['rep']} · nehéz sor {d['longestHard']} · plafon felett {d['above']} · sikertelen {d['blocked']}/{d['plans']}")
+            if d: print(f"  {lv.ljust(7)} {' / '.join(f'{x:4.1f}' for x in d['pct'])} · átlag {d['mean']} · koord. {d['cx']} · ismétlés {d['rep']} · nehéz sor {d['longestHard']} · plafon felett {d['above']} · tartalékkal {d.get('fallback',0)} · nem indul {d['blocked']}/{d['plans']}")
         if 'junior' in D and 'senior' in D: print(f"  Junior–Senior átlagkülönbség: {round(D['junior']['mean'] - D['senior']['mean'], 1)} pont")
         if 'halado' in D and 'junior' in D: print(f"  Haladó–Junior: {round(D['halado']['mean'] - D['junior']['mean'], 1)} · Profi–Haladó: {round(D.get('profi', {}).get('mean', 0) - D['halado']['mean'], 1)} pont")
     for lv, v in (r.get('plan') or {}).items():
@@ -125,7 +125,7 @@ def main():
                 print(f'✘ {lv} uniq: {cu} < {ru} (−10%)'); ok = False
         for lv, d in D.items():   # a szintplafon kötelező: sikeres tervben egy ütem sem lehet felette; sikertelen terv csak jelezve, nem csendben
             if d['above'] > 0: print(f'✘ {lv}: {d["above"]} ütem a szint nehézségi plafonja felett (sikeresnek jelölt tervben)'); ok = False
-            if d['blocked'] > 0: print(f'⚠ {lv}: {d["blocked"]}/{d["plans"]} terv nem teljesíthette a szintkorlátot (a játék jelzi, nem menti)')
+            if d['blocked'] > 0: print(f'⚠ {lv}: {d["blocked"]}/{d["plans"]} dal ezen a szinten nem indul (nincs ellenőrzött koreó, a játék másik szintet / dalt ajánl)')
         print('MINŐSÉGKAPU: ' + ('RENDBEN' if ok else 'ROMLOTT'))
     sys.exit(0 if ok else 1)
 
